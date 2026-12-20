@@ -1,12 +1,12 @@
 {
-  "_about": "AI draft (map_events 2026-12-17) of terminal_30.json in ja, UNSIGNED until narrative design signs it. tokenWords: what {GUARD_HINT} and {GUARD_RUN} can print in this language, copied from the Language table rows that the game reads (FrontRooms3DGame.Anomalies.cs GuardWords). The game ignores this key; the terminal and phone face cuts read it, so the faces draw those characters. Keep it equal to those rows.",
+  "_about": "AI draft (map_events 2026-12-17) of terminal_30.json in ja, UNSIGNED until narrative design signs it. tokenWords: what {GUARD_HINT} and {GUARD_RUN} can print in this language, copied from the Language table rows that the game reads (FrontRooms3DGame.Anomalies.cs GuardWords). The game ignores this key; the terminal and phone face cuts read it, so the faces draw those characters. Keep it equal to those rows. 12-19 (localization, Red 继续做本地化的翻译): the plan block, the touch words and the corrected lines are UNSIGNED drafts until narrative design signs them; lists in W/localization/lang/ja/.",
   "tokenWords": [
     "この階に鍵はありません。出口は施錠されていません。矢印に従ってください。",
     "階段の鍵は、テレビのそばのキーボックスにあります。それを取ってから、矢印に従って出口へ向かってください。",
     "階段の鍵は、テレビのそばのキーボックスにあります。出口は、同じ方向のさらに先です。",
     "階段の鍵は、テレビのそばのキーボックスにあります。そこから引き返してください。出口は、来た階段の方へ戻った所です。",
     "階段の鍵は、テレビのそばのキーボックスにあります。出口は、そこから横へそれた所です。",
-    "この下には、警報の付いた廊下があります。近くで警報が鳴り出したら、奥のドアまで止まらずに走ってください。"
+    "この地下には、警報の付いた廊下があります。近くで警報が鳴り出したら、奥のドアまで止まらずに走ってください。"
   ],
   "program": "OFFICE MEMO",
   "titles": {
@@ -50,7 +50,7 @@
       "body": [
         "上の警報盤に、下の階の故障表示が出ました。",
         "様子を見に、階段 A で降りてきました。携帯 VISITOR は警備デスクに置いてきました。",
-        "この下の階には、どこにもキーボックスのある警備デスクがあります。",
+        "この地下では、どの階にもキーボックスのある警備デスクがあります。",
         "{GUARD_HINT}",
         "",
         "廊下のカメラは、今も端末につながっています。どれかにあなたの後ろ姿が映ったら、",
@@ -80,7 +80,7 @@
       },
       {
         "job": "0413",
-        "document": "鍵貸出表",
+        "document": "鍵持出表",
         "owner": "D.K.",
         "pages": "1",
         "status": "待機中",
@@ -131,11 +131,34 @@
     "softCancel": "取消",
     "softHelp": "ヘルプ",
     "more": "続き:",
-    "memoOf": "回覧 {N}/{M}"
+    "memoOf": "回覧 {N}/{M}",
+    "tapItem": "項目をタップ",
+    "tapAgain": "もう一度タップ",
+    "swipe": "スワイプ",
+    "back": "戻る"
   },
   "refusals": {
     "notAuthorized": "権限がありません：ジョブを変更できるのは所有者だけです。",
     "topOfData": "フォルダの先頭です：これより前の回覧はありません。",
     "bottomOfData": "フォルダの末尾です：これ以上の回覧はありません。"
+  },
+  "plan": {
+    "item": "平面図",
+    "message": "この階と、このデスクから出口への道順を見ます。",
+    "title": "平面図",
+    "heading": "このデスクから見たこの階です。前方が上です。",
+    "here": "現在地",
+    "way": "{GOAL}への道順",
+    "exit": "出口",
+    "station": "警備",
+    "none": "この階の平面図は登録されていません。",
+    "noWay": "ここから出口への道順は示されていません。",
+    "wayOn": "道順：{LEGS}行くと{GOAL}です。",
+    "wayOff": "道順：{LEGS}行くと平面図の端に出ます。{GOAL}はその先です。",
+    "ahead": "まっすぐ",
+    "right": "右へ",
+    "back": "後ろへ",
+    "left": "左へ",
+    "then": "、"
   }
 }

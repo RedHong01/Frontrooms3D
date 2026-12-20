@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "updated": "2026-12-19k",
+ "updated": "2026-12-19l",
  "owner_data": "系统设计 (system design)",
  "owner_visuals": "平面视觉 · 信息设计 (information design)",
  "groups": [
@@ -246,7 +246,7 @@
    "name": "Stage 1: your lamps",
    "status": "LIVE",
    "status_class": "in_game",
-   "summary": "Your room's lamps dip together, never near it (on v1 since 10-22); flickering and failing lamps are held steady (or dim) for the warning and dip with it (M1 + M3, 10-22 20:47). Each burst sags the room-tone hum with them (the ballast groan, since 10-22 15:23). Decided 12-09 (A97, A98): it becomes a whole-room brown-out (one sag to x0.30-0.40 for 1.0-1.5 s, all or none, never off), the lenses dim with it (V1), and ambient flicker stops copying it; lamps fully off belong to the Relay's ground (W9). Not built yet, except A98 (d): placard line 3 \"IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.\" is in the game since 12-09 16:59. 12-19 (A111): the lamp becomes two square L11 a cell (Q2) under every non-Tall troffer ceiling; a lamp in the rules stays a cell (one Fixture, one Light); not built. 12-19 (A113): rule 11 rewritten; the lamps warn by path distance, and in the zone look the core's lamps may go out.",
+   "summary": "Your room's lamps dip together, never near it (on v1 since 10-22); flickering and failing lamps are held steady (or dim) for the warning and dip with it (M1 + M3, 10-22 20:47). Each burst sags the room-tone hum with them (the ballast groan, since 10-22 15:23). Decided 12-09 (A97, A98): it becomes a whole-room brown-out (one sag to x0.30-0.40 for 1.0-1.5 s, all or none, never off), the lenses dim with it (V1), and ambient flicker stops copying it; lamps fully off belong to the Relay's ground (W9). Not built yet, except A98 (d): placard line 3 \"IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.\" is in the game since 12-09 16:59. 12-19 (A111): the lamp becomes two square L11 a cell (Q2) under every non-Tall troffer ceiling; a lamp in the rules stays a cell (one Fixture, one Light); not built. 12-19 (A113): rule 11 rewritten; the lamps warn by path distance, and in the zone look the core's lamps may go out. 12-19 20:46 (live_glass): the wall W1's live trigger counts glass as sight, as A113 has it; its code (FrontRoomsRelayTraces) is in main since 11:33. The zone look's hooks (WarnStageNow, WarnPositionNow) are in main since 20:02 (warn_now); the look itself is not.",
    "owner": "Level design, Game visuals",
    "needs": [
     "S6"
@@ -263,7 +263,7 @@
    "name": "Stage 2: muffled steps",
    "status": "LIVE",
    "status_class": "in_game",
-   "summary": "Its steps through walls, muffled by doors, at stage 2 or in sight (+10.3 dB over room tone through a shut door); a faint hum when it stands still (C30). In main since 10-22 15:23.",
+   "summary": "Its steps through walls, muffled by doors, at stage 2 or in sight (+10.3 dB over room tone through a shut door); a faint hum when it stands still (C30). In main since 10-22 15:23. 12-19 (A114, B3): the lock-on chime stays the only 'seen' cue; the chase's start is the Relay's own 3D body sound, with the 2D chase bed; in main with 声音设计's 20:05-20:28 landings (code .35).",
    "owner": "Sound",
    "needs": [
     "S6"

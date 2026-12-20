@@ -1,6 +1,7 @@
 """FRONTROOMSSS lamp options: texture maps for L01-L10 (lamp_options workflow, build stage, 2026-10-31).
 
 Run: venv/bin/python gen_lamp_textures.py <layout dir (build_lamps.py out)> <tex out dir> [IDs] [--dark-bands=<d>]
+     [--l11-bake=<dir>|none]
 House style follows Tools/lookdev/gen_common.py (numpy + Pillow, periodic noise, OpenGL +Y normals):
   <name>_A  sRGB albedo        <name>_N  linear normal (OpenGL +Y)
   <name>_S  linear mask: R smoothness, G cavity, B metallic (read only with _FR_SHEEN), A 1
@@ -11,8 +12,9 @@ Emission is relative: the lens band peak is 1.0. The lamp's level comes from _Em
 existing driver), so off / stutter / dead stay renderable. No text, label, brand or logo is drawn.
 ASCII only.
 
-L03_DARK_BANDS (d, 0 <= d < 1; L03 only; default 0.85 since Red 10-31 15:3x (was 0.94); override with --dark-bands=<d>; --dark-bands=0 writes the L03
-maps landed 2026-10-31 13:1x byte for byte, and every other option's maps do not depend on d). Red 2026-10-31 ("B": paint
+L03_DARK_BANDS (d, 0 <= d < 1; the L03_FAMILY options, L03 and since 2026-12-19 L11; default 0.85 since Red 10-31 15:3x (was 0.94);
+override with --dark-bands=<d>; --dark-bands=0 writes the L03 maps landed 2026-10-31 13:1x byte for byte; L11's Lens_A and
+Lens_E follow d as L03's do; the maps of every option outside L03_FAMILY do not depend on d). Red 2026-10-31 ("B": paint
 the dark bands deeper): at the landed lens drive 1.8 (FrontRoomsTrofferKit.LensPeak, passed as a gamma colour, so about
 3.85 x the 1.0 drive in linear light) the tonemap's shoulder flattens the whole lens to one white and the tube stripes go
 (stripe contrast 17.4 % at 1.0, 0.6 % at 1.8). With d > 0 every dark band of the lens EMISSION keeps (1 - d) of the light
@@ -33,6 +35,32 @@ every map; stripe contrast = (max - min) / mean of the lens's row profile across
   1.8    0.6   8.6    10.8   13.5   17.0   20.1   23.7   %   (band peak 206 of 255 at every d: the bright bands stay)
   1.0    17.3  48.7   52.3   56.9   62.1   65.8   70.2   %
 0.94 gives at 1.8 what 1.0 gave with the old maps (17.0 against 17.4 %; Red's start-room framing: 16.8 against 18.8 %).
+
+L11 (2026-12-19): L03's 2'x2' sibling (build_lamps.py's docstring). It is painted exactly as L03 (L03_FAMILY): the same dark
+bands d, the film at the channel edge, the corner dust, the ballast cover's dip and shadow between the lamps, and its own
+soil stain (paint_soil reads the rings from the layout); its two U-lamps' dim socket ends keep (1 - d) of their light as
+L03's cathode ends do. Nothing painted for L01-L10 changes (L03's maps stay byte for byte).
+
+L11 from the whole fixture (Red 2026-12-19 15:2x, lamp_square chat: refine the lens and the lamp structure, build the whole
+fixture). build_square_full.py models every part of L11 at its real size (U-bent T12 lamps, caps, lampholders, wires,
+ballast cover, reflector walls, the lens tray, retainer clips, a Pattern 12 lens) and renders its lens straight up, with the
+lens's brown film off (bake_e lamps on, bake_a lamps off); l11_bake_maps.py filters the 4.8 mm prism lattice out (leaving the
+tray lip and the clips out of the blur) and writes l11_bake/L11_bake_E.png and L11_bake_A.png. With them (the default folder
+l11_bake beside this script, or --l11-bake=<dir>, which must hold both files; --l11-bake=none paints L11 as before), L11's lens
+takes its SHAPES from the bake:
+  - emission: the bake mapped onto the painted model's levels by a smooth monotone curve (64 quantiles, slope at most 3 x the
+    mean slope, so bake noise in a flat stretch is not stretched into mottle), built from the plate without its tray lip and
+    clips on both sides. It keeps the painted map's spread of levels, so the lens drive sees about the same distribution, but
+    where the bright and dark parts lie is the bake's: the brightest 1 % of the plate moved from 35 % in its middle third to
+    8 %, and from 62 % to 92 % at the bend end (the game-visual line's review, 2026-12-19). L11's stripe contrast under the
+    lens drive was not measured again in the game.
+  - off look (albedo): the bake's lamps-off grey mapped the same way onto the painted grey, in the painted lens colour. In the
+    bake the lamps and the ballast cover are lit from below (pale shapes), not the dark tube and holder shadows the painted
+    model draws; for L11, d sets only the spread of levels the curve matches, not where the shadows lie.
+  - the tray lip (2.5 mm round the plate: no light, the door's enamel) and the four clips (10 mm wide, 9 mm in at the
+    mid-sides: no light, zinc) are painted sharp over the result.
+Everything after that (phosphor variation, prism lattice, corner dust, the channel-side film) is painted as before; normal,
+mask and soil maps do not change; L03's maps stay byte for byte.
 """
 import json
 import math
@@ -42,10 +70,16 @@ import numpy as np
 from PIL import Image
 
 L03_DARK_BANDS = 0.85                                   # see the docstring; 0 = the maps of 2026-10-31 13:1x; Red 10-31 15:3x: between old and 0.94
+L03_FAMILY = ("L03", "L11")                             # painted with L03's air-handling look (see the docstring)
+L11_BAKE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "l11_bake")   # see the docstring
+L11_BAKE_NAMED = False                                  # --l11-bake=<dir> given: its files must be there
 _ARGS = []
 for _a in sys.argv[1:]:
     if _a.startswith("--dark-bands="):
         L03_DARK_BANDS = float(_a.split("=", 1)[1])
+    elif _a.startswith("--l11-bake="):
+        L11_BAKE_DIR = _a.split("=", 1)[1]
+        L11_BAKE_NAMED = L11_BAKE_DIR not in ("", "none")
     else:
         _ARGS.append(_a)
 if not 0.0 <= L03_DARK_BANDS < 1.0:
@@ -255,6 +289,8 @@ class LensModel:
         kind, pos, depth = spec["tubes"]
         self.kind, self.pos = kind, pos
         self.empty = spec.get("empty", [])
+        # the ballast cover between the lamps: L03's four straight tubes, or a spec that asks for it (L11's U-lamp pair)
+        self.ballast_mid = (kind == "straight" and len(pos) == 4) or bool(spec.get("ballast_mid", False))
         n = len(pos) if kind == "straight" else 4
         if oid == "L04":
             self.b0, self.bb, self.sb = 0.36, 0.14, 155.0
@@ -288,7 +324,11 @@ class LensModel:
                 if which == "outer" and k == 1: continue
                 if which == "inner" and k == 0: continue
                 d, s = u_path_distance(x, y, xa, xb, ysock, yfar)
-                c = 0.60 + 0.40 * smooth(20, 90, s)
+                if self.dark:
+                    # L03_DARK_BANDS (L11): the dim socket ends keep (1 - d) of their light, as L03's cathode ends
+                    c = 0.60 * self.keep + (1.0 - 0.60 * self.keep) * smooth(20, 90, s)
+                else:
+                    c = 0.60 + 0.40 * smooth(20, 90, s)
                 bend = 1.0 + 0.08 * (y > (yfar - abs(xb - xa) / 2))
                 out += (0.30 * g(d, 21) + 0.12 * g(d, 48)) * c * bend
         return out
@@ -304,7 +344,7 @@ class LensModel:
             out += self.bb * g(x - t, self.sb)
         dist_end = self.L / 2 - np.abs(y)
         out *= 0.80 + 0.20 * smooth(0, 150, dist_end)
-        if self.kind == "straight" and len(self.pos) == 4:
+        if self.ballast_mid:
             out *= 1.0 - 0.06 * g(x, 38)            # ballast cover strip between the inner pair
         if self.dark:
             out *= self.keep                        # L03_DARK_BANDS: the cavity fill keeps (1 - d)
@@ -346,6 +386,67 @@ class LensModel:
 
 
 
+# ----------------------------------------------------------------------- L11 from the whole fixture (see the docstring)
+L11_BAKE_MM = (510.0, 524.0)                            # the bake covers the lens plate edge to edge, 2 px/mm
+
+
+def l11_bake(x, y):
+    """The whole fixture's lens, lamps on (grey) and off (RGB, sRGB-encoded), sampled at lens mm (x, y); None if absent."""
+    if L11_BAKE_DIR in ("", "none"):
+        return None
+    pe, pa = os.path.join(L11_BAKE_DIR, "L11_bake_E.png"), os.path.join(L11_BAKE_DIR, "L11_bake_A.png")
+    if not (os.path.exists(pe) and os.path.exists(pa)):
+        if L11_BAKE_NAMED:
+            sys.exit("--l11-bake=%s: L11_bake_E.png and L11_bake_A.png are not both there" % L11_BAKE_DIR)
+        return None
+    e = np.asarray(Image.open(pe), np.float32) / 65535.0
+    a = np.asarray(Image.open(pa).convert("RGB"), np.float32) / 255.0
+    h, w = e.shape
+    W, L = L11_BAKE_MM
+    col = np.clip((x + W / 2) / W * w - 0.5, 0, w - 1)
+    row = np.clip((L / 2 - y) / L * h - 0.5, 0, h - 1)
+    c0, r0 = np.floor(col).astype(int), np.floor(row).astype(int)
+    c1, r1 = np.minimum(c0 + 1, w - 1), np.minimum(r0 + 1, h - 1)
+    fc, fr = col - c0, row - r0
+
+    def bil(img):
+        if img.ndim == 3:
+            fcc, frr = fc[..., None], fr[..., None]
+        else:
+            fcc, frr = fc, fr
+        top = img[r0, c0] * (1 - fcc) + img[r0, c1] * fcc
+        bot = img[r1, c0] * (1 - fcc) + img[r1, c1] * fcc
+        return (top * (1 - frr) + bot * frr).astype(np.float32)
+    return bil(e), bil(a)
+
+
+def match_curve(src, ref, keep, n=64, cap=3.0):
+    """A smooth monotone map from src's levels onto ref's (both over the kept pixels): n quantiles, each step's slope at most
+    cap x the mean slope, rescaled to ref's range. Returns a function of src values."""
+    s = np.sort(src[keep].ravel())
+    r = np.sort(ref[keep].ravel())
+    q = np.linspace(0.0, 1.0, n)
+    sq = np.interp(q, np.linspace(0.0, 1.0, s.size), s)
+    rq = np.interp(q, np.linspace(0.0, 1.0, r.size), r)
+    sq = np.maximum.accumulate(sq + np.arange(n) * 1e-7)
+    ds = np.diff(sq)
+    slope = np.diff(rq) / np.maximum(ds, 1e-9)
+    mean = (rq[-1] - rq[0]) / max(sq[-1] - sq[0], 1e-9)
+    slope = np.clip(slope, 0.0, cap * mean)
+    slope = np.convolve(np.pad(slope, 1, mode="edge"), np.ones(3) / 3.0, "valid")
+    rr = np.concatenate([[0.0], np.cumsum(slope * ds)])
+    rr = rq[0] + rr * (rq[-1] - rq[0]) / max(rr[-1], 1e-9)
+    return lambda v: np.interp(v, sq, rr).astype(np.float32)
+
+
+def l11_plate_marks(x, y):
+    """L11's tray lip (2.5 mm round the plate) and its four clips (10 mm wide, 9 mm in, mid-sides), at plate mm: (lip, clip)."""
+    dx, dy = 255.0 - np.abs(x), 262.0 - np.abs(y)
+    lip = np.minimum(dx, dy) <= 2.5
+    clip = ((dx <= 9.0) & (np.abs(y) <= 5.0)) | ((dy <= 9.0) & (np.abs(x) <= 5.0))
+    return lip, clip & ~lip
+
+
 def prisms(x, y, pitch=4.8, height=2.0):
     """Pattern 12 cone prisms on a square grid (S11): returns height 0..1 and slopes (mm/mm)."""
     fx = (x / pitch) % 1.0 - 0.5
@@ -367,7 +468,7 @@ def paint_lensed(lay, variant=None):
     regs = A["regions"]
     lr = regs["lens"]
     W, L = lr["W"], lr["L"]
-    dark = L03_DARK_BANDS if oid == "L03" else 0.0
+    dark = L03_DARK_BANDS if oid in L03_FAMILY else 0.0
     M = LensModel(oid, spec, W, L, dark)
     M0 = LensModel(oid, spec, W, L) if dark else M      # the lit return walls keep today's light
     seed = int(oid[1:]) * 101 + (7 if variant else 0)
@@ -386,12 +487,18 @@ def paint_lensed(lay, variant=None):
         E *= 1.0 - (1.0 - 0.90 * M.keep) * M.holders(x, y)   # L03_DARK_BANDS: under a holder (1 - d) of 0.90 is left
     else:
         E *= 1.0 - 0.10 * M.holders(x, y)
+    BK = l11_bake(x, y) if oid == "L11" else None
+    if BK is not None:
+        lip, clip = l11_plate_marks(x, y)
+        onplate = ~(lip | clip)
+        E = match_curve(BK[0], E, onplate)(BK[0])      # the whole fixture's light at the painted levels (docstring)
+        E = np.where(onplate, E, 0.0).astype(np.float32)   # no light through the lip and the clips, sharp
     E *= 0.965 + 0.07 * lowf                           # hot and dim regions (phosphor / age)
     E *= 0.95 + 0.05 * (1 - ph)                         # prism lattice, visible up close only
     corner = np.exp(-((W / 2 - np.abs(x)) / 55)) * np.exp(-((L / 2 - np.abs(y)) / 55))
     # ageing only where the option's section calls for it: L01 (dead: dust in the corners),
     # L03 (film, soil), L05 (old mixed stock)
-    if oid not in ("L01", "L03", "L05"):
+    if oid not in ("L01", "L03", "L05", "L11"):
         corner = corner * 0.0
     E *= 1 - 0.10 * corner
     alb = hexc("#CBC9C1")[None, None, :] * np.ones((h, w, 3), np.float32)
@@ -402,18 +509,26 @@ def paint_lensed(lay, variant=None):
         alb *= (1 - 0.05 * deep * M.holders(x, y))[..., None]
     else:
         alb *= (1 - 0.05 * M.holders(x, y))[..., None]
-    if spec["tubes"][0] == "straight" and len(spec["tubes"][1]) >= 4:
+    if (spec["tubes"][0] == "straight" and len(spec["tubes"][1]) >= 4) or spec.get("ballast_mid", False):
         if dark:
             alb *= (1 - 0.035 * deep * g(x, 40))[..., None]
         else:
             alb *= (1 - 0.035 * g(x, 40))[..., None]
+    if BK is not None:
+        # the whole fixture seen off: its grey matched to the painted grey, in the painted lens colour (the bake's own
+        # tint is the room light's, not the plastic's)
+        gp = alb.mean(-1)
+        gm = match_curve(BK[1].mean(-1), gp, onplate)(BK[1].mean(-1))
+        alb = np.clip(alb * (gm / np.maximum(gp, 1e-4))[..., None], 0, 1)
+        alb = np.where(lip[..., None], FIN["enamel"][0], alb)
+        alb = np.where(clip[..., None], FIN["zinc"][0] * 0.55, alb)   # the clips over the plate, seen through it
     alb *= (0.975 + 0.03 * (1 - ph))[..., None]
     dust = hexc("#8E8270")
     cd = np.clip(corner * 1.2, 0, 1) * (0.55 + 0.45 * band(h, w, 6, 30, seed + 3))
     alb = alb * (1 - 0.30 * cd[..., None]) + dust * (0.30 * cd[..., None])
     sm = 0.80 - 0.25 * cd
     T = np.ones_like(E)                                 # transmission (film)
-    if oid == "L03":
+    if oid in L03_FAMILY:
         # air-handling: film gathers at the lens edge nearest the channel (long sides)
         film = np.exp(-((W / 2 - np.abs(x)) / 45)) * (0.6 + 0.4 * band(h, w, 4, 20, seed + 5))
         film = np.clip(film + 0.18, 0, 1)
@@ -494,7 +609,7 @@ def paint_lensed(lay, variant=None):
         else:
             albr = col * (0.97 + 0.04 * pn[..., None])
         cav = np.where(on_wall, 0.85 + 0.15 * sw, 0.75)
-        if kind == "vertical" and oid == "L03":
+        if kind == "vertical" and oid in L03_FAMILY:
             Er *= 1.0
         if aged:
             albr = albr * 0.93 + hexc("#806A48") * 0.05
@@ -765,11 +880,13 @@ def paint_trim():
 # ----------------------------------------------------------------------- L03 soil (multiply)
 def paint_soil(lay):
     sx, sy = lay["soil_mm"]
-    w, h = 256, 512
+    # 256 x 512 for L03's 924 x 1344 mm ring; L11's 924 x 744 mm ring at the same pixels per mm across, 256 x 256
+    w, h = 256, (512 if sy > 1000.0 else 256)
     jj, ii = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
     x = ((jj + 0.5) / w - 0.5) * sx
     y = ((h - 1 - ii + 0.5) / h - 0.5) * sy
-    hx_i, hy_i = 312.0, 612.0
+    # the ring's inner edge = the T-bar's outer edge (build_lamps.soil_ring): L03 312 x 612, L11 312 x 312
+    hx_i, hy_i = lay["rings"]["hxt"] + 24.0, lay["rings"]["hyt"] + 24.0
     dx = np.abs(x) - hx_i
     dy = np.abs(y) - hy_i
     streaks = band(h, w * 3, 2, 40, 303)[:, ::3]             # dust follows the drawn air: across the slot
@@ -779,7 +896,7 @@ def paint_soil(lay):
     d = np.clip(long_side * (0.55 + 0.45 * streaks) * (0.7 + 0.3 * patchy) + ends * (0.6 + 0.4 * patchy), 0, 1)
     soil = np.array([0.74, 0.70, 0.62], np.float32)
     m = 1 - d[..., None] * (1 - soil) * 0.95
-    save(f"{OUT}/LampOpt_L03_Soil_A.png", m, "RGB")
+    save(f"{OUT}/LampOpt_{lay['id']}_Soil_A.png", m, "RGB")
 
 
 # ----------------------------------------------------------------------- main
@@ -789,10 +906,15 @@ def main():
         paint_trim().write("LampOpt_Trim", half_as=False, emission=False)
         # the trim mask at half size (smoothness / metal are low frequency)
         done.append("Trim")
-    for oid in ["L01", "L02", "L03", "L04", "L05", "L06", "L07", "L08", "L09", "L10"]:
+    for oid in ["L01", "L02", "L03", "L04", "L05", "L06", "L07", "L08", "L09", "L10", "L11"]:
         if ONLY and oid not in ONLY:
             continue
-        lay = json.load(open(os.path.join(LAY, "LampOpt_%s_layout.json" % oid)))
+        lay_path = os.path.join(LAY, "LampOpt_%s_layout.json" % oid)
+        if not ONLY and not os.path.exists(lay_path):
+            # an older layout folder (a build_lamps.py run before L11 was added): paint what it holds
+            print("skip %s: no layout (re-run build_lamps.py)" % oid)
+            continue
+        lay = json.load(open(lay_path))
         fam = lay["family"]
         name = "LampOpt_%s_Lens" % oid
         if fam == "lensed":
@@ -806,13 +928,15 @@ def main():
                 paint_open(lay).write("LampOpt_L05_Open", half_as=True)
             else:
                 cv.write(name)
-            if oid == "L03":
+            if oid in L03_FAMILY:
                 paint_soil(lay)
         elif fam == "louver":
             paint_louver(lay).write(name)
         else:
             paint_can(lay).write(name)
         done.append(oid)
+    if "L11" in done:
+        print("L11 lens from", L11_BAKE_DIR if l11_bake(np.zeros(1, np.float32), np.zeros(1, np.float32)) is not None else "the painted model")
     print("TEXTURES", " ".join(done))
 
 

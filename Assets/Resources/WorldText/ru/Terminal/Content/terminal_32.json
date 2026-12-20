@@ -1,5 +1,5 @@
 {
-  "_about": "AI draft (map_events 2026-12-17) of terminal_32.json in ru, UNSIGNED until narrative design signs it.",
+  "_about": "AI draft (map_events 2026-12-17) of terminal_32.json in ru, UNSIGNED until narrative design signs it. 12-19 (localization, Red 继续做本地化的翻译): the plan block, the touch words and the corrected lines are UNSIGNED drafts until narrative design signs them; lists in W/localization/lang/ru/.",
   "program": "OFFICE MEMO",
   "titles": {
     "main": "Главное меню",
@@ -28,7 +28,7 @@
         },
         {
           "label": "Кому:",
-          "value": "Дневная смена"
+          "value": "Дневной смене"
         },
         {
           "label": "Дата:",
@@ -119,11 +119,34 @@
     "softCancel": "Отмена",
     "softHelp": "Справка",
     "more": "Ещё:",
-    "memoOf": "Записка {N} из {M}"
+    "memoOf": "Записка {N} из {M}",
+    "tapItem": "Нажмите на пункт",
+    "tapAgain": "Нажмите ещё раз",
+    "swipe": "Проведите",
+    "back": "НАЗАД"
   },
   "refusals": {
     "notAuthorized": "Нет прав: изменить задание может только его владелец.",
     "topOfData": "Начало папки: более ранних записок нет.",
     "bottomOfData": "Конец папки: больше записок нет."
+  },
+  "plan": {
+    "item": "План этажа",
+    "message": "Посмотреть этаж и путь к выходу от этого стола.",
+    "title": "План этажа",
+    "heading": "Этот этаж от этого стола. Вверх по плану - это вперёд.",
+    "here": "Вы здесь",
+    "way": "Путь к цели ({GOAL})",
+    "exit": "ВЫХ.",
+    "station": "ПОСТ",
+    "none": "Плана этого этажа нет в архиве.",
+    "noWay": "Отсюда путь к выходу не отмечен.",
+    "wayOn": "Путь: {LEGS}, до цели ({GOAL}).",
+    "wayOff": "Путь: {LEGS}, до края плана. Цель ({GOAL}) за ним.",
+    "ahead": "прямо",
+    "right": "направо",
+    "back": "назад",
+    "left": "налево",
+    "then": ", затем "
   }
 }

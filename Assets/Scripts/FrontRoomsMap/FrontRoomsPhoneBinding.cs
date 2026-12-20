@@ -104,6 +104,8 @@ public sealed class FrontRoomsPhoneBinding : FrontRoomsPhoneLink.IPhone
             youAreHere = p.youAreHere,
             hasYouAreHere = p.hasYouAreHere,
             source = p.source,
+            // TW5 (交互设计, 2026-12-19, on 关卡设计's OK): a terminal stored it, so the legend says PLAN STORED, not PLAN YOU READ
+            stored = p.kind == FrontRoomsPhoneLink.PlanKind.Terminal || p.kind == FrontRoomsPhoneLink.PlanKind.Reception,
         });
     }
 

@@ -1,9 +1,9 @@
 {
-  "_about": "AI draft (map_events 2026-12-17) of terminal_31.json in zh-Hans, UNSIGNED until narrative design signs it.",
+  "_about": "AI draft (map_events 2026-12-17) of terminal_31.json in zh-Hans, UNSIGNED until narrative design signs it. 12-19 (localization, Red 继续做本地化的翻译): the plan block, the touch words and the corrected lines are UNSIGNED drafts until narrative design signs them; lists in W/localization/lang/zh-Hans/.",
   "program": "OFFICE MEMO",
   "titles": {
     "main": "主菜单",
-    "doc": "阅读备忘",
+    "doc": "阅读备忘录",
     "list": "打印队列",
     "help": "帮助"
   },
@@ -62,7 +62,7 @@
     "jobs": [
       {
         "job": "0412",
-        "document": "火警演习通知",
+        "document": "消防演习通知",
         "owner": "R.M.",
         "pages": "2",
         "status": "正在打印",
@@ -117,15 +117,38 @@
     "cancel": "取消",
     "exit": "退出",
     "page": "翻页",
-    "softSelect": "Enter",
+    "softSelect": "回车",
     "softCancel": "取消",
     "softHelp": "帮助",
     "more": "更多:",
-    "memoOf": "备忘 {N} / {M}"
+    "memoOf": "备忘录 {N} / {M}",
+    "tapItem": "点按项目",
+    "tapAgain": "再点按一次",
+    "swipe": "滑动",
+    "back": "返回"
   },
   "refusals": {
     "notAuthorized": "无权操作：只有作业的所有者才能更改。",
-    "topOfData": "已到文件夹开头：没有更早的备忘。",
-    "bottomOfData": "已到文件夹末尾：没有更多备忘。"
+    "topOfData": "已到文件夹开头：没有更早的备忘录。",
+    "bottomOfData": "已到文件夹末尾：没有更多备忘录。"
+  },
+  "plan": {
+    "item": "楼层平面图",
+    "message": "查看本层平面图和从这里出去的路线。",
+    "title": "楼层平面图",
+    "heading": "从这张桌子看本层。图的上方就是你的前方。",
+    "here": "您所在位置",
+    "way": "去{GOAL}处的路",
+    "exit": "出口",
+    "station": "保安",
+    "none": "档案中没有本层的平面图。",
+    "noWay": "图上没有标出从这里出去的路。",
+    "wayOn": "路线：{LEGS}，到{GOAL}处。",
+    "wayOff": "路线：{LEGS}，到平面图边缘。{GOAL}处在图外。",
+    "ahead": "向前",
+    "right": "向右",
+    "back": "向后",
+    "left": "向左",
+    "then": "，再"
   }
 }

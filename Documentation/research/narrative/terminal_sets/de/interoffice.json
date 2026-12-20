@@ -1,5 +1,5 @@
 {
-  "_about": "OFFICE MEMO, de (narrative design 2026-11-03, research/narrative/95 section 5.5). AI draft. Built from interoffice.json by build_terminal_langs.py (narrative/95 §5.5); do not edit by hand.",
+  "_about": "OFFICE MEMO, de (narrative design 2026-11-03, research/narrative/95 section 5.5). AI draft. Built from interoffice.json by build_terminal_langs.py (narrative/95 §5.5); do not edit by hand. 12-19 (localization, Red 继续做本地化的翻译): the plan block, the touch words and the corrected lines are UNSIGNED drafts until narrative design signs them; lists in W/localization/lang/de/.",
   "program": "OFFICE MEMO",
   "titles": {
     "main": "Hauptmenü",
@@ -73,9 +73,9 @@
       ],
       "body": [
         "Nach Dienstschluss ist der Haupteingang verschlossen.",
-        "Bitte am Sicherheitsposten ein- und austragen.",
+        "Bitte tragen Sie sich am Sicherheitsposten ein und aus.",
         "",
-        "Alle Schlüssel müssen ausgetragen werden.",
+        "Schlüssel gibt es nur gegen Unterschrift.",
         "",
         "Der Sicherheitsdienst geht von 2300 bis 0700 stündlich Streife."
       ],
@@ -153,11 +153,34 @@
     "softCancel": "Abbruch",
     "softHelp": "Hilfe",
     "more": "Mehr:",
-    "memoOf": "Mitteilung {N} von {M}"
+    "memoOf": "Mitteilung {N} von {M}",
+    "tapItem": "Eintrag antippen",
+    "tapAgain": "Erneut antippen",
+    "swipe": "Wischen",
+    "back": "ZURÜCK"
   },
   "refusals": {
     "notAuthorized": "Nicht berechtigt: Nur der Besitzer eines Auftrags kann ihn ändern.",
     "topOfData": "Anfang des Ordners: keine früheren Mitteilungen.",
     "bottomOfData": "Ende des Ordners: keine weiteren Mitteilungen."
+  },
+  "plan": {
+    "item": "Grundriss",
+    "message": "Dieses Stockwerk und den Weg hinaus von hier aus sehen.",
+    "title": "Grundriss",
+    "heading": "Dieses Stockwerk von hier aus. Oben ist Ihre Blickrichtung.",
+    "here": "Standort",
+    "way": "Der Weg zum {GOAL}",
+    "exit": "AUSGANG",
+    "station": "POSTEN",
+    "none": "Für dieses Stockwerk ist kein Plan gespeichert.",
+    "noWay": "Von hier aus ist kein Weg hinaus eingezeichnet.",
+    "wayOn": "Der Weg: {LEGS}, zum {GOAL}.",
+    "wayOff": "Der Weg: {LEGS}, bis zum Rand des Plans. Der {GOAL} liegt dahinter.",
+    "ahead": "geradeaus",
+    "right": "rechts",
+    "back": "zurück",
+    "left": "links",
+    "then": ", dann "
   }
 }

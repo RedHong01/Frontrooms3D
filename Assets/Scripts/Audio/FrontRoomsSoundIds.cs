@@ -92,6 +92,10 @@ namespace FrontRooms.Audio
         public const string RelayLockOn = "event:/Relay/LockOn";         // RELAY 9.4: thunk + the only chime, from TargetAcquired
         public const string RelayLockOnShort = "event:/Relay/LockOnShort"; // RELAY 8: a re-acquisition, the thunk alone
         public const string RelayWindowStep = "event:/Relay/WindowStep";   // RELAY 5 / C12: the frame step over a window
+        // Red's mix of 2026-12-19 22:52: its body besides the steps, heard as the steps are
+        public const string RelayCeilingBrush = "event:/Relay/CeilingBrush"; // the rig's CeilingBrush: its load on the ceiling grid
+        public const string RelayDoorSqueeze = "event:/Relay/DoorSqueeze";   // the rig's Squeeze: forcing through a door frame
+        public const string RelayDoorLean = "event:/Relay/DoorLean";         // DoorWalled: the wood under its hand as it listens
         // Run! B rooms (FrontRoomsRunRig, CR-S3): the devices' own sounds, no bell.
         public const string RunMainsDrop = "event:/Mechanism/Run/MainsDrop";
         public const string RunTransferRelay = "event:/Mechanism/Run/TransferRelay";
@@ -110,11 +114,15 @@ namespace FrontRooms.Audio
         public const string ScreenWhine = "event:/Screen/Whine";
         public const string ScreenPowerOn = "event:/Screen/PowerOn";
         public const string ScreenPowerOff = "event:/Screen/PowerOff";
+        // The office terminals' boot (FrontRoomsTerminalSound, from FrontRoomsTerminalScreen.BootSound)
+        public const string TerminalPowerOn = "event:/Screen/TerminalPowerOn"; // the switch and the tube
+        public const string TerminalDisk = "event:/Screen/TerminalDisk";       // the disk as DOS loads
 
         // Subjective
         public const string Breath = "event:/Subjective/Breath";
         public const string Heartbeat = "event:/Subjective/Heartbeat";
         public const string Tinnitus = "event:/Subjective/Tinnitus";
+        public const string CaughtGrab = "event:/Subjective/Caught";           // the catch: a contactor and a hand on the coat, under the ring
 
         // Music
         public const string MusicTitle = "event:/Music/Title";
@@ -133,7 +141,9 @@ namespace FrontRooms.Audio
         public const string HideClosetShut = "event:/Foley/Hide/ClosetShut";       // going in: the latch into the strike
         public const string HideClosetKnob = "event:/Foley/Hide/ClosetKnob";       // coming out: the knob from inside
         public const string HideClosetUnlatch = "event:/Foley/Hide/ClosetUnlatch"; // coming out: the latch lets go
-        public const string HideSettle = "event:/Foley/Hide/Settle";               // the body settling in a hiding place
+        public const string HideClosetCreak = "event:/Foley/Hide/ClosetCreak";     // its door easing further open by itself (the nudge)
+        public const string HideClosetSettle = "event:/Foley/Hide/ClosetSettle";   // the body settling among its coats and hangers
+        public const string HideSettle = "event:/Foley/Hide/Settle";               // the body settling under a desk or in a corner
         public const string HideDeskKnock = "event:/Foley/Hide/DeskKnock";         // under a desk, going in or out
         public const string RelayHideYank = "event:/Relay/HideYank";               // the Relay yanks a closet open
         public const string RelayHideCrouch = "event:/Relay/HideCrouch";           // the Relay crouches to look under a desk
@@ -182,6 +192,7 @@ namespace FrontRooms.Audio
             public const string RelayGait = "RelayGait";   // Walk, Run, Drag
             public const string ChaseCue = "ChaseCue";     // ChaseStart: Full, Short
             public const string WallKind = "WallKind";     // WallDamage: Crack (the live change), Settle (a trace left)
+            public const string Swing = "Swing";           // ClosetCreak: Quick, Slow (Reduce Motion's longer swing)
             public const string FixtureEvent = "FixtureEvent"; // Strike, Tick, Pop
             public const string Leaf = "Leaf";             // Lead, Follow: the two leaves of a stream double door
         }
@@ -192,6 +203,7 @@ namespace FrontRooms.Audio
         public enum RelayGait { Walk = 0, Run = 1, Drag = 2 }
         public enum ChaseCue { Full = 0, Short = 1 }
         public enum WallKind { Crack = 0, Settle = 1 }
+        public enum Swing { Quick = 0, Slow = 1 }
         public enum FixtureKind { Strike = 0, Tick = 1, Pop = 2 }
         public enum Zone { Low = 0, Standard = 1, Tall = 2, Office = 3, Stair = 4, Corridor = 5 }
         public enum Leaf { Lead = 0, Follow = 1 }

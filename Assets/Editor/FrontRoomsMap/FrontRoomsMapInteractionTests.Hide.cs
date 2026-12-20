@@ -65,45 +65,132 @@ public static partial class FrontRoomsMapInteractionTests
     static void HideRows(List<GameObject> roots, List<FrontRoomsLevelProfile> profiles)
     {
         HidePlacementRows(roots);
-        HideLouvreRow(roots);
+        HideClosetRow(roots);
         HideStandRow(roots);
 #if FRONTROOMS_RELAY_V2
         HideRelayRows(roots);
 #endif
     }
 
-    // ---------- The closet's louvre (12-19) ----------
+    // ---------- The closet (12-19, the steel wardrobe) ----------
 
-    // The see-through louvre: its slats sit in an LOD group with the far panel (unshadowed, never culled), and from the hidden eye no
-    // corner of the camera's near plane reaches them at the near clip the hide uses, at any look, up to a 32:9 screen.
-    static void HideLouvreRow(List<GameObject> roots)
+    // What a hide stands on in the built closet (FrontRoomsHideCloset), whichever hidden view it is set to.
+    static void HideClosetRow(List<GameObject> roots)
     {
-        const string label = "hide louvre: ";
+        const string label = "hide closet: ";
         var inv = CultureInfo.InvariantCulture;
-        var holder = new GameObject("MAP INTERACTION TEST / hide louvre") { hideFlags = HideFlags.DontSave };
+        var holder = new GameObject("MAP INTERACTION TEST / hide closet") { hideFlags = HideFlags.DontSave };
         roots.Add(holder);
         // near the origin, below everything (float steps under 0.1 mm)
         holder.transform.position = new Vector3(0f, -500f, 0f);
         var closet = FrontRoomsHideCloset.Build(holder.transform, new Pose(holder.transform.position, Quaternion.identity));
+        var frame = closet.transform;
+        var rest = HideClosetDegrees(closet);
         closet.SetOpen(0f, 0f);
-        var renderers = closet.GetComponentsInChildren<Renderer>(true);
-        var slats = renderers.FirstOrDefault(r => r.name == "louvre slats");
-        var panel = renderers.FirstOrDefault(r => r.name == "louvre panel");
-        var group = slats != null ? slats.GetComponentInParent<LODGroup>() : null;
-        var lods = group != null ? group.GetLODs() : new LOD[0];
-        var lodOk = panel != null && lods.Length == 2 && lods[0].renderers.Contains(slats) && lods[1].renderers.Contains(panel)
-            && lods[1].screenRelativeTransitionHeight <= 0f && panel.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.Off;
-        var eye = closet.transform.TransformPoint(new Vector3(0f, FrontRoomsHideSpots.ClosetEyeHeight, -FrontRoomsHideSpots.ClosetPeekBack));
-        var away = slats != null ? Mathf.Sqrt(slats.bounds.SqrDistance(eye)) : 0f;
+        Physics.SyncTransforms();
+        var hidden = HideClosetDegrees(closet);
+
+        // 1. The hidden feet and eye are inside it, and no solid of it, nor the drawn doors' inner side (the louvres have no solid), is
+        //    within the reach of the near plane's corners from the eye, at the near clip the hide uses, at any look, up to a 32:9 screen.
+        var feet = closet.HideLocal;
+        var eyeLocal = feet + Vector3.up * FrontRoomsHideSpots.ClosetEyeHeight;
+        var inside = closet.Inner.Contains(feet + Vector3.up * .3f) && closet.Inner.Contains(eyeLocal);
+        var eye = frame.TransformPoint(eyeLocal);
+        var away = float.MaxValue;
+        var nearest = "none";
+        foreach (var c in closet.GetComponentsInChildren<Collider>())
+        {
+            var d = c.enabled ? (c.ClosestPoint(eye) - eye).magnitude : float.MaxValue;
+            if (d >= away) continue;
+            away = d;
+            nearest = c.name;
+        }
         var tanV = Mathf.Tan(38f * Mathf.Deg2Rad);
         var tanH = tanV * 32f / 9f;
-        var corner = Mathf.Sqrt(1f + tanH * tanH + tanV * tanV);
-        var hideReach = FrontRooms3DGame.HideClosetNearClip * corner;
-        var gameReach = .06f * corner;
-        Check(slats != null && lodOk && away > hideReach,
-            label + "the slats in an LOD group with the far panel (unshadowed, never culled) " + lodOk + "; from the hidden eye the slats are "
-            + away.ToString("0.000", inv) + " m away, and the near plane's corners reach " + hideReach.ToString("0.000", inv) + " m at the hide's clip ("
-            + FrontRooms3DGame.HideClosetNearClip.ToString("0.00", inv) + " m, 32:9, any look; the game's 0.06 m would reach " + gameReach.ToString("0.000", inv) + " m)");
+        var reach = FrontRooms3DGame.HideClosetNearClip * Mathf.Sqrt(1f + tanH * tanH + tanV * tanV);
+        var drawn = FrontRoomsHideCloset.HideBack - FrontRoomsHideCloset.LeafD;
+        Check(inside && away < float.MaxValue && away > reach && drawn > reach,
+            label + "the hidden feet and eye inside it " + inside + " (eye x " + feet.x.ToString("0.00", inv) + "); its nearest solid (" + nearest + ") is "
+            + away.ToString("0.000", inv) + " m from the eye, the drawn doors " + drawn.ToString("0.000", inv) + " m, and the near plane's corners reach " + reach.ToString("0.000", inv) + " m at the hide's clip ("
+            + FrontRooms3DGame.HideClosetNearClip.ToString("0.00", inv) + " m, 32:9, any look)");
+
+        // 2. The moving door stands at 16 degrees at rest and at HiddenDegrees hidden. Hidden, rays from the room (every 2 cm across,
+        //    straight in and 30 degrees to either side) pass the doors at their louvres and nowhere else, the 3 and 4.5 mm gaps between
+        //    the doors and at the hinges included; and from the hidden eye the room straight out and 30 degrees to either side is seen
+        //    through them (the game's sight lines are the eye's). The nudge is refused shut and outside Play, and tells nobody.
+        var doorPlane = feet.z + FrontRoomsHideCloset.HideBack;
+        var rays = 0;
+        var louvred = 0;
+        var past = new List<string>();
+        for (var i = -21; i <= 21; i++)
+        for (var j = 0; j < 9; j++)
+        for (var turn = -30; turn <= 30; turn += 30)
+        {
+            var through = new Vector3(i * .0201f, .15f + j * .22f, doorPlane);
+            // clear of the bank's edges by what a slanted ray moves across in the door's thickness, or outside them by it; between, either
+            var offBank = Mathf.Abs(Mathf.Abs(through.x) - FrontRoomsHideCloset.LouvreX) - FrontRoomsHideCloset.LouvreHalf;
+            var atBank = through.y > FrontRoomsHideCloset.LouvreLow && through.y < FrontRoomsHideCloset.LouvreHigh;
+            if (atBank && Mathf.Abs(offBank) < .015f) continue;
+            rays++;
+            var passed = HideClosetStop(frame, through, Quaternion.Euler(0f, turn, 0f) * Vector3.back) < doorPlane - .03f;
+            if (passed && atBank && offBank < 0f) louvred++;
+            if (passed != (atBank && offBank < 0f)) past.Add(through.x.ToString("0.000", inv) + " " + through.y.ToString("0.00", inv) + " at " + turn);
+        }
+        for (var turn = -30; turn <= 30; turn += 30)
+        {
+            RaycastHit hit;
+            if (Physics.Raycast(eye, frame.rotation * Quaternion.Euler(0f, turn, 0f) * Vector3.forward, out hit, 2f, ~0, QueryTriggerInteraction.Ignore))
+                past.Add("the hidden eye at " + turn + " (" + hit.collider.name + ")");
+        }
+        var told = 0;
+        System.Action<FrontRoomsHideCloset, Vector3, float, float> hear = (which, edge, degrees, seconds) => told++;
+        FrontRoomsHideCloset.Nudged += hear;
+        var nudged = closet.Nudge();
+        closet.SetOpen(FrontRoomsHideCloset.DefaultOpen, 0f);
+        nudged |= closet.Nudge();
+        FrontRoomsHideCloset.Nudged -= hear;
+        var still = HideClosetDegrees(closet);
+        Check(Mathf.Abs(rest - 16f) < .05f && Mathf.Abs(hidden - FrontRoomsHideCloset.HiddenDegrees) < .05f && past.Count == 0 && !nudged && told == 0 && Mathf.Abs(still - rest) < .05f,
+            label + "the moving door at " + rest.ToString("0.0", inv) + " degrees at rest (16), " + hidden.ToString("0.0", inv) + " hidden ("
+            + FrontRoomsHideCloset.HiddenDegrees.ToString("0.0", inv) + "); hidden, " + louvred + " of " + rays + " rays from the room pass at the louvres, the eye sees out, wrong " + past.Count
+            + (past.Count > 0 ? " (" + string.Join("; ", past.Take(6).ToArray()) + ")" : "") + "; a nudge shut or outside Play refused " + !nudged + " (told " + told + ")");
+
+        // 3. The way in as the closet tells it (OpeningWorld, OpeningCentreX) is the moving door's half of the opening: from the jamb, its
+        //    hinge within 5 mm of it, to the shut door's edge, from the sill to the head. With the door open a ray through its middle runs
+        //    on to the back, and one 1 cm outside any of its four sides stops at the front.
+        closet.SetOpen(1f, 0f);
+        Physics.SyncTransforms();
+        Vector3 centre, outward;
+        float half, bottom, top;
+        var built = closet.OpeningWorld(out centre, out outward, out half, out bottom, out top);
+        var at = frame.InverseTransformPoint(centre);
+        var low = bottom - frame.position.y;
+        var high = top - frame.position.y;
+        var y = (low + high) * .5f;
+        var hinge = closet.Hinge.localPosition.x - (at.x - half);
+        var agrees = built && Mathf.Abs(at.x - closet.OpeningCentreX) < .001f && Mathf.Abs(at.z - doorPlane) < .001f && Vector3.Dot(outward, frame.forward) > .9999f
+            && hinge > 0f && hinge < .005f && HideClosetStop(frame, new Vector3(at.x, y, doorPlane), Vector3.back) < doorPlane - .4f;
+        var sides = new[]
+        {
+            new Vector3(at.x - half - .01f, y, doorPlane), new Vector3(at.x + half + .01f, y, doorPlane),
+            new Vector3(at.x, low - .01f, doorPlane), new Vector3(at.x, high + .01f, doorPlane),
+        };
+        var stopped = sides.Count(side => HideClosetStop(frame, side, Vector3.back) >= doorPlane - .03f);
+        Check(agrees && stopped == sides.Length,
+            label + "its opening, " + (2f * half).ToString("0.000", inv) + " m wide round x " + at.x.ToString("0.0000", inv) + ", " + low.ToString("0.000", inv) + " to "
+            + high.ToString("0.000", inv) + " m up, agrees with the hinge (" + (hinge * 1000f).ToString("0.0", inv) + " mm from its jamb) and opens to the back " + agrees
+            + "; a ray 1 cm outside each side is stopped at the front " + stopped + " of " + sides.Length);
+    }
+
+    // The moving door's degrees as it stands.
+    static float HideClosetDegrees(FrontRoomsHideCloset closet) => Quaternion.Angle(Quaternion.identity, closet.Hinge.localRotation);
+
+    // How deep (closet-local z) a ray from the room gets, from 1 m in front of a point along a way in; minus infinity when nothing stops it.
+    static float HideClosetStop(Transform frame, Vector3 through, Vector3 way)
+    {
+        RaycastHit hit;
+        return Physics.Raycast(frame.TransformPoint(through - way), frame.TransformDirection(way), out hit, 3f, ~0, QueryTriggerInteraction.Ignore)
+            ? frame.InverseTransformPoint(hit.point).z : float.NegativeInfinity;
     }
 
     // ---------- The stand height after a hide (12-19) ----------
@@ -659,7 +746,7 @@ public static partial class FrontRoomsMapInteractionTests
         };
 
         // 1. Heard going in: it hunts to the spot, looks in for HideCheckSeconds and finds the player there, pulls them out for
-        //    HidePullOutSeconds (a desk here: 1.6 s), in CheckHide and deaf meanwhile, then the catch (CaughtHow Sight). LEAVE is refused
+        //    HidePullOutSeconds (a desk here: 1.6 s), in CheckHide and deaf meanwhile, then the catch (CaughtHow HeardGoingIn since TW10). LEAVE is refused
         //    while it pulls them out (FrontRooms3DGame.HideLeaveOffered).
         {
             var h = new FrontRoomsMapHunter(world, blind, body, null, 501);
@@ -698,7 +785,7 @@ public static partial class FrontRoomsMapInteractionTests
             var pullWant = FrontRoomsMapHunter.HidePullOutSeconds(spot);
             var atStand = new Vector2(h.Position.x - spot.StandPoint.x, h.Position.z - spot.StandPoint.z).magnitude;
             var leave = FrontRooms3DGame.HideLeaveOffered(FrontRoomsHidePhase.Hidden, false, false) && !FrontRooms3DGame.HideLeaveOffered(FrontRoomsHidePhase.Hidden, false, true);
-            Check(heard && hunted && checkAt >= 0 && caught && h.HideCatches == 1 && h.CaughtHow == FrontRoomsCaughtHow.Sight && Mathf.Abs(lookSeconds - FrontRoomsMapHunter.HideCheckSeconds) <= 3f * Dt
+            Check(heard && hunted && checkAt >= 0 && caught && h.HideCatches == 1 && h.CaughtHow == FrontRoomsCaughtHow.HeardGoingIn && Mathf.Abs(lookSeconds - FrontRoomsMapHunter.HideCheckSeconds) <= 3f * Dt
                 && Mathf.Abs(pullSeconds - pullWant) <= 3f * Dt && held && deaf && leave && atStand < 2f,
                 label + "heard going in (" + metres.ToString("0.0", inv) + " m of path, loudness x1.5): it hunts to the spot " + hunted + ", looks in for " + lookSeconds.ToString("0.00", inv)
                 + " s (" + FrontRoomsMapHunter.HideCheckSeconds.ToString("0.0", inv) + "), " + atStand.ToString("0.0", inv) + " m from the stand point, finds the player and pulls them out for "

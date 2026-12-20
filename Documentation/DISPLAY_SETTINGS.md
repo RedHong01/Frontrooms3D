@@ -54,6 +54,7 @@ A control per kind of row: SWITCH for on/off (the word always shown), SEGMENTS f
 | | touch rows | see `TOUCH_CONTROLS.md` §6 | | `FrontRooms.Touch.*` |
 | ASSIST | CAPTIONS | switch | OFF · ON | `FrontRooms.Assist.Captions` |
 | | THREAT READOUT | switch | OFF · ON (off by default, Red 2026-10-03; named THREAT READOUT 2026-10-29, 叙事设计: the player text never says "relay") | `FrontRooms.Assist.RelayReadout` (key name kept) |
+| | AIM ASSIST (after THREAT READOUT; 2026-12-20) | switch | OFF · **ON**: with a mouse or a controller, a small usable thing (a key, a screen, a plan) the centre just misses is aimed all the same; touch is unchanged ([20_design.md](research/interaction/controls_settings/20_design.md)) | `FrontRooms.Assist.AimAssist` |
 | | PHONE MAP ARROW | switch | **OFF** · ON | `FrontRooms.Phone.MapArrow` |
 
 What the comfort and assist rows do is unchanged: CAMERA MOTION scales every close-up pose, shake, dip and FOV change; REDUCE FLASHING turns lamp strobes into soft dips; BREAK GLASS TAP banks 0.35 s per tap (at most one every 0.3 s); CAPTIONS caption the sounds that hunt you; THREAT READOUT shows the hunter's state, its distance (the HUD calls it IT) and the run's tier (`IT  23 M  /  TIER 2`; the tier rises with new ground explored and is shown nowhere else, Red C04 Q5c).

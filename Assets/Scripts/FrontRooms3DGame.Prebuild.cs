@@ -915,6 +915,13 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
         (FrontRoomsLampKit.ResourceRoot + "Pendant/Prefabs/ZL_PEND", typeof(GameObject)),
         (FrontRoomsLampKit.ResourceRoot + "Pendant/Models/ZL_PEND", typeof(GameObject)),
         (FrontRoomsLampKit.ResourceRoot + "Wrap/Materials/ZL_WrapLens_R1", typeof(Material)),
+        // L11, the Q2 lamps' square troffer (lamp_square's FrontRoomsTrofferKit; A111): every tier's share, which the kit's Load
+        // reads at the first L11 read (the map's or scene 4's first BuildSquare, two a Q2 lamp, or the first
+        // FrontRoomsTrofferKit.SquareAvailable, through FrontRoomsMapWorld.LampFor / SquareLampsOn): the phone prefab (the lens
+        // material and its maps, the phone mesh) and the model (its meshes: the kit reads them with LoadAll<Mesh>, and the model's
+        // GameObject brings them all, as the pendant's above).
+        (FrontRoomsTrofferKit.ResourceRoot + FrontRoomsTrofferKit.SquarePhonePrefab, typeof(GameObject)),
+        (FrontRoomsTrofferKit.ResourceRoot + FrontRoomsTrofferKit.SquareModel, typeof(GameObject)),
         // Windows: the glass, its shader and the default glass type (FrontRoomsInteractableKit.Window, FrontRoomsGlassBreakable).
         ("Surfaces/Glass_Window", typeof(Material)),
         ("Rendering/FrontRoomsGlass", typeof(Shader)),
@@ -1074,6 +1081,24 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
         (FrontRoomsKitLibrary.ModelFolder + "Kit_StepStool", typeof(GameObject)),
     };
 
+    // L11's desktop share (lamp_square's FrontRoomsTrofferKit; A111): what the kit's LoadDesktop reads at its first desktop build,
+    // the desktop prefab (the housing on the shared trim sheet; the lens's two slots, the second Troffer_L11_LensDepth with
+    // FrontRooms/TrofferLensDepth and its depth map) and the soil prefab (the stain). The depth lens's material and shader come
+    // with the desktop prefab; they are listed by path, as the window glass's are (the kit has no constant for them). Asked for
+    // only off the phone tier (StartTitlePreloads), as the kit loads it: a phone never holds the housing's and the soil's textures.
+    static readonly (string path, Type type)[] SquareDesktopPreloads =
+    {
+        (FrontRoomsTrofferKit.ResourceRoot + FrontRoomsTrofferKit.SquareDesktopPrefab, typeof(GameObject)),
+        (FrontRoomsTrofferKit.ResourceRoot + FrontRoomsTrofferKit.SquareSoilPrefab, typeof(GameObject)),
+        (FrontRoomsTrofferKit.ResourceRoot + "Materials/Troffer_L11_LensDepth", typeof(Material)),
+        ("Rendering/FrontRoomsTrofferLensDepth", typeof(Shader)),
+        // L03's desktop share too (the kit's LoadDesktop for L03: the housing prefab and the soil). Today the title stream builds L03
+        // and loads it there; once the game visual line's Q3 flips ForCell, the title builds only L11, while the map's Tall cells and
+        // any failed pair still hang L03, so the first of them would load it inside a chunk's build step (asked by that line's Q3, 12-19).
+        (FrontRoomsTrofferKit.ResourceRoot + FrontRoomsTrofferKit.DesktopPrefab, typeof(GameObject)),
+        (FrontRoomsTrofferKit.ResourceRoot + FrontRoomsTrofferKit.SoilPrefab, typeof(GameObject)),
+    };
+
     // The run's start: what StartRunInPlace and the MapRunStarted handlers load (the search of 12-05 12:5x; everything else there was
     // already in memory: kit models from FrontRoomsKitLibrary.Prewarm in Awake, the MapPrebuilt dressers' textures, fonts, reflections).
     static IEnumerable<(string path, Type type)> RunStartPreloads()
@@ -1179,6 +1204,9 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
             return;
         }
         foreach (var (path, type) in SlotPreloads) Request(slotPreloadRequests, path, type, 1);
+        // L11's desktop share (SquareDesktopPreloads): never on the phone tier, which never builds it.
+        if (!FrontRoomsTrofferKit.PhoneTier)
+            foreach (var (path, type) in SquareDesktopPreloads) Request(slotPreloadRequests, path, type, 1);
         // The EXIT sign's copy for the applied language (FrontRoomsWorldText; English has none): mounted at N's north edge, its model
         // and its sidecar were read synchronously in that cell step (the sweep, 12-05 15:4x).
         var code = FrontRoomsWorldText.AppliedCode;

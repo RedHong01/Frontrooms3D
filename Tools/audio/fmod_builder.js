@@ -98,13 +98,29 @@ function makeMixer() {
     log("buses: " + Object.keys(BUS).length + ", reverb return + sends, vcas: " + Object.keys(SPEC.vcas).length);
 }
 
-// Safety ceiling on the master bus (added once; the builder never removes it).
-function masterLimiter() {
+// Safety ceiling on the master bus (each effect added once; the builder never removes it).
+// The mix runs in 5.1 and is folded to stereo after this bus. The limiter holds each channel at -1 dBFS, so front, centre and
+// surround could still add up past full scale: the Relay's close steps did (NRT 2026-12-20: channels at -3.5, -3.9 and -9.3 dBFS,
+// the stereo file flat at 0 in about one running step in ten within 3 m; no different with the limiter bypassed). The compressor
+// after it weighs all channels together: what passes -4 dBFS in all comes out at -1.0 dBFS at most in stereo, about 1 dB off the
+// loudest steps.
+function masterCeiling() {
     var master = ws.mixer.masterBus;
-    if (findEffect(master, "LimiterEffect")) return;
-    var lim = master.effectChain.addEffect("LimiterEffect");
-    attempt("limiter ceiling", function () { lim.ceiling = -1; }, true);
-    log("master limiter added");
+    var lim = findEffect(master, "LimiterEffect");
+    if (!lim) {
+        lim = master.effectChain.addEffect("LimiterEffect");
+        attempt("limiter ceiling", function () { lim.ceiling = -1; }, true);
+        log("master limiter added");
+    }
+    var comp = findEffect(master, "CompressorEffect");
+    if (!comp) {
+        comp = master.effectChain.addEffect("CompressorEffect");   // the end of the chain: after the limiter
+        log("master compressor added");
+    }
+    attempt("compressor threshold", function () { comp.threshold = -4; }, true);
+    attempt("compressor ratio", function () { comp.ratio = 20; }, true);
+    attempt("compressor attack", function () { comp.attackTime = 0.1; }, true);
+    attempt("compressor release", function () { comp.releaseTime = 50; }, true);
 }
 
 function makeBanks() {
@@ -300,7 +316,7 @@ log("cleanup");
 attempt("cleanup", cleanup);
 attempt("params", makeParams);
 attempt("mixer", makeMixer);
-attempt("master limiter", masterLimiter, true);
+attempt("master ceiling", masterCeiling, true);
 attempt("banks", makeBanks);
 var made = 0;
 SPEC.events.forEach(function (e) {

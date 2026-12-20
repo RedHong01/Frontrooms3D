@@ -46,6 +46,9 @@ public sealed class FrontRoomsPhonePlan
     public bool hasYouAreHere;
     /// <summary>Where it was read, for the log.</summary>
     public string source;
+    /// <summary>A terminal stored it (the reception's sign-in, an office terminal's FLOOR PLAN): the player read no paper.
+    /// TW5 (2026-12-19): the map legend's plan row reads PLAN STORED for its YOU ARE HERE, PLAN YOU READ otherwise.</summary>
+    public bool stored;
 }
 
 /// <summary>Marks the game adds, only for things the player saw (spec section 7).</summary>
@@ -125,6 +128,8 @@ public sealed class FrontRoomsPhoneFloorRecord
     public readonly List<GridCoord> Stairs = new List<GridCoord>();
     public bool HasYouAreHere { get; internal set; }
     public GridCoord YouAreHere { get; internal set; }
+    /// <summary>The plan that set YOU ARE HERE was stored by a terminal (FrontRoomsPhonePlan.stored; TW5's legend word).</summary>
+    public bool YouAreHereStored { get; internal set; }
     public readonly List<MarkAt> Marks = new List<MarkAt>();
     /// <summary>Stamps per room, one bit per FrontRoomsPhoneStamp.</summary>
     public readonly Dictionary<GridCoord, int> Stamps = new Dictionary<GridCoord, int>();
@@ -250,6 +255,7 @@ public sealed class FrontRoomsPhoneFloorRecord
         Exits.Clear();
         Stairs.Clear();
         HasYouAreHere = false;
+        YouAreHereStored = false;
         Marks.Clear();
         Stamps.Clear();
         roomCells.Clear();
@@ -349,6 +355,7 @@ public sealed class FrontRoomsPhoneRecords
         {
             f.HasYouAreHere = true;
             f.YouAreHere = p.youAreHere;
+            f.YouAreHereStored = p.stored;
         }
         Changed(f);
         if (PlanStoredHook != null) PlanStoredHook(p.floor);

@@ -2532,6 +2532,17 @@ Shader "FrontRooms/Surface"
             //                  shows the plain print, never a building's arrow. Shares sampler_FR_Print.
             //   _FR_WayOrigin  xy world x/z of the map root (cell (0, 0)'s corner), z cell size (3 m), w enable.
             //   _FR_CueReady   1 while FrontRoomsCueInk has bound _FR_Cue (Bind), else 0.
+            //   _FR_CueT2      T2 (Red 2026-12-19 18:24, "zuo T2", CHASE_SIGNALS_RESEARCH.md 2.2): Texture2DArray RGBA, 6 slices
+            //                  (cue_t2.py --sheet -> Resources/Print/FR_Cue_T2_HardEdge.png, FrontRoomsPrintArray's importer): 0 the tile without its
+            //                  field and motif arrows (R/G ink, B field-arrow mask, A motif-arrow mask), 1 / 2 the upper / lower
+            //                  field stack, 3 the motif arrow, 4 / 5 the two stacks as a forged set draws them (hollow), each alone
+            //                  over ground (R/G ink, A coverage) in its own glyph box.
+            //                  Bound by FrontRoomsCueInk.Bind with the cue; _FR_CueT2Ready 1 once bound. Shares sampler_FR_Print.
+            //   _FR_WayTurn    RHalf 64 x 64, point, read with LOAD at the _FR_WayCells texel (the map's driver): the cell's turn
+            //                  as a fraction of the full turn (0 the print, 1 fitted along the route; its springs overshoot to
+            //                  about 1.4 and jitter by the stage, never by the Relay). _FR_WayTurnOn 1 while the driver binds it.
+            //                  Where both are on, every route draws its arrow groups at that turn (CueInkT2): a true one (message
+            //                  1) with slices 1-3, a forged set (message 2) with 4, 5 and 3. Unset globals read 0: the slices as before.
             // The map's FrontRoomsWayCueDriver writes _FR_WayCells and _FR_WayOrigin; FrontRoomsCueInk writes
             // _FR_Cue and _FR_CueReady. The cue shows only where both are on: an unset global reads 0, so until
             // then every wall shows the print exactly as before, whatever the cells say. WebGL (GLES3, WebGPU)
@@ -2543,6 +2554,9 @@ Shader "FrontRooms/Surface"
             TEXTURE2D(_FR_WayCells);
             float4 _FR_WayOrigin;
             float _FR_CueReady, _FR_CueForgedReady;
+            TEXTURE2D_ARRAY(_FR_CueT2);
+            TEXTURE2D(_FR_WayTurn);
+            float _FR_CueT2Ready, _FR_WayTurnOn;
         #endif
 
             // Mip bias (render scale < 1, upscalers): URP (Core.hlsl) scales the gradients of
@@ -2723,6 +2737,99 @@ Shader "FrontRooms/Surface"
             // set comes from route . t, t = cross(up, n) = +u of PlanarFrame; faces across the route
             // (|route . t| < 0.5), floors and ceilings keep the plain print.
             // Cost while a cell carries a message: one LOAD and one array fetch (two during a cross-fade).
+            // T2: every arrow group of the tile turns about its own centre by the cell's continuous turn, a forged set's in its hollow look
+            // (Red 2026-12-19 20:3x, on today's cross-fade: no frame of a change may mix two pictures) (the A + M4 + V1 geometry of
+            // Tools/print/ink/art_from_graphic/cue_states/cue_flipbook.py, read off its constants below). Per pixel: the tile without its
+            // arrows, then the nearest stack of each field row and the nearest motif arrow, each turned by a, scaled by s and slid along
+            // the arrows by its row's flow, composed in the weighted space of the print mips, P = ((1 - 0.55 c) d, c), so it filters like
+            // the print: W = W - a_glyph (W - ground) + (P_glyph - ground), the lower stack over the upper (the flipbook's order), the
+            // rail cover and the stripes over the field arrows (the B mask), the diamonds and pendants over the motif arrows (the A mask).
+            // The scale reaches FIT at turn FR_T2_FIT_TURN = 1 - 12/90: the +-12 degree jitter and any overshoot turn the angle only (the
+            // motif's 1 + (0.255 - 1) t would go negative above t 1.342). Cost in a turned cell: 1 LOAD and 2-3 array fetches.
+            #define FR_T2_TILE      float2(750.0, 1125.0)     // mm, one roll repeat (hard_edge TW, TH)
+            #define FR_T2_UNIT      375.0                     // column unit (UNIT); unit 2 is half-dropped by FR_T2_DROP
+            #define FR_T2_DROP      562.5
+            #define FR_T2_COL_X     262.45                    // field column centre of unit 1 (FIELD_XC)
+            #define FR_T2_ROWA_Y    194.7995                  // centre of the upper field stack (cue_flipbook FIELDS[0])
+            #define FR_T2_ROWB_Y    412.7995                  // centre of the lower field stack (FIELDS[1])
+            #define FR_T2_MOT_X     74.3                      // motif band centre (BAND_XC)
+            #define FR_T2_MOT_Y     319.7804                  // centre of the first motif arrow (MOTIFS[0]); one every FR_T2_MOT_P
+            #define FR_T2_MOT_P     281.25
+            #define FR_T2_FIT       float2(0.654, 0.255)      // field, motif (motion_demo FIT)
+            #define FR_T2_FIT_TURN  0.866667
+            #define FR_T2_FIELD_BOX 400.0                     // mm, glyph box of slices 1, 2, 4 and 5
+            #define FR_T2_MOTIF_BOX 200.0                     // mm, glyph box of slice 3
+            #define FR_T2_GROUND    half2(0.141176h, 0.0h)    // the ground, encoded (36/255, 0); its P is the same (no cream)
+
+            half2 FRT2ToP(half2 rg) { return half2((1.0h - FR_CREAM_MIX * rg.y) * rg.x, rg.y); }
+            half2 FRT2FromP(half2 p) { return half2(saturate(p.x / max(1.0h - FR_CREAM_MIX * p.y, 0.05h)), p.y); }
+
+            // One glyph (slice 1..3) at glyph-local mm q (y down), with q's screen derivatives; outside its box: no ink.
+            half3 FRT2Glyph(float slice, float box, float2 q, float2 qx, float2 qy)
+            {
+                half3 g = half3(FR_T2_GROUND, 0.0h);
+                UNITY_BRANCH
+                if (all(abs(q) < box * 0.5))
+                {
+                    half4 t = (half4)SAMPLE_TEXTURE2D_ARRAY_GRAD(_FR_CueT2, sampler_FR_Print, float2(0.5 + q.x / box, 0.5 - q.y / box), slice,
+                        float2(qx.x, -qx.y) / box, float2(qy.x, -qy.y) / box);
+                    g = half3(FRT2ToP(t.rg), t.a);
+                }
+                return g;
+            }
+
+            // One field row over W: its nearest stack (columns FR_T2_UNIT apart, slid by h along the arrows; odd columns are unit 2,
+            // half-dropped; rows repeat every tile), turned by R(-a) (cs = cos a, sin a) about its centre and scaled by s.
+            void FRT2FieldRow(inout half2 W, float slice, float rowY, float h, float sgn, float2 p, float2 px, float2 py, float2 cs, float s)
+            {
+                float j = round((p.x - FR_T2_COL_X - sgn * h) / FR_T2_UNIT);
+                float2 d = p - float2(FR_T2_COL_X + FR_T2_UNIT * j + sgn * h, rowY + FR_T2_DROP * (frac(j * 0.5) * 2.0));
+                d.y -= FR_T2_TILE.y * round(d.y / FR_T2_TILE.y);
+                float2 q = float2(cs.x * d.x + cs.y * d.y, cs.x * d.y - cs.y * d.x) / s;
+                float2 qx = float2(cs.x * px.x + cs.y * px.y, cs.x * px.y - cs.y * px.x) / s;
+                float2 qy = float2(cs.x * py.x + cs.y * py.y, cs.x * py.y - cs.y * py.x) / s;
+                half3 g = FRT2Glyph(slice, FR_T2_FIELD_BOX, q, qx, qy);
+                W = W - g.z * (W - FR_T2_GROUND) + (g.xy - FR_T2_GROUND);
+            }
+
+            // The T2 ink at print uv puv (gradients dx, dy already scaled), arrows along +u (sgn 1) or -u (-1), the rows slid by hA, hB mm;
+            // the field stacks from slices field and field + 1 (1: the true arrows, 4: a forged set's).
+            half2 CueInkT2(float2 puv, float2 dx, float2 dy, float sgn, float turn, float hA, float hB, float field)
+            {
+                float2 t = frac(puv);
+                float2 p = float2(t.x, 1.0 - t.y) * FR_T2_TILE;                    // tile mm, y down (the slices' image rows)
+                float2 px = float2(dx.x, -dx.y) * FR_T2_TILE, py = float2(dy.x, -dy.y) * FR_T2_TILE;
+                half4 bg = (half4)SAMPLE_TEXTURE2D_ARRAY_GRAD(_FR_CueT2, sampler_FR_Print, puv, 0.0, dx, dy);
+                half2 P = FRT2ToP(bg.rg);
+                float tp = saturate(turn / FR_T2_FIT_TURN);
+                float sa, ca;
+                sincos(turn * (PI * 0.5) * sgn, sa, ca);
+                float2 cs = float2(ca, sa);
+                UNITY_BRANCH
+                if (bg.b > 0.002h)
+                {
+                    half2 W = FR_T2_GROUND;
+                    float s = 1.0 + (FR_T2_FIT.x - 1.0) * tp;
+                    FRT2FieldRow(W, field, FR_T2_ROWA_Y, hA, sgn, p, px, py, cs, s);
+                    FRT2FieldRow(W, field + 1.0, FR_T2_ROWB_Y, hB, sgn, p, px, py, cs, s);
+                    P += bg.b * (W - FR_T2_GROUND);
+                }
+                UNITY_BRANCH
+                if (bg.a > 0.002h)
+                {
+                    // the motif arrows point the other way round (they turn by -a): R(+a); they never slide
+                    float s = 1.0 + (FR_T2_FIT.y - 1.0) * tp;
+                    float2 d = p - float2(FR_T2_MOT_X + FR_T2_UNIT * round((p.x - FR_T2_MOT_X) / FR_T2_UNIT),
+                                          FR_T2_MOT_Y + FR_T2_MOT_P * round((p.y - FR_T2_MOT_Y) / FR_T2_MOT_P));
+                    float2 q = float2(cs.x * d.x - cs.y * d.y, cs.y * d.x + cs.x * d.y) / s;
+                    float2 qx = float2(cs.x * px.x - cs.y * px.y, cs.y * px.x + cs.x * px.y) / s;
+                    float2 qy = float2(cs.x * py.x - cs.y * py.y, cs.y * py.x + cs.x * py.y) / s;
+                    half3 g = FRT2Glyph(3.0, FR_T2_MOTIF_BOX, q, qx, qy);
+                    P += bg.a * (g.xy - FR_T2_GROUND);
+                }
+                return FRT2FromP(P);
+            }
+
             void CueInk(float2 puv, float2 dx, float2 dy, float3 positionWS, float3 n, inout half2 ink)
             {
                 if (_FR_WayOrigin.w < 0.5 || _FR_CueReady < 0.5 || abs(n.y) > 0.5) return;
@@ -2740,6 +2847,25 @@ Shader "FrontRooms/Surface"
                 float2 d = dir == 0u ? float2(1, 0) : dir == 1u ? float2(0, 1) : dir == 2u ? float2(-1, 0) : float2(0, -1);
                 float faceSign = dot(d, float2(n.z, -n.x));                       // route . t
                 if (abs(faceSign) < 0.5) return;                                  // across the route: plain print
+                // T2: every route draws its arrow groups at the cell's continuous turn (a forged set in its hollow look). The flow
+                // states 3..8 (clicks 0..5) still step the rows: A 125 mm a click, B one unit on clicks 2 and 5, each click a slide
+                // over its fade (eased); 8 -> 3 slides on to one roll (750 mm = 0); a flow state straight back to 3 (the driver's
+                // settle: Reduce Motion mid-step, or the way on now leads toward the Relay) slides back to click 0. The print below
+                // turn 0.005 (where the driver rests), T2 above: no frame mixes two pictures (Red 2026-12-19 20:3x).
+                UNITY_BRANCH
+                if (_FR_WayTurnOn > 0.5 && _FR_CueT2Ready > 0.5 && msg <= 2u)
+                {
+                    float turn = LOAD_TEXTURE2D(_FR_WayTurn, texel).r;
+                    float cF = max(round(w.r * 255.0) - 3.0, 0.0), cT = max(round(w.g * 255.0) - 3.0, 0.0);
+                    cT += cT < cF && cF > 4.5 ? 6.0 : 0.0;
+                    float e = cT != cF ? smoothstep(0.0, 1.0, (float)w.b) : 1.0;
+                    float hA = 125.0 * lerp(cF, cT, e);
+                    float hB = 375.0 * lerp(step(2.0, cF) + step(5.0, cF), step(2.0, cT) + step(5.0, cT), e);
+                    if (abs(turn) < 0.005 && hA + hB < 1e-3) return;
+                    ink = CueInkT2(puv, dx * FR_PRINT_GRAD_SCALE, dy * FR_PRINT_GRAD_SCALE, faceSign > 0.0 ? 1.0 : -1.0, turn, hA, hB,
+                                   forged > 0.5 ? 4.0 : 1.0);
+                    return;
+                }
                 // slice = state - 1 (+8 on -u faces); forged: state - 1 (+4 on -u faces), states 1..3 only
                 float set = faceSign < 0.0 ? lerp(7.0, 3.0, forged) : -1.0;
                 float from = round(w.r * 255.0), to = round(w.g * 255.0);

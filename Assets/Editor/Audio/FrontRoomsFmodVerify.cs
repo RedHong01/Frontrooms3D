@@ -117,11 +117,19 @@ public static class FrontRoomsFmodVerify
         { SoundIds.HideClosetShut, new string[0] },
         { SoundIds.HideClosetKnob, new string[0] },
         { SoundIds.HideClosetUnlatch, new string[0] },
+        { SoundIds.HideClosetCreak, new[] { SoundIds.Param.Swing } },
+        { SoundIds.HideClosetSettle, new string[0] },
         { SoundIds.HideSettle, new string[0] },
         { SoundIds.HideDeskKnock, new string[0] },
         { SoundIds.RelayHideYank, new string[0] },
         { SoundIds.RelayHideCrouch, new string[0] },
         { SoundIds.BallastStarve, new string[0] },
+        { SoundIds.RelayCeilingBrush, new[] { SoundIds.Param.Occlusion, SoundIds.Param.PathGain, SoundIds.Param.Behind } },
+        { SoundIds.RelayDoorSqueeze, new[] { SoundIds.Param.Occlusion, SoundIds.Param.PathGain, SoundIds.Param.Behind } },
+        { SoundIds.RelayDoorLean, new[] { SoundIds.Param.Occlusion, SoundIds.Param.PathGain, SoundIds.Param.Behind } },
+        { SoundIds.CaughtGrab, new string[0] },
+        { SoundIds.TerminalPowerOn, new string[0] },
+        { SoundIds.TerminalDisk, new string[0] },
     };
 
     static readonly string[] Globals = { SoundIds.Param.Tension, SoundIds.Param.Zone, SoundIds.Param.Tier };

@@ -17,7 +17,7 @@ using UnityEngine;
 ///   turning out; coming out takes HideLeaveSeconds. Each makes a small noise at the spot as it begins (HideEnterLoudness,
 ///   HideLeaveLoudness), heard by the Relay's path hearing (FrontRoomsMapHunter.HideNoise). Inside, the body does not move (its
 ///   controller off), the eye is low and the look keeps to a narrow peek round the way out.
-/// - Hidden in a built closet the camera's near clip is HideClosetNearClip (the louvre's slats sit 0.11 m from the eye), put back on
+/// - Hidden in a built closet and coming out of it the camera's near clip is HideClosetNearClip (the doors' inner side is 0.11 m from the eye), put back on
 ///   the way out.
 /// - Back out, the body stands at the spot's stand point raised by its controller's skin (HideStandFeet), where a body that walked
 ///   there rests: the end of the hide and the first step after it leave the eye where it was (12-19). Where the player's controller
@@ -46,10 +46,10 @@ public sealed partial class FrontRooms3DGame
     /// <summary>HIDE is offered within this many flat metres of a spot's stand point, in front of its opening.</summary>
     public const float HideReach = 1.4f;
     /// <summary>
-    /// The camera's near clip while hidden in a built closet (12-19, the see-through louvre's review): its slats stand 0.11 m from the
-    /// eye, and at the game's 0.06 m a sideways peek on a screen wider than 16:9 (21:9, 32:9, a phone in landscape) or on a squarer iPad
-    /// cut the nearest slats at the screen's edge. At 0.03 m no corner of the near plane comes within 0.092 m of the eye (32:9), at any
-    /// look. Lowered while hidden and put back on the way out, as FrontRoomsInspect does at a door's glass.
+    /// The camera's near clip while hidden in a built closet (12-19, the see-through louvre's review; the wardrobe since): the doors'
+    /// inner side stands 0.11 m from the eye, and at the game's 0.06 m a sideways peek on a screen wider than 16:9 (21:9, 32:9, a phone
+    /// in landscape) or on a squarer iPad cuts it at the screen's edge. At 0.03 m the near plane's corners reach 0.092 m from the eye
+    /// (32:9), at any look. Lowered while hidden and to the way out's end, then put back, as FrontRoomsInspect does at a door's glass.
     /// </summary>
     public const float HideClosetNearClip = .03f;
     /// <summary>The crosshair's words (the grammar's "E · VERB"; DisplayPrompt names the bound key). The touch disc says HIDE and LEAVE.</summary>
@@ -64,6 +64,9 @@ public sealed partial class FrontRooms3DGame
     const float HideReadViewMetres = 40f;
     // A closet's door: open going in or out and at the Relay's look, shut inside, ajar at rest (seconds each).
     const float HideDoorOpenSeconds = .3f, HideDoorShutSeconds = .3f, HideDoorYankSeconds = .2f, HideDoorRestSeconds = .8f;
+    // Coming out it opens faster than going in: the eye leaves with it, and at 0.3 s it ran into the door (0.06 m from it, 0.03 m at
+    // the lesson closet). At 0.2 s it never comes nearer than it stood hidden, 0.106 m.
+    const float HideDoorOutSeconds = .2f;
     static readonly Plane[] hideViewPlanes = new Plane[6];
 
     /// <summary>Sound (audio as events only): the player began to go into a hide spot (its Opening and Kind).</summary>
@@ -257,12 +260,14 @@ public sealed partial class FrontRooms3DGame
     bool HideAllowedNow() => phase == Phase.Playing && map != null && playerBody != null && playerBody.enabled && climbTime < 0f && !pullClear.HasValue
         && (rig == null || !rig.InShot) && (glassShot == null || !glassShot.Active) && floorSwap == FloorSwap.None;
 
-    // The nearest spot the ray meets in its aim box within reach, nothing solid in front of it, the player in front of its opening.
+    // The nearest spot the ray meets in its aim box within reach, nothing solid in front of it but the closet's own door (ajar it stands
+    // 0.04 m past the box's front, nudged 0.11 m), the player in front of its opening.
     FrontRoomsHideSpot HideSpotOnRay(Ray ray)
     {
         if (hideSpots.Count == 0) return null;
         var feet = playerRoot.position;
-        var solid = AimCast(ray, out var hit) ? hit.distance + FrontRoomsInspect.SurfaceSlack : Reach;
+        var cast = AimCast(ray, out var hit);
+        var solid = cast ? hit.distance + FrontRoomsInspect.SurfaceSlack : Reach;
         FrontRoomsHideSpot best = null;
         var bestDistance = float.MaxValue;
         for (var i = 0; i < hideSpots.Count; i++)
@@ -271,7 +276,8 @@ public sealed partial class FrontRooms3DGame
             var toStand = HideFlat(s.StandPoint - feet);
             if (toStand.sqrMagnitude > HideReach * HideReach) continue;
             if (Vector3.Dot(HideFlat(feet - s.HidePoint), s.Out) <= .2f) continue;
-            if (!s.AimBox.IntersectRay(ray, out var distance) || distance > Reach || distance > solid || distance >= bestDistance) continue;
+            var own = cast && s.Closet != null && hit.collider.transform.IsChildOf(s.Closet.transform);
+            if (!s.AimBox.IntersectRay(ray, out var distance) || distance > Reach || distance > solid && !own || distance >= bestDistance) continue;
             if (!FrontRoomsHideSpots.Allowed(map, s, out _)) continue;
             // Floor 1's lesson closet (12-19, 教程设计 S3 with 关卡设计): offered while the set piece's Relay stands at the glass, and
             // since TW7 from the reception's warning in its walk-in (the first flicker), not only from Stand (LessonOffered).
@@ -311,7 +317,7 @@ public sealed partial class FrontRooms3DGame
         hideExitFeet = HideExitFeet(hideSpot, playerBody != null ? playerBody.skinWidth : 0f, playerBody, map);
         hideExitChosen = true;
         HideWayOutFeet = hideExitFeet;
-        HideDoor(hideSpot, 1f, HideDoorOpenSeconds);
+        HideDoor(hideSpot, 1f, HideDoorOutSeconds);
         var heard = HideNoiseAt(hideSpot, HideLeaveLoudness);
         HideLeaving?.Invoke(hideSpot);
         FrontRoomsFmod.Caption(hideSpot.Kind == FrontRoomsHideKind.Desk ? HideDeskCaption : HideClosetCaption, hideSpot.Opening);
@@ -354,7 +360,8 @@ public sealed partial class FrontRooms3DGame
 
     /// <summary>
     /// Floor 1's lesson window (12-19, 教程设计 S3 with 关卡设计): the set piece's Relay stands at the gallery glass, SetPieceStage
-    /// Stand..Leave. The lesson closet (FrontRoomsHideSpots.MarkLesson) offers E · HIDE then only. A pure function of the stage, for tests.
+    /// Stand..Leave. The lesson closet (FrontRoomsHideSpots.MarkLesson) offers E · HIDE then, and from the warning in the walk-in (LessonOffered).
+    /// A pure function of the stage, for tests.
     /// </summary>
     public static bool LessonWindowOpen(SetPieceStage stage) => stage >= SetPieceStage.Stand && stage <= SetPieceStage.Leave;
 
@@ -538,12 +545,12 @@ public sealed partial class FrontRooms3DGame
         HideNearClip();
     }
 
-    // Each frame and at a run's reset: the near clip lowered while hidden in a built closet, put back otherwise (never raised past what
+    // Each frame and at a run's reset: the near clip lowered while hidden in a built closet and coming out of it, put back otherwise (never raised past what
     // it found, never lowered twice).
     void HideNearClip()
     {
         if (cam == null) return;
-        var low = hidePhase == FrontRoomsHidePhase.Hidden && hideSpot != null && hideSpot.Closet != null;
+        var low = (hidePhase == FrontRoomsHidePhase.Hidden || hidePhase == FrontRoomsHidePhase.Leaving) && hideSpot != null && hideSpot.Closet != null;
         if (low && hideNearFrom <= 0f && cam.nearClipPlane > HideClosetNearClip)
         {
             hideNearFrom = cam.nearClipPlane;

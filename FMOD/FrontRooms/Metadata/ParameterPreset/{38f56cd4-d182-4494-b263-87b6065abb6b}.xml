@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="ParameterPreset" id="{38f56cd4-d182-4494-b263-87b6065abb6b}">
+		<property name="name">
+			<value>RelayGait</value>
+		</property>
+		<relationship name="folder">
+			<destination>{ec392971-797d-45c0-a935-5395b25ee4d3}</destination>
+		</relationship>
+		<relationship name="parameter">
+			<destination>{7abd777b-46f4-40f5-bd39-7208e8baee26}</destination>
+		</relationship>
+	</object>
+	<object class="GameParameter" id="{7abd777b-46f4-40f5-bd39-7208e8baee26}">
+		<property name="parameterType">
+			<value>2</value>
+		</property>
+		<property name="maximum">
+			<value>3</value>
+		</property>
+		<property name="enumerationLabels">
+			<value>Walk</value>
+			<value>Run</value>
+			<value>Drag</value>
+		</property>
+	</object>
+</objects>

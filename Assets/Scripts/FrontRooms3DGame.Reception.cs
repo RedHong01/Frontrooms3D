@@ -637,7 +637,8 @@ public sealed partial class FrontRooms3DGame
     // doors unlocked, the key in the lock, the body door's crack); then the run goes on as before (the stair key's take, the EXIT).
     // With -readGateOff: the key, then the door. A step that fails writes a FAIL row and does what it could not as a tool would
     // (MarkReceptionPlanRead, UnlockReceptionForTools), so no run stalls in the reception.
-    // The desk (Red 2026-12-09, the keys in the cabinet): round the counter's east end to the terminal's stand on the guard's side, the
+    // The desk (Red 2026-12-09, the keys in the cabinet): round the counter's east end (its west end while the lesson closet fills the
+    // east gap, AutoReceptionLegsBehind) to the terminal's stand on the guard's side, the
     // guard's phone first (Look + E beside the terminal's keyboard on the guard's desk: taken, the phone runs), then the terminal from
     // the same stand (Red's 12-09 move; the row records the READ aim and the side), unlocked there with UnlockCabinetForTools as Unlock key cabinet would make it (under the harness its close-up never
     // opens; the cabinet then waits to open, as after the close-up), then straight to the cabinet, the door key (it refuses before the
@@ -654,6 +655,9 @@ public sealed partial class FrontRooms3DGame
     // terminal's stand (z 9.02) runs 0.45 m off the desk, the 0.3 m body clear of it; from z 8.5 it came 0.23 m from the desk's corner.
     static readonly Vector3 AutoCounterWestFront = new Vector3(8.3f, 0f, 6.7f), AutoCounterEastFront = new Vector3(11.42f, 0f, 6.7f),
         AutoCounterEastBack = new Vector3(11.42f, 0f, 9f);
+    // Round the west end to the guard's side instead, where the first room's lesson closet fills the east gap (LessonClosetRow2Local,
+    // Red 2026-12-20): past the counter's end, then between the guard's chair (z 9.26) and the riser (z 9.9).
+    static readonly Vector3 AutoCounterWestBack = new Vector3(8.3f, 0f, 9.62f), AutoCounterChairBack = new Vector3(10.05f, 0f, 9.62f);
     // South of this (station metres) the player stands on the visitor's side of the counter.
     const float AutoCounterFrontZ = 7f;
     float autoReceptionSince, autoReceptionFacingSince, autoReceptionPressAt, autoReceptionStartedAt = -1f, autoReceptionDoneAt = -1f;
@@ -694,7 +698,7 @@ public sealed partial class FrontRooms3DGame
     // The desk walk's legs round the counter (straight steering would walk into it): to the placard from the visitor's side by the
     // counter's west end; to the cabinet from the visitor's side by the east gap; to the terminal by whichever side its reader stands
     // on (since Red's 12-09 move the guard's side, so by the east gap as to the cabinet; a terminal facing the visitor, as before,
-    // from behind the counter by its west end).
+    // from behind the counter by its west end). The east gap filled by the lesson closet: the west end both times.
     void AutoReceptionLegsFor(AutoReception step)
     {
         autoReceptionLegs.Clear();
@@ -707,20 +711,28 @@ public sealed partial class FrontRooms3DGame
         else if (step == AutoReception.PhoneWalk && map.LoosePhonePoint(out var phoneAt)) standFront = AutoFrontOfCounter(AutoPhoneStand(phoneAt, y));
         if (standFront.HasValue)
         {
-            if (front && !standFront.Value)
-            {
-                AutoReceptionLeg(AutoCounterEastFront);
-                AutoReceptionLeg(AutoCounterEastBack);
-            }
+            if (front && !standFront.Value) AutoReceptionLegsBehind(true);
             else if (!front && standFront.Value) AutoReceptionLeg(AutoCounterWestFront);
             return;
         }
         if (step == AutoReception.ReadWalk && front) AutoReceptionLeg(AutoCounterWestFront);
-        else if (step == AutoReception.KeyWalk && front)
+        else if (step == AutoReception.KeyWalk && front) AutoReceptionLegsBehind(false);
+    }
+
+    // To the guard's side: by the counter's east gap, or round its west end while the lesson closet stands in the gap; on to the desk,
+    // past the guard's chair.
+    void AutoReceptionLegsBehind(bool toDesk)
+    {
+        var closet = map.LessonCloset;
+        if (closet == null || !map.StationPointForTools(AutoCounterEastFront, out var gap) || HideFlat(closet.transform.position - gap).sqrMagnitude > 1f)
         {
             AutoReceptionLeg(AutoCounterEastFront);
             AutoReceptionLeg(AutoCounterEastBack);
+            return;
         }
+        AutoReceptionLeg(AutoCounterWestFront);
+        AutoReceptionLeg(AutoCounterWestBack);
+        if (toDesk) AutoReceptionLeg(AutoCounterChairBack);
     }
 
     // The ledge's back edge (station metres, z): a guard's phone north of it lies on the guard's side and is taken from there.

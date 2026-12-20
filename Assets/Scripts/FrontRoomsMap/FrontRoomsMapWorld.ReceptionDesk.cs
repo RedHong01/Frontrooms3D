@@ -332,7 +332,7 @@ public sealed partial class FrontRoomsMapWorld
     /// <summary>
     /// The guard's side of floor 1's SECURITY counter (Station_FrontDesk_4x4, station metres, x and z): behind the counter from its
     /// west end (x 8.9) to the east wall, from the work top's back edge (z 7.8) to the cabinet's wall (z 9.9); either end leads in (the east gap from the visitor's side,
-    /// the west end from E1's side).
+    /// the west end from E1's side; the west end only, while the lesson closet fills the east gap, LessonClosetRow2Local).
     /// The playtest's time-to-terminal (教程设计 12-09: the events row "behind counter").
     /// </summary>
     public static readonly Vector2 GuardSideMinLocal = new Vector2(8.9f, 7.8f), GuardSideMaxLocal = new Vector2(12f, 9.9f);
@@ -710,18 +710,49 @@ public sealed partial class FrontRoomsMapWorld
 
     /// <summary>
     /// Where the reception's lesson closet stands (Red's 12-18 round: ~/FrontRoomsMapWork/notes/floor1_start_group_plan.md section 11;
-    /// 教程设计's S3, 躲藏's MarkLesson): the middle of its front at floor height, station metres like a module marker, its door facing the
-    /// set piece's glass so the hide is learned behind sealed glass while the reception's lamps sag. The pane on the west wall (rows 2-3):
-    /// against the east wall on the visitor's side, door facing west, the pane 11-12 m away within the louvre's 35 deg peek. The pane
-    /// on the east wall (row 1): against the west wall in row 1, door facing east, only where E2's edge is a wall (one door). Both
-    /// keep the closet's 1.0 x 2.1 x 0.7 m, its door's 0.70 m swing and its stand point (1.0 m out, a station cell, never the start
-    /// area) clear of the module's props.
+    /// 教程设计's S3, 躲藏's MarkLesson; TW8 on Red's D1, 2026-12-19 「全部按推荐」: in every layout inside the warden's sight strip): the
+    /// middle of its front at floor height, station metres like a module marker, its doors toward the set piece's glass. So a player at
+    /// its door is in the warden's view through the pane (SetPieceSightClear from the 13.5 m stand) unless hidden, and a hider looks
+    /// down the hall through the louvres. The pane in the west wall's row 2: against the east wall at the end of the security counter
+    /// (Red 2026-12-20, from pictures of six places: 「第 2 种，靠东墙」), 40 mm off the wall for its crash rail, as far north as its stand
+    /// point clears the counter's face, so that the far phone is in the hidden eye's sight; it fills the counter's east gap, and the way
+    /// behind the desk is round the counter's west end. Row 3: the riser and the stair key are in that strip's east end, so it stands free
+    /// (its back is finished), its front 4.3 m in from the glass, its back 0.2 m clear of the placard's read stand, and at z 11.0, half a
+    /// metre north of the pane's middle, so that it does not stand between the stair key's plate and the pane (z 10.5 hid the pane). The pane in
+    /// the east wall's row 1: against the west wall in row 1, where E2's edge is a wall (one door). Each keeps its 1.0 x 2.1 x 0.7 m, its
+    /// door's swing and its stand point (1.0 m out, a station cell, never the start area) clear of the module's props (MIT ReceptionLessonSight),
+    /// and stands off the door's axis and the TV's push-in (by its place; no test looks at those two).
     /// </summary>
-    public static readonly Vector3 LessonClosetEastLocal = new Vector3(11.2f, 0f, 4f), LessonClosetWestLocal = new Vector3(.8f, 0f, 4.5f);
+    public static readonly Vector3 LessonClosetRow2Local = new Vector3(11.18f, 0f, 7.06f), LessonClosetRow3Local = new Vector3(4.3f, 0f, 11f),
+        LessonClosetWestLocal = new Vector3(.8f, 0f, 4.5f);
+
+    /// <summary>
+    /// The lesson closet's place for a gallery (StartGroupLayout's gallerySide and galleryRow): its point (station metres) and the way its
+    /// doors face (station axes). False: no closet (the pane east with two doors, or a gallery with no place here). Pure:
+    /// SpawnLessonCloset and MIT ReceptionLessonSight ask it.
+    /// </summary>
+    public static bool LessonClosetPlace(int gallerySide, int galleryRow, bool oneDoor, out Vector3 local, out Vector3 facing)
+    {
+        local = Vector3.zero;
+        facing = Vector3.forward;
+        if (gallerySide < 0 && (galleryRow == 2 || galleryRow == 3))
+        {
+            local = galleryRow == 2 ? LessonClosetRow2Local : LessonClosetRow3Local;
+            facing = Vector3.left;
+            return true;
+        }
+        if (gallerySide > 0 && galleryRow == 1 && oneDoor)
+        {
+            local = LessonClosetWestLocal;
+            facing = Vector3.right;
+            return true;
+        }
+        return false;
+    }
 
     GameObject lessonCloset;
 
-    /// <summary>The reception's lesson closet (null with none: no gallery, a floor station, or the pane east with two doors).</summary>
+    /// <summary>The reception's lesson closet (null with none: no gallery, a floor station, or a gallery LessonClosetPlace has no place for).</summary>
     public FrontRoomsHideCloset LessonCloset => lessonCloset != null ? lessonCloset.GetComponent<FrontRoomsHideCloset>() : null;
 
     // One built closet (游戏视觉's FrontRoomsHideDress.Closet, its pose the front middle facing out), marked a lesson spot (躲藏's
@@ -729,11 +760,8 @@ public sealed partial class FrontRoomsMapWorld
     void SpawnLessonCloset()
     {
         if (lessonCloset != null || stationSet == null || !hasStation || station.floorStation || !station.HasGallery) return;
-        var west = station.gallerySide < 0;
-        if (!west && !receptionOneDoor) return;
-        var local = west ? LessonClosetEastLocal : LessonClosetWestLocal;
-        var facing = transform.rotation * (west ? Vector3.left : Vector3.right);
-        var closet = FrontRoomsHideDress.Closet(stationSet.transform, new Pose(StationPoint(local), Quaternion.LookRotation(facing, Vector3.up)));
+        if (!LessonClosetPlace(station.gallerySide, station.galleryRow, receptionOneDoor, out var local, out var facing)) return;
+        var closet = FrontRoomsHideDress.Closet(stationSet.transform, new Pose(StationPoint(local), Quaternion.LookRotation(transform.rotation * facing, Vector3.up)));
         if (closet == null) return;
         closet.gameObject.name = "Reception lesson closet";
         lessonCloset = closet.gameObject;

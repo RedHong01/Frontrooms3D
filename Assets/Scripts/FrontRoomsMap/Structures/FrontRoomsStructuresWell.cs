@@ -527,15 +527,15 @@ public sealed class FrontRoomsStructuresWell : FrontRoomsStructuresDistrict
         for (var g = 1; g < 10; g++) kit.Box(15.2f, F3, 12f + g * .6f - .01f, 18f, F3 + .004f, 12f + g * .6f + .01f, FrontRoomsPoolMaterials.Steel, false);
         }
         kit.Lid(15f, 12f, 18f, 18f, F3Ceil, l0Ceil);
-        kit.Troffer(new Vector3(16.5f, F3Ceil, 13.5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), true);
-        kit.Troffer(new Vector3(16.5f, F3Ceil, 16.5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), true);
+        kit.SquarePair(new Vector3(16.5f, F3Ceil, 13.5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), true);
+        kit.SquarePair(new Vector3(16.5f, F3Ceil, 16.5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), true);
         // Level 0's ceiling grid runs on over the well, lamps and all: the void is cut out of the floors only.
         kit.Lid(6f, 9f, 15f, 18f, F3Ceil, l0Ceil);
         kit.Lid(12f, 6f, 15f, 9f, F3Ceil, l0Ceil);
         for (var i = 2; i <= 4; i++)
             for (var j = 3; j <= 5; j++)
-                kit.Troffer(new Vector3(3f * i + 1.5f, F3Ceil, 3f * j + 1.5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), true);
-        kit.Troffer(new Vector3(13.5f, F3Ceil, 7.5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), true);
+                kit.SquarePair(new Vector3(3f * i + 1.5f, F3Ceil, 3f * j + 1.5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), true);
+        kit.SquarePair(new Vector3(13.5f, F3Ceil, 7.5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), true);
     }
 
     // ---------------------------------------------------------------- the rims' sections (V1: the cut shows the floor)

@@ -1562,7 +1562,9 @@ public static class FrontRoomsInput
         // both are degrees this frame. VERTICAL LOOK scales their up and down (a handheld's mouse gets it from the touch layer).
         var stick = lookStickAction.ReadValue<Vector2>();
         var mouseLook = lookAction.ReadValue<Vector2>() * DesktopLookScale;
-        var padLook = Vector2.Scale(Respond(stick, FrontRoomsSettings.PadResponse), StickLookRate) * Time.unscaledDeltaTime;
+        // A fixed-rate capture (Time.captureDeltaTime: films, tools) steps the stick by its frame, not by the wall clock between frames.
+        var stickDt = Time.captureDeltaTime > 0f ? Time.captureDeltaTime : Time.unscaledDeltaTime;
+        var padLook = Vector2.Scale(Respond(stick, FrontRoomsSettings.PadResponse), StickLookRate) * stickDt;
         var vertical = FrontRoomsSettings.VerticalLookPercent / 100f;
         padLook.y *= vertical;
         if (!FrontRoomsHandheld.Active) mouseLook.y *= vertical;
@@ -1572,6 +1574,9 @@ public static class FrontRoomsInput
         // (MergePhysical), as before: the touch sheet has no mouse rows.
         var handheld = FrontRoomsHandheld.Active;
         var pad = ScaleLook(Vector2.zero, padLook, 100, false, FrontRoomsSettings.PadLookSpeedPercent, FrontRoomsSettings.InvertPad);
+        // AIM ASSIST (交互设计 12-09, in main 12-20): the pad's friction and pull near a small usable thing, on the turn as the player
+        // gets it (speed and invert applied); the mouse keeps 1:1 motion (FrontRoomsAimAssist).
+        pad = FrontRoomsAimAssist.ShapeStickLook(pad, stick, stickDt);
         var mouse = handheld ? mouseLook : ScaleLook(mouseLook, Vector2.zero, FrontRoomsSettings.MouseSensitivityPercent, FrontRoomsSettings.InvertMouse, 100, false);
         PhysicalPadLook = pad;
         var look = mouse + pad;

@@ -165,6 +165,40 @@ CATALOG = [
      "The EXIT door's closer"),
     (727367, "mrmonkeychunkey", "727367__mrmonkeychunkey__footsteps-on-concrete-with-shoes.wav", "CC0", "Footsteps",
      "Player on the station's hard floor: walk, run, stop"),
+    # Red's mix of 2026-12-19 22:52 (the mixer page). Freesound's high-quality previews stand in for the originals, which need a
+    # signed-in download each: swap the file and its name here, then run `gap_picks` again.
+    (524908, "Engineer_815", "524908__engineer_815__starter-75hp__preview-hq.ogg", "CC0", "Electric",
+     "The catch: a big contactor slamming in (A1)"),
+    (453445, "kyles", "453445__kyles__hum-electric-transformer-in-large-room__preview-hq.ogg", "CC0", "Electric",
+     "The Relay's low hum: its transformer (A2)"),
+    (852144, "studiogreenhill", "852144__studiogreenhill__thin-metal-rattle__preview-hq.ogg", "CC0", "Metal",
+     "The Relay's load scraping the ceiling grid (A3)"),
+    (683717, "sweet_niche", "683717__sweet_niche__wood-door-creaks__preview-hq.ogg", "CC0", "Doors",
+     "The Relay forcing through a door frame (A4)"),
+    (698824, "Funky_Audio", "698824__funky_audio__floor-boards-creaking-slowly__preview-hq.ogg", "CC0", "Doors",
+     "The Relay leaning on a door it listens at (A5)"),
+    (452609, "kyles", "452609__kyles__door-wood-old-heavy-kick-open__preview-hq.ogg", "CC0", "Doors",
+     "A door breaking in: the kick (A6)"),
+    (669670, "vestibule-door", "669670__vestibule-door__grab-impact-with-clothing-rustle__preview-hq.ogg", "CC0", "Cloth",
+     "The catch: the grab (B4)"),
+    (556714, "NachtmahrTV", "556714__nachtmahrtv__bending-metal__preview-hq.ogg", "CC0", "Metal",
+     "The Relay yanking a steel closet: the door bending (C2)"),
+    (723974, "Saladsounds", "723974__saladsounds__wooden-door-breaks__preview-hq.ogg", "CC0", "Doors",
+     "The Relay's blows: the wood splitting (C3)"),
+    (438439, "craigsmith", "438439__craigsmith__metal-rattling-door__preview-hq.ogg", "CC0", "Doors",
+     "A broken door's loose hardware (C6)"),
+    (616850, "TRP", "616850__trp__tv-crt-turning-on-off-static-click__preview-hq.ogg", "CC0", "Screen",
+     "The office terminal's tube coming on (D2)"),
+]
+
+# BigSoundBank originals (CC0, recorded by Joseph SARDIN): number, file, folder, page, what it becomes
+BSB = [
+    (616, "bsb_616_0616.wav", "Doors", "https://bigsoundbank.com/creaking-metallic-door-s0616.html",
+     "The office wardrobe's hinge (the first floor's nudge)"),
+    (1396, "bsb_1396_1396.wav", "Screen", "https://bigsoundbank.com/floppy-disk-3-5-reading-s1396.html",
+     "The office terminal's disk (D1)"),
+    (321, "bsb_321_0321.wav", "Screen", "https://bigsoundbank.com/switch-5-s0321.html",
+     "The office terminal's power switch (D4)"),
 ]
 
 TITLES = {  # Freesound titles, for attribution
@@ -205,7 +239,9 @@ def ingest():
         copied += 1
     with open(os.path.join(RAW, "SOURCES.json"), "w") as f:
         json.dump([dict(id=e[0], user=e[1], file=os.path.join(e[4], e[2]), license=e[3], url=url(e[0], e[1]),
-                        use=e[5]) for e in CATALOG], f, indent=1)
+                        use=e[5]) for e in CATALOG] +
+                  [dict(id="bsb-%d" % e[0], user="Joseph SARDIN (BigSoundBank)", file=os.path.join(e[2], e[1]), license="CC0",
+                        url=e[3], use=e[4]) for e in BSB], f, indent=1)
     print("ingested", copied, "new;", len(CATALOG), "catalogued in", RAW)
 
 
@@ -347,6 +383,12 @@ def entry(sid):
 
 def src(sid):
     return sid if isinstance(sid, str) else raw_path(entry(sid))
+
+
+def bsb(num):
+    """A BigSoundBank original's path (decode, prepared and cut take it as they take a Freesound id)."""
+    e = next(e for e in BSB if e[0] == num)
+    return os.path.join(RAW, e[2], e[1])
 
 
 def st(semitones):
@@ -2035,6 +2077,151 @@ def round18_only():
     print("rebuilt the 12-18 round;", len(MANIFEST), "assets in", LIB)
 
 
+# ----------------------------------------------------------------- the steel wardrobe (声音设计, 2026-12-20)
+# 游戏视觉's office closet is a 1990 steel two-door wardrobe now (H-A: 36 x 24 x 78 in, 0.76 mm sheet, three knuckle hinges, two
+# wool coats and two bare wire hangers inside). A 0.42 x 1.84 m pan door with louvres, the cabinet's side sheet, a wire hanger.
+WARDROBE_DOOR = [(131, .35, .16), (188, .6, .16), (262, .9, .14), (351, 1.0, .12), (474, .8, .10), (655, .55, .08), (902, .4, .06),
+                 (1290, .28, .045), (1880, .16, .03)]
+WARDROBE_SIDE = [(74, .4, .22), (109, .8, .2), (153, 1.0, .18), (214, .8, .15), (305, .5, .12), (432, .3, .08)]
+WIRE_HANGER = [(1240, .5, .09), (2180, 1.0, .12), (3350, .8, .10), (4870, .55, .07), (6900, .3, .04)]
+COAT_WOOL = "highpass=f=120,lowpass=f=3800"       # a heavy coat: the cloth without its crisp top
+HINGE_UP = 4                                      # semitones: 616 is a full-height metal door, this leaf a third of its weight
+HINGE_FAST = ((5.26, .85), (51.35, .74), (37.06, .68), (34.73, .65))       # seconds in 616: single dry creaks, one a swing
+HINGE_SLOW = ((68.66, 1.33), (71.94, 1.36), (56.93, 1.34))                 # longer and softer, for Reduce Motion's slow swing
+
+
+def hinge(raw, t, length, seconds, rnd):
+    """One swing of the wardrobe's door: 616's creak, pitched up to a thin door, ringing that door's own sheet a little. It comes
+    and goes with the swing (an eased turn is fastest in its middle) and stops with it, dry."""
+    up = st(HINGE_UP)
+    x = cut(raw, t / up, min(length / up, seconds), pre=.01, fin=.035, fout=.11)
+    n = len(x)
+    x = peak1([v * (.35 + .65 * math.sin(math.pi * min(1.0, (i + .5) / n)) ** .8) for i, v in enumerate(x)])
+    modes = [(f * (1 + rnd.uniform(-.02, .02)), g, t60) for f, g, t60 in WARDROBE_DOOR]
+    sheet = peak1(resonators(x, modes, n / SR + .12))
+    return mix((x, 0, 0), (cut(sheet, 0, n / SR + .12, pre=0, fin=.002, fout=.09), 0, -13))
+
+
+def build_wardrobe():
+    """The office wardrobe's own sounds: its door creaking further open by itself (the first floor's nudge, once; a slower,
+    softer set for Reduce Motion), and the body settling inside it: wool coats, two wire hangers ticking on the rod, a shoulder
+    on the cabinet's thin side. New names: the FMOD builder never re-imports a path."""
+    import random
+    print("wardrobe")
+    rnd = random.Random(1220)
+    raw = prepared(bsb(616), "highpass=f=380,highpass=f=380," + varispeed(st(HINGE_UP)))
+    for name, picks, secs, note in (
+            ("hide_wardrobe_creak", HINGE_FAST, .62, "the wardrobe's steel door easing further open by itself, 10 degrees in 0.6 s"),
+            ("hide_wardrobe_creak_slow", HINGE_SLOW, 1.02, "the same with Reduce Motion: 5 degrees in 1 s, softer")):
+        emit("Foley/Hide/" + name, [hinge(raw, t, d, secs, rnd) for t, d in picks],
+             ["BigSoundBank 616@%.2fs, +%d st + synthesized door sheet" % (t, HINGE_UP) for t, d in picks], note, tight=False)
+    cloth = prepared(429080, HIDE_CLOTH)
+    wool = prepared(429080, COAT_WOOL)
+    items, sources = [], []
+    for t, t2 in ((3.87, 30.20), (14.26, 41.95), (28.89, 16.37), (41.95, 33.03)):
+        at, hits = rnd.uniform(.08, .12), []
+        for k in range(rnd.choice((4, 5))):
+            hits.append((at, .8 ** k * rnd.uniform(.6, 1), rnd.uniform(.0002, .0004)))
+            at += rnd.uniform(.05, .13)
+        ticks = knock(hits, WIRE_HANGER, .75, rnd, jitter=.03)
+        side = knock([(0, 1, .011)], WARDROBE_SIDE, .4, rnd, jitter=.03)
+        items.append(mix((peak1(cut(cloth, t, .55, pre=.02, fin=.03, fout=.2)), 0, 0),
+                         (peak1(cut(wool, t2, .6, pre=.02, fin=.06, fout=.25)), .09, -4), (side, .17, -9), (ticks, .02, -17)))
+        sources.append("%s + %s as wool + synthesized hangers and cabinet side" % (ref(429080, t), ref(429080, t2)))
+    emit("Foley/Hide/hide_wardrobe_settle", items, sources,
+         "the body settling in the wardrobe: the coats, two wire hangers on the rod, a shoulder on its side", tight=False)
+
+
+def wardrobe_only():
+    """Rebuild the wardrobe's assets alone into the existing library."""
+    with open(os.path.join(LIB, "LIBRARY.json")) as f:
+        MANIFEST.update(json.load(f))
+    for k in [k for k in MANIFEST if k.startswith("Foley/Hide/hide_wardrobe_")]:
+        del MANIFEST[k]
+        try:
+            os.remove(os.path.join(LIB, k))
+        except OSError:
+            pass
+    build_wardrobe()
+    write_manifest()
+    print("rebuilt the wardrobe;", len(MANIFEST), "assets in", LIB)
+
+
+# ----------------------------------------------------------------- Red's mix of 2026-12-19 22:52 (the gap round's picks)
+def rounded(x):
+    """As the mixer page played them: single spikes rounded 11.6 dB above the loudest 0.1 s, so a hit keeps its body at its level."""
+    w, acc, sq = int(.1 * SR), 0.0, [0.0]
+    for v in x:
+        acc += v * v
+        sq.append(acc)
+    r = math.sqrt(max((sq[min(len(sq) - 1, i + w)] - sq[i]) / w for i in range(0, max(1, len(sq) - w), 240)))
+    r = max(r, max(abs(v) for v in x) / 9)
+    return [3.8 * r * math.tanh(v / r / 3.8) for v in x]
+
+
+# asset: source, chain, [(second, length, semitones)], fade out, what it is. The seconds are the moments Red heard in the mixer
+# (red_mix/windows.py); the semitones make takes out of a source that has only one.
+GAP_PICKS = [
+    ("Door/door_blow_splinter", 723974, "highpass=f=40", [(.05, .72, 0), (.05, .76, -2), (.05, .74, -1), (.05, .7, 1.5)], .12,
+     "a wooden door splitting under one blow"),
+    ("Door/door_break_kick", 452609, "highpass=f=35", [(.04, .9, 0), (2.17, .9, 0), (.04, .95, -1.5), (2.17, .95, -1.5)], .16,
+     "the door kicked in: the heavy one"),
+    ("Door/door_break_loose", 438439, "highpass=f=70", [(.08, 1.5, 0), (7.48, 1.55, 0), (5.94, 1.5, 0)], .4,
+     "loose hardware rattling after the break"),
+    ("Relay/rly_hide_bend", 556714, "highpass=f=40", [(1.02, 1.4, 0), (.36, 1.4, 0), (2.10, 1.2, -1)], .4,
+     "the steel closet's door bending as it is yanked"),
+    ("Relay/rly_ceiling_rattle", 852144, "highpass=f=150", [(14.87, 1.0, 0), (19.61, 1.05, 0), (22.64, .9, 0)], .25,
+     "its load scraping the ceiling grid"),
+    ("Relay/rly_door_squeeze", 683717, "highpass=f=60", [(36.66, 1.7, 0), (35.25, 1.45, 0), (40.07, 1.95, 0)], .35,
+     "a door frame taking its weight as it forces through"),
+    ("Relay/rly_door_lean", 698824, "highpass=f=60", [(11.38, 1.2, 0), (9.64, 1.7, 0), (44.51, 1.75, 0), (47.82, 1.9, 0)], .35,
+     "wood creaking under its hand as it listens at a shut door"),
+    ("Subjective/sbj_caught_grab", 669670, "highpass=f=40", [(.935, 1.9, 0), (.935, 2.0, -1)], .6,
+     "the catch: a hand taking the coat, the cloth after it"),
+    ("Subjective/sbj_caught_contactor", 524908, "highpass=f=28", [(1.035, .7, 0), (1.035, .75, -1.5), (1.035, .68, 1)], .2,
+     "the catch: a 75 hp starter slamming in, felt more than heard"),
+    ("Screen/scr_terminal_switch", "bsb321", "highpass=f=100", [(.22, .24, 0), (.77, .24, 0), (1.24, .24, 0), (1.74, .24, 0), (2.33, .24, 0)], .08,
+     "the office terminal's power switch"),
+    ("Screen/scr_terminal_tube", 616850, "highpass=f=35", [(.28, 1.45, 0), (.28, 1.5, -.7)], .5,
+     "the office terminal's tube coming on"),
+    ("Screen/scr_terminal_disk", "bsb1396", "highpass=f=90", [(4.60, 3.45, 0)], .25,
+     "the office terminal's disk seeking as DOS loads"),
+]
+
+
+def build_gap_picks():
+    """The sounds of Red's mixer page (12-19 22:52), cut where Red heard them."""
+    print("Red's mix")
+    for name, sid, chain, cuts, fout, note in GAP_PICKS:
+        path = bsb(int(sid[3:])) if isinstance(sid, str) else sid
+        items, sources = [], []
+        for t, length, semis in cuts:
+            x = list(prepared(path, chain)) if not semis else list(prepared(path, chain + "," + varispeed(st(semis))))
+            k = st(semis)
+            items.append(rounded(cut(x, t / k, length, pre=.012, fin=.005, fout=fout)))
+            sources.append(("BigSoundBank " + sid[3:] if isinstance(sid, str) else str(sid)) + "@%.2fs" % t + (", %+g st" % semis if semis else ""))
+        emit(name, items, sources, note, tight=False)
+    y, corr = loop_from(prepared(453445, "highpass=f=40"), 5.0, 8.0, .6, f0=60, power=False)
+    emit_one("Relay/rly_hum_coil_loop.wav", level_rms(y, -20.0), "453445@5.00s, 8 s loop on its 60 Hz period",
+             "the Relay's low hum: a transformer in a large room")
+
+
+def gap_picks_only():
+    """Rebuild Red's mix alone into the existing library."""
+    with open(os.path.join(LIB, "LIBRARY.json")) as f:
+        MANIFEST.update(json.load(f))
+    names = [g[0] + "_" for g in GAP_PICKS] + ["Relay/rly_hum_coil_loop"]
+    for k in [k for k in MANIFEST if any(k.startswith(n) for n in names)]:
+        del MANIFEST[k]
+        try:
+            os.remove(os.path.join(LIB, k))
+        except OSError:
+            pass
+    build_gap_picks()
+    write_manifest()
+    print("rebuilt Red's mix;", len(MANIFEST), "assets in", LIB)
+
+
 # ----------------------------------------------------------------- B3: the chase's signals (2026-12-19)
 # Red 12-19 09:00 「全部按推荐」 in the chase-signals chat (B3), 09:13 「暗电路交给 W1 的痕迹」, 09:28 「改，用 W1」
 # (Documentation/Course/CHASE_SIGNALS_RESEARCH.md §4.3-4.4, §3.3). The Relay's body at a chase's start, the chase bed, and the
@@ -2318,6 +2505,8 @@ def build():
     build_glass_keys()
     build_phone()
     build_round18()
+    build_wardrobe()
+    build_gap_picks()
     build_chase()
     write_manifest()
     print("built", len(MANIFEST), "assets into", LIB)
@@ -2352,6 +2541,9 @@ def credits():
     lines += ["", "### All sources", "", "| Freesound ID | Author | Licence | Folder | Used for |", "| --- | --- | --- | --- | --- |"]
     for e in CATALOG:
         lines.append("| [%d](%s) | %s | %s | %s | %s |" % (e[0], url(e[0], e[1]), e[1], e[3], e[4], e[5]))
+    lines += ["", "| BigSoundBank | Author | Licence | Folder | Used for |", "| --- | --- | --- | --- | --- |"]
+    for e in BSB:
+        lines.append("| [%d](%s) | Joseph SARDIN | CC0 | %s | %s |" % (e[0], e[3], e[2], e[4]))
     lines += ["", "The BigSoundBank creak above (CC0) also supplies `Door/door_swing_creak_loop` and "
                   "`Door/door_stop_soft_03`.", "",
               "CC0 sources need no credit; they are listed for provenance. Nothing here is from the BBC "
@@ -2364,4 +2556,5 @@ def credits():
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "build"
     {"ingest": ingest, "analyze": analyze, "build": build, "credits": credits, "phone": phone_only,
-     "round18": round18_only, "chase": chase_only}[cmd]()
+     "round18": round18_only, "wardrobe": wardrobe_only, "gap_picks": gap_picks_only,
+     "chase": chase_only}[cmd]()

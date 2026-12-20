@@ -1,0 +1,141 @@
+{
+  "name": "FR_Cue_T2_HardEdge",
+  "slices": 6,
+  "sliceWidth": 2048,
+  "sliceHeight": 2048,
+  "tileMetres": [
+    0.75,
+    1.125
+  ],
+  "encoded": true,
+  "lut_sha1": "353e29eba14d68d93a86656c49df76754e79f93a",
+  "source_sha1": {
+    "cue_flipbook.py": "c4dae6b0cc1dbcb35952d381e5593416a1e35977",
+    "cue_forged.py": "5efe5efd426d4720e7a2bc9e5225f0a3394b167a",
+    "hard_edge.py": "6c74cd65fb31cb5646a1bcbd7f9169b460ffc330",
+    "print_tool.py": "b48edbea72e45e4be4b8b4eec0613131b8db488e"
+  },
+  "encoding": "R/G = print_encode(raw density, raw cream); T0: B field-arrow mask, A motif-arrow mask; T1..T5: B 0, A coverage; linear",
+  "set": "A + M4 + V1 (cue_flipbook.py)",
+  "fit": {
+    "field": 0.6542,
+    "motif": 0.255
+  },
+  "fitTurn": 0.866667,
+  "fieldBox_mm": 400.0,
+  "motifBox_mm": 200.0,
+  "groups_mm": {
+    "FIELD_A": [
+      262.45,
+      194.7995
+    ],
+    "FIELD_B": [
+      262.45,
+      412.7995
+    ],
+    "MOTIF": [
+      74.3,
+      319.7804
+    ],
+    "FORGED_A": [
+      262.45,
+      194.7995
+    ],
+    "FORGED_B": [
+      262.45,
+      412.7995
+    ]
+  },
+  "forged": "HOLLOW (cue_forged.py)",
+  "lattice_mm": {
+    "unit": 375.0,
+    "drop": 562.5,
+    "motifPeriod": 281.25,
+    "rowA": [
+      0.0,
+      125.0,
+      250.0,
+      375.0,
+      500.0,
+      625.0
+    ],
+    "rowB": [
+      0.0,
+      0.0,
+      375.0,
+      375.0,
+      375.0,
+      750.0
+    ]
+  },
+  "groundEncoded": [
+    0.14178098057142885,
+    0.0
+  ],
+  "groundEncoded8": [
+    36,
+    0
+  ],
+  "slicesReport": [
+    {
+      "file": "encoded/T0.png",
+      "mean": [
+        0.1972,
+        0.117,
+        0.5513,
+        0.115
+      ],
+      "sha1": "d001a739e577a7735652d767b23b97d5c03e5d5b"
+    },
+    {
+      "file": "encoded/T1.png",
+      "mean": [
+        0.2342,
+        0.0,
+        0.0,
+        0.1938
+      ],
+      "sha1": "97c59f4153ee46839a8887cf661976bd9354b2ba"
+    },
+    {
+      "file": "encoded/T2.png",
+      "mean": [
+        0.1672,
+        0.0231,
+        0.0,
+        0.1163
+      ],
+      "sha1": "f1b653fad052d8ab41929083d4645829fdcdad58"
+    },
+    {
+      "file": "encoded/T3.png",
+      "mean": [
+        0.236,
+        0.0,
+        0.0,
+        0.1843
+      ],
+      "sha1": "7229fbfa0c666540ba98721cdb06d5b364d8f5e7"
+    },
+    {
+      "file": "encoded/T4.png",
+      "mean": [
+        0.1912,
+        0.0,
+        0.0,
+        0.065
+      ],
+      "sha1": "0bbb781e4412ab1bfb25f8d15bcade6b457efcea"
+    },
+    {
+      "file": "encoded/T5.png",
+      "mean": [
+        0.1553,
+        0.0053,
+        0.0,
+        0.0478
+      ],
+      "sha1": "733fef6a123854b1c08d0040efae134979f9ea69"
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 {
-  "_about": "VISITOR REGISTER, fr (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_20.json by build_reception_langs.py; do not edit by hand. 12-19 (叙事设计 E local_36726157; Red 12-18/19 in the course chat: one door, unlocked from this terminal with the stair key in hand): memo 1 is Unlock lobby door; the key register has no hooks; D.K.'s memo drops the sign-out lines here. Stage 3 (12-19, Red 「做第三步」 in 关卡设计's fork chat; 教程设计's OP3 and OP4): holding the VISITOR up to this terminal signs in, memo 0 is the visitor's pass, and {LOBBY_DOOR} has a third word while the set piece's floor check holds the release. The 12-19 words are signed by 叙事设计 in every language.",
+  "_about": "VISITOR REGISTER, fr (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_20.json by build_reception_langs.py; do not edit by hand. 12-19 (叙事设计 E local_36726157; Red 12-18/19 in the course chat: one door, unlocked from this terminal with the stair key in hand): memo 1 is Unlock lobby door; the key register has no hooks; D.K.'s memo drops the sign-out lines here. Stage 3 (12-19, Red 「做第三步」 in 关卡设计's fork chat; 教程设计's OP3 and OP4): holding the VISITOR up to this terminal signs in, memo 0 is the visitor's pass, and {LOBBY_DOOR} has a third word while the set piece's floor check holds the release. The 12-19 words are signed by 叙事设计 in every language. 12-19 (localization, Red 继续做本地化的翻译): the plan block, the touch words and the corrected lines are UNSIGNED drafts until narrative design signs them; lists in W/localization/lang/fr/.",
   "program": "VISITOR REGISTER",
   "titles": {
     "main": "Menu principal",
@@ -37,7 +37,7 @@
       ],
       "body": [
         "Le téléphone VISITOR du gardien est resté au poste de sécurité.",
-        "Prenez-le d'abord: le terminal fonctionne quand vous l'avez en main.",
+        "Prenez-le d'abord : le terminal fonctionne quand vous l'avez en main.",
         "",
         "Levez-le ensuite devant ce terminal pour enregistrer votre arrivée.",
         "La porte du hall se déverrouille d'ici."
@@ -65,7 +65,7 @@
       "sign": "Sécurité"
     },
     {
-      "index": "D.K., Sécurité    Hors des heures",
+      "index": "D.K., Sécurité    Hors des heures d'ouverture",
       "date": "{DATE_BACK4}",
       "message": "Lire la note de D.K., Sécurité.",
       "head": [
@@ -83,11 +83,11 @@
         },
         {
           "label": "Objet:",
-          "value": "Hors des heures"
+          "value": "Hors des heures d'ouverture"
         }
       ],
       "body": [
-        "Hors des heures, l'entrée principale est fermée à clé.",
+        "Hors des heures d'ouverture, l'entrée principale est fermée à clé.",
         "Les visiteurs s'enregistrent au poste de sécurité.",
         "",
         "La sécurité fait une ronde par heure, de 2300 à 0700."
@@ -95,7 +95,7 @@
       "sign": "D.K."
     },
     {
-      "index": "R.M., Intendance  Alarme incendie: consignes",
+      "index": "R.M., Intendance  Consignes d'alarme incendie",
       "date": "{DATE_NOW}",
       "message": "Lire la note de R.M., Intendance.",
       "head": [
@@ -113,22 +113,22 @@
         },
         {
           "label": "Objet:",
-          "value": "Alarme incendie: consignes"
+          "value": "Consignes d'alarme incendie"
         }
       ],
       "body": [
         "En cas d'alarme incendie, marchez, ne courez pas. Suivez le plan affiché jusqu'à l'escalier A.",
-        "En cas d'alarme, un responsable d'étage vérifie chaque pièce.",
+        "Dès l'alarme, un responsable d'étage vérifie chaque pièce.",
         "",
         "Briser une fenêtre déclenche l'alarme.",
         "",
-        "Prochain exercice: {DRILL_WEEKDAY} {DRILL_DAY} {DRILL_MONTH}, à 10 h 00."
+        "Prochain exercice : {DRILL_WEEKDAY} {DRILL_DAY} {DRILL_MONTH}, à 10 h 00."
       ],
       "sign": "R.M."
     }
   ],
   "list": {
-    "heading": "Registre des clés      Poste: ENTRÉE PRINCIPALE      Date: {DATE_NOW}",
+    "heading": "Registre des clés      Poste : ENTRÉE PRINCIPALE      Date : {DATE_NOW}",
     "columns": [
       "N°",
       "Clé",
@@ -198,19 +198,42 @@
   },
   "words": {
     "help": "Aide",
-    "select": "Choisir",
+    "select": "Valider",
     "cancel": "Annuler",
     "exit": "Quitter",
     "page": "Page",
-    "softSelect": "Enter",
+    "softSelect": "Entrée",
     "softCancel": "Annuler",
     "softHelp": "Aide",
-    "more": "Suite:",
-    "memoOf": "Page {N} sur {M}"
+    "more": "Suite :",
+    "memoOf": "Page {N} sur {M}",
+    "tapItem": "Toucher un élément",
+    "tapAgain": "Toucher à nouveau",
+    "swipe": "Balayer",
+    "back": "RETOUR"
   },
   "refusals": {
-    "notAuthorized": "Non autorisé: seule la sécurité peut modifier le registre des clés.",
-    "topOfData": "Début de la liste: rien avant cette page.",
-    "bottomOfData": "Fin de la liste: rien après cette page."
+    "notAuthorized": "Non autorisé : seule la sécurité peut modifier le registre des clés.",
+    "topOfData": "Début de la liste : rien avant cette page.",
+    "bottomOfData": "Fin de la liste : rien après cette page."
+  },
+  "plan": {
+    "item": "Plan de l'étage",
+    "message": "Voir cet étage et le chemin de la sortie depuis ce poste.",
+    "title": "Plan de l'étage",
+    "heading": "Cet étage vu de ce poste. Le haut du plan est devant vous.",
+    "here": "Vous êtes ici",
+    "way": "Le chemin : {GOAL}",
+    "exit": "SORTIE",
+    "station": "POSTE",
+    "none": "Aucun plan de cet étage en mémoire.",
+    "noWay": "Aucun chemin de sortie n'est indiqué à partir d'ici.",
+    "wayOn": "Le chemin : {LEGS}. Arrivée : {GOAL}.",
+    "wayOff": "Le chemin : {LEGS}, jusqu'au bord du plan. Plus loin : {GOAL}.",
+    "ahead": "tout droit",
+    "right": "à droite",
+    "back": "en arrière",
+    "left": "à gauche",
+    "then": ", puis "
   }
 }

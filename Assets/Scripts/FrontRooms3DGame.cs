@@ -3383,7 +3383,9 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         // Gameplay aims from the base eye: shots, shakes and leans are picture only.
         var eye = rig != null ? rig.BaseEye : new Pose(cam.transform.position, cam.transform.rotation);
         var hitPoint = Vector3.zero;
-        var ray = new Ray(eye.position, eye.rotation * Vector3.forward);
+        // AIM ASSIST (交互设计 12-09, in main 12-20; ASSIST > AIM ASSIST): the centre ray, or toward a small usable thing it just
+        // missed, so the dot, the prompt, E and the cue below all read one aim (FrontRooms3DGame.AimAssist.cs).
+        var ray = AssistedRay(eye, out var assistedAim);
         // A10: the aim's hit never stops on the player's own body.
         var hitAny = AimCast(ray, out var hit);
         // EXAMINE (C3): the registry's aim boxes are asked first; a box on a wall face wins up to 2 cm behind the
@@ -3429,7 +3431,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         // solid (the body's own controller aside), takes the aim and the prompt ("E  ·  TAKE KEY").
         if (map.KeyPickupNeedsE)
         {
-            var key = map.KeyOnRay(new Ray(eye.position, eye.rotation * Vector3.forward), Reach, playerRoot);
+            var key = map.KeyOnRay(ray, Reach, playerRoot);
             if (key != null)
             {
                 prompt = map.Describe(key, out aimedHold);
@@ -3448,6 +3450,8 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         // The player phone (CONTRACT sec. 4): raised, nothing is aimed and no prompt shows; lowered, the docked phone, the
         // charging set or an outlet takes the aim when nothing else has it.
         PhoneAim(ray);
+        // AIM ASSIST: the frame's target for the pad's friction and pull, and what stays aimed next frame (FrontRooms3DGame.AimAssist.cs).
+        PublishAimAssist(eye, assistedAim);
         // 交互设计 (Red 2026-12-09, H1 with a 0.5 s rise): what the crosshair is on lifts gradually (Input/Cue/FrontRoomsInteractCue.cs);
         // never a pane or latch being held (rule 11). No aim, no lift: a pause, a close-up or a caught frame draws none.
         // The reception's desk targets are aimed through a trigger proxy with no renderer: the cue lifts the guard's phone or the

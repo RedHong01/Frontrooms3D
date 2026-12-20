@@ -80,7 +80,7 @@ namespace FrontRooms.Audio
 
         void OnEnable()
         {
-            if (rig != null) rig.Step += OnStep;
+            if (rig != null) { rig.Step += OnStep; rig.CeilingBrush += OnCeilingBrush; rig.Squeeze += OnSqueeze; }
             // The rig is off while the Relay is Dormant, and C22 parks it at every floor change: what it heard on the
             // old floor goes, so no step plays at the old level before UpdateHearing runs at the new release point.
             lastPosition = transform.position;
@@ -92,7 +92,8 @@ namespace FrontRooms.Audio
 
         void OnDisable()
         {
-            if (rig != null) rig.Step -= OnStep;
+            if (rig != null) { rig.Step -= OnStep; rig.CeilingBrush -= OnCeilingBrush; rig.Squeeze -= OnSqueeze; }
+            leaning = false;
             FrontRoomsFmod.Stop(ref presence, true);
         }
 
@@ -105,6 +106,7 @@ namespace FrontRooms.Audio
         public void Hush()
         {
             hushed = true;
+            leaning = false;
             FrontRoomsFmod.Stop(ref presence, true);
         }
 
@@ -129,6 +131,7 @@ namespace FrontRooms.Audio
                 return;
             }
             UpdateHearing();
+            UpdateLean();
             if (FrontRoomsSoundDirector.HumByStage) UpdateHum(dt);
             else
             {
@@ -427,6 +430,72 @@ namespace FrontRooms.Audio
                 SoundIds.Param.RelayGait, (float)SoundIds.RelayGait.Drag, SoundIds.Param.Occlusion, muffle, SoundIds.Param.Dampness, damp,
                 p4: SoundIds.Param.PathGain, v4: gain, p5: SoundIds.Param.Behind, v5: BehindOf(feet));
             FrontRoomsFmod.Note(note);
+            return true;
+        }
+
+        // ------------------------------------------------------------ its body besides the steps (Red's mix, 2026-12-19 22:52)
+        // The load on its back on the ceiling grid, a door frame taking its weight, the wood under its hand at a shut door it
+        // listens at. All three are heard exactly as its steps are (audible, PathGain, muffle, the entry of its path), so none of
+        // them says "near" through a wall. The rig raises a brush every half second while it is pinned, and a squeeze several
+        // times a crossing: one in BrushEvery, and one a crossing, are enough to be noticed and not a machine's rattle.
+        const float BrushEvery = 3f, SqueezeEvery = 2.5f, LeanWithin = 1.8f, LeanWait = 8f, LeanAgain = 1.15f;
+        float nextBrush, nextSqueeze, leanUntil, leanAt;
+        bool leaning;
+        int leans;
+        Vector3 leanDoor;
+
+        void OnCeilingBrush(Vector3 at)
+        {
+            if (Time.time < nextBrush || !BodySound(SoundIds.RelayCeilingBrush, at, "[CEILING RATTLES]")) return;
+            nextBrush = Time.time + BrushEvery * Random.Range(1f, 1.6f);
+        }
+
+        void OnSqueeze(Vector3 at, float squeeze)
+        {
+            if (Time.time < nextSqueeze || !BodySound(SoundIds.RelayDoorSqueeze, at, "[DOOR CREAKS]")) return;
+            nextSqueeze = Time.time + SqueezeEvery;
+        }
+
+        /// <summary>RELAY 10: it has come to a shut door it may not open (FrontRoomsMapHunter.DoorWalled, raised as it turns to walk up
+        /// to it). The wood creaks once it stands there, and once more while it listens (WallListenSeconds, 2 s).</summary>
+        public void ListenAt(Vector3 door)
+        {
+            leaning = true;
+            leans = 0;
+            leanDoor = door;
+            leanUntil = Time.time + LeanWait;
+            leanAt = 0f;
+        }
+
+        void UpdateLean()
+        {
+            if (!leaning) return;
+            var now = Time.time;
+            if (now > leanUntil || hunter == null || !hunter.Released) { leaning = false; return; }
+            var to = leanDoor - transform.position;
+            to.y = 0f;
+            if (leanAt <= 0f)
+            {
+                if (to.magnitude > LeanWithin || speed > .35f) return;   // still walking up to it
+                leanAt = now + .25f;
+                leanUntil = now + 2f;
+                return;
+            }
+            if (to.magnitude > LeanWithin) { leaning = false; return; }   // it has gone
+            if (now < leanAt) return;
+            BodySound(SoundIds.RelayDoorLean, new Vector3(leanDoor.x, transform.position.y + 1.2f, leanDoor.z), "[DOOR CREAKS]");
+            leanAt = now + LeanAgain;
+            if (++leans >= 2) leaning = false;
+        }
+
+        /// <summary>A sound of its body at a point, at the steps' level and muffle. False when its steps could not be heard either.</summary>
+        bool BodySound(string path, Vector3 at, string caption)
+        {
+            if (hushed || hunter == null || !(hunter.Released || BehindGlass) || !audible || gain <= .001f || !FrontRoomsFmod.Ready) return false;
+            var heard = BehindGlass ? at : HeardAt(at);
+            FrontRoomsFmod.OneShot(path, heard, SoundIds.Param.Occlusion, muffle, SoundIds.Param.PathGain, gain, SoundIds.Param.Behind, BehindOf(heard));
+            // Words only where it stands out from the steps: in the near half (stage 2, sight), its own gain at least the near band's floor.
+            if (audibleClose && gain >= GainFloor) FrontRoomsFmod.Caption(caption, heard, 1.5f);
             return true;
         }
 

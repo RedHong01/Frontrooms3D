@@ -19,6 +19,10 @@ using UnityEngine;
 // moment, never at the moment of the Relay event that taught it. Learn stores a rule at once but holds it from every screen;
 // Release lets the held rules out at the next landing, the caught card or the next run's start (FrontRoomsCodexLines says
 // them there). The phone's RULES page, its count and its dots show only released rules (ShownCount, UnreadShown).
+//
+// TW10 (教程设计's 12-19 plan, section 3d H3; Red 12-19 19:15 「全部按推荐」 in its chat): the hide rule says how hiding works,
+// TR22's words signed by 叙事设计 in ten languages (HIDE WHEN IT COMES. named a moment that is already too late). Rules are
+// saved by number, so a machine that learned it shows the new words; Revise gives such a machine the rule's dot once.
 
 /// <summary>A rule the player can learn (the phone's RULES page). Saved by number: append only, never renumber or reuse.</summary>
 public enum FrontRoomsRule
@@ -31,7 +35,8 @@ public enum FrontRoomsRule
     CloseDoors = 2,
     /// <summary>An alarm zone trips the alarm: the first Run! trip.</summary>
     RunRoomRingsAlarm = 3,
-    /// <summary>Hide when it comes: the first hide.</summary>
+    /// <summary>Hide before it sees you; if it hears you go in, it looks in: the first hide with the Relay on the map or in
+    /// floor 1's lesson window (TW10, 2026-12-19; before, hide when it comes). The name stays: rules are saved by number.</summary>
     HideWhenItComes = 4,
     /// <summary>It goes to a ringing phone: the floor-1 set piece or a ringing-phone anomaly.</summary>
     GoesToRingingPhone = 5,
@@ -51,6 +56,14 @@ public static class FrontRoomsCodex
 
     const string LearnedKey = "FrontRooms.Codex.Learned";   // the rules learned, in order, as numbers: "4,0,3"
     const string UnreadKey = "FrontRooms.Codex.Unread";     // a bit for each rule learned since the RULES page was last opened
+    const string WordsKey = "FrontRooms.Codex.Words";       // the word changes this machine has shown, a bit each
+
+    // A learned rule whose words changed gets its dot back once (Revise), so the player reads the new words. One bit a
+    // change, fixed by the change and never reused: 1 << 0 CS6 (rule 2 moved from the lamps to the walls' fresh traces),
+    // 1 << 1 TW10 (the hide rule says how hiding works, TR22's words). WordsChanges holds the changes this build's words carry.
+    const int WordsChanges = 1 << 1;
+
+    static FrontRoomsRule WordsChangeRule(int bit) => bit == 0 ? FrontRoomsRule.DarknessWhereItWas : FrontRoomsRule.HideWhenItComes;
 
     static readonly List<FrontRoomsRule> order = new List<FrontRoomsRule>(RuleCount);
     static int known, unread, held, heldCount;   // held: learned since the last Release (this session only, never saved)
@@ -216,7 +229,7 @@ public static class FrontRoomsCodex
             case FrontRoomsRule.DarknessWhereItWas: return FrontRoomsLanguage.T("WHERE THE LIGHTS ARE OUT, IT HAS BEEN.");
             case FrontRoomsRule.CloseDoors: return FrontRoomsLanguage.T("CLOSE DOORS BEHIND YOU.");
             case FrontRoomsRule.RunRoomRingsAlarm: return FrontRoomsLanguage.T("AN ALARM ZONE TRIPS THE ALARM. MAKE FOR THE LIT DOOR.");
-            case FrontRoomsRule.HideWhenItComes: return FrontRoomsLanguage.T("HIDE WHEN IT COMES.");
+            case FrontRoomsRule.HideWhenItComes: return FrontRoomsLanguage.T("HIDE BEFORE IT SEES YOU. IF IT HEARS YOU GO IN, IT LOOKS IN.");
             case FrontRoomsRule.GoesToRingingPhone: return FrontRoomsLanguage.T("IT GOES TO A RINGING PHONE.");
             case FrontRoomsRule.MakesItsRounds: return FrontRoomsLanguage.T("IT MAKES ITS ROUNDS. NOISE BRINGS IT STRAIGHT TO YOU.");
         }
@@ -260,6 +273,29 @@ public static class FrontRoomsCodex
         }
         unread &= known;
         Version++;
+        Revise();
+    }
+
+    // A machine that learned a rule whose words changed since it last ran gets that rule's dot back once, so the player reads
+    // the new words; one that never learned it only notes the change. Never in tests (UseMemoryForTests skips Load).
+    static void Revise()
+    {
+        int seen;
+        try { seen = PlayerPrefs.GetInt(WordsKey, 0); }
+        catch (Exception) { return; }
+        var fresh = WordsChanges & ~seen;
+        if (fresh == 0) return;
+        for (var b = 0; b < 2; b++)
+        {
+            if ((fresh & (1 << b)) == 0) continue;
+            var r = 1 << (int)WordsChangeRule(b);
+            if ((known & r) == 0 || (unread & r) != 0) continue;
+            unread |= r;
+            Version++;
+        }
+        try { PlayerPrefs.SetInt(WordsKey, seen | fresh); }
+        catch (Exception x) { Debug.LogWarning("[Codex] the words' changes were not saved: " + x.Message); }
+        Save();
     }
 
     static void Save()

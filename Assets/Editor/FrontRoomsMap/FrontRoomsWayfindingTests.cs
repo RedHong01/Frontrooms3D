@@ -1097,11 +1097,14 @@ public static class FrontRoomsWayfindingTests
         var driver = root.AddComponent<FrontRoomsWayCueDriver>();
         var reduce = FrontRoomsWayCueDriver.ReduceMotionForTools;
         var t0Motion = FrontRoomsWayCueDriver.T0Motion;
+        var t2Motion = FrontRoomsWayCueDriver.T2Motion;
         try
         {
             FrontRoomsWayCueDriver.ReduceMotionForTools = false;
             // The checks pin the timing before T0 (FrontRoomsCueTiming); T0's own block runs near their end (2026-12-19).
             FrontRoomsWayCueDriver.T0Motion = false;
+            // T2's springs keep a cell active until its turn settles: off for the pinned checks and T0's; T2's block runs last.
+            FrontRoomsWayCueDriver.T2Motion = false;
             driver.Bind(world, hunter);
             DriverChecks(world, hunter, driver);
         }
@@ -1109,6 +1112,7 @@ public static class FrontRoomsWayfindingTests
         {
             FrontRoomsWayCueDriver.ReduceMotionForTools = reduce;
             FrontRoomsWayCueDriver.T0Motion = t0Motion;
+            FrontRoomsWayCueDriver.T2Motion = t2Motion;
             driver.Unbind();
         }
     }
@@ -1845,6 +1849,221 @@ public static class FrontRoomsWayfindingTests
             finally
             {
                 FrontRoomsWayCueDriver.T0Motion = false;
+                FrontRoomsWayCueDriver.ReduceMotionForTools = false;
+            }
+        }
+
+        // T2 (Red 2026-12-19 18:24 in the first-room and chase-signals sub-chat, after the T0 film: "do T2"; CHASE_SIGNALS_RESEARCH.md
+        // 2.2): each cell's continuous turn (_FR_WayTurn) follows 2.2's springs from its first click. A stage turn peaks near 1.10 of
+        // the full turn and settles on the route, the wave's near 1.40; the shown turn jitters round the spring by the stage only
+        // (12 deg x 0.2 / 0.5 / 1 of a 90-degree turn), holds while caught, and neither overshoots nor jitters under Reduce Motion;
+        // moves down never go below the print, and a cell goes inactive only once its turn is back on 0.
+        {
+            FrontRoomsWayCueDriver.T0Motion = true;
+            FrontRoomsWayCueDriver.T2Motion = true;
+            try
+            {
+                string F3(float x) => x.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture);
+                driver.ResetForTools();
+                driver.SetStationTarget(tv, -1);
+                eye.position = world.CellCenter(player);
+                driver.TickForTools(Dt);
+                FrontRoomsWayfinding.RoomSet(world, player, room);
+                var routedT2 = new List<GridCoord>();
+                foreach (var c in room) if (way.Route(c, out _)) routedT2.Add(c);
+                float MaxDev(List<GridCoord> cells)
+                {
+                    var m = 0f;
+                    foreach (var c in cells) m = Mathf.Max(m, Mathf.Abs(driver.TurnForTools(c) - driver.TurnSpringForTools(c)));
+                    return m;
+                }
+                var jitter90 = FrontRoomsWayCueDriver.T2JitterDegrees / 90f;
+
+                // Stage 1: no turn before a cell's first click, the spring's peak near 1.10, settled on 1 by +1.2 s, the texel the shown turn.
+                var ts = driver.Clock;
+                driver.WarnStageForTools(1);
+                var peak = 0f;
+                var early = false;
+                var texelOk = true;
+                var end = ts + 1.2f;
+                while (driver.Clock < end - 1e-5f)
+                {
+                    driver.TickForTools(.005f);
+                    foreach (var c in routedT2)
+                    {
+                        var y = driver.TurnSpringForTools(c);
+                        peak = Mathf.Max(peak, y);
+                        if (driver.StateOf(c) == 0 && Mathf.Abs(y) > 1e-4f) early = true;
+                        if (driver.HasTurnTexture && Mathf.Abs(driver.TurnTexelOf(c) - driver.TurnForTools(c)) > .002f) texelOk = false;
+                    }
+                }
+                var settled = true;
+                foreach (var c in routedT2) if (Mathf.Abs(driver.TurnSpringForTools(c) - 1f) > .01f || driver.TurnGoalForTools(c) != 1f) settled = false;
+                Check(routedT2.Count >= 4 && !early && peak >= 1.07f && peak <= 1.13f && settled && texelOk,
+                    "T2 stage 1: no turn before a cell's first click (" + !early + "), the spring peaks at " + F3(peak) + " of the full turn (2 Hz, zeta 0.6, r 0.5: about 1.10), all "
+                    + routedT2.Count + " cells settled on 1 by +1.2 s (" + settled + "), the turn texel the shown turn (" + texelOk + ", texture " + driver.HasTurnTexture + ")");
+
+                // Stage 1 held, then stage 2: the jitter stays within 12 deg x 0.2, then within 12 deg x 0.5; the states stay 3.
+                var dev1 = 0f;
+                var held3 = true;
+                end = driver.Clock + 3f;
+                while (driver.Clock < end - 1e-5f)
+                {
+                    driver.TickForTools(.01f);
+                    dev1 = Mathf.Max(dev1, MaxDev(routedT2));
+                    if (!All(routedT2, 3)) held3 = false;
+                }
+                driver.WarnStageForTools(2);
+                var dev2 = 0f;
+                end = driver.Clock + 3f;
+                while (driver.Clock < end - 1e-5f)
+                {
+                    driver.TickForTools(.01f);
+                    dev2 = Mathf.Max(dev2, MaxDev(routedT2));
+                    if (!All(routedT2, 3)) held3 = false;
+                }
+                var cap1 = FrontRoomsWayCueDriver.T0JitterShare[1] * jitter90;
+                var cap2 = FrontRoomsWayCueDriver.T0JitterShare[2] * jitter90;
+                Check(dev1 > .003f && dev1 <= cap1 + .001f && dev2 > cap1 * .8f && dev2 <= cap2 + .001f && held3,
+                    "T2 jitter: stage 1 at most " + F3(dev1) + " of the full turn (cap " + F3(cap1) + " = 12 deg x 0.2), stage 2 " + F3(dev2) + " (cap " + F3(cap2)
+                    + " = 12 deg x 0.5), the states stay 3 (" + held3 + ")");
+
+                // A re-point (a target switch, as the pinned re-point row): a cell turned another way turns back first; its texel keeps
+                // the old dir and message while its arrow is turned, and the new dir starts only from exactly 0 (never on a leftover).
+                var oldDir = new Dictionary<GridCoord, int>();
+                foreach (var c in routedT2) oldDir[c] = driver.TexelOf(c).a & 3;
+                driver.SetStationTarget(tvBack, -1);
+                var msgKept = true;
+                var freshStart = true;
+                var switchedT2 = new HashSet<GridCoord>();
+                end = driver.Clock + 3f;
+                while (driver.Clock < end - 1e-5f)
+                {
+                    driver.TickForTools(.01f);
+                    for (var s = 0; s < FrontRoomsWayfinding.Slots; s++)
+                    {
+                        var c = way.CellAtSlot(s);
+                        if ((driver.TexelOf(c).a >> 2) == 0 && driver.TurnForTools(c) != 0f) msgKept = false;
+                    }
+                    foreach (var c in routedT2)
+                    {
+                        if (switchedT2.Contains(c)) continue;
+                        var a = driver.TexelOf(c).a;
+                        if ((a >> 2) == 0 || (a & 3) == oldDir[c]) continue;
+                        switchedT2.Add(c);
+                        if (driver.TurnForTools(c) != 0f) freshStart = false;
+                    }
+                }
+                Until(driver.Clock + 2f);
+                Check(switchedT2.Count > 0 && msgKept && freshStart,
+                    "T2 re-point: " + switchedT2.Count + " room cells turned another way; no texel's message went off while its arrow was turned (" + msgKept
+                    + "), and each new dir began from exactly 0 (" + freshStart + ")");
+
+                // Caught: the noise holds its phase, so the shown turn stands still (the spring has settled on 1).
+                driver.CaughtForTools();
+                driver.TickForTools(.01f);
+                var hold = new Dictionary<GridCoord, float>();
+                foreach (var c in routedT2) hold[c] = driver.TurnForTools(c);
+                var moved = 0f;
+                end = driver.Clock + .5f;
+                while (driver.Clock < end - 1e-5f)
+                {
+                    driver.TickForTools(.01f);
+                    foreach (var c in routedT2) moved = Mathf.Max(moved, Mathf.Abs(driver.TurnForTools(c) - hold[c]));
+                }
+                Check(moved < 1e-4f, "T2 caught: the arrows hold their angle (moved at most " + F3(moved) + ")");
+
+                // Reduce Motion: from rest a stage turn neither overshoots nor jitters (critically damped, no kick).
+                driver.ResetForTools();
+                driver.SetStationTarget(tv, -1);
+                eye.position = world.CellCenter(player);
+                driver.TickForTools(Dt);
+                FrontRoomsWayCueDriver.ReduceMotionForTools = true;
+                driver.WarnStageForTools(1);
+                var plainPeak = 0f;
+                var plainDev = 0f;
+                end = driver.Clock + 2f;
+                while (driver.Clock < end - 1e-5f)
+                {
+                    driver.TickForTools(.01f);
+                    foreach (var c in routedT2) plainPeak = Mathf.Max(plainPeak, driver.TurnSpringForTools(c));
+                    plainDev = Mathf.Max(plainDev, MaxDev(routedT2));
+                }
+                var plainOn = true;
+                foreach (var c in routedT2) if (driver.TurnSpringForTools(c) < .98f) plainOn = false;
+                FrontRoomsWayCueDriver.ReduceMotionForTools = false;
+                Check(plainPeak <= 1f + 1e-4f && plainDev == 0f && plainOn,
+                    "T2 Reduce Motion: peak " + F3(plainPeak) + " (no overshoot), no jitter (" + F3(plainDev) + "), every cell on the full arrow by +2 s (" + plainOn + ")");
+
+                // The chase from rest: the room set turns on the wave's spring (3.5 Hz, zeta 0.35, r 2: peak about 1.40) and jitters within
+                // 12 deg (the chase's share 1); its end turns every cell back without going below the print, and none stays active.
+                driver.WarnStageForTools(0);
+                Until(driver.Clock + 2f);
+                var rest = OffZero() == 0 && driver.ActiveCells == 0;
+                foreach (var c in routedT2) if (driver.TurnForTools(c) != 0f) rest = false;
+                var t5 = driver.Clock;
+                driver.HunterStateForTools(HunterState.Chase);
+                var wavePeak = 0f;
+                // Once a cell's shown turn reaches 1 - 12/90 (the shader's fit point) it never drops below it: overshoot and jitter turn
+                // the angle only, never the arrows' fit scale.
+                var fit = 1f - jitter90;
+                var reached = new HashSet<GridCoord>();
+                var afterFit = 2f;
+                void FitFloor()
+                {
+                    foreach (var c in routedT2)
+                    {
+                        var shown = driver.TurnForTools(c);
+                        if (reached.Contains(c)) afterFit = Mathf.Min(afterFit, shown);
+                        else if (shown >= fit) reached.Add(c);
+                    }
+                }
+                end = t5 + .6f;
+                while (driver.Clock < end - 1e-5f)
+                {
+                    driver.TickForTools(.005f);
+                    foreach (var c in routedT2) wavePeak = Mathf.Max(wavePeak, driver.TurnSpringForTools(c));
+                    FitFloor();
+                }
+                var devChase = 0f;
+                end = driver.Clock + 2f;
+                while (driver.Clock < end - 1e-5f)
+                {
+                    driver.TickForTools(.01f);
+                    devChase = Mathf.Max(devChase, MaxDev(routedT2));
+                    FitFloor();
+                }
+                var onInChase = Shader.GetGlobalFloat("_FR_WayTurnOn") == 1f;
+                Check(rest && wavePeak >= 1.3f && wavePeak <= 1.45f && devChase > cap2 && devChase <= jitter90 + .001f && reached.Count == routedT2.Count
+                    && afterFit >= fit - 1e-4f && onInChase,
+                    "T2 wave: from rest (" + rest + ") the room set's spring peaks at " + F3(wavePeak) + " (about 1.40), the chase jitter at most " + F3(devChase)
+                    + " (cap " + F3(jitter90) + " = 12 deg); once at the fit point (" + F3(fit) + ") the shown turn stays at or above it (lowest after " + F3(afterFit)
+                    + ", " + reached.Count + " of " + routedT2.Count + " cells); _FR_WayTurnOn 1 in the chase (" + onInChase + ")");
+
+                var t6 = driver.Clock;
+                driver.HunterStateForTools(HunterState.Search);
+                var lowest = 0f;
+                end = t6 + FrontRoomsCueTiming.RetractWindow + FrontRoomsCueTiming.FlowLoop * FrontRoomsCueTiming.FlowClick + 3f * FrontRoomsCueTiming.TurnBackStep + 1.5f;
+                while (driver.Clock < end - 1e-5f)
+                {
+                    driver.TickForTools(.01f);
+                    for (var s = 0; s < FrontRoomsWayfinding.Slots; s++) lowest = Mathf.Min(lowest, driver.TurnForTools(way.CellAtSlot(s)));
+                }
+                var allZero = true;
+                for (var s = 0; s < FrontRoomsWayfinding.Slots; s++)
+                {
+                    var c = way.CellAtSlot(s);
+                    if (driver.TurnForTools(c) != 0f || (driver.HasTurnTexture && driver.TurnTexelOf(c) != 0f)) allZero = false;
+                }
+                var offAfter = Shader.GetGlobalFloat("_FR_WayTurnOn") == 0f;
+                Check(lowest >= -.002f && allZero && OffZero() == 0 && driver.ActiveCells == 0 && offAfter,
+                    "T2 retract: no turn below the print (lowest " + F3(lowest) + "), every turn and turn texel exactly 0 (" + allZero + "), every cell at 0 and none active, "
+                    + "_FR_WayTurnOn 0 after (" + offAfter + ")");
+            }
+            finally
+            {
+                FrontRoomsWayCueDriver.T0Motion = false;
+                FrontRoomsWayCueDriver.T2Motion = false;
                 FrontRoomsWayCueDriver.ReduceMotionForTools = false;
             }
         }

@@ -61,6 +61,8 @@ internal sealed class FrontRoomsPhoneScreens
         public FrontRoomsPhoneDocument ReaderDoc;
         /// <summary>The warn bar's word under the strip (RECHARGE or LOW BATTERY, decision 6), or null.</summary>
         public string Warn;
+        /// <summary>TW6: the remedy under the warn bar (CHARGE AT AN OUTLET) until it is learned, or null.</summary>
+        public string Remedy;
         /// <summary>STAND STILL TO READ while it shows (1.5 s), or null.</summary>
         public string Toast;
         // the map (screen_map)
@@ -269,6 +271,34 @@ internal sealed class FrontRoomsPhoneScreens
         return y + c.Lp;
     }
 
+    /// <summary>TW6 (交互设计, 2026-12-19; 教程设计's plan section 3d P6, 叙事设计's words): the first low-battery warnings' remedy,
+    /// CHARGE AT AN OUTLET, under the warn bar: ink on the field, each line centred, wrapped between the margins, as NO PLAN
+    /// STORED is set; the page starts under it. It comes with the warn bar and goes with it or once learned (a dock while
+    /// warned), so it moves nothing under the player's eyes that the warn bar does not move.</summary>
+    static int RemedyLine(FrontRoomsPhoneCanvas c, int y, string words)
+    {
+        var lines = c.Wrap(words, W - 2 * M);
+        for (var k = 0; k < lines.Count; k++) c.Text(FloorDiv(W - c.Tw(lines[k]), 2), y + k * c.Lp + c.Toff, lines[k]);
+        return y + Math.Max(1, lines.Count) * c.Lp;
+    }
+
+    /// <summary>TW6: the Map has room for the remedy from row <paramref name="y"/>: under it the switcher's row and at least three cells
+    /// of the middle zoom (8 dots) above the name line (the palette's row in double type), as ScreenMap lays them out.</summary>
+    static bool RemedyFits(FrontRoomsPhoneCanvas c, int y, string words)
+    {
+        var t = c.T;
+        var palY = H - c.Sk - (t == 1 ? 11 : 18) - 3;
+        var nameY = H < 150 || t > 1 ? palY : palY - c.Lp;
+        var lines = Math.Max(1, c.Wrap(words, W - 2 * M).Count);
+        return nameY - (y + lines * c.Lp + c.Lp) - 1 >= 3 * 8;
+    }
+
+    /// <summary>TW6 (信息设计's sign-off, 2026-12-19 21:16; PHONE_SCREEN_SPEC 6.1): in double type a remedy of two or three lines,
+    /// pinned, would leave 0-1 lines of a list's or the reader's room. There it heads the page's content and scrolls away with it,
+    /// as the reader's head does: the lists' first item, the reader's first rows. One line stays pinned (RemedyLine).</summary>
+    static bool RemedyHeads(FrontRoomsPhoneCanvas c, string words) =>
+        words != null && c.T > 1 && c.Wrap(words, W - 2 * M).Count > 1;
+
     // TR15: this draw's State.RulesDot (Draw sets it): the DOCS key carries the unread dot.
     bool keysDot;
 
@@ -430,6 +460,9 @@ internal sealed class FrontRoomsPhoneScreens
         var t = c.T;
         var y = MTop;
         if (s.Warn != null) y = WarnBar(c, y, s.Warn);
+        // TW6: the remedy where the map keeps three cells of the middle zoom under it, whatever the zoom (so it never comes
+        // and goes with a zoom): in double type a three-line remedy (de) would push the switcher onto the palette
+        if (s.Remedy != null && RemedyFits(c, y, s.Remedy)) y = RemedyLine(c, y, s.Remedy);
         // the floor switcher: both triangles always (the reference; end floors are N28's), the LEVEL row centred
         c.IBlit(Icon("tri_l"), M, y + c.Toff + 2 * t);
         c.IBlit(Icon("tri_r"), W - M - 4 * t, y + c.Toff + 2 * t);
@@ -486,7 +519,7 @@ internal sealed class FrontRoomsPhoneScreens
             mi.Arrow = mi.ShowCurrent ? s.Arrow : -1;
             mi.ArrowOff = mi.Arrow >= 0 && s.ArrowOff;
             // TR17: the legend under the switcher while it stands (FrontRoomsPhoneLegend), the map's area under it
-            var top = s.Legend >= 0 ? Legend(c, s.Legend, y, nameY, s.Cell) : y;
+            var top = s.Legend >= 0 ? Legend(c, s.Legend, y, nameY, s.Cell, f.HasYouAreHere && f.YouAreHereStored) : y;
             LegendDrawn = top > y;
             var mh = nameY - top - 1;
             FrontRoomsPhoneMapDots.Draw(c, 0, top, W, mh, mi, Map);
@@ -553,12 +586,13 @@ internal sealed class FrontRoomsPhoneScreens
     /// under the floor switcher. A row is its sign in a column as wide as a palette key (11 dots, 18 in double type) at the
     /// margin, then its words 4 dots on, wrapped to the rest of the line; a sign stands on its first line's capitals, as the
     /// switcher's triangles do. The rows: the lit room, solid, with the facing arrow knocked out of it (while PHONE MAP ARROW
-    /// draws one), YOU ARE HERE; the padlock, LOCKED DOOR; the plan glyph, PLAN YOU READ. Single type draws all three
+    /// draws one), YOU ARE HERE; the padlock, LOCKED DOOR; the plan glyph, PLAN YOU READ, or PLAN STORED while the shown
+    /// floor's YOU ARE HERE came from a plan a terminal stored (<paramref name="stored"/>; TW5, 2026-12-19). Single type draws all three
     /// (<paramref name="row"/> = 3); double type the row whose turn it is, in a band as tall as the tallest row, so the map's
     /// area holds still while they take turns. Under the rows the reader's dotted rule with a clear row on each side; the map's
     /// area starts under it, the row returned. Where that would leave the map under three cells, nothing is drawn and
     /// <paramref name="y0"/> is returned (the map keeps its whole area).</summary>
-    int Legend(FrontRoomsPhoneCanvas c, int row, int y0, int nameY, int cell)
+    int Legend(FrontRoomsPhoneCanvas c, int row, int y0, int nameY, int cell, bool stored)
     {
         var t = c.T;
         var col = t == 1 ? 11 : 18;
@@ -569,9 +603,12 @@ internal sealed class FrontRoomsPhoneScreens
         {
             // literals inside T, so the language tables' check finds them
             var words = k == 0 ? FrontRoomsLanguage.T("YOU ARE HERE") : k == 1 ? FrontRoomsLanguage.T("LOCKED DOOR")
-                : FrontRoomsLanguage.T("PLAN YOU READ");
+                : stored ? FrontRoomsLanguage.T("PLAN STORED") : FrontRoomsLanguage.T("PLAN YOU READ");
             legendLines[k] = c.Wrap(words, W - M - tx);
             var n = Math.Max(1, legendLines[k].Count);
+            // TW5: the plan row takes the room of the taller of its two words, so the map's area holds still when a stored
+            // plan comes in mid-view (the reception's sign-in a moment after a raise)
+            if (k == 2) n = Math.Max(n, c.Wrap(stored ? FrontRoomsLanguage.T("PLAN YOU READ") : FrontRoomsLanguage.T("PLAN STORED"), W - M - tx).Count);
             lines = all ? lines + n : Math.Max(lines, n);
         }
         var ruleY = y0 + lines * c.Lp - 1;
@@ -615,6 +652,9 @@ internal sealed class FrontRoomsPhoneScreens
         var t = c.T;
         var y = MTop;
         if (s.Warn != null) y = WarnBar(c, y, s.Warn);
+        // TW6: one line stays pinned under the warn bar; a wrapped one in double type heads the content (RemedyHeads)
+        var heads = RemedyHeads(c, s.Remedy);
+        if (s.Remedy != null && !heads) y = RemedyLine(c, y, s.Remedy);
         var foreign = s.Foreign != null ? 1 : 0;
         var count = foreign + (s.Items != null ? s.Items.Count : 0);
         // NOTES n: the ForeignNote line counts while it shows (the reference; N36)
@@ -623,7 +663,7 @@ internal sealed class FrontRoomsPhoneScreens
         var top = y;
         listTop = top;
         var bottom = H - c.Sk - 2;
-        if (count == 0)
+        if (count == 0 && !heads)
         {
             EmptyList(c, FrontRoomsLanguage.T("NO NOTES"), top, bottom);
             // the deal: the words are a card of slot 0, so the old ones stay until their band is written
@@ -634,7 +674,11 @@ internal sealed class FrontRoomsPhoneScreens
         var tx = M + 7 * t;
         var width = W - tx - M - 3;
         var gap = t == 1 ? 4 : 6;
-        LayoutNotes(c, s, width, gap);
+        // TW6: a heading remedy is the list's first item: centred, not counted, never selected; with no note NO NOTES follows it
+        var lead = heads ? 1 : 0;
+        var own = count;
+        if (heads) count = lead + Math.Max(1, own);
+        LayoutNotes(c, s, width, gap, heads);
         var lp = c.Lp;
         var total = noteLines.Count;
         // From line L0 on, line j stands off(j) - off(L0) under the list's top and shows while its top + lp - 2t <= bottom
@@ -648,20 +692,28 @@ internal sealed class FrontRoomsPhoneScreens
         var scroll = Mathf.Clamp(s.Scroll, 0f, total > 0 ? noteOffs[maxFirst] : 0f);
         // The note USE acts on (the ForeignNote line is never one) and the selection, shown only with key or pad
         // navigation: the toast covers the note acted on either way (12-04, VL523).
-        var acted = s.Items != null && s.Selected >= 0 && s.Selected < s.Items.Count ? s.Selected + foreign : -1;
+        var acted = s.Items != null && s.Selected >= 0 && s.Selected < s.Items.Count ? s.Selected + foreign + lead : -1;
         var sel = s.ShowSelection ? acted : -1;
         if (sel >= 0)
         {
             // key and pad navigation keep the selected note whole in view
             int a = noteStart[sel], b = noteStart[sel + 1];
             var was = first;
-            if (a < first) first = a;
-            while (first < a && b > a && noteOffs[b - 1] - noteOffs[first] > room) first++;
+            // TW6: with the first note selected the list stands at its top, the remedy over the note's first line (no key reaches
+            // it otherwise); further down the remedy goes whole, never cut
+            if (heads && s.Selected == 0 && noteOffs[a] - noteOffs[0] <= room) first = 0;
+            else
+            {
+                if (a < first) first = a;
+                while (first < a && b > a && noteOffs[b - 1] - noteOffs[first] > room) first++;
+                if (heads && first > 0 && first < noteStart[lead]) first = noteStart[lead];
+            }
             if (first != was) scroll = noteOffs[first];
         }
         var shown = 0;
         var bullet = Icon("bullet");
         var dealt = 0;
+        var firstOwn = true;
         for (var i = 0; i < count; i++)
         {
             int a = noteStart[i], b = noteStart[i + 1];
@@ -673,6 +725,8 @@ internal sealed class FrontRoomsPhoneScreens
             {
                 // the selection: an inverse block x 0-139 over the item's drawn lines (Documents' rect, decision 10; N32)
                 var on = i == sel;
+                var at = i - lead;                     // TW6: its place among the list's own items
+                var mid = at < 0 || at >= own;         // the remedy, or NO NOTES under it: centred, nothing to open
                 if (on) c.Rect(0, y - 1, W - 4, n * lp, 1);
                 if (on)
                 {
@@ -690,19 +744,24 @@ internal sealed class FrontRoomsPhoneScreens
                 // tick in the gap under it, but none under the note the list's bottom cuts (fewer lines than it wraps to)
                 var end = y - 1 + n * lp;
                 AddCard(y - 1, end, dealt, CardItem, k0 + n < b || end + 1 >= bottom - 1 ? -1 : end + 1);
-                if (dealt == 0) FirstDoc = i < foreign ? null : s.Items[i - foreign];
+                if (firstOwn && !mid)
+                {
+                    FirstDoc = at < foreign ? null : s.Items[at - foreign];
+                    firstOwn = false;
+                }
                 dealt++;
                 var v = on ? 0 : 1;
                 var itemTop = y;
                 for (var q = 0; q < n; q++)
                 {
-                    if (k0 + q == a) c.IBlit(bullet, M + t, y + c.Toff + 5 * t, v);
-                    c.Text(tx, y + c.Toff, noteLines[k0 + q], v, noteStruck[i]);
+                    var line = noteLines[k0 + q];
+                    if (k0 + q == a && !mid) c.IBlit(bullet, M + t, y + c.Toff + 5 * t, v);
+                    c.Text(mid ? FloorDiv(W - c.Tw(line), 2) : tx, y + c.Toff, line, v, noteStruck[i]);
                     y += lp;
                 }
                 shown += n;
                 // the item and the gap under it, so the rows tile the list (x 0-140, decision 9)
-                AddTarget(TList, i < foreign ? ForeignLine : i - foreign, 0, itemTop - 1, ListRight, y + gap - 2);
+                if (!mid) AddTarget(TList, at < foreign ? ForeignLine : at - foreign, 0, itemTop - 1, ListRight, y + gap - 2);
             }
             if (k0 + n < b) break;                    // a line that does not fit ends the list (the reference's full)
             y += gap;
@@ -715,13 +774,13 @@ internal sealed class FrontRoomsPhoneScreens
         PageKeys(c, 1);
     }
 
-    void LayoutNotes(FrontRoomsPhoneCanvas c, State s, int width, int gap)
+    void LayoutNotes(FrontRoomsPhoneCanvas c, State s, int width, int gap, bool heads)
     {
         var items = s.Items;
         var key = new LayoutKey
         {
             Source = s.Records, Version = s.Records != null ? s.Records.DocumentsVersion : 0,
-            Count = items != null ? items.Count : 0, T = c.T, Lang = c.Lang, Extra = s.Foreign,
+            Count = items != null ? items.Count : 0, T = c.T, Lang = c.Lang, Extra = s.Foreign, Head = heads ? s.Remedy : null,
         };
         if (notesLaid && key.Same(ref notesKey)) return;
         notesKey = key;
@@ -730,10 +789,23 @@ internal sealed class FrontRoomsPhoneScreens
         noteOffs.Clear();
         noteStart.Clear();
         noteStruck.Clear();
+        if (heads) AddLead(c, s.Remedy, gap);
         if (s.Foreign != null) AddNote(c, s.Foreign, false, width, gap);
         for (var i = 0; items != null && i < items.Count; i++)
             AddNote(c, items[i].note, s.Records != null && s.Records.NoteStruck(items[i]), width, gap);
+        if (heads && noteStart.Count == 1) AddLead(c, FrontRoomsLanguage.T("NO NOTES"), gap);
         noteStart.Add(noteLines.Count);
+    }
+
+    /// <summary>TW6: a centred item of the Notes list (the heading remedy; with no note, NO NOTES under it), wrapped between the
+    /// margins as the pinned remedy is.</summary>
+    void AddLead(FrontRoomsPhoneCanvas c, string words, int gap)
+    {
+        var item = noteStart.Count;
+        noteStart.Add(noteLines.Count);
+        noteStruck.Add(false);
+        var lines = c.Wrap(words, W - 2 * M);
+        for (var k = 0; k < lines.Count; k++) AddNoteLine(lines[k], item, c.Lp, gap);
     }
 
     /// <summary>One note's lines: "head · tail" on two lines when the whole is too long and each part fits (LEVEL B3 /
@@ -800,14 +872,17 @@ internal sealed class FrontRoomsPhoneScreens
         var t = c.T;
         var y = MTop;
         if (s.Warn != null) y = WarnBar(c, y, s.Warn);
+        // TW6: one line stays pinned under the warn bar; a wrapped one in double type heads the content (RemedyHeads)
+        var heads = RemedyHeads(c, s.Remedy);
+        if (s.Remedy != null && !heads) y = RemedyLine(c, y, s.Remedy);
         var unread = (s.Records != null ? s.Records.UnreadCount : 0) + s.ExtraUnread;   // E47: {0} NEW = UnreadCount (and RULES)
         AddCard(y, y + c.Lp, 0, CardHead, -1);
         y = Heading(c, y, FrontRoomsLanguage.T("DOCUMENTS"), -1, unread, FrontRoomsLanguage.T("DOCS"));
         var top = y;
         listTop = top;
         var bottom = H - c.Sk - 2;
-        var n = s.Items != null ? s.Items.Count : 0;
-        if (n == 0)
+        var own = s.Items != null ? s.Items.Count : 0;
+        if (own == 0 && !heads)
         {
             EmptyList(c, FrontRoomsLanguage.T("NO DOCUMENTS"), top, bottom);
             AddCard(top, bottom, 0, CardEmpty, -1);
@@ -817,7 +892,10 @@ internal sealed class FrontRoomsPhoneScreens
         var tx = t == 1 ? M + 8 : M + 14;              // the unread dot and 3 clear (double type: 10 and 4)
         var width = W - tx - M - 3;
         var gap = DocsGap(t);
-        LayoutDocs(c, s, width, t == 1);               // double type lists titles alone (places = False)
+        // TW6: as on Notes, a heading remedy is the list's first item; with no page NO DOCUMENTS follows it
+        var lead = heads ? 1 : 0;
+        var n = heads ? lead + Math.Max(1, own) : own;
+        LayoutDocs(c, s, width, t == 1, heads);        // double type lists titles alone (places = False)
         var lp = c.Lp;
         // Single type, whole items only (top + 14n - 2 <= bottom, E43); double type, the item the bottom cuts shows the
         // lines that fit (the reference's t > 1). The list scrolls by items (E17, N35), the nearest to the asked scroll,
@@ -827,14 +905,19 @@ internal sealed class FrontRoomsPhoneScreens
         ListOverflows = maxFirst > 0;
         var first = NearestOffset(docOffs, s.Scroll, maxFirst);
         var scroll = Mathf.Clamp(s.Scroll, 0f, docOffs[maxFirst]);
-        var sel = s.Selected;
-        var show = s.ShowSelection && sel >= 0 && sel < n;
+        var sel = s.Selected >= 0 && s.Selected < own ? s.Selected + lead : -1;
+        var show = s.ShowSelection && sel >= 0;
         if (show)
         {
             // key and pad navigation keep the selected item whole in view (the reference's double-type rule, by items)
             var was = first;
-            if (sel < first) first = sel;
-            while (first < sel && !DocsFit(first, sel, top, bottom, lp, t)) first++;
+            // TW6: with the first page selected the list stands at its top, as on Notes
+            if (heads && sel == lead && top + docOffs[sel] + lp - 2 * t <= bottom) first = 0;
+            else
+            {
+                if (sel < first) first = sel;
+                while (first < sel && !DocsFit(first, sel, top, bottom, lp, t)) first++;
+            }
             if (first != was) scroll = docOffs[first];
         }
         double shown = 0;
@@ -871,11 +954,17 @@ internal sealed class FrontRoomsPhoneScreens
             itemRows.Add(y - 1 + hgt);
             // the deal's card (as Notes'): no tick under the item the bottom cuts (double type)
             AddCard(y - 1, y - 1 + hgt, i - first, CardItem, vis < len || y + hgt >= bottom - 1 ? -1 : y + hgt);
-            if (i == first) FirstDoc = s.Items[i];
+            var at = i - lead;                 // TW6: its place among the pages
+            var mid = at < 0 || at >= own;     // the remedy, or NO DOCUMENTS under it: centred, nothing to open
+            if (!mid && FirstDoc == null) FirstDoc = s.Items[at];
             var v = on ? 0 : 1;
             if (docUnread[i]) c.IBlit(dot, M, y + c.Toff + 3 * t, v);
-            for (var k = 0; k < vis; k++) c.Text(tx, y + k * lp + c.Toff, docLines[docStart[i] + k], v);
-            AddTarget(TList, i, 0, y - 1, ListRight, y + hgt + gap - 2);   // the item and the rows under it to the next
+            for (var k = 0; k < vis; k++)
+            {
+                var line = docLines[docStart[i] + k];
+                c.Text(mid ? FloorDiv(W - c.Tw(line), 2) : tx, y + k * lp + c.Toff, line, v);
+            }
+            if (!mid) AddTarget(TList, at, 0, y - 1, ListRight, y + hgt + gap - 2);   // the item and the rows under it to the next
             y += hgt + gap;
             shown += (double)vis / len;
             if (vis < len) break;                      // the item the bottom cuts ends the list
@@ -898,13 +987,14 @@ internal sealed class FrontRoomsPhoneScreens
     // Dots between two items: 3, double type 4 (the reference).
     static int DocsGap(int t) => t == 1 ? 3 : 4;
 
-    void LayoutDocs(FrontRoomsPhoneCanvas c, State s, int width, bool places)
+    void LayoutDocs(FrontRoomsPhoneCanvas c, State s, int width, bool places, bool heads)
     {
         var items = s.Items;
+        var own = items != null ? items.Count : 0;
         var key = new LayoutKey
         {
-            Source = s.Records, Version = s.Records != null ? s.Records.DocumentsVersion : 0, Count = items.Count,
-            T = c.T, Lang = c.Lang, Extra = places ? "places" : null, Codex = s.Codex,
+            Source = s.Records, Version = s.Records != null ? s.Records.DocumentsVersion : 0, Count = own,
+            T = c.T, Lang = c.Lang, Extra = places ? "places" : null, Codex = s.Codex, Head = heads ? s.Remedy : null,
         };
         if (docsLaid && key.Same(ref docsKey)) return;
         docsKey = key;
@@ -913,8 +1003,8 @@ internal sealed class FrontRoomsPhoneScreens
         docStart.Clear();
         docOffs.Clear();
         docUnread.Clear();
-        var off = 0;
-        for (var i = 0; i < items.Count; i++)
+        var off = heads ? DocLead(c, s.Remedy, 0) : 0;
+        for (var i = 0; i < own; i++)
         {
             var d = items[i];
             var place = FrontRooms3DGame.FloorLabel(d.floor);
@@ -929,10 +1019,22 @@ internal sealed class FrontRoomsPhoneScreens
             docUnread.Add(!d.Opened);
             docLines.AddRange(c.Wrap(title, width, true));
             if (places) docLines.AddRange(c.Wrap(MetaOf(d, place), width, true));
-            off += (docLines.Count - docStart[i]) * c.Lp + DocsGap(c.T);
+            off += (docLines.Count - docStart[docStart.Count - 1]) * c.Lp + DocsGap(c.T);
         }
+        if (heads && own == 0) off = DocLead(c, FrontRoomsLanguage.T("NO DOCUMENTS"), off);
         docStart.Add(docLines.Count);
         docOffs.Add(off);
+    }
+
+    /// <summary>TW6: a centred item of the Documents list (AddLead's twin); the next item's top under the list's top.</summary>
+    int DocLead(FrontRoomsPhoneCanvas c, string words, int off)
+    {
+        docStart.Add(docLines.Count);
+        docOffs.Add(off);
+        docUnread.Add(false);
+        var lines = c.Wrap(words, W - 2 * M);
+        docLines.AddRange(lines);
+        return off + lines.Count * c.Lp + DocsGap(c.T);
     }
 
     /// <summary>Where a page was found: its floor and its room word (docs_for: level + ' · ' + the room, the word
@@ -943,7 +1045,7 @@ internal sealed class FrontRoomsPhoneScreens
 
     // ================================================================== the reader (screen_reader; spec 6.5, E51-E57)
 
-    const int RowInv = 0, RowInvLast = 1, RowTxt = 2, RowRule = 3;
+    const int RowInv = 0, RowInvLast = 1, RowTxt = 2, RowRule = 3, RowMid = 4;   // RowMid: TW6's heading remedy, centred
     readonly List<int> headKind = new List<int>();
     readonly List<string> headText = new List<string>();
     readonly List<int> memoInd = new List<int>();
@@ -956,8 +1058,11 @@ internal sealed class FrontRoomsPhoneScreens
         var t = c.T;
         var y = MTop;
         if (s.Warn != null) y = WarnBar(c, y, s.Warn);
+        // TW6: one line stays pinned under the warn bar; a wrapped one in double type heads the content (RemedyHeads)
+        var heads = RemedyHeads(c, s.Remedy);
+        if (s.Remedy != null && !heads) y = RemedyLine(c, y, s.Remedy);
         var width = W - 2 * M - 4;
-        LayoutReader(c, s.ReaderDoc, s.Records != null ? s.Records.Version : 0, width);
+        LayoutReader(c, s.ReaderDoc, s.Records != null ? s.Records.Version : 0, width, heads ? s.Remedy : null);
         var bottom = H - c.Sk - 2;
         var lp = c.Lp;
         // Pinned (a tall screen in single type, the reference's h >= 150 and t == 1): the head stays and the memo scrolls
@@ -1052,6 +1157,7 @@ internal sealed class FrontRoomsPhoneScreens
             c.Text(M, y + c.Toff, text, 0);
         }
         else if (kind == RowRule) c.HLine(M, y + 1, W - 2 * M, 1, 1, 1);
+        else if (kind == RowMid) c.Text(FloorDiv(W - c.Tw(text), 2), y + c.Toff, text);
         else if (!string.IsNullOrEmpty(text)) c.Text(M + ind, y + c.Toff, text);
         y += hgt;
         return true;
@@ -1060,9 +1166,9 @@ internal sealed class FrontRoomsPhoneScreens
     // The records' version is in the key: a second filing of the same id refreshes the document's words in place
     // (FrontRoomsPhoneRecords.FileDocument keeps the object and bumps the version), so the object alone does not say
     // the text is the same.
-    void LayoutReader(FrontRoomsPhoneCanvas c, FrontRoomsPhoneDocument d, int version, int width)
+    void LayoutReader(FrontRoomsPhoneCanvas c, FrontRoomsPhoneDocument d, int version, int width, string remedy)
     {
-        var key = new LayoutKey { Source = d, Version = version, T = c.T, Lang = c.Lang };
+        var key = new LayoutKey { Source = d, Version = version, T = c.T, Lang = c.Lang, Head = remedy };
         if (readerLaid && key.Same(ref readerKey)) return;
         readerKey = key;
         readerLaid = true;
@@ -1072,7 +1178,18 @@ internal sealed class FrontRoomsPhoneScreens
         memoText.Clear();
         // the head: the title as inverse bars (label wrap, 22 columns), the place, the dotted rule (E51-E53)
         var title = string.IsNullOrEmpty(d.title) ? FrontRoomsLanguage.T("UNTITLED") : d.title;
-        var lines = c.Wrap(title, W - 2 * M, true);
+        List<string> lines;
+        if (remedy != null)
+        {
+            // TW6: the heading remedy over the head, scrolling with it
+            lines = c.Wrap(remedy, W - 2 * M);
+            for (var k = 0; k < lines.Count; k++)
+            {
+                headKind.Add(RowMid);
+                headText.Add(lines[k]);
+            }
+        }
+        lines = c.Wrap(title, W - 2 * M, true);
         for (var k = 0; k < lines.Count; k++)
         {
             headKind.Add(k == lines.Count - 1 ? RowInvLast : RowInv);
@@ -1373,15 +1490,15 @@ internal sealed class FrontRoomsPhoneScreens
     // ================================================================== layout caches
 
     /// <summary>What a cached layout was wrapped for: the records or the document, the records' version, the type scale,
-    /// the language, and the ForeignNote line.</summary>
+    /// the language, the ForeignNote line, and TW6's heading remedy.</summary>
     struct LayoutKey
     {
         public object Source;
         public int Version, Count, T, Codex;
-        public string Lang, Extra;
+        public string Lang, Extra, Head;
 
         public bool Same(ref LayoutKey o) =>
             ReferenceEquals(Source, o.Source) && Version == o.Version && Count == o.Count && T == o.T && Codex == o.Codex
-            && string.Equals(Lang, o.Lang, StringComparison.Ordinal) && ReferenceEquals(Extra, o.Extra);
+            && string.Equals(Lang, o.Lang, StringComparison.Ordinal) && ReferenceEquals(Extra, o.Extra) && ReferenceEquals(Head, o.Head);
     }
 }

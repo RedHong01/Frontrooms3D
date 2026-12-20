@@ -253,7 +253,7 @@ public sealed class FrontRoomsStructuresKitRow : FrontRoomsStructuresDistrict
                 if (i == 1 && j == 1) continue;
                 var c = new Vector3(x0 + 3f * i + 1.5f, lid, za + 3f * j + 1.5f);
                 if (tileHall) { if ((i + j) % 2 == 0) kit.DownFill(c + Vector3.down * .07f, 2.2f, 8f, false); }
-                else kit.Troffer(c + new Vector3(0f, 0f, FrontRooms.Map.ModuleUnits.TrofferOffsetZ), false);
+                else kit.SquarePair(c + new Vector3(0f, 0f, FrontRooms.Map.ModuleUnits.TrofferOffsetZ), false);
             }
         // The hall's own ceiling over the void cell (a void through the storey below, not a hole in the roof).
         kit.Shell(Tall, 0f);

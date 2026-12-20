@@ -83,6 +83,26 @@ public static class FrontRoomsPrintArray
 
     public static bool IsCueSheet(string assetPath) => IsPrintSheet(assetPath) && Path.GetFileName(assetPath.Replace('\\', '/')).StartsWith("FR_Cue_", StringComparison.Ordinal);
 
+    // ------------------------------------------------------------- T2 (_FR_CueT2)
+    // T2 (Red 2026-12-19 18:24 in the chase sub-chat, after the T0 film; Documentation/Course/CHASE_SIGNALS_RESEARCH.md 2.2 T2): the glyph
+    // array FrontRooms/Surface draws each arrow group from at the cell's continuous turn. Slice 0 is the tile without its field and
+    // motif arrows (R/G ink, B field-arrow mask, A motif-arrow mask); 1 / 2 / 3 are the upper field stack, the lower one and the motif
+    // arrow, 4 / 5 the two stacks as a forged set draws them (hollow; Red 2026-12-19 20:3x: no frame of a change may mix two pictures,
+    // so forged sets turn on T2 too), each alone over ground with its coverage in A, in its own glyph box. Written by
+    // Tools/print/ink/art_from_graphic/cue_states/cue_t2.py as a 6 x 1 RGBA sheet (12288 x 2048). It is a cue sheet (the cue's tabs,
+    // phone size and WebGL stub, print mips: R by the cream-weighted rule, G, B and A boxed), except that it keeps B and A: BC7 on
+    // desktop (8 bits per texel, as BC5), the alpha from the file, RGBA32 in the WebGL stub. ASTC 4x4 on phones keeps all four already.
+    public const string CueT2SheetPath = PrintFolder + "/FR_Cue_T2_HardEdge.png";
+    public const string CueT2ResourcesName = "Print/FR_Cue_T2_HardEdge";   // FrontRoomsCueInk.DefaultT2
+    public const TextureImporterFormat CueT2DesktopFormat = TextureImporterFormat.BC7;
+    public const TextureImporterFormat CueT2WebGLFormat = TextureImporterFormat.RGBA32;
+    public const int CueT2Columns = 6;                    // T2 sheet layout: 6 slices in one row
+
+    /// <summary>Slices per sheet row: CueT2Columns for the T2 sheet, Columns for every other print and cue sheet.</summary>
+    public static int ColumnsFor(string assetPath) => IsCueT2Sheet(assetPath) ? CueT2Columns : Columns;
+
+    public static bool IsCueT2Sheet(string assetPath) => IsPrintSheet(assetPath) && Path.GetFileName(assetPath.Replace('\\', '/')).StartsWith("FR_Cue_T2_", StringComparison.Ordinal);
+
     public static bool IsPrintSheet(string assetPath)
     {
         var p = assetPath.Replace('\\', '/');
@@ -162,9 +182,12 @@ public static class FrontRoomsPrintArray
     public static List<Color[]> Chain(Color32[] mip0, int w, int h) => FrontRoomsPrintMips.Build(ToColors(mip0), w, h, MipCount(w, h));
 
     /// <summary>Slice k of a sheet (bottom-up pixels): column k % cols, row k / cols counted from the TOP.</summary>
-    public static Color32[] SliceOf(Color32[] sheet, int sheetW, int sheetH, int size, int k)
+    public static Color32[] SliceOf(Color32[] sheet, int sheetW, int sheetH, int size, int k) => SliceOf(sheet, sheetW, sheetH, size, k, Columns);
+
+    /// <summary>As SliceOf, for a sheet of cols columns (the T2 sheet is CueT2Columns wide).</summary>
+    public static Color32[] SliceOf(Color32[] sheet, int sheetW, int sheetH, int size, int k, int cols)
     {
-        int rows = sheetH / size, col = k % Columns, rowFromTop = k / Columns;
+        int rows = sheetH / size, col = k % cols, rowFromTop = k / cols;
         int x0 = col * size, y0 = (rows - 1 - rowFromTop) * size;
         var o = new Color32[size * size];
         for (var y = 0; y < size; y++) Array.Copy(sheet, (y0 + y) * sheetW + x0, o, y * size, size);
@@ -194,12 +217,13 @@ public static class FrontRoomsPrintArray
         importer.alphaSource = TextureImporterAlphaSource.None;
         importer.npotScale = TextureImporterNPOTScale.None;
         importer.textureCompression = TextureImporterCompression.CompressedHQ;
-        int w = Columns * SliceSize, h = 2 * SliceSize;
+        var cols = ColumnsFor(assetPath);
+        int w = cols * SliceSize, h = 2 * SliceSize;
         if (PngSize(assetPath, out var pw, out var ph)) { w = pw; h = ph; }
-        var size = Math.Max(1, w / Columns);
+        var size = Math.Max(1, w / cols);
         var settings = new TextureImporterSettings();
         importer.ReadTextureSettings(settings);
-        settings.flipbookColumns = Columns;
+        settings.flipbookColumns = cols;
         settings.flipbookRows = Math.Max(1, h / size);
         importer.SetTextureSettings(settings);
         importer.maxTextureSize = 16384;
@@ -216,6 +240,16 @@ public static class FrontRoomsPrintArray
             s.compressionQuality = CompressionQuality;
             importer.SetPlatformTextureSettings(s);
         }
+        if (!IsCueT2Sheet(assetPath)) return;
+        // T2 keeps B and A (masks, coverage): alpha from the file as data (no transparency dilation), BC7 / RGBA32 for RG16 / BC5
+        importer.alphaSource = TextureImporterAlphaSource.FromInput;
+        importer.alphaIsTransparency = false;
+        var standalone = importer.GetPlatformTextureSettings("Standalone");
+        standalone.format = CueT2DesktopFormat;
+        importer.SetPlatformTextureSettings(standalone);
+        var webgl = importer.GetPlatformTextureSettings("WebGL");
+        webgl.format = CueT2WebGLFormat;
+        importer.SetPlatformTextureSettings(webgl);
     }
 
     /// <summary>Every level of every slice from the full-size source's rule chain (mip 0 included),
@@ -223,9 +257,10 @@ public static class FrontRoomsPrintArray
     internal static void ApplySheetMips(Texture2DArray array, string assetPath)
     {
         var sheet = LoadPng(assetPath, out var sw, out var sh);
-        var size = sw / Columns;
+        var cols = ColumnsFor(assetPath);
+        var size = sw / cols;
         var skip = Skip(size, array.width);
-        if ((size >> skip) != array.width || array.depth != (sh / size) * Columns)
+        if ((size >> skip) != array.width || array.depth != (sh / size) * cols)
         {
             Debug.LogError("[PrintArray] " + assetPath + ": imported " + array.width + "x" + array.height + " x" + array.depth
                 + " does not match the " + sw + "x" + sh + " sheet of " + size + " px slices; print mips not applied.");
@@ -233,7 +268,7 @@ public static class FrontRoomsPrintArray
         }
         for (var k = 0; k < array.depth; k++)
         {
-            var chain = Chain(SliceOf(sheet, sw, sh, size, k), size, size);
+            var chain = Chain(SliceOf(sheet, sw, sh, size, k, cols), size, size);
             for (var m = 0; m < array.mipmapCount && m + skip < chain.Count; m++) array.SetPixels(chain[m + skip], k, m);
         }
     }

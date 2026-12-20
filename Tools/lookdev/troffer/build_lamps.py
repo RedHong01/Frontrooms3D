@@ -19,7 +19,11 @@ Meshes per option (object names are the contract with the Unity setup script):
                lampholders); switch at 4 m and 12 m.
   Phone        one mesh on the lens material for the phone tier (frame in swatches with no
                emission).
-Variants: L02 Housing_b_L*, L03 Soil, L05 Lens_Sag + Open_Lens + Open_Housing_L*.
+Variants: L02 Housing_b_L*, L03 and L11 Soil, L05 Lens_Sag + Open_Lens + Open_Housing_L*.
+L11 (Red 2026-12-19 10:54 PST in the lighting-zones chat: the new small square lamp's model, made by changing the existing
+model's structure, at the long lamp's precision): L03's 2'x2' sibling for the zoned rooms, one 0.6 m ceiling tile. Every
+ring, profile, hinge, latch, channel and the soil of L03, on a 600 x 600 module; two U-bent T12 lamps (6 in legs) instead
+of four straight tubes, painted in the lens maps as L08's are. Built and painted by the same code as L03 (L03_FAMILY).
 No text, brand or logo anywhere. ASCII only.
 """
 import bpy
@@ -429,7 +433,13 @@ LENSED = {
     "L05": dict(mod=(600, 1200), door=("enamel", 13.5), reveal=0, ret=("slope", 20.0, 10.0, 2.0), tubes=("straight", [-195, -65, 65, 195], 70), hinge=(40, 8, 30, 12)),
     "L08": dict(mod=(600, 600), door=("enamel", 13.5), reveal=0, ret=("slope", 20.0, 10.0, 2.0), tubes=("u", [-228, -76, 76, 228], 70), hinge=(40, 8, 30, 12)),
     "L09": dict(mod=(300, 1200), door=("enamel", 13.5), reveal=0, ret=("slope", 20.0, 10.0, 2.0), tubes=("straight", [-55, 55], 70), hinge=(30, 6, 24, 10)),
+    # L03's 2'x2' sibling (see the docstring): L03's door, return, hinges and channel; two U6 lamps (legs 152 mm apart,
+    # the period 2'x2' lay-in's pair), sockets on the -Y end wall, bends at +Y (in Unity: sockets +Z, bends -Z, checked in
+    # the clone 2026-12-19); the ballast cover between the lamps, as L03's
+    "L11": dict(mod=(600, 600), door=("enamel", 12.0), reveal=0, ret=("vertical", 20.0, 0.0, 0.0), tubes=("u", [-228, -76, 76, 228], 85), hinge=(40, 8, 30, 12), channel=(8.0, 13.0, 6.0), ballast_mid=True),
 }
+# The options that carry L03's air-handling look (the soil stain, the film at the channel edge, the deep dark bands)
+L03_FAMILY = ("L03", "L11")
 LOUVER = {
     "L06": dict(mod=(600, 1200), longs=2, crosses=5, depth=76.0, blade_top=18.0, tubes=("straight", [-181.33, 0.0, 181.33], 95)),
     "L07": dict(mod=(600, 600), longs=2, crosses=2, depth=76.0, blade_top=18.0, tubes=("u", [-228, -76, 76, 228], 95)),
@@ -1129,9 +1139,9 @@ def main():
                 ob, up = to_object(lensed_housing(oid, spec, R, lod, door_finish="black"), "Housing_b_L%d" % lod, [trim], coll)
                 objs.append(ob); rep[ob.name] = (tri_count(ob), up)
         extra = {}
-        if oid == "L03":
+        if oid in L03_FAMILY:
             acc, size = soil_ring(R)
-            ob, up = to_object(acc, "Soil", ["LampOpt_L03_Soil"], coll)
+            ob, up = to_object(acc, "Soil", ["LampOpt_%s_Soil" % oid], coll)
             objs.append(ob); rep["Soil"] = (tri_count(ob), up)
             extra["soil_mm"] = size
         if oid == "L05":

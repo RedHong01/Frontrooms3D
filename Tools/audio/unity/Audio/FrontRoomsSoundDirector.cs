@@ -130,6 +130,8 @@ namespace FrontRooms.Audio
             gameObject.AddComponent<FrontRoomsPhoneSound>();
             // Hiding's sounds (交互设计's hide events, 游戏视觉's supply closet; Red's 12-18 round): their own component too.
             gameObject.AddComponent<FrontRoomsHideSound>();
+            // The office terminals' boot (游戏视觉's BootSound; Red's mix of 2026-12-19): their own component too.
+            gameObject.AddComponent<FrontRoomsTerminalSound>();
         }
 
         /// <summary>The ears (the camera's listener), for sounds placed by the player (FrontRoomsPhoneSound).</summary>
@@ -802,6 +804,7 @@ namespace FrontRooms.Audio
 #if FRONTROOMS_RELAY_V2
             relay.TargetAcquired += OnRelayLockOn;
             relay.AlmostSeen += OnRelayAlmostSeen;
+            relay.DoorWalled += OnRelayDoorWalled;
 #endif
             if (relayBody != null) { relayBody.hunter = relay; relayBody.map = map; relayBody.Unhush(); }
         }
@@ -864,6 +867,7 @@ namespace FrontRooms.Audio
 #if FRONTROOMS_RELAY_V2
                 relay.TargetAcquired -= OnRelayLockOn;
                 relay.AlmostSeen -= OnRelayAlmostSeen;
+                relay.DoorWalled -= OnRelayDoorWalled;
 #endif
             }
             map = null;
@@ -1350,6 +1354,12 @@ namespace FrontRooms.Audio
             FrontRoomsFmod.Caption("[ALARM CHIME: YOU ARE SEEN]", null, 2f);
         }
 
+        /// <summary>RELAY 10: it stops at a shut door it may not open and listens; what is heard is its hand on the wood (Red's mix, 2026-12-19).</summary>
+        void OnRelayDoorWalled(Vector3 door)
+        {
+            if (!caught && relayBody != null) relayBody.ListenAt(door);
+        }
+
         /// <summary>RELAY 9.4: it nearly saw the player. One foot scuff from where it stands, under the steps' own rules, so no caption for what cannot be heard.</summary>
         void OnRelayAlmostSeen(Vector3 position)
         {
@@ -1498,6 +1508,9 @@ namespace FrontRooms.Audio
             RuntimeManager.GetBus(SoundIds.BusSfx).stopAllEvents(STOP_MODE.IMMEDIATE);
             RuntimeManager.GetBus(SoundIds.BusAmbience).stopAllEvents(STOP_MODE.IMMEDIATE);
             RuntimeManager.GetBus(SoundIds.BusMusic).stopAllEvents(STOP_MODE.IMMEDIATE);
+            // Under the ring, the catch itself (Red's mix, 2026-12-19): a contactor and a hand on the coat, on the one bus the cut leaves.
+            // A broken door thrown at the player is no hand (CaughtHow DoorThrown).
+            if (relay == null || relay.CaughtHow != FrontRoomsCaughtHow.DoorThrown) FrontRoomsFmod.OneShot2D(SoundIds.CaughtGrab);
             FrontRoomsFmod.OneShot2D(SoundIds.Tinnitus);
         }
 

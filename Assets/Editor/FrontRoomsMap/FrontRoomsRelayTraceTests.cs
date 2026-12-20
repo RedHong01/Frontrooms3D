@@ -644,7 +644,8 @@ public static class FrontRoomsRelayTraceTests
             + (why.Count > 0 ? " (" + string.Join("; ", why) + ")" : ""));
     }
 
-    // Rule 11's open point: a window edge between two built cells reads as a wall for Live by default, as open with LiveThroughGlass.
+    // Rule 11 (Red 2026-12-19 19:5x, A113: "or through glass"): a window edge between two built cells reads as open for Live by default
+    // (LiveThroughGlass on), as a wall with it off.
     static void GlassCheck(FrontRoomsMapWorld world, FrontRoomsRelayTraces t, GridCoord spawn)
     {
         GridCoord? a = null, b = null;
@@ -667,8 +668,8 @@ public static class FrontRoomsRelayTraceTests
             var off = t.OpenBetween(world.CellCenter(a.Value), world.CellCenter(b.Value));
             FrontRoomsRelayTraces.LiveThroughGlass = true;
             var on = t.OpenBetween(world.CellCenter(a.Value), world.CellCenter(b.Value));
-            Check(!off && on, "live through glass (rule 11's open point): the window edge " + a.Value + "|" + b.Value + " is a wall by default (" + !off
-                + ") and open with LiveThroughGlass (" + on + ")");
+            Check(!off && on && was, "live through glass (rule 11, A113): the window edge " + a.Value + "|" + b.Value + " is open by default (" + was
+                + "), a wall with LiveThroughGlass off (" + !off + ") and open with it on (" + on + ")");
         }
         finally
         {

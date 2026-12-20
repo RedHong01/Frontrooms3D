@@ -1,5 +1,5 @@
 {
-  "_about": "VISITOR REGISTER, pt-BR (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_20.json by build_reception_langs.py; do not edit by hand. 12-19 (叙事设计 E local_36726157; Red 12-18/19 in the course chat: one door, unlocked from this terminal with the stair key in hand): memo 1 is Unlock lobby door; the key register has no hooks; D.K.'s memo drops the sign-out lines here. Stage 3 (12-19, Red 「做第三步」 in 关卡设计's fork chat; 教程设计's OP3 and OP4): holding the VISITOR up to this terminal signs in, memo 0 is the visitor's pass, and {LOBBY_DOOR} has a third word while the set piece's floor check holds the release. The 12-19 words are signed by 叙事设计 in every language.",
+  "_about": "VISITOR REGISTER, pt-BR (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_20.json by build_reception_langs.py; do not edit by hand. 12-19 (叙事设计 E local_36726157; Red 12-18/19 in the course chat: one door, unlocked from this terminal with the stair key in hand): memo 1 is Unlock lobby door; the key register has no hooks; D.K.'s memo drops the sign-out lines here. Stage 3 (12-19, Red 「做第三步」 in 关卡设计's fork chat; 教程设计's OP3 and OP4): holding the VISITOR up to this terminal signs in, memo 0 is the visitor's pass, and {LOBBY_DOOR} has a third word while the set piece's floor check holds the release. The 12-19 words are signed by 叙事设计 in every language. 12-19 (localization, Red 继续做本地化的翻译): the plan block, the touch words and the corrected lines are UNSIGNED drafts until narrative design signs them; lists in W/localization/lang/pt-BR/.",
   "program": "VISITOR REGISTER",
   "titles": {
     "main": "Menu principal",
@@ -117,8 +117,8 @@
         }
       ],
       "body": [
-        "Em alarme de incêndio, ande; não corra. Siga a planta afixada até a escada A.",
-        "Em alarme, um fiscal de andar verifica cada sala.",
+        "Em caso de alarme de incêndio, ande; não corra. Siga a planta afixada até a Escada A.",
+        "Ao soar o alarme, um brigadista verifica cada sala.",
         "",
         "Quebrar uma janela dispara o alarme.",
         "",
@@ -206,11 +206,34 @@
     "softCancel": "Cancelar",
     "softHelp": "Ajuda",
     "more": "Mais:",
-    "memoOf": "Página {N} de {M}"
+    "memoOf": "Página {N} de {M}",
+    "tapItem": "Toque no item",
+    "tapAgain": "Toque de novo",
+    "swipe": "Deslize",
+    "back": "VOLTAR"
   },
   "refusals": {
     "notAuthorized": "Sem autorização: só a segurança pode alterar o registro de chaves.",
     "topOfData": "Início da lista: nada antes desta página.",
     "bottomOfData": "Fim da lista: nada depois desta página."
+  },
+  "plan": {
+    "item": "Planta do andar",
+    "message": "Ver este andar e o caminho até a saída a partir daqui.",
+    "title": "Planta do andar",
+    "heading": "Este andar visto daqui. O alto da planta fica à sua frente.",
+    "here": "Você está aqui",
+    "way": "Caminho: {GOAL}",
+    "exit": "SAÍDA",
+    "station": "POSTO",
+    "none": "Não há planta deste andar no arquivo.",
+    "noWay": "Não há saída marcada a partir daqui.",
+    "wayOn": "Caminho: {LEGS}. Destino: {GOAL}.",
+    "wayOff": "Caminho: {LEGS}, até a borda da planta. Mais adiante: {GOAL}.",
+    "ahead": "em frente",
+    "right": "à direita",
+    "back": "para trás",
+    "left": "à esquerda",
+    "then": ", depois "
   }
 }

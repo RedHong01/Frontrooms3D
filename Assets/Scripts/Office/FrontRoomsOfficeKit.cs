@@ -1082,13 +1082,136 @@ public static class FrontRoomsOfficeKit
             if (rng.Chance(.45f)) b.Kit(station, Phone, new Vector3(-side * stationW * .1f, top, deskZ - .18f), rng.Range(-20f, 20f), false);
             if (rng.Chance(.35f)) b.Kit(station, Binders, new Vector3(-side * stationW * .38f, top, deskZ - .24f), rng.Range(-5f, 5f), false);
         }
-        if (rng.Chance(.85f))
+        // The chair and the bin draw what they always drew, in the same order (the chair's push, x and turn, then the bin's turn),
+        // so every later piece in the room is where it was; where they stand is worked out after the draws (the clip round,
+        // 12-19): the bin in the knee clear of the desk's parts (KneeBin), the chair out of the pedestal, the legs and the bin
+        // (ChairPush). Nodes are made in the same order: the chair, then the bin.
+        var hasChair = rng.Chance(.85f);
+        var push = 0f;
+        var chairX = 0f;
+        var chairYaw = 0f;
+        if (hasChair)
+        {
+            push = rng.Range(.15f, .55f);
+            chairX = rng.Range(-.25f, .25f);
+            chairYaw = 180f + rng.Range(-50f, 50f);
+        }
+        var hasBin = rng.Chance(.5f);
+        var binYaw = hasBin ? rng.Range(0f, 360f) : 0f;
+        var binX = 0f;
+        var binZ = 0f;
+        var binHalfX = 0f;
+        var binHalfZ = 0f;
+        if (hasBin) KneeBin(side, binYaw, out binX, out binZ, out binHalfX, out binHalfZ);
+        if (hasChair)
         {
             // Chairs are left where people stood up: pushed out, turned.
-            var chairZ = deskZ + deskDepth * .5f + rng.Range(.15f, .55f);
-            b.Kit(station, ChairFor(chairs, station), new Vector3(rng.Range(-.25f, .25f), 0f, chairZ), 180f + rng.Range(-50f, 50f));
+            var chair = ChairFor(chairs, station);
+            var chairZ = deskZ + deskDepth * .5f + ChairPush(chair, push, chairX, chairYaw, deskDepth * .5f, hasBin, binX, binZ, binHalfX, binHalfZ);
+            b.Kit(station, chair, new Vector3(chairX, 0f, chairZ), chairYaw);
         }
-        if (rng.Chance(.5f)) b.Kit(station, Bin, new Vector3(side * stationW * .36f, 0f, deskZ - .12f), rng.Range(0f, 360f));
+        if (hasBin) b.Kit(station, Bin, new Vector3(binX, 0f, deskZ + binZ), binYaw);
+    }
+
+    // Kit_OfficeDesk round its knee, desk-local (front +z; office_desk.py, Blender X -> -x, Y -> -z, Z -> y): the pedestal's inner
+    // side (x -0.302) and the open-end legs' inner face (x 0.692), the modesty panel's front (z -0.325, from 0.33 m up); the
+    // pedestal's front with its drawer pulls and lock (z 0.357; x -0.682 .. -0.302, its legs and foot rail out to x -0.732); the
+    // open-end legs and foot rail (x 0.692 .. 0.732, front z 0.351); the front apron over the knee (x -0.298 .. 0.692, front face
+    // z 0.3395, underside 0.6655 m).
+    const float KneeInnerX = -.302f, KneeOuterX = .692f, KneeBackZ = -.325f;
+    const float PedestalEndX = -.732f, PedestalFrontZ = .357f, OpenLegsEndX = .732f, OpenLegsFrontZ = .351f;
+    const float ApronStartX = -.298f, ApronFrontZ = .3395f;
+    // What a bin or a chair keeps from those parts and from each other (m).
+    const float KneeGap = .01f;
+    // The bin's depth before the clip round (desk-local z); it stays there unless its back would meet the modesty panel.
+    const float BinKneeZ = -.12f;
+    // Kit_TaskChair_Armed's arm pads (task_chair_armed.py: x 0.232 .. 0.304 a side, z -0.14 .. 0.13, top 0.666 m), the one part
+    // of a station chair over the apron's 0.6655 m underside that could pass under it. Every chair's backrest stays in front of
+    // the desk's front edge at the turns drawn (180 +- 50 deg, 0.15 m or more out), and the seat and base are under the apron.
+    const float ArmPadX = .304f, ArmPadBackZ = -.14f, ArmPadFrontZ = .13f;
+
+    /// <summary>
+    /// The bin in the knee space, where a 1990 wastebasket stands (clip round, 12-19: on the pedestal side it stood inside the
+    /// pedestal, on the open side through the open-end legs, their foot rail and, turned, the divider panel): its footprint at its
+    /// turn (the kit's bounds) KneeGap off the pedestal's inner side (side -1) or off the open-end legs' inner face (side +1), at
+    /// its old depth, or further forward when its back would come within KneeGap of the modesty panel. Out: the desk-local pivot
+    /// (x, z) and the footprint's half extents at that turn.
+    /// </summary>
+    static void KneeBin(float side, float yaw, out float x, out float z, out float halfX, out float halfZ)
+    {
+        var info = FrontRoomsKitLibrary.GetInfo(Bin);
+        var ax = info != null ? Mathf.Max(-info.Min.x, info.Max.x) : .1802f;
+        var az = info != null ? Mathf.Max(-info.Min.z, info.Max.z) : .1302f;
+        var r = yaw * Mathf.Deg2Rad;
+        var c = Mathf.Abs(Mathf.Cos(r));
+        var s = Mathf.Abs(Mathf.Sin(r));
+        halfX = ax * c + az * s;
+        halfZ = ax * s + az * c;
+        x = side < 0f ? KneeInnerX + KneeGap + halfX : KneeOuterX - KneeGap - halfX;
+        z = Mathf.Max(BinKneeZ, KneeBackZ + KneeGap + halfZ);
+    }
+
+    /// <summary>
+    /// How far past the desk's front edge (m) a chair stands (clip round, 12-19): the push it drew, unless its footprint at its turn
+    /// (the kit's bounds) would then reach into the pedestal (the drawer fronts, the legs at its end), the open-end legs or the bin
+    /// in the knee, or an armed chair's arm pads would pass under the front apron. Then the drawn push is mapped from 0.15 .. 0.55
+    /// onto the pushes that clear (from the least one, KneeGap off, to 0.55), so such chairs keep their spread and none stands
+    /// further out than before. Where nothing is in the way it still tucks into the open knee, under the apron.
+    /// </summary>
+    static float ChairPush(string chair, float push, float x, float yaw, float front, bool hasBin, float binX, float binZ, float binHalfX, float binHalfZ)
+    {
+        var info = FrontRoomsKitLibrary.GetInfo(chair);
+        if (info == null) return push;
+        var r = yaw * Mathf.Deg2Rad;
+        var cos = Mathf.Cos(r);
+        var sin = Mathf.Sin(r);
+        var lo = info.Min;
+        var hi = info.Max;
+        var need = Mathf.Max(Need(lo.x, hi.x, lo.z, hi.z, cos, sin, x, PedestalEndX, KneeInnerX, PedestalFrontZ),
+            Need(lo.x, hi.x, lo.z, hi.z, cos, sin, x, KneeOuterX, OpenLegsEndX, OpenLegsFrontZ));
+        if (hasBin) need = Mathf.Max(need, Need(lo.x, hi.x, lo.z, hi.z, cos, sin, x, binX - binHalfX, binX + binHalfX, binZ + binHalfZ));
+        if (chair == ChairArmed)
+            need = Mathf.Max(need, Need(-ArmPadX, ArmPadX, ArmPadBackZ, ArmPadFrontZ, cos, sin, x, ApronStartX, KneeOuterX, ApronFrontZ));
+        need -= front;
+        if (need <= .15f) return push;
+        var far = Mathf.Max(.55f, need);
+        return need + (push - .15f) * (far - need) / .4f;
+    }
+
+    /// <summary>
+    /// The desk-local z a pivot at x needs for the box [bx0, bx1] x [bz0, bz1] round it, turned (cos, sin of its yaw), to keep KneeGap
+    /// from a part spanning x0 .. x1 whose front is at z front (its span widened by KneeGap, so the gap holds on every side);
+    /// -infinity when the box cannot reach that span.
+    /// </summary>
+    static float Need(float bx0, float bx1, float bz0, float bz1, float cos, float sin, float x, float x0, float x1, float front)
+    {
+        return front + KneeGap - LowestZ(bx0, bx1, bz0, bz1, cos, sin, x0 - KneeGap - x, x1 + KneeGap - x);
+    }
+
+    /// <summary>
+    /// The lowest z (from the pivot) of the box [x0, x1] x [z0, z1] turned as Quaternion.Euler(0, yaw, 0) turns it (cos, sin of the
+    /// yaw), over the part of it whose x (from the pivot) lies in [a, b]; +infinity when no part does. The box is convex, so that
+    /// lowest point is a corner inside [a, b] or a point where an edge crosses x = a or x = b.
+    /// </summary>
+    static float LowestZ(float x0, float x1, float z0, float z1, float cos, float sin, float a, float b)
+    {
+        var low = float.PositiveInfinity;
+        for (var k = 0; k < 4; k++)
+        {
+            var n = (k + 1) & 3;
+            var kx = k == 1 || k == 2 ? x1 : x0;
+            var kz = k >= 2 ? z1 : z0;
+            var nx = n == 1 || n == 2 ? x1 : x0;
+            var nz = n >= 2 ? z1 : z0;
+            var px = kx * cos + kz * sin;
+            var pz = kz * cos - kx * sin;
+            var qx = nx * cos + nz * sin;
+            var qz = nz * cos - nx * sin;
+            if (px >= a && px <= b) low = Mathf.Min(low, pz);
+            if ((px - a) * (qx - a) < 0f) low = Mathf.Min(low, pz + (qz - pz) * (a - px) / (qx - px));
+            if ((px - b) * (qx - b) < 0f) low = Mathf.Min(low, pz + (qz - pz) * (b - px) / (qx - px));
+        }
+        return low;
     }
 
     // ===================================================== records and screens

@@ -543,6 +543,10 @@ public sealed class FrontRoomsStructuresLook : MonoBehaviour
     {
         public Light light;
         public Renderer lens;
+        // Q2 (A111): a square pair's second L11, the north one (FrontRoomsStructuresKit.SquarePair; null for every other lamp):
+        // every write to the lens writes it the same colour, its opening joins the lens's (one Light behind both) and either
+        // one in view counts as the lamp seen
+        public Renderer lens2;
         public Color lensEmission;
         public float intensity;
         public bool mayShadow, view, mustShadow;
@@ -624,8 +628,9 @@ public sealed class FrontRoomsStructuresLook : MonoBehaviour
     MaterialPropertyBlock lensBlock;
     static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
 
-    /// <summary>A lamp of the scene's own (district = its key): on within 16 m of the walker (3 m fade), every third may shadow within 9 m; a view lamp stays on while its district is current.</summary>
-    public void AddLamp(int district, Light light, Renderer lens, Color lensEmission, bool view = false)
+    /// <summary>A lamp of the scene's own (district = its key): on within 16 m of the walker (3 m fade), every third may shadow within 9 m; a view lamp stays on while its district is current.
+    /// <paramref name="lens2"/>: Q2's second L11 (FrontRoomsStructuresKit.SquarePair), driven with <paramref name="lens"/>; null for every other lamp.</summary>
+    public void AddLamp(int district, Light light, Renderer lens, Color lensEmission, bool view = false, Renderer lens2 = null)
     {
         if (light == null) return;
         // every third lamp may shadow, by its place in the build order: lamps.Count on a district's first build (as always); a
@@ -635,7 +640,7 @@ public sealed class FrontRoomsStructuresLook : MonoBehaviour
         var outside = AddingOutside;
         var index = lamps.Count - outsideCount;
         if (rebuilding && district == buildingDistrict && buildingIndex >= 0 && !outside) index = buildingIndex++;
-        lamps.Add(new Lamp { light = light, lens = lens, lensEmission = lensEmission, intensity = light.intensity, mayShadow = !outside && index % 3 == 0, view = view, district = district,
+        lamps.Add(new Lamp { light = light, lens = lens, lens2 = lens2, lensEmission = lensEmission, intensity = light.intensity, mayShadow = !outside && index % 3 == 0, view = view, district = district,
             outside = outside, noShadow = outside });
         if (outside) outsideCount++;
         // NEW: the game's lamp modes (ask 5) on the lamps with a lens of the game's (the troffers): each rolls its temperament
@@ -646,14 +651,27 @@ public sealed class FrontRoomsStructuresLook : MonoBehaviour
             var seed = district * 7919 ^ Mathf.RoundToInt(p.x * 10f) * 73856093 ^ Mathf.RoundToInt(p.y * 10f) * 19349663 ^ Mathf.RoundToInt(p.z * 10f) * 83492791;
             var steady = lens == null;
             lamps[lamps.Count - 1].mode = FrontRoomsStructuresLampModes.Roll(seed, steady);
+            // Q2 (A111 ruling 2; until always-lit, research/lamp_warn/30_always_lit.md): two dark L11 side by side are the Relay's
+            // sign (A98), so a Q2 lamp's own Dead burns Dim, as the map builds its square cells. Roll has drawn the phase and the
+            // first event: no clock or RNG moves, and every other lamp keeps its roll.
+            var st = lamps[lamps.Count - 1].mode;
+            if (lens2 != null && st.mode == FrontRoomsStructuresLampModes.Mode.Dead) st.mode = FrontRoomsStructuresLampModes.Mode.Dim;
         }
         if (lens != null)
         {
             if (lensBlock == null) lensBlock = new MaterialPropertyBlock();
-            lens.GetPropertyBlock(lensBlock);
             // LW3: a lamp built while the hook is Tied takes its tied lens at once (Today: the emission given, as always)
-            lensBlock.SetColor(EmissionColorId, FrontRoomsLampLens.Tied ? TiedLens(lamps[lamps.Count - 1]) : lensEmission);
+            var c = FrontRoomsLampLens.Tied ? TiedLens(lamps[lamps.Count - 1]) : lensEmission;
+            lens.GetPropertyBlock(lensBlock);
+            lensBlock.SetColor(EmissionColorId, c);
             lens.SetPropertyBlock(lensBlock);
+            // Q2: the pair's second L11, the same colour (its own block read first)
+            if (lens2 != null)
+            {
+                lens2.GetPropertyBlock(lensBlock);
+                lensBlock.SetColor(EmissionColorId, c);
+                lens2.SetPropertyBlock(lensBlock);
+            }
         }
     }
 
@@ -726,10 +744,18 @@ public sealed class FrontRoomsStructuresLook : MonoBehaviour
         var c = l.hid || l.niche ? l.lensEmission * l.hidTint * (l.hidLevel * l.scale) : l.lensEmission * (l.modeLevel * l.scale);
         if (l.lens != null)
         {
-            l.lens.GetPropertyBlock(lensBlock);
             // LW3: Tied, the lens from its own light; the glow below keeps today's drive (it is the lit ceiling, not the lens)
-            lensBlock.SetColor(LensEmissionId, FrontRoomsLampLens.Tied ? TiedLens(l) : c);
+            var lc = FrontRoomsLampLens.Tied ? TiedLens(l) : c;
+            l.lens.GetPropertyBlock(lensBlock);
+            lensBlock.SetColor(LensEmissionId, lc);
             l.lens.SetPropertyBlock(lensBlock);
+            // Q2: the pair's second L11, the same colour (its own block read first: SP7's vestibule keeps its SH there)
+            if (l.lens2 != null)
+            {
+                l.lens2.GetPropertyBlock(lensBlock);
+                lensBlock.SetColor(LensEmissionId, lc);
+                l.lens2.SetPropertyBlock(lensBlock);
+            }
         }
         if (l.glow != null)
         {
@@ -753,7 +779,8 @@ public sealed class FrontRoomsStructuresLook : MonoBehaviour
     {
         if (l.lensArea <= 0f)
         {
-            l.lensArea = FrontRoomsLampLens.AreaOf(l.lens);
+            // Q2: one Light behind both L11 of a pair, so its opening is the pair's (2 x 0.298 m2; L03's 0.634)
+            l.lensArea = FrontRoomsLampLens.AreaOf(l.lens) + (l.lens2 != null ? FrontRoomsLampLens.AreaOf(l.lens2) : 0f);
             l.lensShare = FrontRoomsLampLens.ShareOf(l.lens, l.lensEmission);
         }
         var state = (l.hid || l.niche ? l.hidLevel : l.modeLevel) * l.scale;
@@ -774,6 +801,13 @@ public sealed class FrontRoomsStructuresLook : MonoBehaviour
             l.lens.GetPropertyBlock(lensBlock);
             lensBlock.SetColor(EmissionColorId, l.lensEmission);
             l.lens.SetPropertyBlock(lensBlock);
+            // Q2: the pair's second L11, the same emission
+            if (l.lens2 != null)
+            {
+                l.lens2.GetPropertyBlock(lensBlock);
+                lensBlock.SetColor(EmissionColorId, l.lensEmission);
+                l.lens2.SetPropertyBlock(lensBlock);
+            }
         }
         if (here != null) RequestCapture(here);
     }
@@ -878,7 +912,8 @@ public sealed class FrontRoomsStructuresLook : MonoBehaviour
             // a capture sees each lamp as the walker does: forcing the moded lamps to full for it struck every dead and dim troffer
             // of the district at once, past the per-lamp limiter and Reduce Flashing (review LC-1)
             var v = FrontRoomsStructuresLampModes.Advance(l.mode, dt);
-            var seen = l.lens == null || l.lens.isVisible;
+            // Q2: either L11 of a pair in view is the lamp seen
+            var seen = l.lens == null || l.lens.isVisible || (l.lens2 != null && l.lens2.isVisible);
             if (Mathf.Abs(v - l.modeLevel) < .004f)
             {
                 // LC-4: a lens left behind while out of view catches up once it is seen

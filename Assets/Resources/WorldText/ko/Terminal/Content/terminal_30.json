@@ -1,5 +1,5 @@
 {
-  "_about": "AI draft (map_events 2026-12-17) of terminal_30.json in ko, UNSIGNED until narrative design signs it. tokenWords: what {GUARD_HINT} and {GUARD_RUN} can print in this language, copied from the Language table rows that the game reads (FrontRooms3DGame.Anomalies.cs GuardWords). The game ignores this key; the terminal and phone face cuts read it, so the faces draw those characters. Keep it equal to those rows.",
+  "_about": "AI draft (map_events 2026-12-17) of terminal_30.json in ko, UNSIGNED until narrative design signs it. tokenWords: what {GUARD_HINT} and {GUARD_RUN} can print in this language, copied from the Language table rows that the game reads (FrontRooms3DGame.Anomalies.cs GuardWords). The game ignores this key; the terminal and phone face cuts read it, so the faces draw those characters. Keep it equal to those rows. 12-19 (localization, Red 继续做本地化的翻译): the plan block, the touch words and the corrected lines are UNSIGNED drafts until narrative design signs them; lists in W/localization/lang/ko/.",
   "tokenWords": [
     "이 층에는 열쇠가 없습니다. 출구는 열려 있습니다. 화살표를 따라가세요.",
     "계단 열쇠는 TV 옆 열쇠함에 걸려 있습니다. 열쇠를 집은 다음, 화살표를 따라 출구로 가세요.",
@@ -17,7 +17,7 @@
   },
   "main": {
     "headline": "메모",
-    "second": "{UNREAD}건 안읽음",
+    "second": "{UNREAD}건 안 읽음",
     "secondNone": "모두 읽음",
     "listItem": "인쇄 대기열",
     "listMessage": "프린터에서 대기 중인 문서를 봅니다.",
@@ -53,7 +53,7 @@
         "이 아래는 층마다 열쇠함이 있는 경비 데스크가 있습니다.",
         "{GUARD_HINT}",
         "",
-        "복도 카메라는 지금도 단말기에 연결되어 있습니다. 어느 단말기에 뒷모습이 비친다면,",
+        "복도 카메라 화면은 지금도 단말기에 나옵니다. 당신의 뒷모습이 보이면,",
         "그 길은 전에 지나온 길입니다. 저는 두 번이나 같은 곳을 맴돌았습니다.",
         "지나가는 층마다 이런 메모를 남기겠습니다."
       ],
@@ -131,11 +131,34 @@
     "softCancel": "취소",
     "softHelp": "도움말",
     "more": "더 보기:",
-    "memoOf": "메모 {N}/{M}"
+    "memoOf": "메모 {N}/{M}",
+    "tapItem": "항목 탭",
+    "tapAgain": "다시 탭",
+    "swipe": "스와이프",
+    "back": "뒤로"
   },
   "refusals": {
     "notAuthorized": "권한 없음: 작업 소유자만 변경할 수 있습니다.",
     "topOfData": "폴더의 처음: 이전 메모가 없습니다.",
     "bottomOfData": "폴더의 끝: 메모가 더 없습니다."
+  },
+  "plan": {
+    "item": "평면도",
+    "message": "이 층의 평면도와 이 데스크에서 나가는 길을 봅니다.",
+    "title": "평면도",
+    "heading": "이 데스크에서 본 이 층의 평면도입니다. 위쪽이 앞쪽입니다.",
+    "here": "현재 위치",
+    "way": "{GOAL} 방향",
+    "exit": "출구",
+    "station": "경비",
+    "none": "이 층의 평면도가 없습니다.",
+    "noWay": "여기서 나가는 길이 표시되어 있지 않습니다.",
+    "wayOn": "{GOAL} 방향: {LEGS} 가면 도착입니다.",
+    "wayOff": "{GOAL} 방향: {LEGS} 가면 평면도 가장자리입니다. 목적지는 그 너머에 있습니다.",
+    "ahead": "앞으로",
+    "right": "오른쪽으로",
+    "back": "뒤로",
+    "left": "왼쪽으로",
+    "then": ", 그다음 "
   }
 }

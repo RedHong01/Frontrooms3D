@@ -352,3 +352,7 @@ FLOOR CHECK IN PROGRESS
 # B3 (声音设计 2026-12-19): captions with a colon, passed to T by FrontRoomsFmod.Caption (FrontRoomsRelaySound.ChaseStart)
 [ELECTRIC CLANG: IT GIVES CHASE]
 [MUFFLED ELECTRIC CLANG: IT GIVES CHASE]
+# step 17 (localization 2026-12-19): LookNotes' end notes (Note() passes them to T) and HunterState.CheckHide (its name in capitals)
+0.12°
+0.30°
+CHECKHIDE

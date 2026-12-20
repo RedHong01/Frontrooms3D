@@ -1482,7 +1482,8 @@ public sealed class FrontRoomsStructuresKit
 
     /// <summary>The game's troffer (L03 kit, the map's lens drive) on a ceiling point, with Level 0's or the Office's light.
     /// <paramref name="lensLevel"/> scales the lens drive only (the light keeps its level): SP1's pool grid passes
-    /// FrontRoomsTrofferKit.PoolGridLensLevel (zone lamps line, plan A of 2026-11-10).</summary>
+    /// FrontRoomsTrofferKit.PoolGridLensLevel (zone lamps line, plan A of 2026-11-10). Q2 (A111): the tall lids and the dead lamps
+    /// keep it; a standard lid takes SquarePair, which falls back here while Q2 is off or L11's kit is missing.</summary>
     public Light Troffer(Vector3 ceiling, bool view, bool office = false, float scale = 1f, float range = 10f, bool dead = false, float lensLevel = 1f)
     {
         var root = new GameObject(dead ? "Fixture (L03, dead)" : "Fixture (L03)");
@@ -1525,8 +1526,19 @@ public sealed class FrontRoomsStructuresKit
             var k = Mathf.Max(0f, lensLevel);
             drive = new Color(drive.r * k, drive.g * k, drive.b * k, drive.a);
         }
+        var light = TrofferLight(root.transform, office, scale, range);
+        if (Host != null && Host.Look != null) Host.Look.AddLamp(District.Key, light, lens, drive, view);
+        lights.Add(light);
+        return light;
+    }
+
+    // The troffer's spot under its fixture root, L03's and Q2's alike (one Light a lamp): 0.06 m under the ceiling point,
+    // straight down, 162 / 96 degrees, Level 0's or the Office's colour and intensity x scale, the range given; shadows by the
+    // budget.
+    static Light TrofferLight(Transform root, bool office, float scale, float range)
+    {
         var lightGo = new GameObject("Light");
-        lightGo.transform.SetParent(root.transform, false);
+        lightGo.transform.SetParent(root, false);
         lightGo.transform.localPosition = new Vector3(0f, -FrontRooms.Map.ModuleUnits.LampDrop, 0f);
         lightGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
         var light = lightGo.AddComponent<Light>();
@@ -1540,9 +1552,77 @@ public sealed class FrontRoomsStructuresKit
         light.shadows = LightShadows.None;
         light.shadowStrength = .92f;
         light.shadowNearPlane = .1f;
-        if (Host != null && Host.Look != null) Host.Look.AddLamp(District.Key, light, lens, drive, view);
+        return light;
+    }
+
+    /// <summary>
+    /// Q2 (A111; research/relay_pursuit/50_lamp_territory.md section 10): the game's square lamps at a standard lid, on the
+    /// same ceiling point as Troffer (the cell centre + TrofferOffsetZ): one root, one Light, one lamp in the Look (one mode,
+    /// one level) and the two L11 of SquarePairRoot on the cell's centre column's 2nd and 4th tiles (cell z 0.9 and 2.1), both
+    /// at L03's lens drive (the Office's cool lens with office; L11 takes no gain). The Light stays where scene 4's L03 has it,
+    /// 0.3 m north of the cell centre: FrontRooms/Surface takes a straight-down spot within 0.15 m of a world cell centre for a
+    /// map lamp and would give it the pool route map's wall row of an aliased cell (the table repeats every 384 m), and the
+    /// Look seeds each lamp's temperament by its Light's place. Q2 off or L11's kit missing: Troffer, as before. No dead lamp:
+    /// a Q2 lamp's own Dead burns Dim (the Look's AddLamp, A111 ruling 2).
+    /// </summary>
+    public Light SquarePair(Vector3 ceiling, bool view, bool office = false, float scale = 1f, float range = 10f, float lensLevel = 1f)
+    {
+        var root = SquarePairRoot(PartRoot, ceiling, out var south, out var north);
+        if (root == null) return Troffer(ceiling, view, office, scale, range, false, lensLevel);
+        var lensMaterial = FrontRoomsSurfaces.TryGet(office ? "Troffer_Lens_Cool" : "Troffer_Lens");
+        if (lensMaterial == null) lensMaterial = FrontRoomsSurfaces.TryGet("Troffer_Lens");
+        // L11's drive is L03's (FrontRoomsLampKit.LensDrive(Square)), the one drive of both lenses
+        var drive = FrontRoomsTrofferKit.LensDrive(lensMaterial);
+        if (!Mathf.Approximately(lensLevel, 1f))
+        {
+            var k = Mathf.Max(0f, lensLevel);
+            drive = new Color(drive.r * k, drive.g * k, drive.b * k, drive.a);
+        }
+        var light = TrofferLight(root.transform, office, scale, range);
+        if (Host != null && Host.Look != null) Host.Look.AddLamp(District.Key, light, south, drive, view, north);
         lights.Add(light);
         return light;
+    }
+
+    /// <summary>Q2 (A111): the two L11 centres along z from the L03 point (the cell centre + TrofferOffsetZ): cell z 0.9 and 2.1.</summary>
+    public const float SquareNear = -FrontRooms.Map.ModuleUnits.TrofferOffsetZ - FrontRooms.Map.ModuleUnits.SquareLensOffsetZ;
+    public const float SquareFar = FrontRooms.Map.ModuleUnits.SquareLensOffsetZ - FrontRooms.Map.ModuleUnits.TrofferOffsetZ;
+
+    /// <summary>
+    /// Q2 (A111): a "Fixture (Q2)" root under <paramref name="parent"/> on a ceiling point (local; scene 4 passes L03's point,
+    /// the cell centre + TrofferOffsetZ) with the game's square lamps under it: two FrontRoomsTrofferKit.BuildSquare, both named
+    /// "Lens" and not turned, SquareNear and SquareFar along z from the point, so they hang 0.9 m south and 0.3 m north of it
+    /// (ModuleUnits.SquareLensOffsetZ either side of the cell centre: cell z 0.9 and 2.1). The south one is built first
+    /// (<paramref name="south"/>, the root's first "Lens"), the north one only after it (<paramref name="north"/>). Null, with
+    /// nothing left, while FrontRoomsMapWorld.SquareLampsOn is false (Q2 off for the game: the map's tools switch, else
+    /// FrontRoomsLampKit.ForCell's answer for a plain Level 0 cell) or when either lens is not built (L11's kit missing): the
+    /// caller then hangs L03. The caller hangs the Light and adds the lamp. "Fixture (" + a non-digit name: GlassRT's
+    /// ParseFixtureCell rejects it as it rejects "Fixture (L03)".
+    /// </summary>
+    public static GameObject SquarePairRoot(Transform parent, Vector3 ceiling, out Renderer south, out Renderer north)
+    {
+        south = north = null;
+        if (!FrontRoomsMapWorld.SquareLampsOn) return null;
+        var root = new GameObject("Fixture (Q2)");
+        root.transform.SetParent(parent, false);
+        // on its point before the lenses are built: BuildSquare reads the ceiling plane and each lens's place as it registers the
+        // lens for the Relay's body
+        root.transform.localPosition = ceiling;
+        try
+        {
+            south = FrontRoomsTrofferKit.BuildSquare(root.transform, new Vector3(0f, 0f, SquareNear), Quaternion.identity, FrontRoomsTrofferKit.LensName);
+            if (south != null) north = FrontRoomsTrofferKit.BuildSquare(root.transform, new Vector3(0f, 0f, SquareFar), Quaternion.identity, FrontRoomsTrofferKit.LensName);
+        }
+        catch (Exception e) { FrontRoomsPoolMaterials.LogOnce("square", "the L11 kit failed: " + e.Message); }
+        if (south != null && north != null) return root;
+        FrontRoomsPoolMaterials.LogOnce("square missing", "the L11 square lamps were not built whole: L03 stands in.");
+        // nothing half built stays (a destroyed lens leaves the live-lamp hash at its next query): off, then destroyed, as the
+        // scene takes a district's root out (at once outside Play)
+        root.SetActive(false);
+        if (Application.isPlaying) UnityEngine.Object.Destroy(root);
+        else UnityEngine.Object.DestroyImmediate(root);
+        south = north = null;
+        return null;
     }
 
     /// <summary>A metal-halide wall box (0.90, 0.97, 1.0) throwing up so the lid is the brightest surface (pool halls; 70 section 2).
@@ -3279,9 +3359,15 @@ public sealed class FrontRoomsStructuresKit
         /// pool deck its tiled sides) instead of today's 1 m box in SectionMat. TODAY never reads it.</summary>
         public bool SectionReal;
         public float WallThick = Wall, FloorThick = SlabThick;
-        /// <summary>One troffer per lit cell (0.3 m north of its centre, as the map hangs them).</summary>
+        /// <summary>One lamp per lit cell on the ceiling point 0.3 m north of its centre (L03's lens centre; its Light hangs under
+        /// it): under a lid lower than TallLid Q2's square pair (SquarePair: two L11 at cell z 0.9 and 2.1), at TallLid and over,
+        /// or for a dead lamp, one L03 (Troffer).</summary>
         public bool Troffers = true, Office;
         public float LampScale = 1f, LampRange = 10f;
+        /// <summary>Q2 (A111): a lid this high over the plate's base, or a dead lamp, keeps L03 (the tall halls keep it); Q2 below.
+        /// The lid decides, not the clear height, so one ceiling hangs one lamp type (KIT's plinths under the hall's 5.4 m lid,
+        /// F8's flat 2.9 m lid over its pit); 4 m lies between Standard 2.9 and Tall 5.4, where the map's lamp settings switch.</summary>
+        public float TallLid = 4f;
         public bool ViewLamps;
         /// <summary>Step runs get a cheek on each open side (a side short of its edge's ends): 0.12 over the nosings, solid to the
         /// lower floor, and from the first tread over 0.76 m the ledge's guard style 1.07 over the nosing line to the edge, where it
@@ -3454,7 +3540,12 @@ public sealed class FrontRoomsStructuresKit
                 {
                     kit.Lid(x, z, x + cs, z + cs, Y0 + ceils[k], CeilingMat);
                     if (Troffers && !dark[k])
-                        kit.Troffer(new Vector3(x + cs * .5f, Y0 + ceils[k], z + cs * .5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), ViewLamps, Office, LampScale, LampRange, deadLamp[k]);
+                    {
+                        var at = new Vector3(x + cs * .5f, Y0 + ceils[k], z + cs * .5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ);
+                        // Q2 (A111): the square pair under a standard lid; L03 under a tall one (TallLid) or for a dead lamp
+                        if (ceils[k] >= TallLid || deadLamp[k]) kit.Troffer(at, ViewLamps, Office, LampScale, LampRange, deadLamp[k]);
+                        else kit.SquarePair(at, ViewLamps, Office, LampScale, LampRange);
+                    }
                 }
             }
             // Edges: vertical lines (axis 0) and horizontal lines (axis 1).

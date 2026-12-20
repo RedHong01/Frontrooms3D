@@ -284,4 +284,9 @@ Order: 1-4 first (small, independent, and they make the Dec 10 lessons testable 
   - **Q2, 关卡设计.** A read-only study of every map-side site comes first. The package follows once Q1 is in main, landing on Red's 批准落地 in its chat.
   - **Q3 and Q5, 游戏视觉.** The L11 owner review stays in its own chat. The readers and the re-bake go to a 游戏视觉 sub-chat, which 总控 starts or assigns and which reports to this line.
   - **总控.** No build held. The App Store media are re-recorded after the switch. None of its rows films ceilings.
+- **Where it stands at 21:0x (nothing in main yet):**
+  - Q1, lamp_square: the v2b fixes are running (wf_041e26d9-9cb). Then the maps, the gate, a message to visual_square_q2, 游戏视觉's owner review, the proj_zones check after zonesR12, the A|B sheet and a walking film to Red, and Red's 批准落地.
+  - Q3 and Q5: the 游戏视觉 sub-chat visual_square_q2 (local_7044998a, since 19:15). 总控 also gave it Lighting's `FrontRoomsAir.Lamps` / `.Dust` contract (`~/FrontRoomsVisualWork/apply/square_q2_air_contract`), so Q4's air comes in its package.
+  - Q2, 关卡设计: q2_square (13 files; plan `~/FrontRoomsMapWork/integration/q2_square/PLAN.md`). It lands together with visual_square_q2's 15 files and the air contract after Q1, 游戏视觉's files first. The four cubes are re-captured under the v2 lens.
+  - Q6-Q8 wait on that landing.
 - **Open for Red:** the Tall rule as filmed (Tall halls keep the long lamp); wraps and pendants stay as they are; 批准落地 for L11 (lamp_square) and for Q2.

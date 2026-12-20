@@ -109,6 +109,7 @@ Hidden until built (rule 1). Captions stay in ASSIST.
 |---|---|---|---|
 | CAPTIONS | Switch | OFF · ON | exists |
 | RELAY READOUT | Switch | OFF · ON (off by default, Red 2026-10-03) | exists |
+| AIM ASSIST | Switch | OFF · ON (on by default, Red 2026-12-09; a mouse and a pad; `controls_settings/20_design.md`) | built 12-20 |
 | PHONE MAP ARROW | Switch | OFF · ON (§8) | built (§8) |
 
 ## 3. Presets (render-quality ladder)

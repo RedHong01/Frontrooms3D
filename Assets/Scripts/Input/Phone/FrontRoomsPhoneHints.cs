@@ -27,6 +27,38 @@ public sealed class FrontRoomsPhoneHints : MonoBehaviour
     public const int Count = 11;
     /// <summary>A hint never used retires after this long on screen in all (08:52: a start value for the playtest).</summary>
     public const float RetireAfter = 60f;
+
+    /// <summary>TW3 (教程设计's 12-19 plan section 3d P3; TR18, RT8; 游戏视觉's design 17.4-17.6): while the phone is down, keys and
+    /// pads get the edge mark's twin at the right edge, [TAB] PHONE ([Y] PHONE; HOLD [TAB] PHONE in HOLD), until the player has
+    /// raised the phone this many times with that device's own input (the edge mark's two bring-backs). The raises are counted per
+    /// device under the touch hints' prefix; PHONE HINTS OFF retires the line and ON gives it back (its read is unchanged, as the
+    /// legend's).</summary>
+    public const int BackRaises = 2;
+    public const string BackKeysPref = "FrontRooms.Touch.Taught.PhoneBackKeys", BackPadPref = "FrontRooms.Touch.Taught.PhoneBackPad";
+
+    /// <summary>Raises by the player's own key (false) or button (true) so far, 0 to BackRaises (read from PlayerPrefs on every
+    /// call, as the hints' flags are).</summary>
+    public static int BackRaisesDone(bool pad) => PlayerPrefs.GetInt(pad ? BackPadPref : BackKeysPref, 0);
+
+    /// <summary>The way back is learned for that device: its line no longer comes.</summary>
+    public static bool BackTaught(bool pad) => BackRaisesDone(pad) >= BackRaises;
+
+    /// <summary>The host's raise lines: the phone came up on a key's or a button's own press (TOGGLE) or hold (HOLD); never a
+    /// finger, a close-up's PHONE chip or the take's raise. No Save: that waits, as the flags' does.</summary>
+    public static void RaisedByOwnInput(bool pad)
+    {
+        var n = BackRaisesDone(pad);
+        if (n >= BackRaises) return;
+        PlayerPrefs.SetInt(pad ? BackPadPref : BackKeysPref, n + 1);
+        savePending = true;
+    }
+
+    // PHONE HINTS' write: OFF counts both devices learned, ON counts them from 0.
+    static void SetBackTaught(bool learned)
+    {
+        PlayerPrefs.SetInt(BackKeysPref, learned ? BackRaises : 0);
+        PlayerPrefs.SetInt(BackPadPref, learned ? BackRaises : 0);
+    }
     /// <summary>Learned with the keyboard (and its mouse): bit 1 &lt;&lt; (int)Hint set.</summary>
     public const string KeysPref = "FrontRooms.Touch.Taught.PhoneKeys";
     /// <summary>Learned with a pad; the POINTER bit is written by OFF and never read.</summary>
@@ -81,8 +113,9 @@ public sealed class FrontRoomsPhoneHints : MonoBehaviour
 
     /// <summary>PHONE HINTS' write: OFF (<paramref name="learned"/> true) retires every keyboard and pad hint and A78's two touch
     /// cues (L7, through the touch layer, which also restarts their counts), ON gives them all back. TR17 (2026-12-17): the map's
-    /// legend too (FrontRoomsPhoneLegend: OFF retires it, ON gives it back with its whole time; the read is unchanged). A menu
-    /// action, so it saves at once.</summary>
+    /// legend too (FrontRoomsPhoneLegend: OFF retires it, ON gives it back with its whole time; the read is unchanged). TW6
+    /// (2026-12-19): the warn bar's remedy line too (FrontRoomsPhone.RemedyPref; the read is unchanged). A menu action, so it
+    /// saves at once.</summary>
     public static void SetPhoneHintsTaught(bool learned)
     {
         for (var i = 0; i < Count; i++)
@@ -91,7 +124,9 @@ public sealed class FrontRoomsPhoneHints : MonoBehaviour
             SetTaught((Hint)i, true, learned);
         }
         FrontRoomsTouchControls.SetPhoneCuesTaught(learned);
+        SetBackTaught(learned);   // TW3: the way back's line
         FrontRoomsPhoneLegend.SetTaught(learned);
+        FrontRoomsPhone.SetRemedyTaught(learned);
         savePending = true;
         SaveIfPending();
     }
@@ -243,6 +278,8 @@ public sealed class FrontRoomsPhoneHints : MonoBehaviour
         canvas.pixelPerfect = true;
         canvas.enabled = false;
         for (var i = 0; i < slots.Length; i++) slots[i] = NewSlot(i, (RectTransform)go.transform);
+        back = NewSlot(3, (RectTransform)go.transform);   // TW3: the way back's line
+        back.Hint = Hint.Phone;
         FrontRoomsPhone.ScreenChanged -= OnScreenChanged;
         FrontRoomsPhone.ScreenChanged += OnScreenChanged;
         FrontRoomsPhone.ReaderChanged -= OnReaderChanged;
@@ -278,6 +315,8 @@ public sealed class FrontRoomsPhoneHints : MonoBehaviour
         wasUp = up;
         screenEvent = readerEvent = false;
         var sheet = SheetNow();
+        // TW3: the way back's line while the phone is down, on the same canvas (never with the column: that needs it up)
+        var backOn = TickBack(dt, kind, view);
 
         // The gate (08:52 "only while the phone is raised, alive and the run live"): Up excludes Docked; Live folds pause, a
         // close-up, caught and key capture; the run's view is never the settings preview.
@@ -288,7 +327,7 @@ public sealed class FrontRoomsPhoneHints : MonoBehaviour
             if (!gated) HideAll();
             gated = true;
             if (trigger) haveSet = false;          // a new raise or screen while gated: a fresh set when the gate lifts
-            canvas.enabled = false;
+            canvas.enabled = backOn;
             return;
         }
 
@@ -382,7 +421,7 @@ public sealed class FrontRoomsPhoneHints : MonoBehaviour
             if (s.Trio) TickTrio(s, padSet);
             any = true;
         }
-        canvas.enabled = any;
+        canvas.enabled = any || backOn;
     }
 
 #if UNITY_EDITOR
@@ -398,6 +437,175 @@ public sealed class FrontRoomsPhoneHints : MonoBehaviour
         if (ToolViewPx != null) return ToolViewPx();
 #endif
         return new Vector2(Screen.width, Screen.height);
+    }
+
+    // =================================================================== TW3: the way back on keys and pads
+
+    // 教程设计's 12-19 plan section 3d P3 (TR18, RT8), drawn as 游戏视觉's first-take guide design 17.4-17.6 asks for keys and pads:
+    // while the phone is down (Away: not raised, not docked), the edge mark's twin, the phone's chip and PHONE (HOLD before them in
+    // HOLD), right-aligned BackMargin from the view's right edge (on a handheld, the bleed safe area's edge less HandheldMargin), its
+    // band on the raised glass's middle height (design 17.5), in N30's chip, face and keyline. It comes BackAfter after the phone is
+    // down (the put-away's 0.10 s dark and 0.30 s aside, design 17.3), fading in as N30's lines do; a raise takes it out as a press
+    // does (0.10 s), pause, a close-up, caught or the run's end at once. While the first-take guide's beat B runs (once, after the
+    // take's first put-away), its trio comes in from behind the frame's right edge to rest at the line's end, PoseB's motion with
+    // no accent (design 17.6, keys and pads). Learned per device after BackRaises raises by that device's own input. Never in touch
+    // mode, never on the glass, never in the settings preview; it shows only the input, nothing of the Relay (rule 11).
+
+    const float BackMargin = 24f, BackAfter = .40f;
+    Slot back;
+    bool backGate, backLeaving, backDirty = true, backHold;
+    float backWait, backAlpha, backClipW;
+    Kind backKind;
+    int backW, backH;
+    Rect backGlass;
+    FrontRoomsLanguage.Language backLanguage;
+    readonly FrontRoomsPhoneGuide.Mark[] backMarks = new FrontRoomsPhoneGuide.Mark[3];
+
+    /// <summary>TW3 (tools and tests): the way back's line stands this frame, and its place in the canvas's units.</summary>
+    public bool BackShown => back != null && backAlpha > 0f;
+    public Vector2 BackPlace => back != null ? back.Rect.anchoredPosition : Vector2.zero;
+
+    // The way back's line this frame: true while it draws.
+    bool TickBack(float dt, Kind kind, FrontRoomsPhoneView view)
+    {
+        if (back == null) return false;
+        var pad = kind == Kind.Pad;
+        var glass = FrontRoomsTouchControls.PhoneGlassPx();
+        var gate = kind != Kind.None && FrontRoomsPhone.Active && FrontRoomsPhone.Current == FrontRoomsPhone.Pose.Away
+            && FrontRoomsPhone.Live && !FrontRoomsPhone.Dead && view != null && glass.width > 0f && !BackTaught(pad);
+        if (!gate)
+        {
+            // a raise takes the line out as a press does; anything else at once
+            if (backGate) backLeaving = backAlpha > 0f && FrontRoomsPhone.Raised;
+            backGate = false;
+            backAlpha = backLeaving ? Mathf.Max(0f, backAlpha - dt / Mathf.Max(.01f, FadeOutUsed)) : 0f;
+            if (backAlpha <= 0f) backLeaving = false;
+            SetAlpha(back, backAlpha);
+            if (back.TrioClip != null && backAlpha <= 0f && back.TrioClip.gameObject.activeSelf) back.TrioClip.gameObject.SetActive(false);
+            return backAlpha > 0f;
+        }
+        if (!backGate)
+        {
+            backGate = true;
+            backLeaving = false;
+            backWait = BackAfter;
+            backAlpha = 0f;
+            backDirty = true;
+        }
+        if (backWait > 0f)
+        {
+            backWait -= dt;
+            SetAlpha(back, 0f);
+            return false;
+        }
+        var hold = FrontRoomsSettings.PhoneHoldToRaise;
+        var view2 = ViewPx();
+        if (backDirty || kind != backKind || hold != backHold || FrontRoomsLanguage.Current != backLanguage || glass != backGlass
+            || (int)view2.x != backW || (int)view2.y != backH || (FrontRoomsHandheld.Active && HandheldSafe() != laidSafe))
+            LayoutBack(kind, hold, glass);
+        back.Bar.Set(back.Prompt);
+        back.Bar.Tick();
+        if (!Mathf.Approximately(back.Bar.Width, back.LaidBarW)) LayoutBack(kind, hold, glass);
+        backAlpha = Mathf.Min(1f, backAlpha + dt / FadeIn);
+        SetAlpha(back, backAlpha);
+        TickBackTrio(pad, hold);
+        return true;
+    }
+
+    void LayoutBack(Kind kind, bool hold, Rect glassPx)
+    {
+        backDirty = false;
+        backKind = kind;
+        backHold = hold;
+        backLanguage = FrontRoomsLanguage.Current;
+        backGlass = glassPx;
+        var view = ViewPx();
+        backW = (int)view.x;
+        backH = (int)view.y;
+        // the column's own scale rules (Layout): the HUD canvas's units, the chip, the face; the column lays out again at its next set
+        handheld = FrontRoomsHandheld.Active;
+        laidSafe = handheld ? HandheldSafe() : new Rect(0f, 0f, view.x, view.y);
+        chip = handheld ? FrontRoomsKeyHud.ChipScaleHandheld : 1f;
+        k = handheld ? FrontRoomsHandheld.PointScale : Mathf.Sqrt(view.x / 1920f * (view.y / 1080f));
+        if (!(k > .01f)) k = 1f;
+        scale = 1f;
+        canvas.scaleFactor = k;
+        canvas.enabled = true;    // a Graphic measures at its canvas's scale only while that canvas is enabled
+        layoutDirty = true;
+        EnsureFaces();
+        var lang = FrontRoomsLanguage.Current;
+        var verbSize = Mathf.Max(1, Mathf.RoundToInt((handheld ? 17 : 20) * lang.LabelScale));
+        var keyline = FrontRoomsHudStyle.PromptKeyline(handheld);
+        var sl = back;
+        sl.Words = false;
+        sl.Verb.enabled = true;
+        sl.Head.enabled = hold;
+        sl.Dot.enabled = false;
+        sl.Tail.enabled = false;
+        // literals inside T, so the language tables' check finds them
+        var verb = FrontRoomsLanguage.T("PHONE");
+        if (sl.Verb.text != verb) sl.Verb.text = verb;
+        var holdWord = FrontRoomsLanguage.T("HOLD");
+        if (sl.Head.text != holdWord) sl.Head.text = holdWord;
+        Dress(sl.Verb, labelFace, verbSize, sl.VerbLine, keyline);
+        Dress(sl.Head, labelFace, verbSize, sl.HeadLine, keyline);
+        sl.Prompt[0] = FrontRoomsPromptBar.Prompt.Paths(Paths(Hint.Phone, false), Paths(Hint.Phone, true), null);
+        EnsureBar(sl, chip);
+        sl.Bar.PixelDensity = k;
+        sl.Bar.Root.gameObject.SetActive(true);
+        sl.Bar.Set(sl.Prompt);
+        sl.Bar.Tick();
+        sl.BarW = sl.LaidBarW = sl.Bar.Width;
+        var gap = FrontRoomsKeyHud.ChipVerbGap * chip;
+        var holdW = hold ? Width(sl.Head, sl.Head.text) + gap : 0f;
+        var verbW = Width(sl.Verb, sl.Verb.text);
+        sl.TrioSize = FrontRoomsPhoneGuide.Size * verbSize / 17f;
+        var lineW = holdW + sl.BarW + gap + verbW + TrioGap + TrioSpan(sl.TrioSize);
+        var right = handheld ? laidSafe.xMax / k - HandheldMargin : view.x / k - BackMargin;
+        var band = Band * chip;
+        var x0 = Snap(right - lineW);
+        sl.Rect.anchoredPosition = new Vector2(x0, Snap(glassPx.center.y / k - band * .5f));
+        var mid = band * .5f;
+        if (hold) Place(sl.Head, 0f, Snap(mid - InkMiddle(sl.Head)));
+        sl.Bar.Root.anchoredPosition = new Vector2(Snap(holdW), mid);
+        var verbX = Snap(holdW + sl.BarW + gap);
+        Place(sl.Verb, verbX, Snap(mid - InkMiddle(sl.Verb)));
+        // the trio's clip: from its rest at the line's end to the view's right edge, so it comes in from behind the frame
+        EnsureTrio(sl);
+        for (var j = 0; j < 3; j++) sl.TrioNodes[j].localScale = new Vector3(-sl.TrioSize, sl.TrioSize, 1f);   // beat B's point in
+        sl.TrioX = Snap(verbX + verbW + TrioGap);
+        backClipW = Mathf.Max(TrioSpan(sl.TrioSize), view.x / k - (x0 + sl.TrioX));
+        sl.TrioClip.anchoredPosition = new Vector2(sl.TrioX, mid);
+        sl.TrioClip.sizeDelta = new Vector2(backClipW, band + 8f);
+        sl.TrioClip.gameObject.SetActive(false);
+    }
+
+    // Beat B's trio on the way back's line (design 17.6, keys and pads): PoseB's track measured from the view's right edge, born
+    // behind it and at rest at the line's end (the lead the furthest in), in the guide's points times the line's chevron size.
+    void TickBackTrio(bool pad, bool hold)
+    {
+        var sl = back;
+        FrontRoomsPhoneGuide.Tick(hold);
+        var on = FrontRoomsPhoneGuide.Current == FrontRoomsPhoneGuide.Beat.BringBack && !FrontRoomsPhoneGuide.Halted
+            && FrontRoomsPhoneGuide.Clock >= 0f;
+        if (sl.TrioClip.gameObject.activeSelf != on) sl.TrioClip.gameObject.SetActive(on);
+        if (!on) return;
+        FrontRoomsPhoneGuide.Draws(pad ? 2 : 1);
+        var unit = sl.TrioSize / FrontRoomsPhoneGuide.Size;
+        var restX = FrontRoomsPhoneGuide.HalfWidth + 1f;
+        var end = FrontRoomsPhoneGuide.HalfWidth - backClipW / unit;
+        float restAlpha;
+        bool wordOn;
+        FrontRoomsPhoneGuide.PoseB(FrontRoomsPhoneGuide.Clock, hold, FrontRoomsHandheld.ReduceMotion, true, restX, restX - end, backMarks,
+            out restAlpha, out wordOn);
+        for (var j = 0; j < 3; j++)
+        {
+            var m = backMarks[j];
+            sl.TrioNodes[j].anchoredPosition = new Vector2(backClipW + m.X * unit, 0f);
+            var c = FrontRoomsHudStyle.TextPaper;
+            c.a *= m.Alpha;
+            sl.TrioArms[j * 2].color = sl.TrioArms[j * 2 + 1].color = c;
+        }
     }
 
     // =================================================================== the first-take guide's beat A (FrontRoomsPhoneGuide)

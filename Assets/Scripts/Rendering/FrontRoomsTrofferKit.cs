@@ -6,12 +6,30 @@ using UnityEngine.Rendering;
 /// lay-in troffer, a matte black return channel along each long side, a 20 mm lit return wall and a prismatic lens over four
 /// tubes. Kit: Resources/Props/Troffer (Troffer_L03.fbx, its lens and trim sheets; built by Tools/lookdev/troffer).
 ///
+/// L11 (BuildSquare; Red 2026-12-19 10:54 PST in the lighting-zones chat, transcript 6f2f12a2: the new small square lamp's
+/// model, made by changing the existing model's structure, at the long lamp's precision): L03's 2'x2' sibling, one 0.6 m
+/// ceiling tile (SquareModule). The same kit from the same generator (build_lamps.py / gen_lamp_textures.py, option L11):
+/// L03's T-bar, door frame, 20 mm lit return wall, dark return channel on the two X sides, hinges, latches and soil, on a
+/// 600 x 600 module; under the prismatic lens two U-bent T12 lamps (legs 152 mm apart, sockets at the kit's +Z end, bends at
+/// -Z: the generator's -Y / +Y, as the export turns them) and the ballast cover between them, painted with L03's dark bands at
+/// L03's pixels per millimetre. Its own files
+/// (Troffer_L11*; the shared trim sheet), the same parts, tiers and triangle counts (lens 10, housing 396 / 216 / 44, phone 66,
+/// soil 8), the same hang (lens face 1 mm under the plane) and the same drive (LensPeak). Loaded only where a caller builds
+/// one (BuildSquare, FrontRoomsLampKit.MapLamp.Square): a run that never builds one never loads its assets.
+/// L11's depth lens (desktop; Red 2026-12-19 16:1x in the lamp_square chat: make the lens shader, the tubes must read in
+/// depth): its desktop prefab's Lens renderer lists two materials, and the desktop lens takes both (LoadDesktop): slot 0 the
+/// shared Troffer_L11_Lens.mat (FrontRooms/Surface, the phone tier's alone), slot 1 Troffer_L11_LensDepth.mat
+/// (FrontRooms/TrofferLensDepth), which swaps the plate's flat light for the light of the fixture behind it at its real depths
+/// (Tools/lookdev/troffer/build_square_full.py models the whole fixture), so the tube images slide against the frame as the
+/// player walks. Still one renderer, one mesh: the property block reaches both slots, and every reader of sharedMaterial sees
+/// slot 0 as before. SquareDepthLens false (tools, A/B films) builds the lens with slot 0 alone.
+///
 /// No ceiling hole: the fixture is lowered by Hang so the lens face sits 1 mm below the ceiling plane and the T-bar's outer
 /// skirt is the outer wall (the render stage's no-hole route, as Red saw it). Under the fixture root, on the ceiling plane:
 ///   Lens     the ONE renderer the lamp logic drives (MapWorld.TickFixtures / RoomStream.ApplyFixtureVisual): lens, lit
 ///            return walls and tubes are all on it, masked by its emission map, so flicker, dim, dead and the warning
 ///            bursts reach all of it through the same property block as today. One mesh, no LOD (a LOD copy would never
-///            get the lamp's level). Shadows off. No collider.
+///            get the lamp's level). Shadows off. No collider. (L11 on desktop: two material slots on it, see above.)
 ///   Housing  desktop only: the unlit exterior (T-bar, door frame, return channels, hinges, latches) on the shared trim
 ///            sheet; no glow, shadows off, no collider; LODGroup 396 / 216 / 44 tris, its levels set as it is built
 ///            (SetHousingLevels: LOD0 to 16 m at lodBias 1, LOD1 beyond, LOD2 and the cull never; the prefab's own
@@ -62,9 +80,23 @@ public static class FrontRoomsTrofferKit
     public const string ResourceRoot = "Props/Troffer/";
     public const string Model = "Models/Troffer_L03";
     public const string DesktopPrefab = "Prefabs/Troffer_L03", PhonePrefab = "Prefabs/Troffer_L03_Phone", SoilPrefab = "Prefabs/Troffer_L03_Soil";
+    /// <summary>L11, L03's 2'x2' sibling (BuildSquare; the header).</summary>
+    public const string SquareModel = "Models/Troffer_L11";
+    public const string SquareDesktopPrefab = "Prefabs/Troffer_L11", SquarePhonePrefab = "Prefabs/Troffer_L11_Phone", SquareSoilPrefab = "Prefabs/Troffer_L11_Soil";
+    /// <summary>
+    /// The ceiling module L11 fills: one 0.6 m tile (FrontRoomsModuleUnits.Fine). Its kit is centred on the opening: centre it
+    /// on a tile's centre (a cell's local 0.3 + 0.6 i on both axes) and its T-bar ring lies on the tile's joints. Its lens is
+    /// 510 x 524 mm (L03's 510 x 1124), its T-bar ring 624 mm across the outer skirt (L03's 624 x 1224).
+    /// </summary>
+    public const float SquareModule = .6f;
 
     /// <summary>Tools: build the phone tier on desktop too.</summary>
     public static bool DebugForcePhoneTier;
+    /// <summary>
+    /// L11's depth lens on desktop (the header): true, its lens takes its desktop prefab's two materials; false (tools, A/B
+    /// films), the one shared Surface material, as the phone has it. Read at each BuildSquare; ResetStatics sets it back to true.
+    /// </summary>
+    public static bool SquareDepthLens = true;
     public static bool PhoneTierOnHandheld = true;
     public static bool PhoneTier
     {
@@ -79,20 +111,46 @@ public static class FrontRoomsTrofferKit
     }
 
     static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
-    static bool loaded, ok, desktopLoaded, desktopOk, warned;
-    static Mesh lensMesh, phoneMesh;
-    static Material lensMaterial;
-    static GameObject housingSource, soilSource;
-    static float hang;
+
+    /// <summary>One troffer's assets (L03 for Build, L11 for BuildSquare), each loaded on its own first use as L03's always were.</summary>
+    sealed class Kit
+    {
+        public readonly string model, desktopPrefab, phonePrefab, soilPrefab;
+        public bool loaded, ok, desktopLoaded, desktopOk, warned;
+        public Mesh lensMesh, phoneMesh;
+        public Material lensMaterial;
+        public Material[] desktopLensMaterials;
+        public GameObject housingSource, soilSource;
+        public float hang;
+
+        public Kit(string model, string desktopPrefab, string phonePrefab, string soilPrefab)
+        {
+            this.model = model;
+            this.desktopPrefab = desktopPrefab;
+            this.phonePrefab = phonePrefab;
+            this.soilPrefab = soilPrefab;
+        }
+
+        public void Reset()
+        {
+            loaded = ok = desktopLoaded = desktopOk = warned = false;
+            lensMesh = phoneMesh = null;
+            lensMaterial = null;
+            desktopLensMaterials = null;
+            housingSource = soilSource = null;
+            hang = 0f;
+        }
+    }
+
+    static readonly Kit l03 = new Kit(Model, DesktopPrefab, PhonePrefab, SoilPrefab);
+    static readonly Kit l11 = new Kit(SquareModel, SquareDesktopPrefab, SquarePhonePrefab, SquareSoilPrefab);
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
     {
-        loaded = ok = desktopLoaded = desktopOk = warned = false;
-        lensMesh = phoneMesh = null;
-        lensMaterial = null;
-        housingSource = soilSource = null;
-        hang = 0f;
+        l03.Reset();
+        l11.Reset();
+        SquareDepthLens = true;
         PoolGridLensLevel = PoolGridLensDefault;
         live.Clear();
         pending.Clear();
@@ -103,52 +161,74 @@ public static class FrontRoomsTrofferKit
     }
 
     /// <summary>The kit's assets are in the build (Resources/Props/Troffer). False: callers build what they built before.</summary>
-    public static bool Available => Load();
+    public static bool Available => Load(l03);
     /// <summary>The lens material (FrontRooms/Surface, _EMISSION, the L03 lens atlas); null when the kit is missing.</summary>
-    public static Material LensMaterial => Load() ? lensMaterial : null;
+    public static Material LensMaterial => Load(l03) ? l03.lensMaterial : null;
     /// <summary>How far the fixture is lowered below the ceiling plane: the lens face 1 mm under the tile (0.0215 m).</summary>
-    public static float Hang => Load() ? hang : 0f;
+    public static float Hang => Load(l03) ? l03.hang : 0f;
+
+    /// <summary>L11's assets are in the build (Resources/Props/Troffer, *_L11). Loads them (every tier's share) on the first call.</summary>
+    public static bool SquareAvailable => Load(l11);
+    /// <summary>L11's lens material (FrontRooms/Surface, _EMISSION, the L11 lens atlas); null when its kit is missing.</summary>
+    public static Material SquareLensMaterial => Load(l11) ? l11.lensMaterial : null;
+    /// <summary>L11's hang, as L03's: the lens face 1 mm under the tile (0.0215 m).</summary>
+    public static float SquareHang => Load(l11) ? l11.hang : 0f;
 
     // Every tier: the lens material and its maps (through the phone prefab, which holds nothing else) and the model's meshes
     // (the FBX imports no material). The desktop prefab and the soil prefab, which pull in the trim sheet and the stain, are
     // loaded only by the first desktop Build, so a phone never holds their textures.
-    static bool Load()
+    static bool Load(Kit k)
     {
-        if (loaded) return ok;
-        loaded = true;
-        var phone = Resources.Load<GameObject>(ResourceRoot + PhonePrefab);
+        if (k.loaded) return k.ok;
+        k.loaded = true;
+        var phone = Resources.Load<GameObject>(ResourceRoot + k.phonePrefab);
         var phoneLens = phone != null ? phone.transform.Find(LensName) : null;
         var phoneRenderer = phoneLens != null ? phoneLens.GetComponent<MeshRenderer>() : null;
         var phoneFilter = phoneLens != null ? phoneLens.GetComponent<MeshFilter>() : null;
-        lensMaterial = phoneRenderer != null ? phoneRenderer.sharedMaterial : null;
-        phoneMesh = phoneFilter != null ? phoneFilter.sharedMesh : null;
-        foreach (var m in Resources.LoadAll<Mesh>(ResourceRoot + Model))
-            if (m != null && m.name == LensName) { lensMesh = m; break; }
-        ok = lensMesh != null && phoneMesh != null && lensMaterial != null;
+        k.lensMaterial = phoneRenderer != null ? phoneRenderer.sharedMaterial : null;
+        k.phoneMesh = phoneFilter != null ? phoneFilter.sharedMesh : null;
+        foreach (var m in Resources.LoadAll<Mesh>(ResourceRoot + k.model))
+            if (m != null && m.name == LensName) { k.lensMesh = m; break; }
+        k.ok = k.lensMesh != null && k.phoneMesh != null && k.lensMaterial != null;
         // The render stage's no-hole hang: the deepest part of the lens (its face, kit +Y = up into the ceiling) 1 mm below
         // the ceiling plane, so it never z-fights the tile. The phone mesh hangs by the same amount.
-        if (ok) hang = lensMesh.bounds.max.y + .001f;
-        else Warn(PhonePrefab + ", " + Model);
-        return ok;
+        if (k.ok) k.hang = k.lensMesh.bounds.max.y + .001f;
+        else Warn(k, k.phonePrefab + ", " + k.model);
+        return k.ok;
     }
 
-    static bool LoadDesktop()
+    static bool LoadDesktop(Kit k)
     {
-        if (desktopLoaded) return desktopOk;
-        desktopLoaded = true;
-        var desktop = Resources.Load<GameObject>(ResourceRoot + DesktopPrefab);
+        if (k.desktopLoaded) return k.desktopOk;
+        k.desktopLoaded = true;
+        var desktop = Resources.Load<GameObject>(ResourceRoot + k.desktopPrefab);
         var housing = desktop != null ? desktop.transform.Find(HousingName) : null;
-        housingSource = housing != null ? housing.gameObject : null;
-        soilSource = Resources.Load<GameObject>(ResourceRoot + SoilPrefab);
-        desktopOk = housingSource != null && soilSource != null;
-        if (!desktopOk) Warn(DesktopPrefab + ", " + SoilPrefab);
-        return desktopOk;
+        k.housingSource = housing != null ? housing.gameObject : null;
+        var desktopLens = desktop != null ? desktop.transform.Find(LensName) : null;
+        k.desktopLensMaterials = DesktopLensMaterials(k, desktopLens != null ? desktopLens.GetComponent<MeshRenderer>() : null);
+        k.soilSource = Resources.Load<GameObject>(ResourceRoot + k.soilPrefab);
+        k.desktopOk = k.housingSource != null && k.soilSource != null;
+        if (!k.desktopOk) Warn(k, k.desktopPrefab + ", " + k.soilPrefab);
+        return k.desktopOk;
     }
 
-    static void Warn(string what)
+    // The desktop lens's materials when its prefab lists more than the shared lens material (L11's depth lens: slot 0 the shared
+    // Surface material, then FrontRooms/TrofferLensDepth); null otherwise (L03's one material, or anything unexpected), and the
+    // lens then keeps the one shared material.
+    static Material[] DesktopLensMaterials(Kit k, MeshRenderer r)
     {
-        if (warned) return;
-        warned = true;
+        if (r == null) return null;
+        var mats = r.sharedMaterials;
+        if (mats == null || mats.Length < 2 || mats[0] != k.lensMaterial) return null;
+        for (var i = 1; i < mats.Length; i++)
+            if (mats[i] == null) return null;
+        return mats;
+    }
+
+    static void Warn(Kit k, string what)
+    {
+        if (k.warned) return;
+        k.warned = true;
         Debug.LogWarning("[FrontRoomsTrofferKit] Resources/" + ResourceRoot + " is incomplete (" + what + "): the lamps keep the flat lens.");
     }
 
@@ -168,33 +248,59 @@ public static class FrontRoomsTrofferKit
     /// </summary>
     public static MeshRenderer Build(Transform fixtureRoot, Vector3 ceilingCentre, Quaternion rotation, string lensName)
     {
-        if (fixtureRoot == null || !Load()) return null;
+        return Build(l03, fixtureRoot, ceilingCentre, rotation, lensName);
+    }
+
+    /// <summary>L11, L03's 2'x2' sibling, centred on the fixture root on the ceiling plane: as Build(fixtureRoot) (the lens named
+    /// "Lens"; null and nothing built when L11's kit is missing). Its centre goes on a tile's centre (SquareModule).</summary>
+    public static MeshRenderer BuildSquare(Transform fixtureRoot)
+    {
+        return BuildSquare(fixtureRoot, Vector3.zero, Quaternion.identity, LensName);
+    }
+
+    /// <summary>
+    /// L11 under <paramref name="fixtureRoot"/>, as Build: the lens (returned), and on desktop the housing and the soil, with the
+    /// same tiers, hang, levels, lamp registration and lens drive. <paramref name="rotation"/> identity: the return channels on
+    /// the root's +-X sides, the lamps' sockets toward +Z and their bends toward -Z (a quarter turn about Y swaps the sides).
+    /// </summary>
+    public static MeshRenderer BuildSquare(Transform fixtureRoot, Vector3 ceilingCentre, Quaternion rotation, string lensName)
+    {
+        return Build(l11, fixtureRoot, ceilingCentre, rotation, lensName);
+    }
+
+    static MeshRenderer Build(Kit k, Transform fixtureRoot, Vector3 ceilingCentre, Quaternion rotation, string lensName)
+    {
+        if (fixtureRoot == null || !Load(k)) return null;
         var phone = PhoneTier;
-        if (!phone && !LoadDesktop()) return null;
-        var hung = ceilingCentre + rotation * new Vector3(0f, -hang, 0f);
+        if (!phone && !LoadDesktop(k)) return null;
+        var hung = ceilingCentre + rotation * new Vector3(0f, -k.hang, 0f);
 
         var lensGo = new GameObject(string.IsNullOrEmpty(lensName) ? LensName : lensName);
         var lt = lensGo.transform;
         lt.SetParent(fixtureRoot, false);
         lt.localPosition = hung;
         lt.localRotation = rotation;
-        lensGo.AddComponent<MeshFilter>().sharedMesh = phone ? phoneMesh : lensMesh;
+        lensGo.AddComponent<MeshFilter>().sharedMesh = phone ? k.phoneMesh : k.lensMesh;
         var lens = lensGo.AddComponent<MeshRenderer>();
-        lens.sharedMaterial = lensMaterial;
+        // desktop L11: the shared Surface material, then the depth lens (the header); everything else: the shared material alone
+        if (!phone && k.desktopLensMaterials != null && (k != l11 || SquareDepthLens))
+            lens.sharedMaterials = k.desktopLensMaterials;
+        else
+            lens.sharedMaterial = k.lensMaterial;
         lens.shadowCastingMode = ShadowCastingMode.Off;
         lens.receiveShadows = false;
         var plane = fixtureRoot.TransformPoint(ceilingCentre).y;
         // the Relay's body reads the lamps it presses under (40_ceiling_lamps.md); the phone mesh carries the frame
         if (phone) { RegisterLamp(lens, plane, LampShape.Troffer, null, fixtureRoot); return lens; }
 
-        var housing = Object.Instantiate(housingSource, fixtureRoot, false);
+        var housing = Object.Instantiate(k.housingSource, fixtureRoot, false);
         housing.name = HousingName;
         housing.transform.localPosition = hung;
         housing.transform.localRotation = rotation;
         housing.transform.localScale = Vector3.one;
         SetHousingLevels(housing.GetComponent<LODGroup>(), HousingLod0Metres);
 
-        var soil = Object.Instantiate(soilSource, fixtureRoot, false);
+        var soil = Object.Instantiate(k.soilSource, fixtureRoot, false);
         soil.name = SoilName;
         soil.transform.localPosition = ceilingCentre;
         soil.transform.localRotation = rotation;
@@ -508,14 +614,30 @@ public static class FrontRoomsTrofferKit
         pendingFrom.Clear();
     }
 
-    /// <summary>True for a renderer that carries the kit's lens or phone mesh (a lens this kit built).</summary>
+    /// <summary>True for a renderer that carries the kit's lens or phone mesh (a lens this kit built). Unchanged by L11: L03's only,
+    /// so its readers keep today's answer (the stream's diffusers, LampLens.ShareOf, FrontRoomsAir's troffer-only dust shafts). An
+    /// L11 lens answers IsSquareLens only, and has no dust shaft for now: the shafts are built at L03's fixed lens half sizes
+    /// (FrontRoomsDustShaft.TrofferLensHalfX / Z, 0.27 x 0.56 m), which would overhang L11's 0.510 x 0.524 m lens by about 0.3 m
+    /// at each end, until FrontRoomsDustShaft is built at each lens's own size (FrontRoomsAir's info.rect already holds it).</summary>
     public static bool IsKitLens(Renderer r)
     {
-        if (r == null || !Load()) return false;
+        if (r == null || !Load(l03)) return false;
         var mf = r.GetComponent<MeshFilter>();
         if (mf == null) return false;
         var m = mf.sharedMesh;
-        return m != null && (m == lensMesh || m == phoneMesh);
+        return m != null && (m == l03.lensMesh || m == l03.phoneMesh);
+    }
+
+    /// <summary>True for a renderer that carries L11's lens or phone mesh (a lens BuildSquare built). Loads nothing.</summary>
+    public static bool IsSquareLens(Renderer r)
+    {
+        var mf = r != null ? r.GetComponent<MeshFilter>() : null;
+        return mf != null && IsSquareMesh(mf.sharedMesh);
+    }
+
+    static bool IsSquareMesh(Mesh m)
+    {
+        return m != null && l11.loaded && l11.ok && (m == l11.lensMesh || m == l11.phoneMesh);
     }
 
     /// <summary>

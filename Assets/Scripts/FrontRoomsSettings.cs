@@ -14,6 +14,8 @@ public static class FrontRoomsSettings
     const string TapToBreakKey = "FrontRooms.Input.TapToBreak";
     const string CaptionsKey = "FrontRooms.Assist.Captions";
     const string RelayReadoutKey = "FrontRooms.Assist.RelayReadout";
+    // AIM ASSIST (交互设计; research/interaction/controls_settings/20_design.md): a mouse's and a pad's, on by default.
+    const string AimAssistKey = "FrontRooms.Assist.AimAssist";
     const string TouchScaleKey = "FrontRooms.Touch.Scale";
     const string TouchOpacityKey = "FrontRooms.Touch.Opacity";
     const string TouchLookSpeedKey = "FrontRooms.Touch.LookSpeed";
@@ -63,6 +65,9 @@ public static class FrontRoomsSettings
     public static bool Captions { get; private set; }
     /// <summary>The Relay's state and distance on the HUD: an assist, off by default (Red, 2026-10-03).</summary>
     public static bool RelayReadout { get; private set; }
+    /// <summary>AIM ASSIST: with a mouse or a pad, a small usable thing the centre just misses is aimed all the same
+    /// (FrontRoomsAimAssist reads it; touch keeps its own tap rings). On by default (Red, 2026-12-09).</summary>
+    public static bool AimAssist { get; private set; } = true;
 
     /// <summary>Mobile touch preferences, kept here so scene reloads preserve the player's layout.</summary>
     public static int TouchControlsScalePercent { get; private set; } = 100;
@@ -142,6 +147,7 @@ public static class FrontRoomsSettings
         TapToBreak = PlayerPrefs.GetInt(TapToBreakKey, 0) != 0;
         Captions = PlayerPrefs.GetInt(CaptionsKey, 0) != 0;
         RelayReadout = PlayerPrefs.GetInt(RelayReadoutKey, 0) != 0;
+        AimAssist = PlayerPrefs.GetInt(AimAssistKey, 1) != 0;
         TouchControlsScalePercent = SnapTouchScale(PlayerPrefs.GetInt(TouchScaleKey, 100));
         TouchOpacityPercent = SnapTouchOpacity(PlayerPrefs.GetInt(TouchOpacityKey, 34));
         TouchLookSpeedPercent = SnapTouchLookSpeed(PlayerPrefs.GetInt(TouchLookSpeedKey, 100));
@@ -199,6 +205,7 @@ public static class FrontRoomsSettings
     public static void SetTapToBreak(bool on) { TapToBreak = on; Save(TapToBreakKey, on ? 1 : 0); }
     public static void SetCaptions(bool on) { Captions = on; Save(CaptionsKey, on ? 1 : 0); }
     public static void SetRelayReadout(bool on) { RelayReadout = on; Save(RelayReadoutKey, on ? 1 : 0); }
+    public static void SetAimAssist(bool on) { AimAssist = on; Save(AimAssistKey, on ? 1 : 0); }
     public static void SetPhoneTextPercent(int percent) { PhoneTextPercent = Mathf.Clamp(percent, 100, 200); Save(PhoneTextKey, PhoneTextPercent); }
     public static void SetPhoneScreen(FrontRoomsPhoneScreenLook look) { PhoneScreen = (FrontRoomsPhoneScreenLook)Mathf.Clamp((int)look, 0, 2); Save(PhoneScreenKey, (int)PhoneScreen); }
     public static void SetPhoneReduceEffects(bool on) { PhoneReduceEffects = on; Save(PhoneReduceKey, on ? 1 : 0); }

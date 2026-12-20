@@ -249,6 +249,26 @@
   "seconds": 0.2638,
   "source": "768656@3.48s"
  },
+ "Door/door_blow_splinter_01.wav": {
+  "note": "a wooden door splitting under one blow",
+  "seconds": 0.732,
+  "source": "723974@0.05s"
+ },
+ "Door/door_blow_splinter_02.wav": {
+  "note": "a wooden door splitting under one blow",
+  "seconds": 0.772,
+  "source": "723974@0.05s, -2 st"
+ },
+ "Door/door_blow_splinter_03.wav": {
+  "note": "a wooden door splitting under one blow",
+  "seconds": 0.752,
+  "source": "723974@0.05s, -1 st"
+ },
+ "Door/door_blow_splinter_04.wav": {
+  "note": "a wooden door splitting under one blow",
+  "seconds": 0.712,
+  "source": "723974@0.05s, +1.5 st"
+ },
  "Door/door_blow_split_01.wav": {
   "note": "wood splitting",
   "seconds": 0.404,
@@ -273,6 +293,41 @@
   "note": "the Relay strikes a steel door: boom and ring",
   "seconds": 1.0974,
   "source": "341176@14.20s -2 st"
+ },
+ "Door/door_break_kick_01.wav": {
+  "note": "the door kicked in: the heavy one",
+  "seconds": 0.912,
+  "source": "452609@0.04s"
+ },
+ "Door/door_break_kick_02.wav": {
+  "note": "the door kicked in: the heavy one",
+  "seconds": 0.912,
+  "source": "452609@2.17s"
+ },
+ "Door/door_break_kick_03.wav": {
+  "note": "the door kicked in: the heavy one",
+  "seconds": 0.962,
+  "source": "452609@0.04s, -1.5 st"
+ },
+ "Door/door_break_kick_04.wav": {
+  "note": "the door kicked in: the heavy one",
+  "seconds": 0.962,
+  "source": "452609@2.17s, -1.5 st"
+ },
+ "Door/door_break_loose_01.wav": {
+  "note": "loose hardware rattling after the break",
+  "seconds": 1.512,
+  "source": "438439@0.08s"
+ },
+ "Door/door_break_loose_02.wav": {
+  "note": "loose hardware rattling after the break",
+  "seconds": 1.562,
+  "source": "438439@7.48s"
+ },
+ "Door/door_break_loose_03.wav": {
+  "note": "loose hardware rattling after the break",
+  "seconds": 1.512,
+  "source": "438439@5.94s"
  },
  "Door/door_break_rip_01.wav": {
   "note": "door forced through",
@@ -1158,6 +1213,61 @@
   "note": "the body settling in the closet: cloth, a shoulder on the wall, the cartons' paper above",
   "seconds": 0.57,
   "source": "429080@41.95s + synthesized wall and paper"
+ },
+ "Foley/Hide/hide_wardrobe_creak_01.wav": {
+  "note": "the wardrobe's steel door easing further open by itself, 10 degrees in 0.6 s",
+  "seconds": 0.75,
+  "source": "BigSoundBank 616@5.26s, +4 st + synthesized door sheet"
+ },
+ "Foley/Hide/hide_wardrobe_creak_02.wav": {
+  "note": "the wardrobe's steel door easing further open by itself, 10 degrees in 0.6 s",
+  "seconds": 0.7173,
+  "source": "BigSoundBank 616@51.35s, +4 st + synthesized door sheet"
+ },
+ "Foley/Hide/hide_wardrobe_creak_03.wav": {
+  "note": "the wardrobe's steel door easing further open by itself, 10 degrees in 0.6 s",
+  "seconds": 0.6697,
+  "source": "BigSoundBank 616@37.06s, +4 st + synthesized door sheet"
+ },
+ "Foley/Hide/hide_wardrobe_creak_04.wav": {
+  "note": "the wardrobe's steel door easing further open by itself, 10 degrees in 0.6 s",
+  "seconds": 0.6459,
+  "source": "BigSoundBank 616@34.73s, +4 st + synthesized door sheet"
+ },
+ "Foley/Hide/hide_wardrobe_creak_slow_01.wav": {
+  "note": "the same with Reduce Motion: 5 degrees in 1 s, softer",
+  "seconds": 1.15,
+  "source": "BigSoundBank 616@68.66s, +4 st + synthesized door sheet"
+ },
+ "Foley/Hide/hide_wardrobe_creak_slow_02.wav": {
+  "note": "the same with Reduce Motion: 5 degrees in 1 s, softer",
+  "seconds": 1.15,
+  "source": "BigSoundBank 616@71.94s, +4 st + synthesized door sheet"
+ },
+ "Foley/Hide/hide_wardrobe_creak_slow_03.wav": {
+  "note": "the same with Reduce Motion: 5 degrees in 1 s, softer",
+  "seconds": 1.15,
+  "source": "BigSoundBank 616@56.93s, +4 st + synthesized door sheet"
+ },
+ "Foley/Hide/hide_wardrobe_settle_01.wav": {
+  "note": "the body settling in the wardrobe: the coats, two wire hangers on the rod, a shoulder on its side",
+  "seconds": 0.77,
+  "source": "429080@3.87s + 429080@30.20s as wool + synthesized hangers and cabinet side"
+ },
+ "Foley/Hide/hide_wardrobe_settle_02.wav": {
+  "note": "the body settling in the wardrobe: the coats, two wire hangers on the rod, a shoulder on its side",
+  "seconds": 0.77,
+  "source": "429080@14.26s + 429080@41.95s as wool + synthesized hangers and cabinet side"
+ },
+ "Foley/Hide/hide_wardrobe_settle_03.wav": {
+  "note": "the body settling in the wardrobe: the coats, two wire hangers on the rod, a shoulder on its side",
+  "seconds": 0.77,
+  "source": "429080@28.89s + 429080@16.37s as wool + synthesized hangers and cabinet side"
+ },
+ "Foley/Hide/hide_wardrobe_settle_04.wav": {
+  "note": "the body settling in the wardrobe: the coats, two wire hangers on the rod, a shoulder on its side",
+  "seconds": 0.77,
+  "source": "429080@41.95s + 429080@33.03s as wool + synthesized hangers and cabinet side"
  },
  "Foley/plr_cloth_move_01.wav": {
   "note": "body movement",
@@ -2339,6 +2449,21 @@
   "seconds": 0.255,
   "source": "407303@0.30s + 342873@19.66s"
  },
+ "Relay/rly_ceiling_rattle_01.wav": {
+  "note": "its load scraping the ceiling grid",
+  "seconds": 1.012,
+  "source": "852144@14.87s"
+ },
+ "Relay/rly_ceiling_rattle_02.wav": {
+  "note": "its load scraping the ceiling grid",
+  "seconds": 1.062,
+  "source": "852144@19.61s"
+ },
+ "Relay/rly_ceiling_rattle_03.wav": {
+  "note": "its load scraping the ceiling grid",
+  "seconds": 0.912,
+  "source": "852144@22.64s"
+ },
  "Relay/rly_chase_bed_loop.wav": {
   "note": "the 2D chase bed: a low beating pressure and strained air, off the mains",
   "seconds": 5.999,
@@ -2384,6 +2509,56 @@
   "seconds": 0.62,
   "source": "synthesized coil thump, arc and cabinet + 637870@38.73s -7 st (relay) + 637870@46.73s -3 st (coil)"
  },
+ "Relay/rly_door_lean_01.wav": {
+  "note": "wood creaking under its hand as it listens at a shut door",
+  "seconds": 1.212,
+  "source": "698824@11.38s"
+ },
+ "Relay/rly_door_lean_02.wav": {
+  "note": "wood creaking under its hand as it listens at a shut door",
+  "seconds": 1.712,
+  "source": "698824@9.64s"
+ },
+ "Relay/rly_door_lean_03.wav": {
+  "note": "wood creaking under its hand as it listens at a shut door",
+  "seconds": 1.762,
+  "source": "698824@44.51s"
+ },
+ "Relay/rly_door_lean_04.wav": {
+  "note": "wood creaking under its hand as it listens at a shut door",
+  "seconds": 1.912,
+  "source": "698824@47.82s"
+ },
+ "Relay/rly_door_squeeze_01.wav": {
+  "note": "a door frame taking its weight as it forces through",
+  "seconds": 1.712,
+  "source": "683717@36.66s"
+ },
+ "Relay/rly_door_squeeze_02.wav": {
+  "note": "a door frame taking its weight as it forces through",
+  "seconds": 1.462,
+  "source": "683717@35.25s"
+ },
+ "Relay/rly_door_squeeze_03.wav": {
+  "note": "a door frame taking its weight as it forces through",
+  "seconds": 1.962,
+  "source": "683717@40.07s"
+ },
+ "Relay/rly_hide_bend_01.wav": {
+  "note": "the steel closet's door bending as it is yanked",
+  "seconds": 1.412,
+  "source": "556714@1.02s"
+ },
+ "Relay/rly_hide_bend_02.wav": {
+  "note": "the steel closet's door bending as it is yanked",
+  "seconds": 1.412,
+  "source": "556714@0.36s"
+ },
+ "Relay/rly_hide_bend_03.wav": {
+  "note": "the steel closet's door bending as it is yanked",
+  "seconds": 1.212,
+  "source": "556714@2.10s, -1 st"
+ },
  "Relay/rly_hide_crouch_01.wav": {
   "note": "the Relay crouches to look under a desk",
   "seconds": 0.73,
@@ -2408,6 +2583,11 @@
   "note": "the Relay yanks the closet's leaf open to its stop",
   "seconds": 1.0821,
   "source": "757195 (door_unlatch_bolt_b) + 637477 +4 st + synthesized leaf and louvre"
+ },
+ "Relay/rly_hum_coil_loop.wav": {
+  "note": "the Relay's low hum: a transformer in a large room",
+  "seconds": 8.0167,
+  "source": "453445@5.00s, 8 s loop on its 60 Hz period"
  },
  "Relay/rly_step_carpet_drag_body_01.wav": {
   "note": "slow step + dragged cloth on carpet",
@@ -2869,10 +3049,75 @@
   "seconds": 0.8988,
   "source": "784207@0.30s"
  },
+ "Screen/scr_terminal_disk_01.wav": {
+  "note": "the office terminal's disk seeking as DOS loads",
+  "seconds": 3.462,
+  "source": "BigSoundBank 1396@4.60s"
+ },
+ "Screen/scr_terminal_switch_01.wav": {
+  "note": "the office terminal's power switch",
+  "seconds": 0.252,
+  "source": "BigSoundBank 321@0.22s"
+ },
+ "Screen/scr_terminal_switch_02.wav": {
+  "note": "the office terminal's power switch",
+  "seconds": 0.252,
+  "source": "BigSoundBank 321@0.77s"
+ },
+ "Screen/scr_terminal_switch_03.wav": {
+  "note": "the office terminal's power switch",
+  "seconds": 0.252,
+  "source": "BigSoundBank 321@1.24s"
+ },
+ "Screen/scr_terminal_switch_04.wav": {
+  "note": "the office terminal's power switch",
+  "seconds": 0.252,
+  "source": "BigSoundBank 321@1.74s"
+ },
+ "Screen/scr_terminal_switch_05.wav": {
+  "note": "the office terminal's power switch",
+  "seconds": 0.252,
+  "source": "BigSoundBank 321@2.33s"
+ },
+ "Screen/scr_terminal_tube_01.wav": {
+  "note": "the office terminal's tube coming on",
+  "seconds": 1.462,
+  "source": "616850@0.28s"
+ },
+ "Screen/scr_terminal_tube_02.wav": {
+  "note": "the office terminal's tube coming on",
+  "seconds": 1.512,
+  "source": "616850@0.28s, -0.7 st"
+ },
  "Screen/scr_whine_loop.wav": {
   "note": "a real CRT's line whine, 15,732 Hz",
   "seconds": 12.0,
   "source": "637870@6.00s"
+ },
+ "Subjective/sbj_caught_contactor_01.wav": {
+  "note": "the catch: a 75 hp starter slamming in, felt more than heard",
+  "seconds": 0.712,
+  "source": "524908@1.03s"
+ },
+ "Subjective/sbj_caught_contactor_02.wav": {
+  "note": "the catch: a 75 hp starter slamming in, felt more than heard",
+  "seconds": 0.762,
+  "source": "524908@1.03s, -1.5 st"
+ },
+ "Subjective/sbj_caught_contactor_03.wav": {
+  "note": "the catch: a 75 hp starter slamming in, felt more than heard",
+  "seconds": 0.692,
+  "source": "524908@1.03s, +1 st"
+ },
+ "Subjective/sbj_caught_grab_01.wav": {
+  "note": "the catch: a hand taking the coat, the cloth after it",
+  "seconds": 1.912,
+  "source": "669670@0.94s"
+ },
+ "Subjective/sbj_caught_grab_02.wav": {
+  "note": "the catch: a hand taking the coat, the cloth after it",
+  "seconds": 2.012,
+  "source": "669670@0.94s, -1 st"
  },
  "Subjective/sub_breath_calm_loop.wav": {
   "note": "two quiet breaths",

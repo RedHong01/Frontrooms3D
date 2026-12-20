@@ -97,6 +97,13 @@ namespace FrontRooms.Map
         public const float TrofferLong = 1.2f, TrofferShort = .6f, TrofferLens = .025f, TrofferDrop = .02f, LampDrop = .06f;
         /// <summary>The lens (0.6 along X, 1.2 along Z) fills whole 0.6 m ceiling tiles, so its centre sits this far +Z of the cell centre.</summary>
         public const float TrofferOffsetZ = .3f;
+        /// <summary>Q2 (A111, systems design 12-19): a square-lamp cell's two L11 (FrontRoomsTrofferKit.BuildSquare, one 0.6 m tile each)
+        /// hang this far -Z and +Z of the cell centre, on its centre column's 2nd and 4th tiles: cell-local (1.5, 0.9) and (1.5, 2.1).</summary>
+        public const float SquareLensOffsetZ = Fine;
+        /// <summary>The inner cone angle (degrees) of a square-lamp cell's one Light; the map's every other troffer, pendant and wrap has 96.
+        /// The mark FrontRooms/Surface lights the cell from its two lenses by (Assets/Resources/Rendering/FrontRoomsPairLight.hlsl,
+        /// which holds the same number; game visual line, Red 2026-12-19 23:50). The outer angle stays 162.</summary>
+        public const float SquareLightInner = 95f;
 
         // ---------- Bodies ----------
 

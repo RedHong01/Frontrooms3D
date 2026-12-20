@@ -1,5 +1,5 @@
 {
-  "_about": "VISITOR REGISTER, ja (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_20.json by build_reception_langs.py; do not edit by hand. 12-19 (叙事设计 E local_36726157; Red 12-18/19 in the course chat: one door, unlocked from this terminal with the stair key in hand): memo 1 is Unlock lobby door; the key register has no hooks; D.K.'s memo drops the sign-out lines here. Stage 3 (12-19, Red 「做第三步」 in 关卡设计's fork chat; 教程设计's OP3 and OP4): holding the VISITOR up to this terminal signs in, memo 0 is the visitor's pass, and {LOBBY_DOOR} has a third word while the set piece's floor check holds the release. The 12-19 words are signed by 叙事设计 in every language.",
+  "_about": "VISITOR REGISTER, ja (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_20.json by build_reception_langs.py; do not edit by hand. 12-19 (叙事设计 E local_36726157; Red 12-18/19 in the course chat: one door, unlocked from this terminal with the stair key in hand): memo 1 is Unlock lobby door; the key register has no hooks; D.K.'s memo drops the sign-out lines here. Stage 3 (12-19, Red 「做第三步」 in 关卡设计's fork chat; 教程设计's OP3 and OP4): holding the VISITOR up to this terminal signs in, memo 0 is the visitor's pass, and {LOBBY_DOOR} has a third word while the set piece's floor check holds the release. The 12-19 words are signed by 叙事设计 in every language. 12-19 (localization, Red 继续做本地化的翻译): the plan block, the touch words and the corrected lines are UNSIGNED drafts until narrative design signs them; lists in W/localization/lang/ja/.",
   "program": "VISITOR REGISTER",
   "titles": {
     "main": "メインメニュー",
@@ -20,7 +20,7 @@
     {
       "index": "入館記帳",
       "date": "{DATE_NOW}",
-      "message": "携帯 VISITOR をこの端末の前で持ち上げて記帳してください。",
+      "message": "携帯 VISITOR をこの端末の前で構えて記帳してください。",
       "head": [
         {
           "label": "場所:",
@@ -39,7 +39,7 @@
         "警備員の携帯 VISITOR が警備デスクに置いてあります。",
         "先に携帯を手に取ってください。手に持っていれば端末が使えます。",
         "",
-        "次に携帯をこの端末の前で持ち上げて記帳してください。",
+        "次に携帯をこの端末の前で構えて記帳してください。",
         "ロビーのドアもここで解錠します。"
       ],
       "sign": "警備"
@@ -95,13 +95,13 @@
       "sign": "D.K."
     },
     {
-      "index": "R.M., 総務部      火災警報時の手順",
+      "index": "R.M., 設備管理    火災警報時の手順",
       "date": "{DATE_NOW}",
-      "message": "総務部 R.M. の回覧を読みます。",
+      "message": "設備管理 R.M. の回覧を読みます。",
       "head": [
         {
           "label": "差出:",
-          "value": "R.M., 総務部"
+          "value": "R.M., 設備管理"
         },
         {
           "label": "宛先:",
@@ -206,11 +206,34 @@
     "softCancel": "取消",
     "softHelp": "ヘルプ",
     "more": "続き:",
-    "memoOf": "ページ {N}/{M}"
+    "memoOf": "ページ {N}/{M}",
+    "tapItem": "項目をタップ",
+    "tapAgain": "もう一度タップ",
+    "swipe": "スワイプ",
+    "back": "戻る"
   },
   "refusals": {
     "notAuthorized": "権限がありません：鍵管理台帳を変更できるのは警備だけです。",
     "topOfData": "一覧の先頭です：このページより前はありません。",
     "bottomOfData": "一覧の末尾です：このページより後はありません。"
+  },
+  "plan": {
+    "item": "平面図",
+    "message": "この階と、このデスクから出口への道順を見ます。",
+    "title": "平面図",
+    "heading": "このデスクから見たこの階です。前方が上です。",
+    "here": "現在地",
+    "way": "{GOAL}への道順",
+    "exit": "出口",
+    "station": "警備",
+    "none": "この階の平面図は登録されていません。",
+    "noWay": "ここから出口への道順は示されていません。",
+    "wayOn": "道順：{LEGS}行くと{GOAL}です。",
+    "wayOff": "道順：{LEGS}行くと平面図の端に出ます。{GOAL}はその先です。",
+    "ahead": "まっすぐ",
+    "right": "右へ",
+    "back": "後ろへ",
+    "left": "左へ",
+    "then": "、"
   }
 }

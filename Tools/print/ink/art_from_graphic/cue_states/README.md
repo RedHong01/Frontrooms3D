@@ -18,3 +18,12 @@ These are reference renders of the final states in `Documentation/research/wallp
 - **Overlap:** the turned band sits on top, like a re-pasted piece. This is option (a).
 - **Cream band:** the lower chevron's cream band is absorbed, as in Red's 2502:4565.
 - **Direction:** it comes from the route in world space. On facing walls the same route reads `>` on one and `<` on the other in print coordinates.
+
+## From 游戏视觉 (read cue_flipbook only)
+
+These tools read `cue_flipbook.py` (set A + M4 + V1: its groups, fit, rows and draw order), `hard_edge.py` and `print_tool.py`, and never change them. Their outputs feed game textures that FrontRooms/Surface reads.
+
+| File | What |
+|---|---|
+| `cue_forged.py` | 2026-12-17. The forged sets (`forged/`): turn slices F1..F8 that draw the arrows as outlines (HOLLOW), for the shader's message 2. `--sheet` writes `Assets/Resources/Print/FR_Cue_Forged_HardEdge.png` |
+| `cue_t2.py` | 2026-12-19. The T2 glyph array (`t2/`) for the shader's continuous turn: T0 is the tile without its arrows (B the field-arrow mask, A the motif-arrow mask); T1..T3 are the two field stacks and the motif arrow over ground (A their coverage); T4..T5 the two stacks as a forged set draws them (`cue_forged.py` HOLLOW). `--sheet` writes `Assets/Resources/Print/FR_Cue_T2_HardEdge.png`. Regenerate it when `cue_flipbook.py`, `cue_forged.py`, `hard_edge.py`, `print_tool.py` or the LUT change; `t2/t2.json` records their sha1s |

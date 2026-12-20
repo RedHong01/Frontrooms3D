@@ -35,6 +35,7 @@ using UnityEngine.Rendering.Universal;
 ///
 /// Lens openings A (m2, the luminous opening the player sees; [EST] = from the kit's size, not a photometric file):
 ///   L03 troffer, 2' x 4' lay-in ....... 0.634  (the measured 2 x 4 lensed troffer of 10_research.md section 2: pi / A = 4.96)
+///   L11 troffer, 2' x 2' lay-in ....... 0.298  (L03's 2'x2' sibling, FrontRoomsTrofferKit.BuildSquare: the same measured 2 x 2)
 ///   Flush (ZL F5), 2' x 2' lay-in ..... 0.298  (10_research.md section 2's 2 x 2: pi / A = 10.5)
 ///   Wrap (Kit_WrapFixture_4ft) ........ 0.29   [EST] a two-lamp wraparound lens about 240 mm wide x 1.22 m, from below
 ///   Strip (ZL_STRIP, two white T12) ... 0.087  2 tubes x 38 mm x 1.15 m of glass, projected
@@ -81,7 +82,7 @@ public static class FrontRoomsLampLens
     const int ZoneCount = 8;
 
     /// <summary>Lens openings (m2): see the table in the class header.</summary>
-    public const float AreaL03 = .634f, AreaFlush = .298f, AreaWrap = .29f, AreaStrip = .087f, AreaPendant = .195f,
+    public const float AreaL03 = .634f, AreaL11 = .298f, AreaFlush = .298f, AreaWrap = .29f, AreaStrip = .087f, AreaPendant = .195f,
         AreaWallBox = .13f, AreaNiche = .0287f, AreaNicheSmall = .0118f, AreaGlobe = .0079f, AreaMin = .005f;
 
     /// <summary>ViewFactor's range: at 0.25 the dimmest lit troffer still clears the Relay's lens (header).</summary>
@@ -197,13 +198,14 @@ public static class FrontRoomsLampLens
     }
 
     /// <summary>
-    /// The lens opening of the kit whose lens <paramref name="lens"/> is (the table in the header): L03 (FrontRoomsTrofferKit),
-    /// a zone-lamp family (FrontRoomsLampKit.TryFamilyOf, which loads nothing), else the largest face of its mesh bounds in world
-    /// metres (a stand-in), at least AreaMin. Call once per lamp and keep it (it reads components).
+    /// The lens opening of the kit whose lens <paramref name="lens"/> is (the table in the header): L11 or L03
+    /// (FrontRoomsTrofferKit), a zone-lamp family (FrontRoomsLampKit.TryFamilyOf, which loads nothing), else the largest face of
+    /// its mesh bounds in world metres (a stand-in), at least AreaMin. Call once per lamp and keep it (it reads components).
     /// </summary>
     public static float AreaOf(Renderer lens)
     {
         if (lens == null) return AreaL03;
+        if (FrontRoomsTrofferKit.IsSquareLens(lens)) return AreaL11;
         if (FrontRoomsTrofferKit.IsKitLens(lens)) return AreaL03;
         FrontRoomsLampKit.Family family;
         if (FrontRoomsLampKit.TryFamilyOf(lens, out family))

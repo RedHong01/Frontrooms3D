@@ -1,9 +1,9 @@
 {
-  "_about": "AI draft (map_events 2026-12-17) of terminal_35.json in zh-Hant, UNSIGNED until narrative design signs it.",
+  "_about": "AI draft (map_events 2026-12-17) of terminal_35.json in zh-Hant, UNSIGNED until narrative design signs it. 12-19 (localization, Red 继续做本地化的翻译): the plan block, the touch words and the corrected lines are UNSIGNED drafts until narrative design signs them; lists in W/localization/lang/zh-Hant/.",
   "program": "OFFICE MEMO",
   "titles": {
     "main": "主選單",
-    "doc": "閱讀備忘",
+    "doc": "閱讀備忘錄",
     "list": "列印佇列",
     "help": "說明"
   },
@@ -62,7 +62,7 @@
     "jobs": [
       {
         "job": "0412",
-        "document": "火警演習通知",
+        "document": "消防演習通知",
         "owner": "R.M.",
         "pages": "2",
         "status": "列印中",
@@ -121,11 +121,34 @@
     "softCancel": "取消",
     "softHelp": "說明",
     "more": "更多:",
-    "memoOf": "備忘 {N} / {M}"
+    "memoOf": "備忘錄 {N} / {M}",
+    "tapItem": "點按項目",
+    "tapAgain": "再點按一次",
+    "swipe": "滑動",
+    "back": "返回"
   },
   "refusals": {
     "notAuthorized": "無權操作：只有工作擁有者才能更改。",
-    "topOfData": "已到資料夾開頭：沒有更早的備忘。",
-    "bottomOfData": "已到資料夾結尾：沒有更多備忘。"
+    "topOfData": "已到資料夾開頭：沒有更早的備忘錄。",
+    "bottomOfData": "已到資料夾結尾：沒有更多備忘錄。"
+  },
+  "plan": {
+    "item": "樓層平面圖",
+    "message": "查看本層，與從這張桌子出去的路線。",
+    "title": "樓層平面圖",
+    "heading": "從這張桌子看本層。圖的上方就是你的前方。",
+    "here": "您在此處",
+    "way": "前往{GOAL}的路線",
+    "exit": "出口",
+    "station": "警衛台",
+    "none": "查無本層的平面圖。",
+    "noWay": "圖上沒有從這裡出去的路線。",
+    "wayOn": "路線：{LEGS}，到{GOAL}。",
+    "wayOff": "路線：{LEGS}，到平面圖的邊上。{GOAL}還在更遠的地方。",
+    "ahead": "向前",
+    "right": "向右",
+    "back": "向後",
+    "left": "向左",
+    "then": "，再"
   }
 }

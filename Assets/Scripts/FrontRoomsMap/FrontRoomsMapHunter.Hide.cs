@@ -57,9 +57,12 @@ public sealed class FrontRoomsHideSpot
     /// built at Doorway, and until then it is never offered to the player or the Relay.
     /// </summary>
     public readonly bool Planned;
-    /// <summary>A closet's doorway: the middle of its front at floor height, facing out of it (Pose.identity for other spots).</summary>
+    /// <summary>
+    /// A closet's doorway: the middle of its planned box's front at floor height, facing out of it (Pose.identity for other spots). The
+    /// built closet's doors stand 0.075 m behind it, and its way in is off the middle (FrontRoomsHideCloset.OpeningWorld).
+    /// </summary>
     public readonly Pose Doorway;
-    /// <summary>The closet built there (游戏视觉's FrontRoomsHideCloset: its door, louvre and inside), or null (a desk, a storage corner).</summary>
+    /// <summary>The closet built there (游戏视觉's FrontRoomsHideCloset: its doors, its inside and the hidden feet), or null (a desk, a storage corner).</summary>
     public readonly FrontRoomsHideCloset Closet;
     /// <summary>
     /// A lesson closet (FrontRoomsHideSpots.MarkLesson; 12-18, floor 1's reception, 教程设计 S3): it may stand in the station, where
@@ -111,8 +114,8 @@ public sealed class FrontRoomsHideSpot
 /// - Office closets: in an Office zone the desks leave cells far from any spot (the first check, 12-17: desks alone reach 52 % of
 ///   Office-zone cells within 5 cells of walking). Each chunk plans up to MaxClosetsPerChunk closets against plain walls (a cell with no
 ///   door, arch or window edge), where the closet's volume and its stand point are clear, greedily covering the chunk's Office cells to
-///   ClosetCoverCells of walking, and builds each (游戏视觉's FrontRoomsHideDress.Closet at its Doorway: a steel door with a louvre,
-///   shelves inside). A chunk read again keeps the closets it has: they count as spots, as cover and toward the chunk's
+///   ClosetCoverCells of walking, and builds each (游戏视觉's FrontRoomsHideDress.Closet at its Doorway: a steel two-door wardrobe,
+///   coats inside). A chunk read again keeps the closets it has: they count as spots, as cover and toward the chunk's
 ///   MaxClosetsPerChunk, so reading a chunk again never adds closets (the combined test, 12-17 09:20: a second read built 5 more).
 /// - Reading dresses too (游戏视觉's, idempotent): every desk's knee space is cleared (FrontRoomsHideDress.DeskKnee: chairs rolled
 ///   out, the solid box swapped for the desk's parts) before its spot is made. A chunk in the camera's view is read undressed (Read's
@@ -126,8 +129,8 @@ public sealed class FrontRoomsHideSpot
 public static class FrontRoomsHideSpots
 {
     public const string DeskKit = "Kit_OfficeDesk";
-    /// <summary>The camera over the hidden feet: under a desk's apron (0.665 m), and crouched in a storage corner.</summary>
-    public const float DeskEyeHeight = .5f, ClosetEyeHeight = .95f;
+    /// <summary>The camera over the hidden feet: under a desk's apron (0.665 m), and crouched in a closet (between two of its louvres' blades) or a storage corner.</summary>
+    public const float DeskEyeHeight = .5f, ClosetEyeHeight = FrontRoomsHideCloset.HideEye;
     // Kit_OfficeDesk's knee space, kit-local: the middle across and the front edge, where the stand tries start (the hidden feet:
     // FrontRoomsHideDress.OfficeDeskHideEye since D-B, 12-19).
     const float DeskKneeX = .2f, DeskFrontZ = .381f;
@@ -139,15 +142,19 @@ public static class FrontRoomsHideSpots
     static readonly List<Transform> scratch = new List<Transform>();
     static readonly List<Transform> desks = new List<Transform>();
     static readonly List<FrontRoomsHideCloset> closetScratch = new List<FrontRoomsHideCloset>();
-    /// <summary>A closet's stand point this far in front of it: clear of its door, which swings 0.70 m out on its left jamb.</summary>
+    /// <summary>
+    /// A closet's stand point this far in front of it: clear of its moving door, which hangs on the jamb at the room viewer's right and
+    /// swings 0.35 m out past the front.
+    /// </summary>
     public const float ClosetStandOut = 1f;
     /// <summary>
-    /// A closet's hidden feet, and so its eye, this far behind its front: about 0.11 m behind the louvre's slats (centred on the door at
-    /// the crouched eye, ClosetEyeHeight), so the slits fill the view and the room shows through them (Red 12-19: 「玩家应该能够透过缝隙
-    /// 去看周围的环境」). The game lowers the camera's near clip while hidden in a closet (FrontRooms3DGame.HideClosetNearClip), so no
-    /// slat is cut at any look on any screen.
+    /// A closet's hidden feet, and so its eye, this far behind its door plane: 0.11 m behind the doors' inner side, at the crouched eye
+    /// (ClosetEyeHeight), so what the doors leave open shows the room (Red 12-19: 「玩家应该能够透过缝隙去看周围的环境」). The point itself is
+    /// the closet's (FrontRoomsHideCloset.HideLocal: its door plane stands behind the planned front, its eye off the middle). The game
+    /// lowers the camera's near clip while hidden in a closet (FrontRooms3DGame.HideClosetNearClip), so nothing of the doors is cut at
+    /// any look on any screen.
     /// </summary>
-    public const float ClosetPeekBack = .14f;
+    public const float ClosetPeekBack = FrontRoomsHideCloset.HideBack;
     static readonly List<GridCoord> roomCells = new List<GridCoord>();
     static readonly Dictionary<GridCoord, int> roomDepth = new Dictionary<GridCoord, int>();
     static readonly Queue<GridCoord> roomQueue = new Queue<GridCoord>();
@@ -269,8 +276,9 @@ public static class FrontRoomsHideSpots
     static bool Upright(Transform desk) => Vector3.Dot(desk.up, Vector3.up) >= .9f;
 
     /// <summary>
-    /// A built closet's spot: the hidden feet ClosetPeekBack behind its front (the eye just behind the louvre, at ClosetEyeHeight), the stand point
-    /// ClosetStandOut in front of it (clear of the door's swing), facing out. Null when its stand point is off the map.
+    /// A built closet's spot: the hidden feet where the closet has them (HideLocal: ClosetPeekBack behind its door plane, at the hidden
+    /// view's place across; the eye at ClosetEyeHeight), the stand point ClosetStandOut in front of it (clear of the door's swing),
+    /// facing out. Null when its stand point is off the map.
     /// </summary>
     public static FrontRoomsHideSpot ClosetSpotOf(FrontRoomsMapWorld map, FrontRoomsHideCloset closet, int id, bool lesson = false)
     {
@@ -281,9 +289,10 @@ public static class FrontRoomsHideSpots
         if (outward.sqrMagnitude < 1e-4f) return null;
         outward.Normalize();
         var floorY = frame.position.y;
-        var hide = frame.TransformPoint(new Vector3(0f, 0f, -ClosetPeekBack));
+        var hide = frame.TransformPoint(closet.HideLocal);
         hide.y = floorY;
-        var stand = frame.position + outward * ClosetStandOut;
+        // a lesson closet stands where its set piece needs it: its stand point is in front of the door that opens, not of the middle
+        var stand = frame.TransformPoint(new Vector3(lesson ? closet.OpeningCentreX : 0f, 0f, ClosetStandOut));
         stand.y = floorY;
         var standCell = map.CellOf(stand);
         if (!map.IsBuilt(standCell)) return null;

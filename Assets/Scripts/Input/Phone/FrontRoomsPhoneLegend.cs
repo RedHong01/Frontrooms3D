@@ -7,7 +7,8 @@ using UnityEngine;
 /// twice). So the plan's spot is drawn with the plan glyph (FrontRoomsPhoneMapDots.PlanGlyph, the Map key's floor plan), the
 /// facing arrow is on by default (PHONE MAP ARROW), and three rows under the floor switcher name the signs on the map's first
 /// views (FrontRoomsPhoneScreens.ScreenMap): the lit room with the arrow, YOU ARE HERE; the padlock, LOCKED DOOR; the plan
-/// glyph, PLAN YOU READ.
+/// glyph, PLAN YOU READ, or PLAN STORED where a terminal stored the plan (TW5, 2026-12-19: the reception's sign-in, an office
+/// terminal's FLOOR PLAN; 教程设计's plan section 3d P5, 叙事设计's words).
 /// A view is a stretch of frames with the Map up and on the glass (raised, live, not dead, no reader open). Whether a view has the
 /// legend is decided as it starts and kept to its end, so the map never resizes under the player's eyes. The legend's time on
 /// the glass adds up over views, runs and launches (PlayerPrefs, beside the key hints' learned flags); once past RetireAfter it
@@ -23,7 +24,7 @@ internal static class FrontRoomsPhoneLegend
     public const float RetireAfter = 30f;
     /// <summary>Double type: each row stands this long, then the next.</summary>
     public const float RowSeconds = 2.5f;
-    /// <summary>The legend's rows: YOU ARE HERE, LOCKED DOOR, PLAN YOU READ.</summary>
+    /// <summary>The legend's rows: YOU ARE HERE, LOCKED DOOR, PLAN YOU READ (or PLAN STORED, TW5).</summary>
     public const int Rows = 3;
 
     static bool inView, legendView, dirty;

@@ -185,3 +185,98 @@ The diff passes `git apply --check`. Roslyn `--all` on proj3 plus the payload's 
 3. **Map half (关卡设计):** land the WayCueDriver with the two calls after this package. Then check, on desktop, that `FrontRoomsCueInk.Ready` turns true a few frames after `MapRunStarted` (README §6).
 4. **Desktop build size:** about +85 MB of array data. Worth a line to App Store · 构建 if Mac store size matters.
 5. **Harness side effect, clone only:** the shader swap makes Unity re-save `Resources/Surfaces/*.mat` in the clone at exit (it adds default properties). It is never packaged. Run 4 started from main's bytes (resync at 20:07).
+
+## 8. T2: every arrow turns continuously (2026-12-19)
+
+**Red's words.**
+- 2026-12-19 18:24:13 PST, in 关卡设计 · 第一间房与追逐信号 (local_61ba45b3). After the T0 film and the ask "追逐时的箭头：保持 T0，还是做 T1 或 T2？", Red answered 「做 T2」.
+- 20:3x, in 游戏视觉 · 追逐箭头 T2 着色器 (local_32ed4171), on three frames of the slices' cross-fade: 「这几帧是不行的，我希望它的变化是没有这种模糊帧的」.
+- Spec: `Documentation/Course/CHASE_SIGNALS_RESEARCH.md` §2.2 T2.
+
+**Who built what.** 游戏视觉 built the shader half (account A, ledger row `visual_chase_t2`; work folder `W/structures_assets/chase_t2`, see its `HANDOFF.md`). The driver half is 关卡设计's (`map_chase`: `FrontRoomsWayCueDriver.cs`, T2Motion and `_FR_WayTurn`).
+
+### 8.1 What lands
+
+| Path | What |
+|---|---|
+| `Assets/Resources/Rendering/FrontRoomsSurface.shader` | `CueInkT2` and its helpers, by `W/structures_assets/chase_t2/shader/patch_surface.py`. Every arrow group of a route is drawn at the cell's turn: true routes (message 1) with glyph slices 1-3, forged sets (message 2) with 4, 5 and 3. A uniform branch on `_FR_WayTurnOn` and `_FR_CueT2Ready`; no new keyword, variant or sampler (it shares `sampler_FR_Print`). |
+| `Assets/Scripts/Rendering/FrontRoomsCueInk.cs` | `DefaultT2` "Print/FR_Cue_T2_HardEdge", `T2Ready`. Bind loads the T2 array beside the cue (async, or sync for tools); the `_FR_CueT2` slot holds the cue's array until then; Release unloads it. |
+| `Assets/Editor/Rendering/FrontRoomsPrintArray.cs` | `FR_Cue_T2_*` sheets keep RGBA: BC7 on desktop, alpha from the file, an RGBA32 WebGL stub, 6 columns (`CueT2Columns`). Every other print and cue sheet is unchanged. |
+| `Assets/Resources/Print/FR_Cue_T2_HardEdge.png` (+ .meta) | The 6 x 1 sheet (12288 x 2048). Slices: 0 the tile without its arrows (B the field-arrow mask, A the motif-arrow mask); 1 / 2 the field stacks; 3 the motif arrow; 4 / 5 the forged (hollow) stacks. Each glyph is over ground with its coverage in A. |
+| `Tools/print/ink/art_from_graphic/cue_states/cue_t2.py`, `t2/`, README rows | The generator. It reads `cue_flipbook.py` and `cue_forged.py` only. It lives in 平面视觉's folder with their OK (19:1x); 平面视觉 asked for it to stay outside cue_flipbook.py. |
+
+### 8.2 The contract with the driver
+
+- `_FR_WayTurn`: RHalf 64 x 64, read with LOAD at the `_FR_WayCells` texel. Its value is the turn as a fraction of the full one (0 the print, 1 fitted). `_FR_WayTurnOn` is 1 while a cell is active.
+- Angle: 90 degrees x turn. The scale reaches FIT at turn 1 - 12/90, so the +-12 degree jitter and the springs' overshoot (about 1.10 on a stage turn, 1.40 on the wave) turn the angle only.
+- The flow states 3..8 in R/G slide the rows: row A 125 mm a click, row B 375 mm on clicks 2 and 5, eased over the click's fade.
+  - 8 -> 3 slides on to one roll (750 mm = 0).
+  - A flow state straight back to 3 (the driver's settle) slides back to click 0.
+- Below turn 0.005 the cell shows the print exactly. The driver rests every turn-back there (driver d46857e2), so the last step is at most 0.45 degrees.
+- No frame mixes two pictures (Red, 20:3x).
+- Forged sets wait for their spring and settle like true cells (driver d46857e2).
+
+### 8.3 How it was checked
+
+- **Reference** (`W/structures_assets/chase_t2/ref/t2_ref.py`): numpy emulation against the flipbook's own slices, at 2048 px.
+  - True arrows, C01..C16: mean error 0.0002.
+  - Forged sets, F01..F07: mean error 0.0002.
+  - Only edge texels differ. Continuous turns and slides match the rasteriser to a mean of 0.001.
+- **Independent check** (RULES 26, one for the shared contract; `W/structures_assets/chase_t2/review/contract_check.md`): READY TO FILM.
+  - The HLSL equals the reference.
+  - The Unity orientation is proven against C00..C16: the no-flip control fails on 33 % of texels.
+  - The loader and the importer are safe.
+  - Its two findings (the 0.02 landing snap, the settle lurch) are fixed in 8.2.
+- **Gates**: Roslyn macOS + iOS, 0 errors (`fr gate`); glslangValidator on the T2 HLSL.
+- **Unity compile** (clone only, `harness/FrontRoomsT2CompileCheck.cs`; result of the final shader below): FrontRooms/Surface ForwardLit with `_FR_PRINT`, light and heavy keyword sets.
+  - macOS Metal, iOS Metal and Windows D3D11 compile.
+  - iOS heavy binds 26 textures, under the 31 limit.
+  - Android Vulkan is not verified: this editor has no Android module.
+- **Films with the game's sound and flash checks**: see 8.4.
+
+### 8.4 Films and Red's verdict
+
+**Films** (`W/structures_assets/chase_t2/films/`, all with the game's sound, sent to Red 2026-12-19 22:04 in the 总控 B chat):
+
+| Film | What it shows |
+|---|---|
+| `T2v2_arrows_A_today_B_T2.mp4` | The turning wall: today's slices beside T2. Then at quarter speed: the stage turn and the chase start. |
+| `T2v2_escape_D_today_E_T2.mp4` | Locked on at 9 m: today's slices beside T2. Then at quarter speed: the wave and the rows sliding. |
+| `T2v2_forged_B_true_C_forged.mp4` | Floor B2: a true set beside a forged (hollow) set, both on T2. Then at quarter speed: the stage turn. |
+
+**Flash checks** on the three T2 runs, both PASS:
+
+| Run | Frames | Whole frame, worst second (limit 3) | Largest share changing within one frame | Per pixel: share of a tile over 3 flashes a second (limit 25 %) |
+|---|---|---|---|---|
+| `arrows_t2` | 885 | 0.0 flashes | 20.7 % at 16.333 s | 0.0 % |
+| `arrows_t2forged` | 885 | 0.0 flashes | 20.6 % at 16.333 s | 0.0 % |
+| `escape9_t2` | 233 | 0.5 flashes | 51.9 % at 6.700 s | 0.0 % |
+
+- The whole-frame columns are `Tools/lookdev/flash_check.py` (an event needs 25 % of the frame). The last one is `W/structures_assets/snow_tv/pixel_flash.py`.
+- They are the project's own checks, not a Harding FPA, PEAT or IRIS verdict.
+
+**Compile check of the final shader** (2026-12-19 22:13:58, `W/structures_assets/chase_t2/logs/t2_compile_report.txt`): PASS, every variant compiled.
+
+- macOS Metal and iOS Metal: 17 textures with the light keyword set, 26 with the heavy one.
+- Windows D3D11: both sets compile.
+- Android Vulkan stays unverified: the editor returned an empty program, because it has no Android module.
+
+**Red's verdict.**
+
+- 2026-12-20 01:18:02 PST, 总控 B (local_d9037af0) listed "T2 箭头是否批准落地" among the open asks.
+- 01:19:01, Red there: 「全部照常做」.
+- 01:19:27, Red there: 「做完之后统统给整合到我项目里这样我就能让其他agent给我打包了」. 总控 takes this as the 批准落地 for both halves.
+- Red has not commented on the T2v2 picture itself.
+
+**To switch T2 off:** `FrontRoomsWayCueDriver.T2Motion = false`. The driver then keeps `_FR_WayTurnOn` at 0 and the walls draw the flipbook slices as before.
+
+### 8.5 Cost
+
+- Memory: 6 x 2048^2 BC7 with mips = 32 MiB on desktop; 6 x 1024^2 ASTC 4x4 = 8 MiB on phones; WebGL is a stub (the cue is compiled out there).
+- Repository: the sheet is 0.3 MB; `t2/` holds 0.4 MB of sources.
+- Per pixel, only on walls of an active cell: 1 LOAD, 1 background fetch, and 2 glyph fetches in the field windows or 1 in the motif band.
+
+### 8.6 Open
+
+- The old slice arrays (`_FR_Cue`, `_FR_CueForged`) still load with Bind. They are the fallback where T2 is off. Dropping them where T2 is on is a later optimisation: 技术美术, after Red confirms.
+- WebGL is unchanged (the cue is off there).

@@ -1,5 +1,5 @@
 {
-  "_about": "VISITOR REGISTER, de (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_21.json by build_reception_langs.py; do not edit by hand. 12-19 (叙事设计 E local_36726157; Red 12-18/19 in the course chat: one door, unlocked from this terminal with the stair key in hand): memo 1 is Unlock lobby door; the key register has no hooks; D.K.'s memo drops the sign-out lines here. Stage 3 (12-19, Red 「做第三步」 in 关卡设计's fork chat; 教程设计's OP3 and OP4): holding the VISITOR up to this terminal signs in, memo 0 is the visitor's pass, and {LOBBY_DOOR} has a third word while the set piece's floor check holds the release. The 12-19 words are signed by 叙事设计 in every language. 12-17 (关卡设计, TR14's option, Red 「要做」 in the side session's chat; UNSIGNED draft): memo 5, Call hall desk (English signed by 叙事设计 12-17; the other languages UNSIGNED drafts), rings the floor-1 set piece's far phone while its Relay walks to or stands at the glass (FrontRooms3DGame.SetPiece.cs SetPieceDialMemo; keep it the 6th memo). {LINE_214} is the game's token: Ringing. or No answer. (table rows).",
+  "_about": "VISITOR REGISTER, de (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_21.json by build_reception_langs.py; do not edit by hand. 12-19 (叙事设计 E local_36726157; Red 12-18/19 in the course chat: one door, unlocked from this terminal with the stair key in hand): memo 1 is Unlock lobby door; the key register has no hooks; D.K.'s memo drops the sign-out lines here. Stage 3 (12-19, Red 「做第三步」 in 关卡设计's fork chat; 教程设计's OP3 and OP4): holding the VISITOR up to this terminal signs in, memo 0 is the visitor's pass, and {LOBBY_DOOR} has a third word while the set piece's floor check holds the release. The 12-19 words are signed by 叙事设计 in every language. 12-17 (关卡设计, TR14's option, Red 「要做」 in the side session's chat; UNSIGNED draft): memo 5, Call hall desk (English signed by 叙事设计 12-17; the other languages UNSIGNED drafts), rings the floor-1 set piece's far phone while its Relay walks to or stands at the glass (FrontRooms3DGame.SetPiece.cs SetPieceDialMemo; keep it the 6th memo). {LINE_214} is the game's token: Ringing. or No answer. (table rows). 12-19 (localization, Red 继续做本地化的翻译): the plan block, the touch words and the corrected lines are UNSIGNED drafts until narrative design signs them; lists in W/localization/lang/de/.",
   "program": "VISITOR REGISTER",
   "titles": {
     "main": "Hauptmenü",
@@ -40,7 +40,7 @@
         "Der Weg zum AUSGANG dieser Etage ist jetzt auf Ihrem VISITOR.",
         "",
         "Als Nächstes: den Treppenschlüssel von seiner Platte neben der Brandmeldezentrale hinter diesem Posten nehmen,",
-        "dann im Hauptmenü Foyertür entsperren wählen.",
+        "dann im Hauptmenü »Foyertür entriegeln« wählen.",
         "",
         "Evakuierung: Auf jeder Etage den AUSGANG zu Treppe A suchen und hinuntergehen.",
         "Treppe A ist der Weg nach unten."
@@ -48,9 +48,9 @@
       "sign": "Sicherheitsdienst"
     },
     {
-      "index": "Foyertür entsperren",
+      "index": "Foyertür entriegeln",
       "date": "{DATE_NOW}",
-      "message": "Die Foyertür entsperren, mit dem Treppenschlüssel in der Hand.",
+      "message": "Die Foyertür entriegeln, mit dem Treppenschlüssel in der Hand.",
       "head": [
         {
           "label": "Tür:",
@@ -63,7 +63,7 @@
       ],
       "body": [
         "Nach Dienstschluss verlassen Besucher das Haus über Treppe A.",
-        "Die Foyertür lässt sich nur entsperren, solange Sie den Treppenschlüssel halten.",
+        "Die Foyertür lässt sich nur entriegeln, solange Sie den Treppenschlüssel halten.",
         "",
         "Der Treppenschlüssel ist der einzige Schlüssel dieser Etage. Er öffnet nur den AUSGANG.",
         "Der Weg zum AUSGANG dieser Etage ist jetzt auf Ihrem VISITOR."
@@ -90,7 +90,7 @@
       ],
       "body": [
         "Ich habe mein VISITOR-Telefon am Sicherheitsposten liegen lassen.",
-        "Es speichert den Plan jeder Etage, den ich gelesen habe.",
+        "Es speichert jeden Etagenplan, den ich gelesen habe.",
         "",
         "Zum Ansehen des Plans hochheben. Wegstecken, um die Hände frei zu haben.",
         "",
@@ -204,7 +204,7 @@
         "owner": "Ebene 0",
         "pages": "--",
         "status": "Dieses Terminal",
-        "message": "Die Foyertür hat keinen Schlüssel. Sie wird an diesem Terminal entsperrt."
+        "message": "Die Foyertür hat keinen Schlüssel. Sie wird an diesem Terminal entriegelt."
       },
       {
         "job": "--",
@@ -259,11 +259,34 @@
     "softCancel": "Abbruch",
     "softHelp": "Hilfe",
     "more": "Mehr:",
-    "memoOf": "Seite {N} von {M}"
+    "memoOf": "Seite {N} von {M}",
+    "tapItem": "Eintrag antippen",
+    "tapAgain": "Erneut antippen",
+    "swipe": "Wischen",
+    "back": "ZURÜCK"
   },
   "refusals": {
     "notAuthorized": "Nicht berechtigt: Nur der Sicherheitsdienst kann die Schlüsselliste ändern.",
     "topOfData": "Anfang der Liste: nichts vor dieser Seite.",
     "bottomOfData": "Ende der Liste: nichts nach dieser Seite."
+  },
+  "plan": {
+    "item": "Grundriss",
+    "message": "Dieses Stockwerk und den Weg hinaus von hier aus sehen.",
+    "title": "Grundriss",
+    "heading": "Dieses Stockwerk von hier aus. Oben ist Ihre Blickrichtung.",
+    "here": "Standort",
+    "way": "Der Weg zum {GOAL}",
+    "exit": "AUSGANG",
+    "station": "POSTEN",
+    "none": "Für dieses Stockwerk ist kein Plan gespeichert.",
+    "noWay": "Von hier aus ist kein Weg hinaus eingezeichnet.",
+    "wayOn": "Der Weg: {LEGS}, zum {GOAL}.",
+    "wayOff": "Der Weg: {LEGS}, bis zum Rand des Plans. Der {GOAL} liegt dahinter.",
+    "ahead": "geradeaus",
+    "right": "rechts",
+    "back": "zurück",
+    "left": "links",
+    "then": ", dann "
   }
 }

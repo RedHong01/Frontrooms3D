@@ -47,6 +47,13 @@ using UnityEngine;
 /// (every lamp, 60 s at 60 fps, Reduce flashing off and on) hashes to the
 /// value main's own trigger gave; a Dead lamp switched away and back right
 /// after a strike has its next blink refused if it comes within 4 s.
+/// Q2 (A111, the square lamps; research/relay_pursuit/50_lamp_territory.md section 10) after the pins, on maps of its own with
+/// FrontRoomsMapWorld.SquareLampsForTools at -1 (L03 under every troffer ceiling, the baseline) and 1 (two L11 a cell under
+/// every non-Tall one): the same cells lit, one Light a fixture; a square cell's two lenses on its centre column's 2nd and 4th
+/// tiles (the south one first, the panel) and its Light over the centre, every other lamp as on the L03 map; its own Dead
+/// burning Dim and nothing else moving (modes, phases, next events, shadow hashes, LampModeOf); both lenses on the formula on
+/// both near paths, a Dip on both; an explicit Dead still dark; the lens counts; on the phone path both lenses on one shared
+/// drive material and one user value. FR_SQUARE_LAMPS=1 runs every section with the square lamps on.
 /// A97 item 6, the Relay's ground (FrontRoomsTerritoryLamps; research/relay_pursuit/50_lamp_territory.md 2.3-2.5), on a map of
 /// its own after the pins, with a Relay moved by hand: off, nothing; standing, a circuit sheds at presence 3.0, its lamps at 0
 /// and every cell IsShed once the drop has run, a W1 sag in it showing nothing; the relight 45-90 s after the last presence (20 s
@@ -99,6 +106,9 @@ public static class FrontRoomsFixtureTickTests
         var nearOnly = FrontRoomsMapWorld.TickFixturesNearOnly;
         var flashing = FrontRoomsSettings.ReduceFlashing;
         var roots = new List<GameObject>();
+        var squareWas = FrontRoomsMapWorld.SquareLampsForTools;
+        // Q2 (A111): FR_SQUARE_LAMPS=1 runs the suite with the square lamps on (as the game will be once ForCell returns Square).
+        if (Environment.GetEnvironmentVariable("FR_SQUARE_LAMPS") == "1") FrontRoomsMapWorld.SquareLampsForTools = 1;
         try
         {
             Walk(roots, true, -41f, "WebGL near-only");
@@ -116,6 +126,8 @@ public static class FrontRoomsFixtureTickTests
             finally { FrontRoomsMapWorld.LightBudgetForTools = -1; }
             Flicker(roots);
             Pin(roots);
+            // Q2 (A111): the square lamps, on maps of their own (L03 and Q2 side by side, then the phone path), after the pins.
+            Square(roots);
             // A97 item 6 last, on a map of its own (the pins above never see it).
             Territory(roots);
         }
@@ -126,6 +138,7 @@ public static class FrontRoomsFixtureTickTests
         finally
         {
             FrontRoomsMapWorld.TickFixturesNearOnly = nearOnly;
+            FrontRoomsMapWorld.SquareLampsForTools = squareWas;
             if (FrontRoomsSettings.ReduceFlashing != flashing) FrontRoomsSettings.SetReduceFlashing(flashing);
             foreach (var r in roots)
             {
@@ -1477,6 +1490,568 @@ public static class FrontRoomsFixtureTickTests
             "flicker Dead gap: " + switches + " of " + n + " lamps switched away and back to Dead on a strike's frame; " + inside + " had the next blink come within 4 s of it, "
             + refused + " refused (" + insideShown + " shown), " + early + " lit within 4 s" + (firstEarly != null ? " (first " + firstEarly + ")" : "")
             + "; " + outsideShown + " later shown (" + outsideRefused + " refused); " + open + " not yet due, " + notFresh + " not a fresh cycle");
+    }
+
+    // ---------- Q2 (A111): the square lamps, two L11 a cell (research/relay_pursuit/50_lamp_territory.md section 10) ----------
+
+    // How near a lamp's lens and Light must stand to their places (metres).
+    const float SquareTolerance = .001f;
+
+    // One built lamp as the Q2 rows read it: the Fixture record's fields by reflection (FrontRoomsMapWorld.fixtureByCell, as
+    // DeadGapAfterSwitch reads it), taken before its map is ticked; `fixture` reads a field again later.
+    sealed class BuiltLamp
+    {
+        public GridCoord cell;
+        public object fixture;
+        public Renderer panel, panel2;
+        public Light light;
+        public bool square, blockOnly, castsShadow;
+        public int mode;
+        public float phase, nextEvent;
+    }
+
+    static readonly string[] BuiltLampFields = { "panel", "panel2", "square", "blockOnly", "light", "mode", "phase", "nextEvent", "castsShadow" };
+
+    /// <summary>
+    /// Q2 on maps of their own (the Level 0 profile and seed, as Walk builds them, each on its own period): off with
+    /// FrontRoomsMapWorld.SquareLampsForTools -1 (L03 under every troffer ceiling whatever FrontRoomsLampKit.ForCell says: the
+    /// baseline), on with 1 (two L11 a cell under every non-Tall troffer ceiling, as the game hangs them once ForCell returns
+    /// Square), both read before either is ticked. Q2-1 the build, Q2-2 the geometry, Q2-3 the modes and draws, Q2-4 the drive,
+    /// Q2-5 an explicit mode, Q2-6 the lens counts, Q2-7 the phone path on a third map. Every switch it turns is put back.
+    /// </summary>
+    static void Square(List<GameObject> roots)
+    {
+        var squareWas = FrontRoomsMapWorld.SquareLampsForTools;
+        var nearOnlyWas = FrontRoomsMapWorld.TickFixturesNearOnly;
+        var phoneWas = FrontRoomsTrofferKit.DebugForcePhoneTier;
+        var forceWas = FrontRoomsUserValue.ForceForTools;
+        try
+        {
+            FrontRoomsMapWorld.TickFixturesNearOnly = false;
+            if (FrontRoomsSettings.ReduceFlashing) FrontRoomsSettings.SetReduceFlashing(false);
+            FrontRoomsMapWorld.SquareLampsForTools = -1;
+            var offMap = SquareWorld(roots, -59f, "Q2 off");
+            FrontRoomsMapWorld.SquareLampsForTools = 1;
+            var onMap = SquareWorld(roots, -61f, "Q2 on");
+            var offLamps = ReadLamps(offMap, out _, out var offMissing);
+            var onLamps = ReadLamps(onMap, out var modeField, out var onMissing);
+            var backOfHouse = typeof(FrontRoomsMapWorld).GetMethod("BackOfHouse", BindingFlags.NonPublic | BindingFlags.Static, null,
+                new[] { typeof(MapChunk), typeof(int), typeof(int) }, null);
+            if (offLamps == null || onLamps == null || backOfHouse == null)
+            {
+                Check(false, "Q2: cannot read the lamps (" + (offMissing ?? onMissing ?? "FrontRoomsMapWorld.BackOfHouse(MapChunk, int, int)") + ")");
+                return;
+            }
+            SquareBuild(offMap, onMap, offLamps, onLamps);
+            SquareGeometry(offMap, onMap, offLamps, onLamps, backOfHouse);
+            SquareModes(offMap, onMap, offLamps, onLamps, backOfHouse);
+            SquareDrive(onMap, onLamps);
+            SquareExplicit(onMap, offLamps, onLamps, modeField);
+            SquareTools(offMap, onMap, offLamps, onLamps);
+            SquarePhone(roots);
+        }
+        finally
+        {
+            FrontRoomsMapWorld.SquareLampsForTools = squareWas;
+            FrontRoomsMapWorld.TickFixturesNearOnly = nearOnlyWas;
+            FrontRoomsTrofferKit.DebugForcePhoneTier = phoneWas;
+            FrontRoomsUserValue.ForceForTools = forceWas;
+        }
+    }
+
+    // The Level 0 map round its spawn, as Walk builds it, on its own period.
+    static FrontRoomsMapWorld SquareWorld(List<GameObject> roots, float period, string label)
+    {
+        var root = new GameObject("FIXTURE TICK TEST / " + label) { hideFlags = HideFlags.DontSave };
+        roots.Add(root);
+        root.transform.position = new Vector3(period * ModuleUnits.WorldPeriod, 0f, -27f * ModuleUnits.WorldPeriod);
+        var world = root.AddComponent<FrontRoomsMapWorld>();
+        world.Profile = FrontRoomsLevelProfiles.Resolve();
+        world.BuildForCapture();
+        return world;
+    }
+
+    // A map's built lamps by cell; null, with what could not be read, when FrontRoomsMapWorld.fixtureByCell or a Fixture field is
+    // not there. modeField reads a lamp's mode again later.
+    static Dictionary<GridCoord, BuiltLamp> ReadLamps(FrontRoomsMapWorld world, out FieldInfo modeField, out string missing)
+    {
+        modeField = null;
+        missing = null;
+        var byCellField = typeof(FrontRoomsMapWorld).GetField("fixtureByCell", BindingFlags.NonPublic | BindingFlags.Instance);
+        var fixtureType = typeof(FrontRoomsMapWorld).GetNestedType("Fixture", BindingFlags.NonPublic);
+        var byCell = byCellField != null ? byCellField.GetValue(world) as IDictionary : null;
+        if (byCell == null || fixtureType == null)
+        {
+            missing = "FrontRoomsMapWorld.fixtureByCell";
+            return null;
+        }
+        var fields = new FieldInfo[BuiltLampFields.Length];
+        for (var i = 0; i < fields.Length; i++)
+        {
+            fields[i] = fixtureType.GetField(BuiltLampFields[i]);
+            if (fields[i] == null) missing = (missing == null ? "" : missing + ", ") + "Fixture." + BuiltLampFields[i];
+        }
+        if (missing != null) return null;
+        modeField = fields[5];
+        var lamps = new Dictionary<GridCoord, BuiltLamp>();
+        foreach (DictionaryEntry e in byCell)
+        {
+            var f = e.Value;
+            var cell = (GridCoord)e.Key;
+            lamps[cell] = new BuiltLamp
+            {
+                cell = cell,
+                fixture = f,
+                panel = fields[0].GetValue(f) as Renderer,
+                panel2 = fields[1].GetValue(f) as Renderer,
+                square = (bool)fields[2].GetValue(f),
+                blockOnly = (bool)fields[3].GetValue(f),
+                light = fields[4].GetValue(f) as Light,
+                mode = (int)fields[5].GetValue(f),
+                phase = (float)fields[6].GetValue(f),
+                nextEvent = (float)fields[7].GetValue(f),
+                castsShadow = (bool)fields[8].GetValue(f),
+            };
+        }
+        return lamps;
+    }
+
+    // A fixture root's direct children named "Lens", in sibling order (none for no root).
+    static List<Transform> LensChildren(Transform root)
+    {
+        var lenses = new List<Transform>();
+        if (root == null) return lenses;
+        for (var k = 0; k < root.childCount; k++)
+        {
+            var child = root.GetChild(k);
+            if (child.name == FrontRoomsTrofferKit.LensName) lenses.Add(child);
+        }
+        return lenses;
+    }
+
+    // A transform's origin in its map's own space (the map root's), summed from the local transforms up to it (chunk roots only
+    // translate, a fixture root at most turns): the capture roots stand 11 km out, where a world position holds about 1 mm.
+    static Vector3 MapPoint(FrontRoomsMapWorld world, Transform t)
+    {
+        var p = Vector3.zero;
+        for (var x = t; x != null && x != world.transform; x = x.parent) p = x.localPosition + x.localRotation * Vector3.Scale(x.localScale, p);
+        return p;
+    }
+
+    // A map-space point as cell-local x, z: metres from the cell's south-west corner.
+    static Vector2 InCell(GridCoord c, Vector3 mapPoint) => new Vector2(mapPoint.x - c.x * MapGrid.CellSize, mapPoint.z - c.y * MapGrid.CellSize);
+
+    // How far a cell-local point stands from (x, z): the larger of its two errors, metres.
+    static float Miss(Vector2 at, float x, float z) => Mathf.Max(Mathf.Abs(at.x - x), Mathf.Abs(at.y - z));
+
+    static string CellXZ(Vector2 v) => "(" + v.x.ToString("0.000") + ", " + v.y.ToString("0.000") + ")";
+
+    static string Millimetres(float metres) => (metres * 1000f).ToString("0.000") + " mm";
+
+    // What BuildFixture asks FrontRoomsMapWorld.LampFor for at a map cell: the cell's zone, its ceiling (the generated chunk's
+    // height there) and back-of-house (MapWorld's own BackOfHouse, by reflection); the zone's height comes back for the Tall rows.
+    static FrontRoomsLampKit.MapLamp LampForCell(FrontRoomsMapWorld world, GridCoord cell, MethodInfo backOfHouse, out ZoneHeight height)
+    {
+        var zone = world.Cache.Generator.ZoneOf(cell);
+        height = zone.height;
+        var ceiling = MapGrid.CeilingHeight(zone.height);
+        var back = false;
+        if (world.Cache.TryGetGenerated(MapGrid.ChunkOf(cell), out var data))
+        {
+            var o = data.Origin;
+            ceiling = MapGrid.CeilingHeight(data.height[MapGrid.LocalIndex(cell.x - o.x, cell.y - o.y)]);
+            back = (bool)backOfHouse.Invoke(null, new object[] { data, cell.x - o.x, cell.y - o.y });
+        }
+        return FrontRoomsMapWorld.LampFor(zone.theme, zone.height, ceiling, back);
+    }
+
+    // _FR_LampDip as a lens's own block carries it; -1 with no lens.
+    static float LensDip(Renderer r)
+    {
+        if (r == null) return -1f;
+        var block = new MaterialPropertyBlock();
+        r.GetPropertyBlock(block);
+        return block.GetFloat("_FR_LampDip");
+    }
+
+    // Q2-1: the same cells lit on both maps; on the Q2 map every "Light" under a "Fixture " root one fixture's own (no pool strips
+    // here, the only two-Light cells); square and Tall cells both there; no pair on the L03 map.
+    static void SquareBuild(FrontRoomsMapWorld offMap, FrontRoomsMapWorld onMap, Dictionary<GridCoord, BuiltLamp> offLamps, Dictionary<GridCoord, BuiltLamp> onLamps)
+    {
+        var sameCells = offLamps.Count == onLamps.Count && offLamps.Keys.All(onLamps.ContainsKey);
+        var own = new HashSet<Light>();
+        foreach (var l in onLamps.Values) if (l.light != null) own.Add(l.light);
+        int lights = 0, strays = 0;
+        foreach (var light in onMap.GetComponentsInChildren<Light>(true))
+        {
+            var parent = light.transform.parent;
+            if (light.name != "Light" || parent == null || !parent.name.StartsWith("Fixture ", StringComparison.Ordinal)) continue;
+            lights++;
+            if (!own.Contains(light)) strays++;
+        }
+        var squares = onLamps.Values.Count(l => l.square);
+        var talls = onLamps.Keys.Count(c => onMap.Cache.Generator.ZoneOf(c).height == ZoneHeight.Tall);
+        var offPairs = offLamps.Values.Count(l => l.square || l.panel2 != null);
+        Check(onLamps.Count > 0 && sameCells && lights == onLamps.Count && own.Count == onLamps.Count && strays == 0 && squares > 0 && talls > 0 && offPairs == 0,
+            "Q2-1 build: " + onLamps.Count + " lamps on the Q2 map, " + offLamps.Count + " on the L03 map, the same cells (" + sameCells + "); on the Q2 map " + lights
+            + " Lights named Light under Fixture roots for " + own.Count + " fixtures (" + strays + " not a fixture's own); " + squares + " square cells"
+            + (squares == 0 ? " (none: FrontRoomsTrofferKit.SquareAvailable " + FrontRoomsTrofferKit.SquareAvailable + ")" : "") + ", " + talls + " Tall cells"
+            + (talls == 0 ? " (no Tall zone round the spawn: this row needs one, tallShare 0.1)" : "") + "; " + offPairs + " pairs on the L03 map");
+    }
+
+    // Q2-2: a square cell is non-Tall and LampFor says Square there; its root holds exactly two "Lens" children, both L11, the panel
+    // the first (the south one) and panel2 the second, at cell (1.5, 0.9) and (1.5, 2.1), and its Light over the centre, each within
+    // 1 mm (in the map's own space, MapPoint); every cell LampFor calls Square holds its pair; every other lamp (Tall, pendant,
+    // wrap) holds the L03 map's lenses where it holds them, and a Tall one is L03 (IsKitLens) at cell z 1.8.
+    static void SquareGeometry(FrontRoomsMapWorld offMap, FrontRoomsMapWorld onMap, Dictionary<GridCoord, BuiltLamp> offLamps, Dictionary<GridCoord, BuiltLamp> onLamps,
+        MethodInfo backOfHouse)
+    {
+        FrontRoomsMapWorld.SquareLampsForTools = 1;
+        var mid = .5f * MapGrid.CellSize;
+        var south = mid - ModuleUnits.SquareLensOffsetZ;
+        var north = mid + ModuleUnits.SquareLensOffsetZ;
+        var tallZ = mid + ModuleUnits.TrofferOffsetZ;
+        int squares = 0, squareBad = 0, asked = 0, missed = 0, others = 0, otherBad = 0, talls = 0, tallBad = 0;
+        float lensWorst = 0f, lightWorst = 0f, otherWorst = 0f, tallWorst = 0f;
+        string firstBad = null;
+        foreach (var l in onLamps.Values)
+        {
+            var c = l.cell;
+            var kind = LampForCell(onMap, c, backOfHouse, out var height);
+            if (kind == FrontRoomsLampKit.MapLamp.Square) asked++;
+            var lenses = LensChildren(l.light != null ? l.light.transform.parent : null);
+            string bad = null;
+            if (l.square)
+            {
+                squares++;
+                if (height == ZoneHeight.Tall) bad = "a pair in a Tall cell";
+                else if (kind != FrontRoomsLampKit.MapLamp.Square) bad = "a pair where LampFor says " + kind;
+                else if (lenses.Count != 2) bad = lenses.Count + " Lens children";
+                else if (l.panel == null || l.panel2 == null || lenses[0] != l.panel.transform || lenses[1] != l.panel2.transform) bad = "panel and panel2 are not the first and the second Lens child";
+                else if (!FrontRoomsTrofferKit.IsSquareLens(l.panel) || !FrontRoomsTrofferKit.IsSquareLens(l.panel2)) bad = "a lens that is not L11";
+                else
+                {
+                    var a = InCell(c, MapPoint(onMap, lenses[0]));
+                    var b = InCell(c, MapPoint(onMap, lenses[1]));
+                    var over = InCell(c, MapPoint(onMap, l.light.transform));
+                    var lensMiss = Mathf.Max(Miss(a, mid, south), Miss(b, mid, north));
+                    var lightMiss = Miss(over, mid, mid);
+                    lensWorst = Mathf.Max(lensWorst, lensMiss);
+                    lightWorst = Mathf.Max(lightWorst, lightMiss);
+                    if (lensMiss > SquareTolerance || lightMiss > SquareTolerance) bad = "lenses at " + CellXZ(a) + " and " + CellXZ(b) + ", the Light at " + CellXZ(over);
+                }
+                if (bad != null) squareBad++;
+            }
+            else
+            {
+                others++;
+                if (kind == FrontRoomsLampKit.MapLamp.Square)
+                {
+                    missed++;
+                    bad = "LampFor says Square, no pair built";
+                }
+                offLamps.TryGetValue(c, out var o);
+                var offLenses = LensChildren(o != null && o.light != null ? o.light.transform.parent : null);
+                string otherProblem = null;
+                if (o == null) otherProblem = "no lamp on the L03 map";
+                else if (offLenses.Count != lenses.Count) otherProblem = lenses.Count + " Lens children, " + offLenses.Count + " on the L03 map";
+                for (var k = 0; otherProblem == null && k < lenses.Count; k++)
+                {
+                    var d = (MapPoint(onMap, lenses[k]) - MapPoint(offMap, offLenses[k])).magnitude;
+                    otherWorst = Mathf.Max(otherWorst, d);
+                    if (d > SquareTolerance) otherProblem = "Lens " + k + " " + Millimetres(d) + " from the L03 map's";
+                }
+                if (otherProblem != null)
+                {
+                    otherBad++;
+                    if (bad == null) bad = otherProblem;
+                }
+                if (height == ZoneHeight.Tall)
+                {
+                    talls++;
+                    string tallProblem = null;
+                    if (lenses.Count != 1 || !FrontRoomsTrofferKit.IsKitLens(lenses[0].GetComponent<Renderer>())) tallProblem = lenses.Count + " Lens children, not one L03";
+                    else
+                    {
+                        var at = InCell(c, MapPoint(onMap, lenses[0]));
+                        var tallMiss = Miss(at, mid, tallZ);
+                        tallWorst = Mathf.Max(tallWorst, tallMiss);
+                        if (tallMiss > SquareTolerance) tallProblem = "its L03 at " + CellXZ(at);
+                    }
+                    if (tallProblem != null)
+                    {
+                        tallBad++;
+                        if (bad == null) bad = "Tall, " + tallProblem;
+                    }
+                }
+            }
+            if (bad != null && firstBad == null) firstBad = "Fixture " + c + ": " + bad;
+        }
+        Check(squares > 0 && talls > 0 && squareBad == 0 && missed == 0 && otherBad == 0 && tallBad == 0,
+            "Q2-2 geometry: " + squares + " square cells, each non-Tall where LampFor says Square, with exactly two Lens children (L11, the panel the first, the south one) at cell "
+            + CellXZ(new Vector2(mid, south)) + " and " + CellXZ(new Vector2(mid, north)) + " and the Light over the centre " + CellXZ(new Vector2(mid, mid)) + ", within 1 mm (worst lens "
+            + Millimetres(lensWorst) + ", Light " + Millimetres(lightWorst) + "; " + squareBad + " not); " + asked + " cells LampFor calls Square, " + missed + " without the pair; "
+            + others + " other lamps with the L03 map's lenses (worst " + Millimetres(otherWorst) + "; " + otherBad + " not), " + talls + " of them Tall, one L03 at cell z "
+            + tallZ.ToString("0.000") + " (worst " + Millimetres(tallWorst) + "; " + tallBad + " not)" + (talls == 0 ? " (no Tall cell round the spawn: this row needs one)" : "")
+            + (firstBad != null ? "; first " + firstBad : ""));
+    }
+
+    // Q2-3: on every built lamp the Q2 map's mode is the L03 map's with a square cell's Dead (3) made Dim (4), and its phase, next
+    // event and shadow hash are the L03 map's (no draw moved); LampModeOf the same way on every cell of every chunk both caches
+    // hold: built (the fixture's square) or not (LampFor's prediction). Each map's LampModeOf is read under its own switch.
+    static void SquareModes(FrontRoomsMapWorld offMap, FrontRoomsMapWorld onMap, Dictionary<GridCoord, BuiltLamp> offLamps, Dictionary<GridCoord, BuiltLamp> onLamps,
+        MethodInfo backOfHouse)
+    {
+        int compared = 0, converted = 0, modeBad = 0, drawBad = 0;
+        string firstBad = null;
+        foreach (var o in offLamps.Values)
+        {
+            if (!onLamps.TryGetValue(o.cell, out var l)) continue;
+            compared++;
+            var turned = l.square && o.mode == 3;
+            if (turned) converted++;
+            if (l.mode != (turned ? 4 : o.mode))
+            {
+                modeBad++;
+                if (firstBad == null) firstBad = "Fixture " + o.cell + " mode " + l.mode + ", the L03 map's " + o.mode + (l.square ? " (square)" : "");
+            }
+            if (l.phase != o.phase || l.nextEvent != o.nextEvent || l.castsShadow != o.castsShadow)
+            {
+                drawBad++;
+                if (firstBad == null)
+                    firstBad = "Fixture " + o.cell + " phase " + l.phase.ToString("R") + " (" + o.phase.ToString("R") + "), next event " + l.nextEvent.ToString("R") + " ("
+                        + o.nextEvent.ToString("R") + "), shadow " + l.castsShadow + " (" + o.castsShadow + ")";
+            }
+        }
+        var chunks = new List<GridCoord>();
+        foreach (var data in onMap.Cache.Built) chunks.Add(data.coord);
+        var sameChunks = onMap.Cache.Count == offMap.Cache.Count && chunks.TrueForAll(k => offMap.Cache.TryGetGenerated(k, out _));
+        var offModes = new Dictionary<GridCoord, ModuleLamp>();
+        FrontRoomsMapWorld.SquareLampsForTools = -1;
+        foreach (var k in chunks)
+        {
+            if (!offMap.Cache.TryGetGenerated(k, out _)) continue;
+            var origin = MapGrid.ChunkOrigin(k);
+            for (var j = 0; j < MapGrid.ChunkCells; j++)
+            for (var i = 0; i < MapGrid.ChunkCells; i++)
+            {
+                var c = new GridCoord(origin.x + i, origin.y + j);
+                offModes[c] = offMap.LampModeOf(c);
+            }
+        }
+        FrontRoomsMapWorld.SquareLampsForTools = 1;
+        int builtRead = 0, predictedRead = 0, predictedDim = 0, readBad = 0;
+        foreach (var e in offModes)
+        {
+            var c = e.Key;
+            bool square;
+            var built = onLamps.TryGetValue(c, out var l);
+            if (built)
+            {
+                square = l.square;
+                builtRead++;
+            }
+            else
+            {
+                square = LampForCell(onMap, c, backOfHouse, out _) == FrontRoomsLampKit.MapLamp.Square;
+                predictedRead++;
+            }
+            var want = square && e.Value == ModuleLamp.Dead ? ModuleLamp.Dim : e.Value;
+            if (!built && want != e.Value) predictedDim++;
+            var got = onMap.LampModeOf(c);
+            if (got == want) continue;
+            readBad++;
+            if (firstBad == null) firstBad = "LampModeOf " + c + " " + got + ", the L03 map's " + e.Value + (square ? " (square)" : "") + (built ? "" : " (not built)");
+        }
+        Check(compared > 0 && compared == offLamps.Count && converted > 0 && modeBad == 0 && drawBad == 0 && sameChunks && builtRead == onLamps.Count && readBad == 0,
+            "Q2-3 modes: on " + compared + " lamps the Q2 map's mode is the L03 map's with a square cell's Dead made Dim (" + converted + " converted; " + modeBad
+            + " not as that), and the L03 map's phase, next event and shadow hash (" + drawBad + " differ); LampModeOf the same way on " + builtRead + " built cells and "
+            + predictedRead + " unbuilt cells of the " + chunks.Count + " chunks both caches hold (the same chunks: " + sameChunks + "; " + predictedDim
+            + " unbuilt ones predicted Dim for Dead; " + readBad + " not as that)" + (firstBad != null ? "; first " + firstBad : ""));
+    }
+
+    // Q2-4: on the Q2 map every lamp agrees with the lamp formula and its second lens with its first (CheckLampStatesForTools), on
+    // the desktop path and on near-only, at a first frame and 6 s on; a Dip at 0.55 on a lit square cell near the eye reaches both
+    // lenses as _FR_LampDip and the formula; released, both carry exactly 1.
+    static void SquareDrive(FrontRoomsMapWorld onMap, Dictionary<GridCoord, BuiltLamp> onLamps)
+    {
+        var problems = new List<string>();
+        var shown = new List<string>();
+        var parts = new List<string>();
+        var wrong = 0;
+        void Verify(string where, int frames)
+        {
+            for (var i = 0; i < frames; i++) onMap.TickFixturesForTools(Dt);
+            problems.Clear();
+            var mismatches = onMap.CheckLampStatesForTools(out var lit, out var total, problems);
+            if (total == 0 || mismatches > 0) wrong++;
+            parts.Add(where + " " + lit + " lit of " + total + ", " + mismatches + " disagree");
+            if (shown.Count < 6) shown.AddRange(problems.Take(6 - shown.Count));
+        }
+        FrontRoomsMapWorld.TickFixturesNearOnly = false;
+        Verify("desktop, the first frame:", 1);
+        Verify("desktop, 6 s:", 360);
+        FrontRoomsMapWorld.TickFixturesNearOnly = true;
+        Verify("near-only, its first frame (after the desktop's 6 s):", 1);
+        Verify("near-only, 6 s:", 360);
+        FrontRoomsMapWorld.TickFixturesNearOnly = false;
+
+        Transform eye = null;
+        foreach (Transform child in onMap.transform) if (child.name == "CAPTURE / eye") eye = child;
+        var found = false;
+        var dipCell = default(GridCoord);
+        if (eye != null)
+        {
+            var eyeCell = onMap.CellOf(eye.position);
+            for (var r = 0; r <= 3 && !found; r++)
+            for (var dy = -r; dy <= r && !found; dy++)
+            for (var dx = -r; dx <= r && !found; dx++)
+            {
+                var c = new GridCoord(eyeCell.x + dx, eyeCell.y + dy);
+                if (!onLamps.TryGetValue(c, out var l) || !l.square || onMap.LampLevel(c) <= .5f) continue;
+                dipCell = c;
+                found = true;
+            }
+        }
+        float firstDip = -1f, secondDip = -1f, firstBack = -1f, secondBack = -1f;
+        if (found)
+        {
+            var lamp = onLamps[dipCell];
+            var handle = onMap.SetLampOverride(dipCell, FrontRoomsMapWorld.LampFx.Dip, .55f, 2f);
+            Verify("desktop, a Dip at 0.55 on " + dipCell + ", 0.6 s in:", 36);
+            firstDip = onMap.LensDipForTools(dipCell);
+            secondDip = LensDip(lamp.panel2);
+            onMap.RemoveLampOverride(handle);
+            Verify("desktop, the Dip released:", 120);
+            firstBack = onMap.LensDipForTools(dipCell);
+            secondBack = LensDip(lamp.panel2);
+        }
+        var dipOk = found && Mathf.Abs(firstDip - .55f) < 1e-3f && Mathf.Abs(secondDip - .55f) < 1e-3f && Mathf.Abs(firstBack - 1f) < 1e-6f && Mathf.Abs(secondBack - 1f) < 1e-6f;
+        Check(wrong == 0 && dipOk,
+            "Q2-4 drive (both lenses on the formula and alike): " + string.Join("; ", parts) + "; "
+            + (found ? "the Dip's lenses carry _FR_LampDip " + firstDip.ToString("0.000") + " and " + secondDip.ToString("0.000") + " (0.55), released " + firstBack.ToString("0.000000")
+                + " and " + secondBack.ToString("0.000000") + " (exactly 1)" : "no lit square lamp within 3 cells of the eye for the Dip")
+            + (shown.Count > 0 ? "\n      " + string.Join("\n      ", shown) : ""));
+    }
+
+    // Q2-5: an explicit mode still wins on a converted cell (square, its L03 twin Dead, built Dim): SetLampMode(Dead) reads Dead and
+    // burns dark between strikes for 2 s (each frame's LampBaseLevel 0, or a strike's 0.8; Dim would be 0.39-0.45); SetLampMode(Auto)
+    // reads Dim again, the built mode 4, burning Dim.
+    static void SquareExplicit(FrontRoomsMapWorld onMap, Dictionary<GridCoord, BuiltLamp> offLamps, Dictionary<GridCoord, BuiltLamp> onLamps, FieldInfo modeField)
+    {
+        BuiltLamp lamp = null;
+        foreach (var o in offLamps.Values)
+        {
+            if (o.mode != 3 || !onLamps.TryGetValue(o.cell, out var l) || !l.square) continue;
+            lamp = l;
+            break;
+        }
+        if (lamp == null)
+        {
+            Check(false, "Q2-5 explicit modes: no converted cell on the Q2 map (a square cell whose L03 twin is Dead)");
+            return;
+        }
+        var cell = lamp.cell;
+        FrontRoomsMapWorld.TickFixturesNearOnly = false;
+        var builtMode = (int)modeField.GetValue(lamp.fixture);
+        onMap.SetLampMode(cell, ModuleLamp.Dead);
+        var setRead = onMap.LampModeOf(cell);
+        var setMode = (int)modeField.GetValue(lamp.fixture);
+        int dark = 0, strikes = 0, other = 0;
+        var otherLevel = 0f;
+        for (var f = 0; f < 120; f++)
+        {
+            onMap.TickFixturesForTools(Dt);
+            var v = onMap.LampBaseLevel(cell);
+            if (v == 0f) dark++;
+            else if (v == .8f) strikes++;
+            else
+            {
+                other++;
+                otherLevel = v;
+            }
+        }
+        onMap.SetLampMode(cell, ModuleLamp.Auto);
+        var autoRead = onMap.LampModeOf(cell);
+        var autoMode = (int)modeField.GetValue(lamp.fixture);
+        onMap.TickFixturesForTools(Dt);
+        var autoLevel = onMap.LampBaseLevel(cell);
+        Check(builtMode == 4 && setRead == ModuleLamp.Dead && setMode == 3 && dark > 0 && other == 0 && autoRead == ModuleLamp.Dim && autoMode == 4 && autoLevel >= .39f - 1e-4f
+              && autoLevel <= .45f + 1e-4f,
+            "Q2-5 explicit modes: converted cell " + cell + " built mode " + builtMode + " (4, Dim); SetLampMode(Dead): LampModeOf " + setRead + ", mode " + setMode
+            + ", over 2 s LampBaseLevel 0 on " + dark + " frames, a strike's 0.8 on " + strikes + ", anything else on " + other + (other > 0 ? " (" + otherLevel.ToString("0.000") + ")" : "")
+            + "; SetLampMode(Auto): LampModeOf " + autoRead + ", mode " + autoMode + " (4), LampBaseLevel " + autoLevel.ToString("0.000") + " (Dim, 0.39-0.45)");
+    }
+
+    // Q2-6: LampLensCountForTools 2 on every square cell, 1 on every other lamp (the Tall ones too) and on every lamp of the L03
+    // map, 0 where nothing is built.
+    static void SquareTools(FrontRoomsMapWorld offMap, FrontRoomsMapWorld onMap, Dictionary<GridCoord, BuiltLamp> offLamps, Dictionary<GridCoord, BuiltLamp> onLamps)
+    {
+        int squares = 0, squareTwo = 0, others = 0, otherOne = 0, talls = 0, tallOne = 0, offOne = 0;
+        foreach (var l in onLamps.Values)
+        {
+            var n = onMap.LampLensCountForTools(l.cell);
+            if (l.square)
+            {
+                squares++;
+                if (n == 2) squareTwo++;
+                continue;
+            }
+            others++;
+            if (n == 1) otherOne++;
+            if (onMap.Cache.Generator.ZoneOf(l.cell).height != ZoneHeight.Tall) continue;
+            talls++;
+            if (n == 1) tallOne++;
+        }
+        foreach (var o in offLamps.Values) if (offMap.LampLensCountForTools(o.cell) == 1) offOne++;
+        var none = onMap.LampLensCountForTools(new GridCoord(1 << 20, 1 << 20));
+        Check(squares > 0 && talls > 0 && squareTwo == squares && otherOne == others && tallOne == talls && offOne == offLamps.Count && none == 0,
+            "Q2-6 tools: LampLensCountForTools 2 on " + squareTwo + " of " + squares + " square cells, 1 on " + otherOne + " of " + others + " other lamps (" + tallOne + " of " + talls
+            + " Tall), 1 on " + offOne + " of " + offLamps.Count + " lamps of the L03 map, " + none + " where nothing is built");
+    }
+
+    // Q2-7: the phone path (the user value: the only Editor view of it, else device-only): FrontRoomsTrofferKit.DebugForcePhoneTier
+    // and FrontRoomsUserValue.ForceForTools on (Square puts both back), a third map with the square lamps, 60 frames on: on every
+    // square cell (lit or not: each lens is written at its first frame) both lenses on the one shared drive material
+    // (FrontRoomsUserValue.IsLens), neither holding a block, the same lens user value on both. CheckLampStatesForTools reads blocks,
+    // so it is not asked here.
+    static void SquarePhone(List<GameObject> roots)
+    {
+        FrontRoomsTrofferKit.DebugForcePhoneTier = true;
+        FrontRoomsUserValue.ForceForTools = true;
+        FrontRoomsMapWorld.SquareLampsForTools = 1;
+        FrontRoomsMapWorld.TickFixturesNearOnly = false;
+        var phone = SquareWorld(roots, -63f, "Q2 phone");
+        for (var i = 0; i < 60; i++) phone.TickFixturesForTools(Dt);
+        var lamps = ReadLamps(phone, out _, out var missing);
+        if (lamps == null)
+        {
+            Check(false, "Q2-7 phone path: cannot read the lamps (" + missing + ")");
+            return;
+        }
+        int squares = 0, lit = 0, good = 0;
+        string firstBad = null;
+        foreach (var l in lamps.Values)
+        {
+            if (!l.square) continue;
+            squares++;
+            if (l.light != null && l.light.enabled) lit++;
+            var a = l.panel as MeshRenderer;
+            var b = l.panel2 as MeshRenderer;
+            string bad = null;
+            if (a == null || b == null) bad = "a lens that is not a MeshRenderer";
+            else if (a.sharedMaterial != b.sharedMaterial || !FrontRoomsUserValue.IsLens(a.sharedMaterial))
+                bad = "materials " + (a.sharedMaterial != null ? a.sharedMaterial.name : "none") + " and " + (b.sharedMaterial != null ? b.sharedMaterial.name : "none")
+                    + (FrontRoomsUserValue.IsLens(a.sharedMaterial) ? "" : " (not a shared drive material)");
+            else if (a.HasPropertyBlock() || b.HasPropertyBlock()) bad = "a block on the first lens " + a.HasPropertyBlock() + ", on the second " + b.HasPropertyBlock();
+            else if (a.GetShaderUserValue() != b.GetShaderUserValue() || a.GetShaderUserValue() >> 30 != FrontRoomsUserValue.KindLens)
+                bad = "user values 0x" + a.GetShaderUserValue().ToString("X8") + " and 0x" + b.GetShaderUserValue().ToString("X8");
+            if (bad == null) good++;
+            else if (firstBad == null) firstBad = "Fixture " + l.cell + ": " + bad;
+        }
+        Check(squares > 0 && lit > 0 && good == squares,
+            "Q2-7 phone path (DebugForcePhoneTier, ForceForTools; 60 frames): " + squares + " square cells (" + lit + " lit), " + good
+            + " with both lenses on one shared drive material, no block on either and the same lens user value" + (firstBad != null ? "; first not: " + firstBad : ""));
     }
 
     // ---------- A97 item 6: the Relay's ground (FrontRoomsTerritoryLamps; research/relay_pursuit/50_lamp_territory.md 2.3-2.5) ----------

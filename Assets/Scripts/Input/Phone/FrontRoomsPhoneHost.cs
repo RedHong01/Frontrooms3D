@@ -295,7 +295,12 @@ public sealed class FrontRoomsPhoneHost : MonoBehaviour
                 FrontRoomsPhone.RaisedByCall = false;
                 FrontRoomsPhone.Lower();
             }
-            else if (raise && raw.PhoneHeld && !FrontRoomsPhone.Raised) RaiseByInput();
+            else if (raise && raw.PhoneHeld && !FrontRoomsPhone.Raised)
+            {
+                RaiseByInput();
+                // TW3: a raise by a key's or a button's own hold teaches the way back, never a finger
+                if (phys.PhoneDown && FrontRoomsPhone.Raised) FrontRoomsPhoneHints.RaisedByOwnInput(FrontRoomsInput.PadInUse);
+            }
             else if (!raw.PhoneHeld && FrontRoomsPhone.Raised && !FrontRoomsPhone.ReaderOpen && !FrontRoomsPhone.RaisedByCall)
             {
                 FrontRoomsPhone.Lower();
@@ -316,7 +321,12 @@ public sealed class FrontRoomsPhoneHost : MonoBehaviour
                 // N30: the input put it away: a key or a button, never a finger
                 if (phys.PhoneDown) FrontRoomsPhoneHints.Used(FrontRoomsPhoneHints.Hint.Phone, FrontRoomsInput.PadInUse);
             }
-            else FrontRoomsPhone.Raise();
+            else
+            {
+                FrontRoomsPhone.Raise();
+                // TW3: a raise by a key's or a button's own press teaches the way back (never a finger, PH3's chip or the band)
+                if (phys.PhoneDown && FrontRoomsPhone.Raised) FrontRoomsPhoneHints.RaisedByOwnInput(FrontRoomsInput.PadInUse);
+            }
             return;
         }
         if (raw.PhoneLowerDown)

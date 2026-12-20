@@ -57,6 +57,29 @@ public static class FrontRoomsCueInk
     /// <summary>The forged array is bound and _FR_CueForgedReady is 1: forged cells draw from it (else the plain print).</summary>
     public static bool ForgedReady { get; private set; }
 
+    /// <summary>
+    /// T2 (Red 2026-12-19 18:24 in 关卡设计 · 第一间房与追逐信号, after the T0 film: 「做 T2」; Documentation/Course/CHASE_SIGNALS_RESEARCH.md
+    /// 2.2 T2): FrontRooms/Surface draws every arrow group of a true route at the cell's continuous turn (_FR_WayTurn, written by the
+    /// map's FrontRoomsWayCueDriver with _FR_WayTurnOn) from this array: slice 0 the tile without its field and motif arrows (B the
+    /// field-arrow mask, A the motif-arrow mask), 1 / 2 the upper / lower field stack, 3 the motif arrow, 4 / 5 the two stacks as a
+    /// forged set draws them (hollow), each over ground with its coverage in A (Tools/print/ink/art_from_graphic/cue_states/cue_t2.py;
+    /// a 6 x 1 RGBA sheet the importer gives the cue's tabs in BC7 and the print mips). A forged set turns on T2 as well (Red
+    /// 2026-12-19 20:3x, on the slices' cross-fade: 「这几帧是不行的，我希望它的变化是没有这种模糊帧的」). Loaded with the cue by
+    /// Bind; _FR_CueT2Ready 1 once bound. Until then, or where it is missing, every cell keeps the slices.
+    /// </summary>
+    public const string DefaultT2 = "Print/FR_Cue_T2_HardEdge";
+    static readonly int T2Id = Shader.PropertyToID("_FR_CueT2");
+    static readonly int T2ReadyId = Shader.PropertyToID("_FR_CueT2Ready");
+    static Texture2DArray t2;
+    static ResourceRequest t2Loading;
+    static bool t2UnloadWhenLoaded;
+
+    /// <summary>The T2 array is bound and _FR_CueT2Ready is 1: true routes draw their arrows at the driver's turn.</summary>
+    public static bool T2Ready { get; private set; }
+
+    /// <summary>The T2 array once it has loaded (null before).</summary>
+    public static Texture2DArray T2Array => t2;
+
     static Texture2DArray cue;
     static ResourceRequest loading;
     static bool wanted, unloadWhenLoaded;
@@ -100,6 +123,10 @@ public static class FrontRoomsCueInk
         forgedLoading = null;
         ForgedReady = false;
         Shader.SetGlobalFloat(ForgedReadyId, 0f);
+        t2Loading = null;
+        t2UnloadWhenLoaded = false;
+        T2Ready = false;
+        Shader.SetGlobalFloat(T2ReadyId, 0f);
     }
 
     /// <summary>
@@ -153,6 +180,7 @@ public static class FrontRoomsCueInk
         wanted = Supported;
         unloadWhenLoaded = false;
         if (!wanted) { SetReady(false); return false; }
+        LoadT2(synchronous);
         if (cue == null && synchronous)
         {
             cue = Resources.Load<Texture2DArray>(DefaultCue);
@@ -193,6 +221,8 @@ public static class FrontRoomsCueInk
         Unbind();
         SetForgedReady(false);
         if (forged != null && forgedLoading == null) { Resources.UnloadAsset(forged); forged = null; }
+        if (t2Loading != null) t2UnloadWhenLoaded = true;
+        else if (t2 != null) { Resources.UnloadAsset(t2); t2 = null; }
         if (loading != null) { unloadWhenLoaded = true; return; }
         if (cue == null) return;
         Resources.UnloadAsset(cue);
@@ -207,6 +237,48 @@ public static class FrontRoomsCueInk
         // the forged array is bound (_FR_CueForgedReady 0 keeps forged cells on the plain print meanwhile)
         if (on && !ForgedReady) Shader.SetGlobalTexture(ForgedId, cue);
         Shader.SetGlobalFloat(ReadyId, on ? 1f : 0f);
+        // T2 follows the cue: on once both are here (the T2 slot holds the cue's array until then, so it is never unbound)
+        if (on && t2 == null) Shader.SetGlobalTexture(T2Id, cue);
+        SetT2Ready(on && t2 != null);
+    }
+
+    // T2: loads the glyph array beside the cue (synchronous for tools and captures); a missing array leaves the T0 slices.
+    static void LoadT2(bool synchronous)
+    {
+        t2UnloadWhenLoaded = false;
+        if (t2 != null) return;
+        if (synchronous)
+        {
+            t2 = Resources.Load<Texture2DArray>(DefaultT2);
+            t2Loading = null;
+            if (t2 == null) Debug.LogWarning("[CueInk] Resources/" + DefaultT2 + " is missing; T2 off (the T0 slices stay)");
+            return;
+        }
+        if (t2Loading != null) return;
+        t2Loading = Resources.LoadAsync<Texture2DArray>(DefaultT2);
+        if (t2Loading != null) t2Loading.completed += OnT2Loaded;
+    }
+
+    static void OnT2Loaded(AsyncOperation op)
+    {
+        if (op != t2Loading) return;
+        t2 = t2Loading.asset as Texture2DArray;
+        t2Loading = null;
+        if (t2 == null) Debug.LogWarning("[CueInk] Resources/" + DefaultT2 + " is missing; T2 off (the T0 slices stay)");
+        if (t2UnloadWhenLoaded)
+        {
+            t2UnloadWhenLoaded = false;
+            if (t2 != null) { Resources.UnloadAsset(t2); t2 = null; }
+            return;
+        }
+        SetT2Ready(Ready && t2 != null);
+    }
+
+    static void SetT2Ready(bool on)
+    {
+        T2Ready = on;
+        if (on) Shader.SetGlobalTexture(T2Id, t2);
+        Shader.SetGlobalFloat(T2ReadyId, on ? 1f : 0f);
     }
 
     /// <summary>Index into a Cells x Cells Color32 array (rows bottom-up) for a map grid cell, toroidally.</summary>

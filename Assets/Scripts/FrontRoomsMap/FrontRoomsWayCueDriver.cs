@@ -61,6 +61,29 @@ using UnityEngine;
 ///   always reads. Turn-backs, the lean and the retract keep their timing (no overshoot). No bounce and no jitter under Reduce
 ///   Motion, on phones or on WebGL (PlainMotion). The tools read the states unchanged (StateOf); only the texel carries the
 ///   bounce and the jitter. A chase still points the doors away from it, the look unchanged (2.3).
+/// - T2 motion (Red 2026-12-19 18:24 in the sub-chat 关卡设计 · 第一间房与追逐信号, after the T0 film: 「做 T2」; T2Motion, on): each
+///   cell's arrows also turn continuously, written as a second global, _FR_WayTurn (RHalf 64 x 64, the same toroidal texel as
+///   _FR_WayCells, read with LOAD): the turn as a fraction of the full one (0 the print, 1 fitted along the route; the overshoot
+///   and the jitter are in the angle only, the shader clamps the fit scale to saturate(turn / (1 - 12/90))), and _FR_WayTurnOn 1 while any cell
+///   is active (0: every turn is exactly 0, the print). FrontRooms/Surface's CueInk draws every arrow group of the face at that turn
+///   behind a uniform branch on it (游戏视觉's T2 path, no new keyword or variant); _FR_WayCells is unchanged, so the T0 slices stay
+///   the look wherever the shader does not read the turn, and its flow states still step the rows. The turn follows 2.2's second-order springs, solved exactly per step (frame-rate free): a
+///   movement's first click sets its goal (an Up its top, a Back its bottom) with a velocity kick of r x zeta x omega x the jump;
+///   a stage turn 2 Hz, zeta 0.6, r 0.5 (peak about 1.10, settled about 0.45 s), the wave 3.5 Hz, zeta 0.35, r 2 (peak about 1.40
+///   at 0.12 s, settled about 0.48 s), the lean 2 Hz critically damped, every move down (turn-backs, the retract, down to the
+///   lean) 1.2 Hz critically damped; the spring is chosen by where the arrow is (above the new goal: the move down) and the kick
+///   is given only toward the goal. On the full arrow it jitters by the stage only, never by the Relay: 12 degrees x the T0 share
+///   (0.2 stage 1, 0.5 stage 2, 1 the chase) on smooth noise at 3.5 Hz centred on the route, faded in over the turn's last 12
+///   degrees, so once the spring is past 1 - 12/90 (the shader's fit point) the shown turn never drops below it; caught, the
+///   noise holds its phase. Under PlainMotion every spring is critically damped at its own frequency and nothing jitters
+///   (switched on mid-turn, the springs in flight stop overshooting). A machine turning back to the print rests only once its
+///   arrow is within T2SettleTurn (0.005, about 0.45 degrees) of it, a turn waiting on it or not (Red 2026-12-19 about 20:30 in the
+///   T2 shader's chat: 「这几帧是不行的，我希望它的变化是没有这种模糊帧的」: no frame of an arrow change mixes two pictures, so the
+///   shader switches hard at 0.005 and the drop must be invisible), so the texel keeps its message and dir while the arrow still
+///   turns (the old dir's faces never cut to the print) and a turn asked meanwhile waits (never starting another dir on a
+///   leftover); a cell stays active, its texel's message on, until its turn has settled, and its slot reads exactly 0 from then on.
+///   Forged sets turn on the same springs (the shader draws their hollow glyphs from _FR_WayTurn too). None of these waits where T2
+///   cannot show (T2Visible: no RHalf). T2 switched on at run time resyncs every slot (TurnResync).
 /// - Reset to all 0 on a run start, a floor change (FloorChanged: the new floor's EXIT, its station only if one was
 ///   set for that EXIT, the key not taken, no tie memory), the Relay parked or not yet out (StateChanged(Dormant): its
 ///   warning metrics reset) and a dropped or re-windowed cell (a field rebuild after streaming). Game time in
@@ -126,6 +149,8 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
 
     static readonly int CellsId = Shader.PropertyToID("_FR_WayCells");
     static readonly int OriginId = Shader.PropertyToID("_FR_WayOrigin");
+    static readonly int TurnId = Shader.PropertyToID("_FR_WayTurn");
+    static readonly int TurnOnId = Shader.PropertyToID("_FR_WayTurnOn");
 
     /// <summary>The run's driver (null outside a map run): M4/M6 set the station on its Way, M5 reads BeaconPath there.</summary>
     public static FrontRoomsWayCueDriver Current { get; private set; }
@@ -172,6 +197,24 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
     public const float T0JitterDegrees = 12f, T0JitterHz = 3.5f;
     /// <summary>T0 jitter's share by the driver's stage (0, 1, 2); the chase is 1. Never by the Relay's position or distance.</summary>
     public static readonly float[] T0JitterShare = { 0f, .2f, .5f };
+
+    // ---------- T2 motion (CHASE_SIGNALS_RESEARCH.md 2.2 T2; Red 2026-12-19 18:24 「做 T2」) ----------
+
+    /// <summary>T2 on (default): each cell's continuous turn goes to the shader as _FR_WayTurn (see the class notes); off: _FR_WayTurnOn 0, nothing else changes.</summary>
+    public static bool T2Motion { get; set; } = true;
+    /// <summary>T2 springs (2.2's table): frequency (Hz), damping (zeta) and response (r) of a stage turn, the wave's turn, the lean and every move down.</summary>
+    public const float T2StageHz = 2f, T2StageZeta = .6f, T2StageR = .5f;
+    public const float T2WaveHz = 3.5f, T2WaveZeta = .35f, T2WaveR = 2f;
+    public const float T2LeanHz = 2f, T2LeanZeta = 1f, T2LeanR = 0f;
+    public const float T2BackHz = 1.2f, T2BackZeta = 1f, T2BackR = 0f;
+    /// <summary>T2 jitter on the full arrow: at most this many degrees times the stage's share (T0JitterShare; the chase 1), on smooth noise at T2JitterHz.</summary>
+    public const float T2JitterDegrees = 12f, T2JitterHz = 3.5f;
+    /// <summary>T2: a turn this close to its goal, and this slow (per second), has settled (fractions of the full turn).</summary>
+    public const float T2SettleTurn = .005f, T2SettleSpeed = .02f;
+    /// <summary>T2: the jitter's share eases toward the stage's (the chase's 1) with this time constant (s).</summary>
+    public const float T2ShareEase = .25f;
+    /// <summary>What Unity's Mathf.PerlinNoise reads where the gradient noise is 0 (its value at whole coordinates): the jitter's centre, so it sits on the route on average.</summary>
+    public const float PerlinZero = .4652731f;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Boot()
@@ -230,6 +273,15 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
     Texture2D tex;
     NativeArray<Color32> px;
     bool texDirty, originSet, holdSet, bound, tooWide;
+    // T2: the turn texture (_FR_WayTurn, one half per slot), its pending upload, and the _FR_WayTurnOn last set (-1: not yet).
+    Texture2D turnTex;
+    NativeArray<ushort> tpx;
+    bool turnDirty;
+    int turnOnSet = -1;
+    // T2: the jitter's noise clock (stands while caught, so the arrows hold their last angle) and its eased share; the switches
+    // as the last step saw them (TurnSwitches).
+    float noiseClock, jitterShare;
+    bool t2Was, plainWas;
     Vector3 origin;
     float clock, nextLog;
     int stage, waveId;
@@ -254,6 +306,10 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
     // T0: when a cell's bounce begins (+inf: none), and whether it is the wave's (deeper and quicker) or a stage turn's.
     readonly float[] bounceAt = new float[Slots];
     readonly bool[] bounceWave = new bool[Slots];
+    // T2: each slot's spring: its turn and speed (fractions of the full turn, per second), its goal, the clock it was solved to,
+    // its omega (rad/s) and zeta; and the shown turn last written (the spring plus the jitter).
+    readonly float[] turnY = new float[Slots], turnV = new float[Slots], turnX = new float[Slots], turnT = new float[Slots];
+    readonly float[] turnW = new float[Slots], turnZ = new float[Slots], turnShown = new float[Slots];
     // T0: the turn episode (a stage entry or a chase) the stage spread is drawn for, and this chase's wave speed (m/s).
     int t0Episode;
     float waveSpeed = FrontRoomsCueTiming.WaveSpeed;
@@ -420,6 +476,19 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
             name = "FR_WayCells", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Repeat, hideFlags = HideFlags.DontSave,
         };
         px = tex.GetPixelData<Color32>(0);
+        // T2: the turn texture, one half per slot (0 the print, 1 fitted); none where the device has no RHalf (T2 then stays off).
+        if (SystemInfo.SupportsTextureFormat(TextureFormat.RHalf))
+        {
+            turnTex = new Texture2D(Side, Side, TextureFormat.RHalf, false, true)
+            {
+                name = "FR_WayTurn", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Repeat, hideFlags = HideFlags.DontSave,
+            };
+            tpx = turnTex.GetPixelData<ushort>(0);
+        }
+        turnOnSet = -1;
+        noiseClock = jitterShare = 0f;
+        t2Was = T2Motion;
+        plainWas = PlainMotion;
         if (relay != null)
         {
             relay.WarnStageChanged += OnWarnStage;
@@ -440,6 +509,7 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         ResetCells();
         stage = relay != null && relay.Released ? relay.WarnStage : 0;
         Shader.SetGlobalTexture(CellsId, tex);
+        Shader.SetGlobalTexture(TurnId, turnTex != null ? turnTex : Texture2D.blackTexture);
         // The cue array (_FR_Cue) and its switch (_FR_CueReady) are the visual half's (Scripts/Rendering/FrontRoomsCueInk.cs):
         // it loads in the background and the walls follow the cells from the frame it is bound. False (WebGL, no print driver)
         // keeps every wall on the plain print; the cells, the hold and the beacon path run the same either way.
@@ -448,7 +518,8 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         if (map.transform.rotation != Quaternion.identity)
             Debug.LogWarning("[FrontRoomsWayCue] the map root is rotated (" + map.transform.eulerAngles + "): _FR_WayOrigin assumes world x/z = map x/z, as the game places it");
         Debug.Log("[FrontRoomsWayCue] on: map seed " + map.Seed + ", " + Side + " x " + Side + " toroidal cells, turn only " + TurnOnly + ", pressure route " + UsePressureRoute
-            + ", T0 " + T0Motion + (T0Motion && PlainMotion ? " (plain: no bounce, no jitter)" : ""));
+            + ", T0 " + T0Motion + (T0Motion && PlainMotion ? " (plain: no bounce, no jitter)" : "")
+            + ", T2 " + (T2Motion && turnTex != null) + (turnTex == null ? " (no RHalf)" : T2Motion && PlainMotion ? " (plain: no overshoot, no jitter)" : ""));
     }
 
     /// <summary>Let go of the run: events, the print hold, the texture; the shader's w goes to 0 (the plain print).</summary>
@@ -479,6 +550,8 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
             Current = null;
             Shader.SetGlobalVector(OriginId, Vector4.zero);
             Shader.SetGlobalTexture(CellsId, Texture2D.blackTexture);
+            Shader.SetGlobalFloat(TurnOnId, 0f);
+            Shader.SetGlobalTexture(TurnId, Texture2D.blackTexture);
             FrontRoomsCueInk.Unbind();   // _FR_CueReady 0; the array stays loaded for the next run
         }
         if (tex != null)
@@ -486,6 +559,12 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
             if (Application.isPlaying) Destroy(tex); else DestroyImmediate(tex);
             tex = null;
         }
+        if (turnTex != null)
+        {
+            if (Application.isPlaying) Destroy(turnTex); else DestroyImmediate(turnTex);
+            turnTex = null;
+        }
+        turnOnSet = -1;
         world = null;
         hunter = null;
         Way = null;
@@ -600,6 +679,32 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         return used[s] && cell[s] == c ? Wobble(s) : 0f;
     }
 
+    /// <summary>Tools: T2's turn a cell shows now, the spring plus the jitter (fractions of the full turn; 0 when no machine holds it).</summary>
+    public float TurnForTools(GridCoord c)
+    {
+        var s = FrontRoomsWayfinding.Slot(c);
+        return used[s] && cell[s] == c ? turnShown[s] : 0f;
+    }
+
+    /// <summary>Tools: T2's spring alone (no jitter), and the goal it heads for.</summary>
+    public float TurnSpringForTools(GridCoord c)
+    {
+        var s = FrontRoomsWayfinding.Slot(c);
+        return used[s] && cell[s] == c ? turnY[s] : 0f;
+    }
+
+    public float TurnGoalForTools(GridCoord c)
+    {
+        var s = FrontRoomsWayfinding.Slot(c);
+        return used[s] && cell[s] == c ? turnX[s] : 0f;
+    }
+
+    /// <summary>Tools: the half written to _FR_WayTurn for a cell's slot (what the shader reads after the next Apply; NaN without the texture).</summary>
+    public float TurnTexelOf(GridCoord c) => turnTex != null ? Mathf.HalfToFloat(tpx[FrontRoomsWayfinding.Slot(c)]) : float.NaN;
+
+    /// <summary>Tools: the driver has a turn texture (the device has RHalf).</summary>
+    public bool HasTurnTexture => turnTex != null;
+
     /// <summary>Tools: the dir a cell's machine is turned to (-1 while it is at rest).</summary>
     public int TurnedDir(GridCoord c)
     {
@@ -640,6 +745,8 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         {
             var s = active[i];
             if (from[s] != 0 || to[s] != 0) return false;
+            // T2: an arrow still turning back is not at rest (holding the clock would stop it mid-turn).
+            if (T2Visible(s) && Mathf.Abs(turnShown[s]) >= T2SettleTurn) return false;
         }
         return true;
     }
@@ -680,8 +787,20 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
     {
         if (!bound || world == null || world.Cache == null || Way == null) return;
         stepWatch.Restart();
+        TurnSwitches();
         // Option A: nothing of the cue starts before the wall is on K00 (WaitForK00).
-        if (!WaitForK00(dt)) clock += Mathf.Max(0f, dt);
+        if (!WaitForK00(dt))
+        {
+            clock += Mathf.Max(0f, dt);
+            // T2: the jitter's noise runs with the clock but stands while caught (the arrows hold their angle), and its share
+            // eases to the stage's (the chase's 1) over about T2ShareEase, so a wave's end or a stage change never snaps an arrow.
+            if (!frozen)
+            {
+                noiseClock += Mathf.Max(0f, dt);
+                var shareGoal = wave ? 1f : T0JitterShare[Mathf.Clamp(stage, 0, 2)];
+                jitterShare += (shareGoal - jitterShare) * (1f - Mathf.Exp(-Mathf.Max(0f, dt) / T2ShareEase));
+            }
+        }
         // Past MaxBuildRadius built cells 64 apart would share a texel (wrong arrows on far walls): the cue is off.
         var wide = world.BuildRadius > FrontRoomsWayfinding.MaxBuildRadius;
         if (wide != tooWide)
@@ -852,8 +971,10 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
             used[s] = Way != null;
             if (Way != null) cell[s] = Way.CellAtSlot(s);
             if (tex != null) px[s] = new Color32(0, 0, 0, Way != null ? Way.TexelA(s) : (byte)0);
+            if (turnTex != null) tpx[s] = 0;
         }
         activeCount = 0;
+        turnDirty = turnTex != null;
         System.Array.Clear(excluded, 0, Slots);
         wave = false;
         burstWait = false;
@@ -905,6 +1026,16 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         fadeAt[s] = float.NegativeInfinity;
         waveTag[s] = 0;
         bounceAt[s] = Never;
+        // T2: the spring at rest on the print (a new cell in the slot starts from 0).
+        turnY[s] = turnV[s] = turnX[s] = turnShown[s] = 0f;
+        turnW[s] = 0f;
+        turnZ[s] = 1f;
+        turnT[s] = clock;
+        if (turnTex != null && tpx[s] != 0)
+        {
+            tpx[s] = 0;
+            turnDirty = true;
+        }
     }
 
     // The slot of a cell, taken over when it holds another cell at rest; -1 while another cell's machine runs there
@@ -933,6 +1064,198 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         to[s] = (byte)state;
         fadeAt[s] = t;
         bounceAt[s] = Never;
+        // T2: a movement's first click gives the spring its goal (later clicks of the same movement leave it as it is).
+        if (T2Motion) TurnTo(s, t);
+    }
+
+    // ---------- T2: the continuous turn (CHASE_SIGNALS_RESEARCH.md 2.2) ----------
+
+    // The goal a cell's machine heads for, as a fraction of the full turn: an Up its top, a Back its bottom, else where it stands
+    // (a flow click is the full arrow).
+    float TurnGoal(int s)
+    {
+        var st = mode[s] == Up ? top[s] : mode[s] == Back ? bottom[s] : to[s];
+        return Mathf.Min((int)st, FrontRoomsCueTiming.TurnStates) / (float)FrontRoomsCueTiming.TurnStates;
+    }
+
+    // Solve a slot's spring from the time it was solved to up to t, toward its goal: y'' = omega^2 (x - y) - 2 zeta omega y'
+    // with x constant inside the interval, solved exactly (a damped oscillator), so the turn does not depend on the frame rate.
+    void TurnSolve(int s, float t)
+    {
+        var h = t - turnT[s];
+        if (h <= 0f) return;
+        turnT[s] = t;
+        var w = turnW[s];
+        var e0 = turnY[s] - turnX[s];
+        var v0 = turnV[s];
+        if (w <= 0f || (Mathf.Abs(e0) < 1e-6f && Mathf.Abs(v0) < 1e-6f))
+        {
+            turnY[s] = turnX[s];
+            turnV[s] = 0f;
+            return;
+        }
+        var z = turnZ[s];
+        float e, v;
+        if (z < .999f)
+        {
+            var a = z * w;
+            var wd = w * Mathf.Sqrt(1f - z * z);
+            var ex = Mathf.Exp(-a * h);
+            var c = Mathf.Cos(wd * h);
+            var sn = Mathf.Sin(wd * h);
+            e = ex * (e0 * c + (v0 + a * e0) / wd * sn);
+            v = ex * (v0 * c - (a * v0 + w * w * e0) / wd * sn);
+        }
+        else
+        {
+            var ex = Mathf.Exp(-w * h);
+            var b = v0 + w * e0;
+            e = ex * (e0 + b * h);
+            v = ex * (v0 - w * b * h);
+        }
+        turnY[s] = turnX[s] + e;
+        turnV[s] = v;
+    }
+
+    // A new goal at t: the spring is solved up to t under the old one, then takes the movement's spring (2.2's table) and the
+    // kick of its response r (the zero of the second-order filter: the speed jumps by r x zeta x omega x the goal's jump).
+    // The spring is chosen by where the arrow is, not by the old goal: below the new goal it takes the turn's own (stage, wave or
+    // lean), above it the critically damped move down (turn-backs, the retract, down to the lean); the kick is given only toward
+    // the goal from where the arrow is. Under PlainMotion every spring is critically damped, with no kick.
+    void TurnTo(int s, float t)
+    {
+        var goal = TurnGoal(s);
+        var jump = goal - turnX[s];
+        if (Mathf.Abs(jump) < 1e-4f) return;
+        TurnSolve(s, Mathf.Max(t, turnT[s]));
+        var toward = goal - turnY[s];
+        float hz, z, r;
+        if (toward < 0f) { hz = T2BackHz; z = T2BackZeta; r = T2BackR; }
+        else if (kind[s] == WaveTurn) { hz = T2WaveHz; z = T2WaveZeta; r = T2WaveR; }
+        else if (kind[s] == LeanTurn) { hz = T2LeanHz; z = T2LeanZeta; r = T2LeanR; }
+        else { hz = T2StageHz; z = T2StageZeta; r = T2StageR; }
+        if (PlainMotion) { z = 1f; r = 0f; }
+        var w = 2f * Mathf.PI * hz;
+        turnW[s] = w;
+        turnZ[s] = z;
+        turnX[s] = goal;
+        var kick = r * z * w * jump;
+        if (kick * toward > 0f) turnV[s] += kick;
+    }
+
+    // The jitter a slot shows: 12 degrees x the eased share (the stage's, the chase 1), both ways round the route on smooth noise
+    // centred on the route (Unity's PerlinNoise reads PerlinZero where the noise is 0), faded in over the turn's last 12 degrees:
+    // with J = 12/90, env = (turn - (1 - J)) / J, so the jitter never takes the shown turn below 1 - J (the shader's fit point,
+    // 0.8667) once the spring is past it: overshoot and jitter move the angle only, never the arrow's fit scale. None at the lean
+    // or on the print. Never under PlainMotion; never by the Relay.
+    float TurnJitter(int s)
+    {
+        if (PlainMotion || jitterShare <= 1e-4f) return 0f;
+        var j = T2JitterDegrees / 90f;
+        var env = Mathf.Clamp01((turnY[s] - (1f - j)) / j);
+        if (env <= 0f) return 0f;
+        var c = cell[s];
+        var n = Mathf.Clamp((Mathf.PerlinNoise(noiseClock * T2JitterHz + 97f * Hash01(c.x, c.y, 5501), 13f + 61f * Hash01(c.x, c.y, 5507)) - PerlinZero) * 2.5f, -1f, 1f);
+        return env * jitterShare * j * n;
+    }
+
+    // Each step, for an active slot: a goal the machine reached without a click (a Held, Flow or Idle that a retarget left where
+    // it stands) is taken at once; then the spring is solved to the clock and the shown turn is written as a half.
+    void WriteTurn(int s)
+    {
+        if (mode[s] != Up && mode[s] != Back && Mathf.Abs(TurnGoal(s) - turnX[s]) >= 1e-4f) TurnTo(s, clock);
+        TurnSolve(s, clock);
+        var shown = turnY[s] + TurnJitter(s);
+        turnShown[s] = shown;
+        if (turnTex == null) return;
+        var hv = Mathf.FloatToHalf(shown);
+        if (tpx[s] == hv) return;
+        tpx[s] = hv;
+        turnDirty = true;
+    }
+
+    // T2's run-time switches: T2 turned on (tools) resyncs the turns (TurnResync); Reduce Motion turned on (or a phone) stops the
+    // springs in flight from overshooting (the solver goes on exactly from where they are; the jitter stops at once, as before).
+    void TurnSwitches()
+    {
+        if (T2Motion != t2Was)
+        {
+            t2Was = T2Motion;
+            if (T2Motion) TurnResync();
+        }
+        var plain = PlainMotion;
+        if (plain == plainWas) return;
+        plainWas = plain;
+        if (!plain || !T2Motion) return;
+        for (var i = 0; i < activeCount; i++)
+        {
+            var s = active[i];
+            TurnSolve(s, clock);
+            turnZ[s] = 1f;
+        }
+    }
+
+    // T2 switched on at run time: every active slot's turn snaps to the state its machine shows (its next click turns on from
+    // there), every other slot reads exactly 0.
+    void TurnResync()
+    {
+        for (var s = 0; s < Slots; s++)
+        {
+            if (!isActive[s])
+            {
+                TurnRest(s, clock);
+                continue;
+            }
+            var g = Mathf.Min((int)to[s], FrontRoomsCueTiming.TurnStates) / (float)FrontRoomsCueTiming.TurnStates;
+            turnY[s] = turnX[s] = turnShown[s] = g;
+            turnV[s] = turnW[s] = 0f;
+            turnZ[s] = 1f;
+            turnT[s] = clock;
+        }
+        turnDirty = turnTex != null;
+    }
+
+    // T2 shows for this slot: T2 on and a turn texture (the device has RHalf); forged sets too (message 2: the shader turns their
+    // hollow glyphs on the same turn). Where it does not show, no T2 wait holds the machine (the spring still runs for the tools and
+    // rests with the slot).
+    bool T2Visible(int s) => T2Motion && turnTex != null;
+
+    // The spring is back on the print and still (a slot may go inactive), or T2 does not show for the slot.
+    bool TurnSettled(int s) => !T2Visible(s) || (Mathf.Abs(turnX[s]) < 1e-4f && Mathf.Abs(turnY[s]) < T2SettleTurn
+        && Mathf.Abs(turnV[s]) < T2SettleSpeed && Mathf.Abs(turnShown[s]) < T2SettleTurn);
+
+    // The spring let go on the print at t: exactly 0 in the texture (a slot going inactive, or a machine coming to rest).
+    void TurnRest(int s, float t)
+    {
+        turnY[s] = turnV[s] = turnX[s] = turnShown[s] = 0f;
+        turnT[s] = Mathf.Max(t, turnT[s]);
+        if (turnTex == null || tpx[s] == 0) return;
+        tpx[s] = 0;
+        turnDirty = true;
+    }
+
+    // T2: a machine turning back to the print rests only once its arrow is nearly there too: within T2SettleTurn (0.005), a turn
+    // waiting on it or not (no blurred frame: the shader switches hard, so the drop must be invisible). Until then it stays in Back, so the texel keeps its message and dir (the
+    // old dir's faces never cut to the print while the arrow is still turning) and a turn asked meanwhile waits as pending (it
+    // never starts another dir's faces on a leftover). The rest is dropped to exactly 0 as it rests. t is the rest's time on
+    // return (the clock, when it had to wait). Where T2 does not show for the slot (T2Visible): at once, the spring dropped too.
+    bool TurnBackDone(int s, ref float t)
+    {
+        if (!T2Visible(s))
+        {
+            TurnRest(s, t);
+            return true;
+        }
+        var gate = T2SettleTurn;
+        TurnSolve(s, Mathf.Max(t, turnT[s]));
+        if (Mathf.Abs(turnY[s]) >= gate)
+        {
+            TurnSolve(s, clock);
+            if (Mathf.Abs(turnY[s]) >= gate) return false;
+            t = clock;
+        }
+        TurnRest(s, t);
+        return true;
     }
 
     static int FlowState(int q)
@@ -1044,6 +1367,9 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
             }
             top[s] = want;
             bottom[s] = 0;
+            // T2: the spring's goal sync (WriteTurn) takes this turn's spring; T0 reads kind only as an Up starts or ends, and every
+            // Up sets it, so T0's timing does not change.
+            kind[s] = turn;
             return;
         }
         if (to[s] < want)
@@ -1140,10 +1466,14 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         {
             var s = active[i];
             AdvanceCell(s);
+            // T2: the turn first, so the texel below sees where the spring is this step.
+            if (T2Motion) WriteTurn(s);
             WriteTexel(s);
+            // T2: a slot stays active until its turn has settled on the print too.
             if (mode[s] == Idle && arrive[s] == Never && retractAt[s] == Never
-                && (from[s] == to[s] || clock - fadeAt[s] >= FrontRoomsCueTiming.CrossFade))
+                && (from[s] == to[s] || clock - fadeAt[s] >= FrontRoomsCueTiming.CrossFade) && TurnSettled(s))
             {
+                TurnRest(s, clock);
                 isActive[s] = false;
                 active[i] = active[--activeCount];
             }
@@ -1228,6 +1558,8 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
                     {
                         // Down to the lean it holds there; down to the print it rests.
                         if (bottom[s] > 0) { mode[s] = Held; top[s] = to[s]; bottom[s] = 0; next[s] = t; continue; }
+                        // T2: it rests once its arrow is nearly back too (TurnBackDone); until then it stays in Back.
+                        if (!TurnBackDone(s, ref t)) return;
                         mode[s] = Idle;
                         if (pending[s]) StartPending(s, t);
                         continue;
@@ -1239,6 +1571,8 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
                     // A wave turn waiting on this turn-back starts one back-click later, so the last cross-fade to the
                     // print finishes under the old dir first (review m2; a stage turn's first click is 0.20 s on already).
                     if (pending[s] && pkind[s] == WaveTurn) continue;
+                    // T2: the branch above lets it rest (one back-click later at the soonest) once its arrow is nearly back.
+                    if (T2Visible(s)) continue;
                     mode[s] = Idle;
                     if (pending[s]) StartPending(s, t);
                     continue;
@@ -1362,7 +1696,8 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         // The turned dir until the last fade back to the print is done: else that fade would run under another dir's
         // faces, or pop where the route is message 0 (review m1).
         // A forged set (cdir's bit 2) is message 2: A = dir + 8 (FrontRooms/Surface's CueInk draws it from the forged array).
-        var a = mode[s] == Idle && to[s] == 0 && (from[s] == 0 || k >= 1f) ? Way.TexelA(s) : (byte)((cdir[s] & 3) + ((cdir[s] & 4) != 0 ? 8 : 4));
+        // T2: and until the turn has settled on the print (TurnSettled; always true with T2 off).
+        var a = mode[s] == Idle && to[s] == 0 && (from[s] == 0 || k >= 1f) && TurnSettled(s) ? Way.TexelA(s) : (byte)((cdir[s] & 3) + ((cdir[s] & 4) != 0 ? 8 : 4));
         var v = to[s] == 0 && k >= 1f ? new Color32(0, 0, 0, a) : new Color32(from[s], to[s], (byte)Mathf.RoundToInt(k * 255f), a);
         // T0: a cell held on the full arrow shows its bounce or jitter as a cross-fade from it toward the 60-degree slice.
         if (k >= 1f && to[s] == FrontRoomsCueTiming.TurnStates)
@@ -1904,6 +2239,19 @@ public sealed class FrontRoomsWayCueDriver : MonoBehaviour
         {
             tex.Apply(false);
             texDirty = false;
+        }
+        // T2: the turns, and the switch the shader's T2 path reads (on while the driver is bound with a turn texture).
+        if (turnTex != null && turnDirty)
+        {
+            turnTex.Apply(false);
+            turnDirty = false;
+        }
+        // 0 while no cell is active (every turn is then exactly 0: the print), so the shader's T2 branch is skipped.
+        var turnOn = T2Motion && turnTex != null && activeCount > 0 && !tooWide ? 1 : 0;
+        if (turnOn != turnOnSet)
+        {
+            turnOnSet = turnOn;
+            Shader.SetGlobalFloat(TurnOnId, turnOn);
         }
         // The cue slices are authored on K00: the ambient print holds there while any cell is off 0.
         var any = activeCount > 0 && !tooWide;

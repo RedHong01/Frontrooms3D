@@ -5,7 +5,7 @@
 4 STAIR DOORS ARE LOCKED. KEY AT SECURITY DESK.	4 樓梯門已上鎖。鑰匙在警衛台。
 AGAIN TO RESET	再按一次重設
 ALSO	另有
-ALWAYS	始終
+ALWAYS	永遠	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 始終
 AMBIENT OCCLUSION	環境光遮蔽
 ANTI-ALIASING	反鋸齒
 ARRIVE	到來
@@ -13,7 +13,7 @@ ARROW KEYS	方向鍵
 ASSIST	輔助功能
 AUTO	自動
 AUTO draws at the window's full size. FIXED lets you draw at a share of it.	自動：按視窗的完整尺寸繪製。固定：可以按比例縮小繪製。
-AUTO draws every screen at about the same number of pixels: less on big displays such as the iPhone Duo's inner one. FIXED lets you set it.	自動：每個螢幕繪製的像素數大致相同，iPhone Duo 內螢幕這樣的大螢幕會低一些。固定：自行設定。
+AUTO draws every screen at about the same number of pixels: less on big displays such as the iPhone Duo's inner one. FIXED lets you set it.	自動：每個螢幕繪製的像素數大致相同，所以在 iPhone Duo 內螢幕這樣的大螢幕上，渲染比例會低一些。固定：自行設定。	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 自動：每個螢幕繪製的像素數大致相同，iPhone Duo 內螢幕這樣的大螢幕會低一些。固定：自行設定。
 AWAY	離開
 BACK	返回
 BACK TO DEFAULT	恢復預設
@@ -41,7 +41,7 @@ CONTROLS OPACITY	控制項不透明度
 CONTROLS SIZE	控制項大小
 CUSTOM	自訂
 Captions for its steps and the other sounds that matter, with where each one comes from.	為它的腳步聲和其他重要聲音顯示字幕，並標明每個聲音的方向。
-Caught in {0}.	在 {0} 被抓住。
+Caught in {0}.	被抓住的地點：{0}。	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 在 {0} 被抓住。
 DEFAULTS	全部預設
 DEFAULTS?	全部預設？
 DETAIL	細節
@@ -53,7 +53,7 @@ DRAG · LOOK	拖曳 · 視角
 Keys, locks and anything you can read. At a window, hold it to break the glass; BREAK GLASS on the CONTROLS page can make that a tap.	鑰匙、鎖和一切能讀的東西。在窗前按住可打破玻璃；操作頁的「打破玻璃」可改為點按。	signed 叙事设计 90 K5; AI draft 2026-11-01
 Drag on the look side of the screen to turn your head.	在螢幕的視角一側拖曳，就能轉頭。
 Dragging up looks down.	向上拖曳時視角朝下。
-Draws the picture at this share of the screen, then scales it up. Lower is smoother and softer; text and the HUD stay sharp.	先按這個比例繪製畫面，再放大到全螢幕。比例越低越流暢，畫面也越柔和；文字和 HUD 始終清晰。
+Draws the picture at this share of the screen, then scales it up. Lower is smoother and softer; text and the HUD stay sharp.	先按這個比例繪製畫面，再放大到全螢幕。比例越低越流暢，畫面也越柔和；文字和介面始終清晰。	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 先按這個比例繪製畫面，再放大到全螢幕。比例越低越流暢，畫面也越柔和；文字和 HUD 始終清晰。
 END RUN	結束本局
 END THIS RUN?	結束本局？
 ESC  RESUME	ESC  繼續
@@ -62,8 +62,8 @@ EVACUATION PLAN · LEVEL 0	逃生平面圖 · 第 0 層
 EXAMINE	查看
 EXAMINE KEY	查看鑰匙
 EXIT (over the stair door)	出口（樓梯門上方）	TEXT panel; the sign's short form 出口 (95 §5, signed 叙事设计 2026-11-04); one word for one door
-EXIT (over the stair door, padlocked)	出口（樓梯門上方，掛鎖）	TEXT panel; the sign's short form 出口 (95 §5, signed 叙事设计 2026-11-04); one word for one door
-Every key and button the game uses, drawn on a keyboard and a mouse. Choose one to read what it does, or to change its key.	遊戲用到的每個按鍵都畫在鍵盤和滑鼠上。選中一個，可以查看作用或更改按鍵。
+EXIT (over the stair door, padlocked)	出口（樓梯門上方，已上掛鎖）	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 出口（樓梯門上方，掛鎖）; TEXT panel; the sign's short form 出口 (95 §5, signed 叙事设计 2026-11-04); one word for one door
+Every key and button the game uses, drawn on a keyboard and a mouse. Choose one to read what it does, or to change its key.	遊戲用到的每個按鍵都畫在鍵盤和滑鼠上。選取其中一個，可以查看作用或更改按鍵。	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 遊戲用到的每個按鍵都畫在鍵盤和滑鼠上。選中一個，可以查看作用或更改按鍵。
 FIXED	固定
 FLOATING	浮動
 FLOATING starts the stick where your thumb lands; FIXED keeps it in one place.	浮動：搖桿出現在拇指按下的位置。固定：搖桿留在原處。
@@ -96,10 +96,10 @@ HOLD {0}	按住 {0}
 HOLD · FORWARD ONLY	按住 · 只能向前
 HOLD · UNHEARD	按住 · 不被聽見
 HUNT	獵殺
-Higher is smoother but costs battery and heat. 40 FPS is a steady middle step here; iOS drops 120 in Low Power Mode or when hot.	越高越流暢，但更耗電、更發熱。40 FPS 是穩定的中間檔；低耗電模式下或機身過熱時，iOS 會取消 120 FPS。
-Hold it to run, forward only. Running is loud: it carries further than a walk.	按住奔跑，只能向前。跑步很響：比走路傳得更遠。	signed 叙事设计 90 K2; AI draft 2026-11-01
+Higher is smoother but costs battery and heat. 40 FPS is a steady middle step here; iOS drops 120 in Low Power Mode or when hot.	越高越流暢，但更耗電、更發熱。40 FPS 在這裡是穩定的中間選項；低耗電模式下或機身過熱時，iOS 會取消 120 FPS。	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 越高越流暢，但更耗電、更發熱。40 FPS 是穩定的中間檔；低耗電模式下或機身過熱時，iOS 會取消 120 FPS。
+Hold it to run, forward only. Running is loud: it carries further than a walk.	按住奔跑，只能向前。奔跑的聲音很大：比走路傳得更遠。	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 按住奔跑，只能向前。跑步很響：比走路傳得更遠。; signed 叙事设计 90 K2; AI draft 2026-11-01
 Hold it to walk slowly. Slow steps are not heard; a normal walk is. A door still makes a sound.	按住慢走。慢走的腳步不會被聽見；正常走路會。門仍會發出聲音。	signed 叙事设计 90 K1; AI draft 2026-11-01
-How far the view turns for each point you drag. 100% turns 0.20° per point.	每拖曳一點時視角轉動的幅度。100% 時每點轉 0.20°。
+How far the view turns for each point you drag. 100% turns 0.20° per point.	每拖曳一個螢幕點，視角轉動的幅度。100% 時每點轉 0.20°。	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 每拖曳一點時視角轉動的幅度。100% 時每點轉 0.20°。
 How much close-ups, shakes and dips move the camera. OFF keeps the view still; everything still happens.	特寫、震動和下沉對鏡頭的影響程度。關閉後視角保持不動，事件照常發生。
 How sharp shadows are and how far they reach. LOW draws coarser shadows that end sooner.	陰影的清晰度和可見距離。低：陰影更粗糙，也更早消失。
 How solid the empty controls look. A control that carries a word stays solid.	空白控制項的不透明程度。帶文字的控制項始終不透明。
@@ -157,11 +157,11 @@ OCCUPANT ACCOUNTED FOR	人員已清點	signed 叙事设计 2026-12-11 (50 §7), 
 OFF	關
 ON	開
 ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.	警報響起時，樓層巡查員會檢查每個房間。
-ON THIS DEVICE	本裝置
+ON THIS DEVICE	（本裝置）	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 本裝置
 OPEN	打開
 OPEN DOOR	開門
 On the title screen, starts the run.	在標題畫面開始一局。
-PAST THE RING · RUN	越過圓環 · 奔跑
+PAST THE RING · RUN	推過外圈 · 奔跑	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 越過圓環 · 奔跑
 PAUSE · BACK	暫停 · 返回
 PAUSED	已暫停
 PEEK	窺視
@@ -173,10 +173,10 @@ PRESS SPACE TO START	按空白鍵開始
 PRESS {0} TO START	按 {0} 開始
 PREVIEW	預覽
 PREVIEW  ·  TAP ANYWHERE TO RETURN	預覽  ·  點按任意處返回
-Pauses the run and opens this page; Esc again goes back to the game. In a close-up it steps back; on a page like this one it goes back a level.	暫停並打開此頁；再按 Esc 回到遊戲。特寫時後退一步；在這樣的頁面裡返回上一級。
-Press the key for {0}, then LEFT, BACK and RIGHT. Esc stops; the keys already set stay.	按下 {0} 的按鍵，然後依次是左、後、右。按 Esc 停止，已設好的按鍵保留。
-Press the key for {0}. Esc stops; the keys already set stay.	按下 {0} 的按鍵。按 Esc 停止，已設好的按鍵保留。
-Press the key or mouse button you want for {0}. Esc cancels; it keeps {1}.	按下想用於 {0} 的按鍵或滑鼠按鍵。按 Esc 取消，保留 {1}。
+Pauses the run and opens this page; Esc again goes back to the game. In a close-up it steps back; on a page like this one it goes back a level.	暫停並打開此頁；再按 Esc 回到遊戲。特寫時後退一步；在這樣的頁面裡返回上一層。	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 暫停並打開此頁；再按 Esc 回到遊戲。特寫時後退一步；在這樣的頁面裡返回上一級。
+Press the key for {0}, then LEFT, BACK and RIGHT. Esc stops; the keys already set stay.	按下想用於「{0}」的按鍵，然後依次是左、後、右。按 Esc 停止，已設好的按鍵保留。	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 按下 {0} 的按鍵，然後依次是左、後、右。按 Esc 停止，已設好的按鍵保留。
+Press the key for {0}. Esc stops; the keys already set stay.	按下想用於「{0}」的按鍵。按 Esc 停止，已設好的按鍵保留。	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 按下 {0} 的按鍵。按 Esc 停止，已設好的按鍵保留。
+Press the key or mouse button you want for {0}. Esc cancels; it keeps {1}.	按下想用於「{0}」的按鍵或滑鼠按鍵。按 Esc 取消，保留 {1}。	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 按下想用於 {0} 的按鍵或滑鼠按鍵。按 Esc 取消，保留 {1}。
 Push the stick to walk; past its ring you run.	推動搖桿行走，推過外圈就是奔跑。
 Puts every graphics row back to this device's default. Press twice to confirm.	把所有畫面選項恢復為本裝置的預設值。按兩次確認。
 QUALITY	畫質
@@ -221,10 +221,10 @@ STICK: push past the ring to run. BUTTON: a RUN button above the stick.	搖桿�
 STRAIGHT TO THE TITLE	直接回到標題
 SURVIVED	存活
 SWAP	交換
-SWAP WITH {0}?	與 {0} 交換？
+SWAP WITH {0}?	與「{0}」交換？	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 與 {0} 交換？
 Sets every detail at once. BATTERY saves power, BALANCED holds the frame, QUALITY keeps detail, ULTRA draws it all. A change reads CUSTOM.	一次設定所有細節。省電：節省電量。平衡：保持幀率。畫質：保留細節。極致：全部繪製。改動後顯示為自訂。
-Sets every detail below at once. ULTRA is the game's full look; lower presets keep the frame steady on smaller computers. Change a detail and it reads CUSTOM.	一次設定下方所有細節。極致是遊戲的完整效果；較低的預設能讓規格較低的電腦保持幀率穩定。改動任一細節後顯示為自訂。
-Shows what hunts you, its state, its distance and its tier, on the HUD. The tier rises as you explore. An assist; off by default.	在 HUD 上顯示追獵你的東西：它的狀態、距離和等級。等級會隨探索上升。這是輔助選項，預設關閉。
+Sets every detail below at once. ULTRA is the game's full look; lower presets keep the frame steady on smaller computers. Change a detail and it reads CUSTOM.	一次設定下方所有細節。極致是遊戲的完整效果；較低的預設集能讓規格較低的電腦保持幀率穩定。改動任一細節後顯示為自訂。	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 一次設定下方所有細節。極致是遊戲的完整效果；較低的預設能讓規格較低的電腦保持幀率穩定。改動任一細節後顯示為自訂。
+Shows what hunts you, its state, its distance and its tier, on the HUD. The tier rises as you explore. An assist; off by default.	在螢幕上顯示追獵你的東西：它的狀態、距離和等級。等級會隨探索上升。這是輔助選項，預設關閉。	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 在 HUD 上顯示追獵你的東西：它的狀態、距離和等級。等級會隨探索上升。這是輔助選項，預設關閉。
 Smooths jagged edges. HIGH samples each pixel four times, LOW twice.	平滑鋸齒邊緣。高：每個像素取樣四次。低：兩次。
 Soft shading where walls, floors and furniture meet. LOW draws it at half resolution.	牆壁、地面和家具相接處的柔和陰影。低：以一半解析度繪製。
 TAKE	拾取
@@ -236,8 +236,8 @@ TAP AT GLASS: BREAK IT	在玻璃前點按：打破
 TAP E  ·  BREAK GLASS	TAP E  ·  打破玻璃
 PRY SASH	撬開窗扇
 TAP E  ·  PRY SASH	TAP E  ·  撬開窗扇
-PRY SASH  ·  ALARMED	撬開窗扇  ·  帶警報	signed 叙事设计 90 s3; AI draft 2026-11-01
-TAP E  ·  PRY SASH  ·  ALARMED	TAP E  ·  撬開窗扇  ·  帶警報	signed 叙事设计 90 s3; AI draft 2026-11-01
+PRY SASH  ·  ALARMED	撬開窗扇  ·  設有警報	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 撬開窗扇  ·  帶警報; signed 叙事设计 90 s3; AI draft 2026-11-01
+TAP E  ·  PRY SASH  ·  ALARMED	TAP E  ·  撬開窗扇  ·  設有警報	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was TAP E  ·  撬開窗扇  ·  帶警報; signed 叙事设计 90 s3; AI draft 2026-11-01
 TAP HERE TO SEE IT FULL SCREEN	點按這裡全螢幕查看
 TAP THE PICTURE TO SEE IT FULL SCREEN	點按畫面全螢幕查看
 TAP TO START	點按開始
@@ -247,10 +247,10 @@ TAP {0}	點按 {0}
 TARGET	目標
 TEXT	文字
 THE ARROW KEYS (LOCKED)	方向鍵（鎖定）
-THE ARROWS ALWAYS WALK	方向鍵總能行走
+THE ARROWS ALWAYS WALK	方向鍵總是控制行走	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 方向鍵總能行走
 THE MOUSE	滑鼠
 THE MOUSE ALWAYS LOOKS	滑鼠總是控制視角
-THE TITLE ALWAYS STARTS WITH SPACE OR ENTER	標題畫面總是用空白鍵或 Enter開始
+THE TITLE ALWAYS STARTS WITH SPACE OR ENTER	標題畫面總是用空白鍵或 Enter 開始	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 標題畫面總是用空白鍵或 Enter開始
 THE WHEEL ALWAYS STEPS THE ZOOM	滾輪總是分段縮放
 THIS FLOOR MAY DIFFER FROM PLAN	本層可能與平面圖不符
 THREAT READOUT	威脅指示
@@ -260,10 +260,10 @@ TRY AGAIN	再試一次
 TURN	轉動
 TYPICAL FLOOR · NOT TO SCALE	標準樓層 · 未按比例
 Tap USE, or the door itself, to open it.	點「使用」或直接點門，就能開門。
-The arrow keys walk too, whatever W A S D become, so the walk can never be lost.	方向鍵也能行走，無論 W A S D 改成什麼，所以永遠不會失去行走。
+The arrow keys walk too, whatever W A S D become, so the walk can never be lost.	方向鍵也能行走，無論 W A S D 改成什麼，所以行走永遠不會失效。	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 方向鍵也能行走，無論 W A S D 改成什麼，所以永遠不會失去行走。
 The frame rate the game is drawing right now, measured. Every dash lit means it holds its target.	遊戲此刻實測的幀率。橫線全亮表示達到了目標。
 The glow around the tubes and the lit screens. LOW uses a cheaper, slightly blockier glow.	燈管和發光螢幕周圍的光暈。低：負擔更小，光暈略帶塊狀。
-The language of the menus, prompts and captions, and of the building's signs and papers.	選單、提示和字幕的語言，也是大樓裡標牌和文件的語言。
+The language of the menus, prompts and captions, and of the building's signs and papers.	選單、提示和字幕的語言，也是大樓裡告示牌和文件的語言。	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 選單、提示和字幕的語言，也是大樓裡標牌和文件的語言。
 The size of the stick, USE and the buttons.	搖桿、「使用」和各按鈕的大小。
 Turn by tilting the phone: only while a finger is on the screen, or always.	傾斜手機來轉動視角：可以只在手指按住螢幕時生效，也可以始終生效。
 Turn your head. The game holds the mouse while you play; Esc lets it go.	轉動頭部。遊戲時滑鼠被鎖定；按 Esc 釋放。
@@ -273,7 +273,7 @@ UPSCALING	超解析度
 USE	使用
 USE · DOOR	使用 · 門
 VSYNC	垂直同步
-VSYNC follows the display. A number caps the frame rate; MAX draws as fast as it can.	垂直同步：跟隨顯示器。數字：限制幀率。最大：盡可能快地繪製。
+VSYNC follows the display. A number caps the frame rate; MAX draws as fast as it can.	垂直同步：跟隨螢幕。數字：限制幀率。最大：盡可能快地繪製。	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 垂直同步：跟隨顯示器。數字：限制幀率。最大：盡可能快地繪製。
 Vibration for doors, glass, being seen and being caught.	門、玻璃、被發現和被抓住時的震動。
 Vibration for the run click, USE and menu presses.	奔跑提示、「使用」和選單按鍵的震動。
 W walks forward, S back, A and D to the sides. In a close-up the BACK key also steps out of it.	W 向前走，S 向後，A 和 D 向兩側。特寫時，後退鍵也能退出。
@@ -283,7 +283,7 @@ WATCH TV	看電視
 WHEEL · CLOSE-UPS	滾輪 · 特寫
 WHILE TOUCHING	觸碰時
 WINDED	喘不過氣
-WITHDRAW	撤離
+WITHDRAW	撤退	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 撤離
 WON'T SHUT	關不上
 Words on the stick that teach the walk and the run. ON shows them again.	搖桿上教你走和跑的文字。開啟後會重新顯示。
 YOU ARE HERE	您在此處
@@ -308,17 +308,17 @@ ZOOM STEP	分段縮放
 # Captions: keep ASCII [ ] (FrontRoomsCaptions.Format)
 [FAR DOOR SLAMS]	[遠處的門砰地關上]
 [HEAVY STEPS]	[沉重的腳步聲]
-[MUFFLED HEAVY STEPS]	[悶住的沉重腳步聲]
+[MUFFLED HEAVY STEPS]	[悶悶的沉重腳步聲]	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was [悶住的沉重腳步聲]
 [LOW HUM]	[低沉的嗡鳴]
 [LOW DRONE]	[低沉的持續音]
 [LIGHTS DIP]	[燈光變暗]
 [HUM DROPS]	[嗡鳴減弱]
 [GLASS SHATTERS]	[玻璃碎裂]
-[GLASS CRACKS]	[玻璃開裂]
+[GLASS CRACKS]	[玻璃裂開]	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was [玻璃開裂]
 [DOOR BREAKS]	[門被撞破]
 [DOOR BLOWS]	[門被重擊]
 [TV]	[電視]
-[TV, MUFFLED]	[電視，聲音悶住]
+[TV, MUFFLED]	[電視，聲音悶悶的]	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was [電視，聲音悶住]
 [TV SWITCHES OFF]	[電視關閉]
 [IT STOPS AND TURNS]	[它停下，轉過身]
 [SASH SLIDES UP]	[窗扇向上滑開]	caption (声音设计 2026-10-31 11:46); draft 2026-10-31
@@ -327,7 +327,7 @@ AHEAD	前方
 BEHIND	後方
 LEFT	左側
 RIGHT	右側
-ALARMED	帶警報	body-door interaction; draft 2026-10-31
+ALARMED	設有警報	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 帶警報; body-door interaction; draft 2026-10-31
 BLOCKED	被擋住	body-door interaction; draft 2026-10-31
 BODY	身體	body-door interaction; draft 2026-10-31
 DOORS	門	body-door interaction; draft 2026-10-31
@@ -341,7 +341,7 @@ Slow footsteps are not heard. Doors still make a sound.	慢走的腳步不會被
 WALK INTO DOOR	走近推門	signed 叙事设计 90 D1; AI draft 2026-11-01
 STEP BACK TO SHUT	後退拉上門	signed 叙事设计 90 D3; AI draft 2026-11-01
 WALK INTO DOORS  ·  STEP BACK TO SHUT	走近推門  ·  後退拉上門	signed 叙事设计 90 D4; AI draft 2026-11-01
-Walk into a door to push it. Turn, aim at the door and step back to pull it shut. USE only unlocks.	走向門，用身體推開。回頭瞄準門，再後退將門拉上。使用鍵只負責開鎖。	signed 叙事设计 90 D2; AI draft 2026-11-01
+Walk into a door to push it. Turn, aim at the door and step back to pull it shut. USE only unlocks.	走向門，用身體推開。回頭瞄準門，再後退將門拉上。「使用」只負責開鎖。	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 走向門，用身體推開。回頭瞄準門，再後退將門拉上。使用鍵只負責開鎖。; signed 叙事设计 90 D2; AI draft 2026-11-01
 {0}  MOVE	{0}  移動	key map / controller page; draft 2026-10-31
 {0}  LOOK	{0}  視角	key map / controller page; draft 2026-10-31
 {0}  SPRINT	{0}  衝刺	key map / controller page; draft 2026-10-31
@@ -353,11 +353,11 @@ LEFT STICK	左搖桿	key map / controller page; draft 2026-10-31
 RIGHT STICK	右搖桿	key map / controller page; draft 2026-10-31
 HALF TILT	輕推	key map / controller page; draft 2026-10-31
 {0} IS FIXED	{0} 已固定	key map / controller page; draft 2026-10-31
-{0} IS {1}'S	{0} 為 {1} 專用	key map / controller page; draft 2026-10-31
-{0} is {1}'s key. Swap them? {2} takes {0} and {1} takes {3}.	{0} 是 {1} 的按鍵。要交換嗎？{2} 改用 {0}，{1} 改用 {3}。	key map / controller page; draft 2026-10-31
-{0} is {1}'s button. Swap them? {2} takes {0} and {1} takes {3}.	{0} 是 {1} 的按鈕。要交換嗎？{2} 改用 {0}，{1} 改用 {3}。	key map / controller page; draft 2026-10-31
+{0} IS {1}'S	{0} 已用於「{1}」	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was {0} 為 {1} 專用; key map / controller page; draft 2026-10-31
+{0} is {1}'s key. Swap them? {2} takes {0} and {1} takes {3}.	{0} 是「{1}」的按鍵。要交換嗎？「{2}」改用 {0}，「{1}」改用 {3}。	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was {0} 是 {1} 的按鍵。要交換嗎？{2} 改用 {0}，{1} 改用 {3}。; key map / controller page; draft 2026-10-31
+{0} is {1}'s button. Swap them? {2} takes {0} and {1} takes {3}.	{0} 是「{1}」的按鈕。要交換嗎？「{2}」改用 {0}，「{1}」改用 {3}。	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was {0} 是 {1} 的按鈕。要交換嗎？{2} 改用 {0}，{1} 改用 {3}。; key map / controller page; draft 2026-10-31
 PRESS A BUTTON	按下按鈕	key map / controller page; draft 2026-10-31
-Press the button you want for {0}. {1} cancels; it keeps {2}.	按下想用於 {0} 的按鈕。按 {1} 取消，保留 {2}。	key map / controller page; draft 2026-10-31
+Press the button you want for {0}. {1} cancels; it keeps {2}.	按下想用於「{0}」的按鈕。按 {1} 取消，保留 {2}。	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 按下想用於 {0} 的按鈕。按 {1} 取消，保留 {2}。; key map / controller page; draft 2026-10-31
 {0} (LOCKED)	{0}（鎖定）	key map / controller page; draft 2026-10-31
 {0} OR {1} BACK	{0} 或 {1} 返回	signed 叙事设计 90 K6; AI draft 2026-11-01
 CONNECT A CONTROLLER	連接控制器	key map / controller page; draft 2026-10-31
@@ -366,17 +366,17 @@ HALF TILT · QUIET STEPS	輕推 · 無聲腳步	key map / controller page; draft
 D-PAD · CLOSE-UPS	十字鍵 · 特寫	key map / controller page; draft 2026-10-31
 LEAVES A CLOSE-UP	退出特寫	key map / controller page; draft 2026-10-31
 THE RIGHT STICK	右搖桿	key map / controller page; draft 2026-10-31
-THE LEFT STICK ALWAYS WALKS	左搖桿總能行走	key map / controller page; draft 2026-10-31
+THE LEFT STICK ALWAYS WALKS	左搖桿總是控制行走	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 左搖桿總能行走; key map / controller page; draft 2026-10-31
 THE RIGHT STICK ALWAYS LOOKS	右搖桿總是控制視角	key map / controller page; draft 2026-10-31
 {0} ALWAYS PAUSES AND GOES BACK	{0} 總是暫停和返回	key map / controller page; draft 2026-10-31
 THE D-PAD ALWAYS STEPS THE ZOOM	十字鍵總是分段縮放	key map / controller page; draft 2026-10-31
 The left stick walks. Tilted less than halfway it is the slow walk, whose steps are not heard; further, a normal walk, which is.	用左搖桿行走。推不到一半時是慢走，腳步不會被聽見；推得更遠就是正常走路，會被聽見。	signed 叙事设计 90 K4; AI draft 2026-11-01
 In a close-up, each press of the d-pad's up or down zooms one step. In the menus the d-pad moves the choice.	特寫時，十字鍵的上或下每按一次縮放一級。在選單中，十字鍵移動選擇。	key map / controller page; draft 2026-10-31
-Pauses the run and opens this page; {0} again goes back to the game. In a close-up it steps back; on a page like this one it goes back a level. On the title, it and {1} start the run.	暫停並打開此頁；再按 {0} 回到遊戲。特寫時後退一步；在這樣的頁面裡返回上一級。在標題畫面，它和 {1} 都能開始一局。	key map / controller page; draft 2026-10-31
+Pauses the run and opens this page; {0} again goes back to the game. In a close-up it steps back; on a page like this one it goes back a level. On the title, it and {1} start the run.	暫停並打開此頁；再按 {0} 回到遊戲。特寫時後退一步；在這樣的頁面裡返回上一層。在標題畫面，它和 {1} 都能開始一局。	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 暫停並打開此頁；再按 {0} 回到遊戲。特寫時後退一步；在這樣的頁面裡返回上一級。在標題畫面，它和 {1} 都能開始一局。; key map / controller page; draft 2026-10-31
 Steps back out of a close-up. The menus keep their own buttons whatever this is: {0} chooses, {1} goes back.	從特寫中後退出來。無論這裡設成什麼，選單都保留自己的按鈕：{0} 選擇，{1} 返回。	key map / controller page; draft 2026-10-31
 Turn your head. The further you push, the faster you turn; a small push aims finely.	轉動頭部。推得越遠，轉得越快；輕推可以精細瞄準。	key map / controller page; draft 2026-10-31
 CONTROLLER	控制器	key map / controller page; draft 2026-10-31
-Every button and stick the game uses, drawn on a controller. Choose one to read what it does, or to change its button.	遊戲用到的每個按鈕和搖桿都畫在控制器上。選中一個，可以查看作用或更改按鈕。	key map / controller page; draft 2026-10-31
+Every button and stick the game uses, drawn on a controller. Choose one to read what it does, or to change its button.	遊戲用到的每個按鈕和搖桿都畫在控制器上。選取其中一個，可以查看作用或更改按鈕。	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 遊戲用到的每個按鈕和搖桿都畫在控制器上。選中一個，可以查看作用或更改按鈕。; key map / controller page; draft 2026-10-31
 {0}  CHOOSE	{0}  選擇	key map / controller page; draft 2026-10-31
 {0}  CHANGE	{0}  更改	key map / controller page; draft 2026-10-31
 {0}  GROUP	{0}  分組	key map / controller page; draft 2026-10-31
@@ -390,11 +390,11 @@ Every button and stick the game uses, drawn on a controller. Choose one to read 
 {0}  SET	{0}  確定	key map / controller page; draft 2026-10-31
 {0}  OPEN	{0}  開啟	key map / controller page; draft 2026-10-31
 ACTIVE	使用中	device state; draft 2026-11-01
-CONNECTED	已連接	device state; draft 2026-11-01
+CONNECTED	已連線	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 已連接; device state; draft 2026-11-01
 XBOX CONTROLLER	XBOX 控制器	device state; draft 2026-11-01
 PLAYSTATION CONTROLLER	PLAYSTATION 控制器	device state; draft 2026-11-01
-{0} CONNECTED	{0}已連接	device state; draft 2026-11-01
-{0} DISCONNECTED	{0}已斷開	device state; draft 2026-11-01
+{0} CONNECTED	{0}已連線	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was {0}已連接; device state; draft 2026-11-01
+{0} DISCONNECTED	{0}已中斷連線	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was {0}已斷開; device state; draft 2026-11-01
 KEYBOARD	鍵盤	device state; draft 2026-11-01
 CONNECT A KEYBOARD	連接鍵盤	device state; draft 2026-11-01
 Choose it, then press the key you want for it. A key another action has asks before it swaps.	選取後，按下想用於它的按鍵。如果按鍵已被其他動作佔用，交換前會先詢問。	device state; draft 2026-11-01
@@ -450,7 +450,7 @@ POST ORDERS	崗位守則	world text, 95 §5.3 (叙事设计 2026-11-03); AI draf
 BACK ROOM CLEARANCE	後倉清倉特賣	world text, 95 §5.4 (叙事设计 2026-11-03); AI draft
 3-PC SOFA SET	三件式沙發	world text, 95 §5.4 (叙事设计 2026-11-03); AI draft
 NOW $499  WAS $899	現價 $499  原價 $899	world text, 95 §5.4 (叙事设计 2026-11-03); AI draft
-90 DAYS SAME AS CASH	90 天免息分期	world text, 95 §5.4 (叙事设计 2026-11-03); AI draft
+90 DAYS SAME AS CASH	90 天免利息	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 90 天免息分期; world text, 95 §5.4 (叙事设计 2026-11-03); AI draft
 CALL 555-0147	請致電 555-0147	world text, 95 §5.4 (叙事设计 2026-11-03); AI draft
 OPEN 9 TO 9  7 DAYS	每天早 9 點至晚 9 點	world text, 95 §5.4 (叙事设计 2026-11-03); AI draft
 OPEN 9 TO 9	早 9 點至晚 9 點	world text, 95 §5.4 (叙事设计 2026-11-03); AI draft
@@ -465,7 +465,7 @@ THOUGHT FOR TODAY\nTHE STEADY WALKER\nGOES FARTHER THAN\nTHE ONE WHO RUNS.	今�
 CONTROL RM	消防控制室	world text, 95 §5.3 (叙事设计 2026-11-03); AI draft
 DN	下	world text, 95 §5 (叙事设计 2026-11-03): the stair's run arrow on the plan; AI draft
 DEFAULT  {0}	預設  {0}	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
-+ AO HIGH	+ AO 高	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
++ AO HIGH	+ 遮蔽 高	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was + AO 高; settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 FULL RES	全解析度	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 YOUR MIX	自選	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 FSR 1	FSR 1	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
@@ -517,13 +517,14 @@ DOCUMENTS	文件	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draf
 NO PLAN STORED	未存平面圖	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 STAND STILL TO READ	停步才能閱讀	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 LOW BATTERY	電量不足	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+CHARGE AT AN OUTLET	請到插座充電	signed 叙事设计 2026-12-19 (97 section 9): phone glass, one line at the first low-battery warning, under the warn bar's LOW BATTERY (TW6, 交互设计)
 RECHARGE	請充電	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 NO SVC	無服務	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 PHONE	手機	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 TAB  ·  PHONE	TAB  ·  手機	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 RB  ·  PHONE	RB  ·  手機	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 TAKE CHARGER	拾取充電器	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
-CHARGE PHONE	給手機充電	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+CHARGE PHONE	為手機充電	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 給手機充電; signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 NO CHARGER	沒有充電器	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 TAKE PHONE	拾取手機	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "取回手機"; signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 HALVERSON VISITOR · CHARGER	HALVERSON VISITOR · 充電器	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
@@ -536,7 +537,7 @@ LANDING	樓梯平台	signed 叙事设计 97 §3.2; phone world text, room name, 
 OFFICE	辦公室	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
 ROOM	房間	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
 CORRIDOR	走廊	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
-HALL	過道	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
+HALL	走道	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 過道; signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
 POOL	泳池	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
 EVACUATION PLAN · LEVEL B1	逃生平面圖 · 第 B1 層	TEXT panel, landing sheet title; built as the LEVEL 0 row, 2026-12-03
 LEVEL B1 · SHEET A-2 OF 4 · PRINTED 11/89	第 B1 層 · 圖紙 A-2，共 4 張 · 印於 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
@@ -584,30 +585,31 @@ RAISE PHONE	舉起手機	phone settings (research/interaction/settings/IA.md sec
 TOGGLE	切換	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 STAYS UP	保持舉起	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 IF HELD	按住時	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
-TOGGLE: {0} raises the phone, {0} again lowers it. HOLD: it stays up only while you hold {0}.	「切換」：按 {0} 舉起手機，再按 {0} 放下。「按住」：只在按住 {0} 時舉著。	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+TOGGLE: {0} raises the phone, {0} again lowers it. HOLD: it stays up only while you hold {0}.	切換：按 {0} 舉起手機，再按 {0} 放下。按住：只在按住 {0} 時舉著。	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 「切換」：按 {0} 舉起手機，再按 {0} 放下。「按住」：只在按住 {0} 時舉著。; phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 PHONE MAP ARROW	手機地圖箭頭	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 Adds an arrow to your room on the phone's map, showing which way you face. On by default.	在手機地圖上你所在的房間裡加一個箭頭，顯示你面朝的方向。預設開啟。	UNSIGNED (交互设计 12-17, Red L4): AI draft; TR17: the arrow is on by default, the sentence after the first redrafted (was "在手機地圖上你所在的房間裡加一個箭頭，顯示你面朝的方向。這是輔助選項，預設關閉。"); phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 YOUR FACING	你的朝向	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 # 交互设计 2026-12-17 (TR17, side session interaction_map; Red 12-17 in 总控's chat: "开子对话做最急的 5 条"): the phone map's legend under the floor switcher (FrontRoomsPhoneScreens.Legend, FrontRoomsPhoneLegend); its first row is the TEXT panel's YOU ARE HERE. UNSIGNED (交互设计 12-17, Red L4): AI draft until 叙事设计 signs it.
 LOCKED DOOR	已上鎖的門	UNSIGNED (交互设计 12-17, Red L4): AI draft; TR17 phone map legend, row 2: beside the padlock, a door the player tried and found locked
-PLAN YOU READ	讀過的平面圖	UNSIGNED (交互设计 12-17, Red L4): AI draft; TR17 phone map legend, row 3: beside the plan glyph (the Map key's floor plan), where a plan the player read hangs
+PLAN YOU READ	讀過的平面圖	signed 叙事设计 2026-12-19 (97 section 9): phone map legend, row 3 where the player read the plan (TR17; signed with TW5 as drafted, two lines in double type)
+PLAN STORED	已存平面圖	signed 叙事设计 2026-12-19 (97 section 9): phone map legend, row 3 where a terminal stored the plan (TW5, 交互设计 · 手机地图; FrontRoomsPhoneScreens.cs 571-572)
 Lamp strobes become soft dips, dead tubes stop blinking and the phone's low warning dims smoothly. It reduces flashing; some bright changes remain.	燈管頻閃變成柔和的明暗變化，壞燈管不再閃爍，手機的低電量警告改為平緩變暗。閃爍會減少，但部分亮度變化仍然存在。	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 SCREENS	畫面	phone key hints (N30): beside the raised phone, the keys that switch its screens; AI draft 2026-12-04, 叙事设计 to sign
 LEVEL	樓層	phone key hints (N30): the keys that step the map's level; the glass's word in LEVEL {0}; AI draft 2026-12-04, 叙事设计 to sign
 STAMP	標記	phone key hints (N30): the key that picks a map stamp; AI draft 2026-12-04, 叙事设计 to sign
 PLACE	放置	phone key hints (N30): the key that puts the picked stamp on the player's room; AI draft 2026-12-04, 叙事设计 to sign
-PAGE	換頁	phone key hints (N30): the keys that page the reader's text; AI draft 2026-12-04, 叙事设计 to sign
+PAGE	翻頁	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 換頁; phone key hints (N30): the keys that page the reader's text; AI draft 2026-12-04, 叙事设计 to sign
 SCROLL  ·  ZOOM	滾輪  ·  縮放	phone key hints (N30): the mouse wheel zooms the map; head from SCROLL  ·  CLOSER, tail from ZOOM; keep the spaces around the dot (the line wraps there); AI draft 2026-12-04, 叙事设计 to sign
 SCROLL  ·  CHOOSE	滾輪  ·  選擇	phone key hints (N30): the mouse wheel moves the Notes or Documents selection; head from SCROLL  ·  CLOSER, tail from {0}  CHOOSE; keep the spaces around the dot (the line wraps there); AI draft 2026-12-04, 叙事设计 to sign
-HOLD RIGHT CLICK  ·  POINTER	按住 右鍵  ·  指標	phone key hints (N30): holding the right button shows the phone's pointer; HOLD {0} with RIGHT CLICK (drafted: the tables have no RIGHT CLICK row); keep the spaces around the dot (the line wraps there); AI draft 2026-12-04, 叙事设计 to sign
+HOLD RIGHT CLICK  ·  POINTER	按住右鍵  ·  指標	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 按住 右鍵  ·  指標; phone key hints (N30): holding the right button shows the phone's pointer; HOLD {0} with RIGHT CLICK (drafted: the tables have no RIGHT CLICK row); keep the spaces around the dot (the line wraps there); AI draft 2026-12-04, 叙事设计 to sign
 PHONE HINTS	手機提示	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 Words beside the raised phone that name its keys, when you play with a keyboard or a pad. ON shows them again.	使用鍵盤或控制器時，在舉起的手機一側標出其按鍵的文字。開啟後會重新顯示。	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 KEYS BESIDE THE PHONE	手機一側顯示按鍵	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 VOLUMETRIC LIGHT	體積光	settings row VOLUMETRIC LIGHT (research/interaction/settings/IA.md section 3; Lighting's air, Red 2026-12-05 00:06); AI draft 2026-12-05, for 叙事设计
 Haze and dust in the lamp light. HIGH traces the haze drifting through the room; LOW draws a cheaper, still haze.	燈光裡的薄霧和浮塵。高：追蹤在房間裡飄動的薄霧；低：負擔更小，薄霧靜止。	settings row VOLUMETRIC LIGHT (research/interaction/settings/IA.md section 3; Lighting's air, Red 2026-12-05 00:06); AI draft 2026-12-05, for 叙事设计
 DRIFTING	飄動	settings row VOLUMETRIC LIGHT (research/interaction/settings/IA.md section 3; Lighting's air, Red 2026-12-05 00:06); AI draft 2026-12-05, for 叙事设计
-TOGGLE: swipe in from the right edge to bring the phone, push it right to put it aside. HOLD: it stays up only while your thumb holds it in.	「切換」：從右邊緣向內滑動拿出手機，向右推開收起。「按住」：只在拇指按住時舉著。	phone settings, A78 on touch (research/interaction/settings/IA.md section 8; 交互设计's GESTURE_SPEC section 17, Red 2026-12-05 00:39); AI draft 2026-12-05, for 叙事设计
-SWIPE	滑動	phone settings, A78 on touch (research/interaction/settings/IA.md section 8; 交互设计's GESTURE_SPEC section 17, Red 2026-12-05 00:39); AI draft 2026-12-05, for 叙事设计
+TOGGLE: swipe in from the right edge to bring the phone, push it right to put it aside. HOLD: it stays up only while your thumb holds it in.	切換：從右邊緣向內滑動拿出手機，向右推開收起。按住：只在拇指按住時舉著。	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 「切換」：從右邊緣向內滑動拿出手機，向右推開收起。「按住」：只在拇指按住時舉著。; phone settings, A78 on touch (research/interaction/settings/IA.md section 8; 交互设计's GESTURE_SPEC section 17, Red 2026-12-05 00:39); AI draft 2026-12-05, for 叙事设计
+SWIPE	滑動	signed 叙事设计 2026-12-19 (97 section 9): touch's name for the phone raise (A78): the settings' PHONE row on touch, and the reception terminal's refusal SWIPE  ·  HOLD UP THE VISITOR PHONE (TW2, 交互设计 · 手机与规则教学), as TAB and Y name it on keys and pads; the existing row, signed
 Swipe in from the right edge to bring the phone. Push it to the right to put it aside.	從右邊緣向內滑動，拿出手機。把它向右推開，就能收起。	phone settings, A78 on touch (research/interaction/settings/IA.md section 8; 交互设计's GESTURE_SPEC section 17, Red 2026-12-05 00:39); AI draft 2026-12-05, for 叙事设计
 Words beside the raised phone that name its keys, when you play with a keyboard or a pad. On touch, the marks that show where the phone comes back and how to put it away. ON shows them again.	使用鍵盤或控制器時，在舉起的手機一側標出其按鍵的文字。觸控時，則是標出手機從哪裡拿回、怎樣收起的記號。開啟後會重新顯示。	phone settings, A78 on touch (research/interaction/settings/IA.md section 8; 交互设计's GESTURE_SPEC section 17, Red 2026-12-05 00:39); AI draft 2026-12-05, for 叙事设计
 PHONE BY TAP	點按拿手機	phone settings, A78 on touch (research/interaction/settings/IA.md section 8; 交互设计's GESTURE_SPEC section 17, Red 2026-12-05 00:39); AI draft 2026-12-05, for 叙事设计
@@ -730,13 +732,13 @@ Pushing the right stick up looks down.	向上推右搖桿時視角朝下。	sign
 STICK UP · LOOK UP	搖桿上推 · 抬頭	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
 STICK UP · LOOK DOWN	搖桿上推 · 低頭	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
 # localization 2026-12-11 (run / slow-walk toggles, 交互设计 land_gait_toggles 17:28; Red 12-11 in chat local_4770431b: "批准落地"): rows for strings the code asks for and no table had.
-HOLD: you run while {0} is down. TOGGLE: {0} starts a run; {0} again, or stopping, ends it.	「按住」：按住 {0} 時奔跑。「切換」：按 {0} 開始奔跑；再按 {0} 或停下即結束。	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
-HOLD: you walk slowly while {0} is down. TOGGLE: {0} starts the slow walk; {0} again, or a run, ends it.	「按住」：按住 {0} 時慢走。「切換」：按 {0} 開始慢走；再按 {0} 或奔跑即結束。	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
+HOLD: you run while {0} is down. TOGGLE: {0} starts a run; {0} again, or stopping, ends it.	按住：按住 {0} 時奔跑。切換：按 {0} 開始奔跑；再按 {0} 或停下即結束。	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 「按住」：按住 {0} 時奔跑。「切換」：按 {0} 開始奔跑；再按 {0} 或停下即結束。; signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
+HOLD: you walk slowly while {0} is down. TOGGLE: {0} starts the slow walk; {0} again, or a run, ends it.	按住：按住 {0} 時慢走。切換：按 {0} 開始慢走；再按 {0} 或奔跑即結束。	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 「按住」：按住 {0} 時慢走。「切換」：按 {0} 開始慢走；再按 {0} 或奔跑即結束。; signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
 STAYS ON	保持開啟	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
 TOGGLE · FORWARD ONLY	切換 · 只能向前	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
 TOGGLE · UNHEARD	切換 · 不被聽見	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
 TOGGLE · QUIET STEPS	切換 · 無聲腳步	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
-Press it to run, forward only, and again to walk; stopping walks too. Running is loud: it carries further than a walk.	按一下奔跑，只能向前；再按一下恢復走路，停下也會恢復。跑步很響：比走路傳得更遠。	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
+Press it to run, forward only, and again to walk; stopping walks too. Running is loud: it carries further than a walk.	按一下奔跑，只能向前；再按一下恢復走路，停下也會恢復。奔跑的聲音很大：比走路傳得更遠。	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 按一下奔跑，只能向前；再按一下恢復走路，停下也會恢復。跑步很響：比走路傳得更遠。; signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
 Press it to walk slowly, and again to walk; a run ends it too. Slow steps are not heard; a normal walk is. A door still makes a sound.	按一下慢走，再按一下恢復走路；奔跑也會結束慢走。慢走的腳步不會被聽見；正常走路會。門仍會發出聲音。	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
 Hold it to walk slowly at any tilt. Slow steps are not heard; a normal walk is. A door still makes a sound.	按住即可慢走，搖桿推多少都一樣。慢走的腳步不會被聽見；正常走路會。門仍會發出聲音。	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
 Press it to walk slowly at any tilt, and again to walk; a run ends it too. Slow steps are not heard; a normal walk is. A door still makes a sound.	按一下慢走，搖桿推多少都一樣；再按一下恢復走路，奔跑也會結束慢走。慢走的腳步不會被聽見；正常走路會。門仍會發出聲音。	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
@@ -829,9 +831,9 @@ DOOR MARKED IN RED (the way goes on through it)	紅色標示的門（路線穿�
 IT COMES TO SOUND.	它循聲而來。	UNSIGNED (交互设计 12-17, Red L4): AI draft; phone RULES page: a rule (FrontRoomsCodex.Words), learned when a noise of the player's brought the Relay
 WHERE THE LIGHTS ARE OUT, IT HAS BEEN.	燈滅的地方，它來過。	UNSIGNED (交互设计 12-17, Red L4): AI draft; phone RULES page: a rule, learned when lamps it darkened went out in sight
 CLOSE DOORS BEHIND YOU.	隨手關門。	UNSIGNED (交互设计 12-17, Red L4): AI draft; signed text of the placard's row 2, number dropped; phone RULES page: a rule; the placard's row 2 without its number
-AN ALARM ZONE TRIPS THE ALARM. MAKE FOR THE LIT DOOR.	進入警報區會觸發警報。朝亮著的門走。	UNSIGNED (交互设计 12-17, Red L4): AI draft; phone RULES page: a rule, learned at the first Run! trip (ALARM ZONE is the room's card)
-HIDE WHEN IT COMES.	它來時，躲起來。	UNSIGNED (交互设计 12-17, Red L4): AI draft; phone RULES page: a rule, learned at the first hide
-IT GOES TO A RINGING PHONE.	它會去響鈴的電話那裡。	UNSIGNED (交互设计 12-17, Red L4): AI draft; phone RULES page: a rule, learned when the Relay went to a ringing phone
+AN ALARM ZONE TRIPS THE ALARM. MAKE FOR THE LIT DOOR.	進入警報區域會觸發警報。趕往亮著的門。	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 進入警報區會觸發警報。朝亮著的門走。; UNSIGNED (交互设计 12-17, Red L4): AI draft; phone RULES page: a rule, learned at the first Run! trip (ALARM ZONE is the room's card)
+HIDE BEFORE IT SEES YOU. IF IT HEARS YOU GO IN, IT LOOKS IN.	在它看見你之前躲起來。它聽見你躲進去，就會看裡面。	signed 叙事设计 2026-12-19 (97 section 9): phone RULES page, the hide rule (TR22, TW10, 交互设计's codex; FrontRoomsCodex.cs 219, replaces "HIDE WHEN IT COMES.", retired once the code asks only for this one)
+IT GOES TO A RINGING PHONE.	電話一響，它就會過去。	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 它會去響鈴的電話那裡。; UNSIGNED (交互设计 12-17, Red L4): AI draft; phone RULES page: a rule, learned when the Relay went to a ringing phone
 RULES	規則	UNSIGNED (交互设计 12-17, Red L4): AI draft; phone: the RULES page's title in DOCUMENTS and the reader
 {0} OF {1}	{0} / {1} 條	UNSIGNED (交互设计 12-17, Red L4): AI draft; phone: the RULES page's count, rules learned of all; {0} and {1} are numbers
 RECORD {0}	最深紀錄 {0}	UNSIGNED (交互设计 12-17, Red L4): AI draft; the deepest floor reached in any run: title, phone, landing flash; {0} is a floor token (B4)
@@ -839,17 +841,17 @@ NEW RECORD	新紀錄	UNSIGNED (交互设计 12-17, Red L4): AI draft; landing fl
 
 # 关卡设计 map_events 2026-12-17 (the last guard's memo hints, FrontRooms3DGame.Anomalies.cs GuardToken; the caught card's PHONE RANG, FrontRoomsCaughtCause TR5). UNSIGNED (关卡设计 12-17, Red L4): AI draft until 叙事设计 signs it.
 There is no key on this floor. The EXIT is unlocked: follow the arrows.	這層沒有鑰匙。出口沒有上鎖：跟著箭頭走。	UNSIGNED (叙事设计 12-17, Red L4): AI draft for 本地化 to review; English signed 叙事设计 12-17; the guard memo hint, terminal and phone Notes (FrontRooms3DGame.Anomalies.cs GuardHint); TR16: the EXIT, was "the stair door"
-The stair key hangs in the cabinet by the TV. Take it, then follow the arrows to the EXIT.	樓梯鑰匙掛在電視邊的鑰匙櫃裡。拿上它，再跟著箭頭走到出口。	UNSIGNED (叙事设计 12-17, Red L4): AI draft for 本地化 to review; English signed 叙事设计 12-17; the guard memo hint, terminal and phone Notes (FrontRooms3DGame.Anomalies.cs GuardHint); TR16: the EXIT, was "the stair door"
+The stair key hangs in the cabinet by the TV. Take it, then follow the arrows to the EXIT.	樓梯鑰匙掛在電視邊的鑰匙櫃裡。取下後，再跟著箭頭走到出口。	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 樓梯鑰匙掛在電視邊的鑰匙櫃裡。拿上它，再跟著箭頭走到出口。; UNSIGNED (叙事设计 12-17, Red L4): AI draft for 本地化 to review; English signed 叙事设计 12-17; the guard memo hint, terminal and phone Notes (FrontRooms3DGame.Anomalies.cs GuardHint); TR16: the EXIT, was "the stair door"
 The stair key hangs in the cabinet by the TV. The EXIT is further on, the same way.	樓梯鑰匙掛在電視邊的鑰匙櫃裡。出口在同一個方向，還要再向前。	UNSIGNED (叙事设计 12-17, Red L4): AI draft for 本地化 to review; English signed 叙事设计 12-17; the guard memo hint, terminal and phone Notes (FrontRooms3DGame.Anomalies.cs GuardHint); TR16: the EXIT, was "the stair door"
-The stair key hangs in the cabinet by the TV. Then turn back: the EXIT is back toward the stair you came down.	樓梯鑰匙掛在電視邊的鑰匙櫃裡。然後回頭走：出口在你下來的樓梯一邊。	UNSIGNED (叙事设计 12-17, Red L4): AI draft for 本地化 to review; English signed 叙事设计 12-17; the guard memo hint, terminal and phone Notes (FrontRooms3DGame.Anomalies.cs GuardHint); TR16: the EXIT, was "the stair door"
-The stair key hangs in the cabinet by the TV. The EXIT is off to one side of it.	樓梯鑰匙掛在電視邊的鑰匙櫃裡。出口在它的一側。	UNSIGNED (叙事设计 12-17, Red L4): AI draft for 本地化 to review; English signed 叙事设计 12-17; the guard memo hint, terminal and phone Notes (FrontRooms3DGame.Anomalies.cs GuardHint); TR16: the EXIT, was "the stair door"
+The stair key hangs in the cabinet by the TV. Then turn back: the EXIT is back toward the stair you came down.	樓梯鑰匙掛在電視邊的鑰匙櫃裡。然後往回走：出口就在你下來的樓梯那一頭。	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 樓梯鑰匙掛在電視邊的鑰匙櫃裡。然後回頭走：出口在你下來的樓梯一邊。; UNSIGNED (叙事设计 12-17, Red L4): AI draft for 本地化 to review; English signed 叙事设计 12-17; the guard memo hint, terminal and phone Notes (FrontRooms3DGame.Anomalies.cs GuardHint); TR16: the EXIT, was "the stair door"
+The stair key hangs in the cabinet by the TV. The EXIT is off to one side of it.	樓梯鑰匙掛在電視邊的鑰匙櫃裡。出口在鑰匙櫃的一側。	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was 樓梯鑰匙掛在電視邊的鑰匙櫃裡。出口在它的一側。; UNSIGNED (叙事设计 12-17, Red L4): AI draft for 本地化 to review; English signed 叙事设计 12-17; the guard memo hint, terminal and phone Notes (FrontRooms3DGame.Anomalies.cs GuardHint); TR16: the EXIT, was "the stair door"
 Some halls down here have an alarm. If one goes off around you, run for the far door and do not stop.	下面有些走廊裝了警報。要是在你身邊響起來，就朝盡頭的門跑，不要停下。	UNSIGNED (关卡设计 12-17, Red L4): AI draft; the guard memo hint, terminal and phone Notes
 Ringing.	正在響鈴。	UNSIGNED (关卡设计 12-17, TR14's option, Red 「要做」): AI draft; the reception terminal's {LINE_214} (Call hall desk): the line rings
 No answer.	無人接聽。	UNSIGNED (关卡设计 12-17, TR14's option, Red 「要做」): AI draft; the reception terminal's {LINE_214} (Call hall desk): nothing rings
 ALARM: PHONE RANG	警報：電話響了	UNSIGNED (关卡设计 12-17, Red L4): AI draft; the caught card WHY line (TR5), alarm-log voice
 IT MAKES ITS ROUNDS. NOISE BRINGS IT STRAIGHT TO YOU.	它會四處巡邏。一有聲響，它就直奔你來。	UNSIGNED (交互设计 12-17, Red L4): AI draft; English signed 叙事设计 12-17; phone RULES page: rule 7 (TR19), learned at a sweep the player perceived
 # 关卡设计 2026-12-17 (TR19 with TR1, C07; Red 12-17 10:0x in 总控's chat: "开子对话做最急的 5 条"): the alarm panel's CALLED tick and RESTORE's hum return, captions (FrontRoomsSoundDirector). UNSIGNED (关卡设计 12-17, Red L4): AI draft until 叙事设计 signs it.
-[ALARM PANEL CLICKS]	[警報面板喀噠作響]	UNSIGNED (关卡设计 12-17, Red L4): AI draft; caption (FrontRoomsSoundDirector.cs, the CALLED tick: a call the player caused went out, or the stair key's take signals the panel)
+[ALARM PANEL CLICKS]	[警報控制盤喀噠作響]	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was [警報面板喀噠作響]; UNSIGNED (关卡设计 12-17, Red L4): AI draft; caption (FrontRoomsSoundDirector.cs, the CALLED tick: a call the player caused went out, or the stair key's take signals the panel)
 [HUM RETURNS]	[嗡鳴恢復]	UNSIGNED (关卡设计 12-17, Red L4): AI draft; caption (FrontRoomsSoundDirector.cs, RESTORE: it truly left after a felt warning, the room hum comes back)
 RULE · {0}	規則 · {0}	UNSIGNED (交互设计 12-17, Red L4): AI draft; English signed 叙事设计 12-17; TR15: the landing flash naming a rule learned since the last landing (RULE · IT COMES TO SOUND.); {0} is the rule's words
 RULE: {0}	規則：{0}	UNSIGNED (交互设计 12-17, Red L4): AI draft; English signed 叙事设计 12-17; TR15: the caught card's alarm-log line for the rule the catch taught (RULE: IT COMES TO SOUND.); {0} is the rule's words
@@ -863,8 +865,8 @@ Floor check in progress. The door unlocks after the check.	本層巡查中。巡
 # Sound (声音设计 2026-12-19): A + B's steps and hiding, B3's chase start and W1's wall; 叙事设计's words, signed 2026-12-19 (chase signals)
 [ELECTRIC CLANG: IT GIVES CHASE]	[一聲電流響：它開始追你了]	signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): B3, the body sound when a chase starts (StateChanged(Chase)), the first in an encounter
 [ELECTRIC CLANG]	[一聲電流響]	signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): B3, the same sound when a chase starts again in the same encounter
-[MUFFLED ELECTRIC CLANG: IT GIVES CHASE]	[一聲悶住的電流響：它開始追你了]	signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): B3 through a pane or a door: floor 1's set piece charging the reception glass (S3, CS4)
-[MUFFLED ELECTRIC CLANG]	[一聲悶住的電流響]	signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): B3, a chase starting again in the same encounter, heard through a pane or a closed door
+[MUFFLED ELECTRIC CLANG: IT GIVES CHASE]	[一聲悶悶的電流響：它開始追你了]	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was [一聲悶住的電流響：它開始追你了]; signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): B3 through a pane or a door: floor 1's set piece charging the reception glass (S3, CS4)
+[MUFFLED ELECTRIC CLANG]	[一聲悶悶的電流響]	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was [一聲悶住的電流響]; signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): B3, a chase starting again in the same encounter, heard through a pane or a closed door
 [WALL TEARS]	[牆面破開]	signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): W1, the walls round it tearing as it moves (tape and face paper, paint chips), within 12 m in sight
 [CHIPS FALL]	[碎片掉下來]	signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): W1's trace where it lingered: a strip of the wall tears away and chips fall on the carpet
 [DISTANT HEAVY STEPS]	[遠處沉重的腳步聲]	signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): A+B, its steps far off (stage 1, about 30 m, not seen), muffled
@@ -872,7 +874,20 @@ Floor check in progress. The door unlocks after the check.	本層巡查中。巡
 [CLOSET DOOR CLICKS SHUT]	[櫃門輕輕關上]	signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): A+B, the player hides in a closet: the door clicks shut
 [CLOSET DOOR CLICKS OPEN]	[櫃門輕輕打開]	signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): A+B, the player leaves a closet: the latch clicks open
 [CLOSET DOOR YANKED OPEN]	[櫃門被一下拉開]	signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): A+B, it checks a closet: the door yanked open
-[DESK CREAKS]	[辦公檯作響]	signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): A+B, the player hides under a desk: the desk creaks (FrontRoomsCaptions.HideDeskCaption)
+[DESK CREAKS]	[辦公桌嘎吱作響]	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was [辦公檯作響]; signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): A+B, the player hides under a desk: the desk creaks (FrontRoomsCaptions.HideDeskCaption)
 [IT CROUCHES]	[它低下身]	signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): A+B, it crouches to look under a desk (HideCheckDeskCaption)
-[BOXES SHIFT]	[紙板動了一下]	signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): A+B, the player shifts in a corner of boxes (HideClosetCaption)
-[BOXES SCRAPE]	[紙板被拖動]	signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): A+B, it checks the corner of boxes (HideCheckClosetCaption)
+[BOXES SHIFT]	[紙箱動了一下]	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was [紙板動了一下]; signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): A+B, the player shifts in a corner of boxes (HideClosetCaption)
+[BOXES SCRAPE]	[紙箱被拖動]	UNSIGNED (localization zh-Hant 12-19, Red: 继续做本地化的翻译): was [紙板被拖動]; signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): A+B, it checks the corner of boxes (HideCheckClosetCaption)
+# localization 2026-12-19 step 17 (Red: 继续做本地化的翻译): LOOK SPEED's end notes and the readout's CHECKHIDE state
+0.12°	0.12°	UNSIGNED (localization 12-19, Red: 继续做本地化的翻译): FrontRoomsSettingsMenu.cs LookNotes, beside 0.20° PER PT: the end notes had no rows, so a decimal comma stood beside points
+0.30°	0.30°	UNSIGNED (localization 12-19, Red: 继续做本地化的翻译): FrontRoomsSettingsMenu.cs LookNotes, beside 0.20° PER PT: the end notes had no rows, so a decimal comma stood beside points
+CHECKHIDE	查看藏身處	UNSIGNED (localization 12-19, Red: 继续做本地化的翻译): THREAT READOUT's state while it looks into a hiding spot (FrontRooms3DGame.cs, HunterState.CheckHide looked up in capitals); showed the code word
+# Sound (声音设计 2026-12-20): the steel wardrobe's door creaking by itself on the first floor; a draft, unsigned
+[CLOSET DOOR CREAKS]	[櫃門嘎吱作響]	UNSIGNED (声音设计 12-20, a draft for 叙事设计): the first floor's closet door eases further open by itself, once, at the lamps' first flicker (FrontRoomsHideSound.OnNudged)
+# Sound (声音设计 2026-12-20): the Relay's body at a door frame, a shut door and the ceiling; drafts, unsigned
+[DOOR CREAKS]	[門嘎吱作響]	UNSIGNED (声音设计 12-20, a draft for 叙事设计): the Relay forcing through a door frame, or leaning on a shut door as it listens (FrontRoomsRelaySound)
+[CEILING RATTLES]	[頭頂嘎嘎作響]	UNSIGNED (声音设计 12-20, a draft for 叙事设计): the Relay's load scraping the ceiling grid as it walks stooped (FrontRoomsRelaySound)
+# 交互设计 2026-12-20: ASSIST > AIM ASSIST (land_aimassist). AI drafts for 叙事设计 to sign.
+AIM ASSIST	輔助瞄準	UNSIGNED (交互设计 12-20, Red L4): AI draft; ASSIST > AIM ASSIST's label (FrontRoomsSettingsMenu.cs), on by default
+With a mouse or a controller, aiming just beside a small thing, such as a key or a screen, still aims at it. On by default.	使用滑鼠或控制器時，指向靠近鑰匙或螢幕這類小東西的地方，也算瞄準了它。預設開啟。	UNSIGNED (交互设计 12-20, Red L4): AI draft; AIM ASSIST's line: aiming just beside a small usable thing counts as aiming at it; nothing changes on touch
+KEYS · SCREENS · PLANS	鑰匙 · 螢幕 · 平面圖	UNSIGNED (交互设计 12-20, Red L4): AI draft; AIM ASSIST's note while ON: what it catches (door keys, not keyboard keys; terminal and TV screens; evacuation plans)

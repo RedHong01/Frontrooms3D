@@ -1,5 +1,5 @@
 {
-  "_about": "VISITOR REGISTER, zh-Hans (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_21.json by build_reception_langs.py; do not edit by hand. 12-19 (叙事设计 E local_36726157; Red 12-18/19 in the course chat: one door, unlocked from this terminal with the stair key in hand): memo 1 is Unlock lobby door; the key register has no hooks; D.K.'s memo drops the sign-out lines here. Stage 3 (12-19, Red 「做第三步」 in 关卡设计's fork chat; 教程设计's OP3 and OP4): holding the VISITOR up to this terminal signs in, memo 0 is the visitor's pass, and {LOBBY_DOOR} has a third word while the set piece's floor check holds the release. The 12-19 words are signed by 叙事设计 in every language. 12-17 (关卡设计, TR14's option, Red 「要做」 in the side session's chat; UNSIGNED draft): memo 5, Call hall desk (English signed by 叙事设计 12-17; the other languages UNSIGNED drafts), rings the floor-1 set piece's far phone while its Relay walks to or stands at the glass (FrontRooms3DGame.SetPiece.cs SetPieceDialMemo; keep it the 6th memo). {LINE_214} is the game's token: Ringing. or No answer. (table rows). tokenWords: what {LINE_214} and {LOBBY_DOOR} can print in this language, five table rows; the face cuts read it, the game ignores it.",
+  "_about": "VISITOR REGISTER, zh-Hans (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_21.json by build_reception_langs.py; do not edit by hand. 12-19 (叙事设计 E local_36726157; Red 12-18/19 in the course chat: one door, unlocked from this terminal with the stair key in hand): memo 1 is Unlock lobby door; the key register has no hooks; D.K.'s memo drops the sign-out lines here. Stage 3 (12-19, Red 「做第三步」 in 关卡设计's fork chat; 教程设计's OP3 and OP4): holding the VISITOR up to this terminal signs in, memo 0 is the visitor's pass, and {LOBBY_DOOR} has a third word while the set piece's floor check holds the release. The 12-19 words are signed by 叙事设计 in every language. 12-17 (关卡设计, TR14's option, Red 「要做」 in the side session's chat; UNSIGNED draft): memo 5, Call hall desk (English signed by 叙事设计 12-17; the other languages UNSIGNED drafts), rings the floor-1 set piece's far phone while its Relay walks to or stands at the glass (FrontRooms3DGame.SetPiece.cs SetPieceDialMemo; keep it the 6th memo). {LINE_214} is the game's token: Ringing. or No answer. (table rows). tokenWords: what {LINE_214} and {LOBBY_DOOR} can print in this language, five table rows; the face cuts read it, the game ignores it. 12-19 (localization, Red 继续做本地化的翻译): the plan block, the touch words and the corrected lines are UNSIGNED drafts until narrative design signs them; lists in W/localization/lang/zh-Hans/.",
   "tokenWords": [
     "正在响铃。",
     "无人接听。",
@@ -27,7 +27,7 @@
     {
       "index": "访客证",
       "date": "{DATE_NOW}",
-      "message": "正在读取... VISITOR 已通过。",
+      "message": "正在验证... VISITOR 已确认。",
       "head": [
         {
           "label": "证号:",
@@ -108,7 +108,7 @@
     {
       "index": "D.K., 保安部      非办公时间",
       "date": "{DATE_BACK4}",
-      "message": "阅读保安部 D.K. 的备忘。",
+      "message": "阅读保安部 D.K. 的备忘录。",
       "head": [
         {
           "label": "发件:",
@@ -138,7 +138,7 @@
     {
       "index": "R.M., 物业部      火警须知",
       "date": "{DATE_NOW}",
-      "message": "阅读物业部 R.M. 的备忘。",
+      "message": "阅读物业部 R.M. 的备忘录。",
       "head": [
         {
           "label": "发件:",
@@ -168,9 +168,9 @@
       "sign": "R.M."
     },
     {
-      "index": "拨打走廊办公桌",
+      "index": "致电走廊办公桌",
       "date": "{DATE_NOW}",
-      "message": "拨打走廊的办公桌，分机 214。",
+      "message": "致电走廊的办公桌，分机 214。",
       "head": [
         {
           "label": "分机:",
@@ -182,7 +182,7 @@
         }
       ],
       "body": [
-        "分机 214 在玻璃后面、走廊尽头的那张办公桌上响。"
+        "拨分机 214，玻璃后面、走廊尽头那张办公桌上的电话就会响。"
       ],
       "sign": "保安部"
     }
@@ -190,7 +190,7 @@
   "list": {
     "heading": "钥匙登记簿      地点: 正门      日期: {DATE_NOW}",
     "columns": [
-      "号",
+      "编号",
       "钥匙",
       "楼层",
       "钥匙牌",
@@ -262,15 +262,38 @@
     "cancel": "取消",
     "exit": "退出",
     "page": "翻页",
-    "softSelect": "Enter",
+    "softSelect": "回车",
     "softCancel": "取消",
     "softHelp": "帮助",
     "more": "更多:",
-    "memoOf": "第 {N} / {M} 页"
+    "memoOf": "第 {N} / {M} 页",
+    "tapItem": "点按项目",
+    "tapAgain": "再点按一次",
+    "swipe": "滑动",
+    "back": "返回"
   },
   "refusals": {
     "notAuthorized": "无权操作：只有保安部才能更改钥匙登记簿。",
     "topOfData": "已到列表开头：本页之前没有内容。",
     "bottomOfData": "已到列表末尾：本页之后没有内容。"
+  },
+  "plan": {
+    "item": "楼层平面图",
+    "message": "查看本层平面图和从这里出去的路线。",
+    "title": "楼层平面图",
+    "heading": "从这张桌子看本层。图的上方就是你的前方。",
+    "here": "您所在位置",
+    "way": "去{GOAL}处的路",
+    "exit": "出口",
+    "station": "保安",
+    "none": "档案中没有本层的平面图。",
+    "noWay": "图上没有标出从这里出去的路。",
+    "wayOn": "路线：{LEGS}，到{GOAL}处。",
+    "wayOff": "路线：{LEGS}，到平面图边缘。{GOAL}处在图外。",
+    "ahead": "向前",
+    "right": "向右",
+    "back": "向后",
+    "left": "向左",
+    "then": "，再"
   }
 }

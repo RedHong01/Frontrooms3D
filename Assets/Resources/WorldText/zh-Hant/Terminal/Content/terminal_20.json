@@ -1,5 +1,5 @@
 {
-  "_about": "VISITOR REGISTER, zh-Hant (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_20.json by build_reception_langs.py; do not edit by hand. 12-19 (叙事设计 E local_36726157; Red 12-18/19 in the course chat: one door, unlocked from this terminal with the stair key in hand): memo 1 is Unlock lobby door; the key register has no hooks; D.K.'s memo drops the sign-out lines here. Stage 3 (12-19, Red 「做第三步」 in 关卡设计's fork chat; 教程设计's OP3 and OP4): holding the VISITOR up to this terminal signs in, memo 0 is the visitor's pass, and {LOBBY_DOOR} has a third word while the set piece's floor check holds the release. The 12-19 words are signed by 叙事设计 in every language.",
+  "_about": "VISITOR REGISTER, zh-Hant (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_20.json by build_reception_langs.py; do not edit by hand. 12-19 (叙事设计 E local_36726157; Red 12-18/19 in the course chat: one door, unlocked from this terminal with the stair key in hand): memo 1 is Unlock lobby door; the key register has no hooks; D.K.'s memo drops the sign-out lines here. Stage 3 (12-19, Red 「做第三步」 in 关卡设计's fork chat; 教程设计's OP3 and OP4): holding the VISITOR up to this terminal signs in, memo 0 is the visitor's pass, and {LOBBY_DOOR} has a third word while the set piece's floor check holds the release. The 12-19 words are signed by 叙事设计 in every language. 12-19 (localization, Red 继续做本地化的翻译): the plan block, the touch words and the corrected lines are UNSIGNED drafts until narrative design signs them; lists in W/localization/lang/zh-Hant/.",
   "program": "VISITOR REGISTER",
   "titles": {
     "main": "主選單",
@@ -67,7 +67,7 @@
     {
       "index": "D.K., 警衛部      非上班時間",
       "date": "{DATE_BACK4}",
-      "message": "閱讀警衛部 D.K. 的備忘。",
+      "message": "閱讀警衛部 D.K. 的備忘錄。",
       "head": [
         {
           "label": "寄件:",
@@ -90,14 +90,14 @@
         "非上班時間，大樓正門上鎖。",
         "訪客請在警衛台登記。",
         "",
-        "警衛每小時巡樓一次，2300 至 0700。"
+        "警衛每小時巡邏大樓一次，2300 至 0700。"
       ],
       "sign": "D.K."
     },
     {
       "index": "R.M., 總務部      火警須知",
       "date": "{DATE_NOW}",
-      "message": "閱讀總務部 R.M. 的備忘。",
+      "message": "閱讀總務部 R.M. 的備忘錄。",
       "head": [
         {
           "label": "寄件:",
@@ -130,7 +130,7 @@
   "list": {
     "heading": "鑰匙登記簿      地點: 正門      日期: {DATE_NOW}",
     "columns": [
-      "號",
+      "編號",
       "鑰匙",
       "樓層",
       "鑰匙牌",
@@ -206,11 +206,34 @@
     "softCancel": "取消",
     "softHelp": "說明",
     "more": "更多:",
-    "memoOf": "第 {N} / {M} 頁"
+    "memoOf": "第 {N} / {M} 頁",
+    "tapItem": "點按項目",
+    "tapAgain": "再點按一次",
+    "swipe": "滑動",
+    "back": "返回"
   },
   "refusals": {
     "notAuthorized": "無權操作：只有警衛部才能更改鑰匙登記簿。",
     "topOfData": "已到清單開頭：本頁之前沒有內容。",
     "bottomOfData": "已到清單結尾：本頁之後沒有內容。"
+  },
+  "plan": {
+    "item": "樓層平面圖",
+    "message": "查看本層，與從這張桌子出去的路線。",
+    "title": "樓層平面圖",
+    "heading": "從這張桌子看本層。圖的上方就是你的前方。",
+    "here": "您在此處",
+    "way": "前往{GOAL}的路線",
+    "exit": "出口",
+    "station": "警衛台",
+    "none": "查無本層的平面圖。",
+    "noWay": "圖上沒有從這裡出去的路線。",
+    "wayOn": "路線：{LEGS}，到{GOAL}。",
+    "wayOff": "路線：{LEGS}，到平面圖的邊上。{GOAL}還在更遠的地方。",
+    "ahead": "向前",
+    "right": "向右",
+    "back": "向後",
+    "left": "向左",
+    "then": "，再"
   }
 }

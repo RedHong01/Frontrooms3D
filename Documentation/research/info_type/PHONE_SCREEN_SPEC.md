@@ -13,6 +13,7 @@
 
 ## 0. Decisions (newest first)
 
+- **2026-12-19 21:16, this line, on 交互设计 · 手机与规则教学's ask (A, local_0613a2e9; 教程设计's 12-19 plan, Red's 「全部按推荐」 19:15 in its chat as they relay it): TW5 signed; TW6 signed for single type and one-line double type, one change asked for longer double type (§6.1, §6.2).** TW5: the legend's third row reads PLAN STORED where a terminal stored the plan, PLAN YOU READ otherwise, in a band the taller word sets, so the map never moves. TW6: the remedy line CHARGE AT AN OUTLET under the warn bar. In double type, where it wraps to two or three lines (en, fr, pt-BR, ru 2; de 3), the staged Notes, Documents and reader pin it under the warn bar and keep 0-1 lines of their room (3 under a heading with the warn bar, §3.4); asked: let it head the page's content and scroll away with it, as the reader's head does. Nothing lands before Red's 批准落地 in 交互设计's chat.
 - **2026-12-11 22:29, Red in this line's chat (plain turn, the reply to VL591's question): "留在16:9框内" (§3.3, VL591 DONE).** On a view wider than 16:9 the raised desktop phone keeps its 16:9 place: the place is measured in the centred 16:9 frame of the view's height, so a 21:9 or 32:9 player reads it where a 16:9 player does (0.66 view heights from the crosshair, 17.5° at 70 cm). 16:9 and 16:10 do not change; handhelds keep A78. 交互设计 builds it (Measure's desktop branch, DesktopFitDot); 游戏视觉's aside (D2) still leaves by the view's own edge.
 - **2026-12-11 21:0x, this line, on 设置菜单's FYI (main 20:42, ASPECT RATIO AUTO · 16:9 · 16:10 · 21:9 · 32:9): the phone keeps its size at every ratio; its place on a wide display waits on Red (§3.2, §3.3, VL591 WAIT-RED).** A 32:9 strip on a 1920-wide display would halve the dots; 设置菜单 took this line's 720-px floor for the lists (landed 21:05). On a view wider than 16:9 this line proposes the right edge of the centred 16:9 frame for the place.
 - **2026-12-11 03:1x, this line, on 游戏视觉's sheet 2: a date digit's pass through the union of its old and new segments is kept (§2.4).** 09 → 10 reads 08 for about 0.1 s (17–83 ms), as a 7-segment STN does; the date keeps the glass's one pair of rates. REDUCE SCREEN EFFECTS switches it in one frame.
@@ -466,6 +467,12 @@ The matrix takes rows 14 to H−1. Each dot has three values: 0 off, 1 on, 2 pat
 - **Warn bar** (`LOW BATTERY`, `RECHARGE`):
   - an inverse band at rows 14–26 with the word centred;
   - the content moves down 14.
+- **Remedy line** (TW6, 交互设计 · 手机与规则教学 staged 12-19; 教程设计's plan §3d P6; 叙事设计's words, ten languages; signed here 21:16 with one change):
+  - `CHARGE AT AN OUTLET` under the warn bar, ink on the field, each line centred and wrapped between the 4-dot margins as NO PLAN STORED; the page starts under it;
+  - it comes and goes with the warn bar (or once learned: a dock while warned), so it moves nothing the warn bar does not move;
+  - single type: one line in every language (the Map's area top 119 → 126 at zoom 8);
+  - the Map draws it only where the map keeps at least 24 dots (three cells of the middle zoom) between the switcher and the name line (the palette in double type): every language in single type, the one-line languages (zh, ja, ko) in double type; the others leave it to the list pages;
+  - **asked (12-19):** in double type a remedy of two or three lines must not be pinned on Notes, Documents or the reader, where it would leave 0–1 lines of their room; it heads the page's content and scrolls away with it, as the reader's head does (§3.4). A one-line remedy stays pinned.
 - **Soft keys:**
   - a rule at H−15, with the keys at H−13 to H−1;
   - each key is a 7-dot icon, 4 dots of space, then the word;
@@ -501,6 +508,8 @@ From the top:
 6. The soft keys.
 
 **NO PLAN STORED** keeps the switcher and the palette. The words wrap and centre in the map area.
+
+**The legend** (TR17, 交互设计's side session interaction_map, in main 12-17; recorded here 12-19): three rows under the switcher on the Map's first views, each an icon and words: the lit room with the arrow, YOU ARE HERE; the padlock, LOCKED DOOR; the plan glyph, PLAN YOU READ, or **PLAN STORED** where a terminal stored the plan (TW5, staged 12-19, signed here). A dotted rule closes it. Whether a view has it is decided as the view starts, so the map never resizes under the player's eyes; it retires after 30 s on the glass in all (PHONE HINTS ON gives it back). Double type has room for one row at a time: the rows take turns, 2.5 s each, in a band as tall as the tallest, and a wrapped row's second line starts under its words, the icon hanging. The third row keeps the taller of its two words' room, so the map's area is the same whichever shows (TW5: the map at (2, 140) in all ten languages at zoom 12).
 
 ### 6.3 Notes
 
@@ -845,6 +854,7 @@ The full notes, with quotes and access status, are in `W/info_type/phone/researc
 
 ## 13. Log (newest first)
 
+- **2026-12-19 21:16:** §6.1 the remedy line (TW6, signed with one change for double type), §6.2 the legend (TR17, recorded) and its plan row (TW5, signed); §0.
 - **2026-12-11 23:0x:** §3.3: 关卡设计 builds the HUD's content frame on the phone's 16:9 rule (Red's ask to them); the phone, the HUD and the settings sheet line up.
 - **2026-12-11 22:3x:** §3.3: the 16:9-frame place is in main (交互设计 land_phone_wide 22:35, DeskRight; the six rects exact in their test; read once here); DesktopFitDot's crosshair unit kept (it never binds on wide views).
 - **2026-12-11 22:3x:** §3.3: 游戏视觉's aside on wide views: it keeps its time, and (their follow-up) leaves down and right inside the 16:9 frame.

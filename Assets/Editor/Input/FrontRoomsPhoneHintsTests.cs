@@ -55,6 +55,14 @@ public static class FrontRoomsPhoneHintsTests
         // TR17: the map legend's time on the glass, written by SetPhoneHintsTaught too.
         var hadLegend = PlayerPrefs.HasKey(FrontRoomsPhoneLegend.Pref);
         var legend = PlayerPrefs.GetFloat(FrontRoomsPhoneLegend.Pref, 0f);
+        // TW3: the way back's raise counts, written by SetPhoneHintsTaught too.
+        var hadBackKeys = PlayerPrefs.HasKey(FrontRoomsPhoneHints.BackKeysPref);
+        var hadBackPad = PlayerPrefs.HasKey(FrontRoomsPhoneHints.BackPadPref);
+        var backKeys = PlayerPrefs.GetInt(FrontRoomsPhoneHints.BackKeysPref, 0);
+        var backPad = PlayerPrefs.GetInt(FrontRoomsPhoneHints.BackPadPref, 0);
+        // TW6: the warn bar's remedy flag, written by SetPhoneHintsTaught too.
+        var hadRemedy = PlayerPrefs.HasKey(FrontRoomsPhone.RemedyPref);
+        var remedy = PlayerPrefs.GetInt(FrontRoomsPhone.RemedyPref, 0);
         try
         {
             FrontRoomsLanguage.PreviewForTest(FrontRoomsLanguage.All[0]);  // English
@@ -80,6 +88,12 @@ public static class FrontRoomsPhoneHintsTests
             else PlayerPrefs.DeleteKey(FrontRoomsTouchControls.TaughtPhoneAsideKey);
             if (hadLegend) PlayerPrefs.SetFloat(FrontRoomsPhoneLegend.Pref, legend);
             else PlayerPrefs.DeleteKey(FrontRoomsPhoneLegend.Pref);
+            if (hadBackKeys) PlayerPrefs.SetInt(FrontRoomsPhoneHints.BackKeysPref, backKeys);
+            else PlayerPrefs.DeleteKey(FrontRoomsPhoneHints.BackKeysPref);
+            if (hadBackPad) PlayerPrefs.SetInt(FrontRoomsPhoneHints.BackPadPref, backPad);
+            else PlayerPrefs.DeleteKey(FrontRoomsPhoneHints.BackPadPref);
+            if (hadRemedy) PlayerPrefs.SetInt(FrontRoomsPhone.RemedyPref, remedy);
+            else PlayerPrefs.DeleteKey(FrontRoomsPhone.RemedyPref);
             PlayerPrefs.Save();   // SetPhoneHintsTaught saved the test's values: the disk gets the player's back
             FrontRoomsLanguage.PreviewForTest(language);
         }
@@ -118,6 +132,8 @@ public static class FrontRoomsPhoneHintsTests
         Check(FrontRoomsTouchControls.TaughtPhoneEdge && FrontRoomsTouchControls.TaughtPhoneAside,
             "OFF retires A78's two touch cues, the edge mark and PUT AWAY (L7)");
         Check(!FrontRoomsPhoneLegend.On, "OFF retires the map's legend (TR17)");
+        Check(FrontRoomsPhoneHints.BackTaught(false) && FrontRoomsPhoneHints.BackTaught(true), "OFF retires the way back's line on keys and pads (TW3)");
+        Check(!FrontRoomsPhone.RemedyUnlearned, "OFF retires the warn bar's remedy line (TW6)");
 
         FrontRoomsPhoneHints.SetPhoneHintsTaught(false);
         Check(Keys() == 0 && Pad() == 0, "ON gives every hint back (" + Keys() + ", " + Pad() + ")");
@@ -126,6 +142,16 @@ public static class FrontRoomsPhoneHintsTests
             && FrontRoomsTouchControls.EdgeReturns == 0 && FrontRoomsTouchControls.AsideCueShownFor == 0f,
             "ON gives both touch cues back and restarts their counts (L7)");
         Check(FrontRoomsPhoneLegend.On && FrontRoomsPhoneLegend.Seconds == 0f, "ON gives the map's legend back with its whole time (TR17)");
+        Check(FrontRoomsPhoneHints.BackRaisesDone(false) == 0 && FrontRoomsPhoneHints.BackRaisesDone(true) == 0,
+            "ON gives the way back's line back, its raises counted from 0 (TW3)");
+        FrontRoomsPhoneHints.RaisedByOwnInput(false);
+        Check(FrontRoomsPhoneHints.BackRaisesDone(false) == 1 && !FrontRoomsPhoneHints.BackTaught(false), "one raise by a key: 1 of 2, still shown (TW3)");
+        FrontRoomsPhoneHints.RaisedByOwnInput(false);
+        FrontRoomsPhoneHints.RaisedByOwnInput(false);
+        Check(FrontRoomsPhoneHints.BackRaisesDone(false) == FrontRoomsPhoneHints.BackRaises && FrontRoomsPhoneHints.BackTaught(false)
+            && !FrontRoomsPhoneHints.BackTaught(true), "two raises by a key: learned on the keyboard only; a third counts no further (TW3)");
+        FrontRoomsPhoneHints.SetPhoneHintsTaught(false);
+        Check(FrontRoomsPhone.RemedyUnlearned, "ON gives the warn bar's remedy line back (TW6)");
 
         FrontRoomsPhoneHints.Used(Hint.Stamp, false);
         Check(Keys() == 1 << (int)Hint.Stamp && Pad() == 0, "a key's use sets its own bit, the keyboard's only (" + Keys() + ", " + Pad() + ")");

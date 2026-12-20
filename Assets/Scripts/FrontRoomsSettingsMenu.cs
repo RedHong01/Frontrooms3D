@@ -51,6 +51,8 @@ public static class FrontRoomsSettingsMenu
         HapticsStrength,
         // DISPLAY, the desktop's screen at the top of GRAPHICS (settings line, Red 12-11 18:16; research/display_group.md).
         Monitor, WindowMode, AspectRatio, DisplayResolution, ApplyDisplay,
+        // AIM ASSIST on ASSIST (交互设计, Red 12-09: research/interaction/controls_settings/20_design.md).
+        AimAssist,
     }
 
     public static readonly Tab[] Tabs = { Tab.Graphics, Tab.Comfort, Tab.Controls, Tab.Assist };
@@ -207,6 +209,7 @@ public static class FrontRoomsSettingsMenu
     static readonly string[] HintNotes = { "", "WORDS ON THE STICK" };
     static readonly string[] CaptionNotes = { "", "SOUNDS THAT HUNT YOU" };
     static readonly string[] ReadoutNotes = { "", "STATE · DISTANCE · TIER" };
+    static readonly string[] AimAssistNotes = { "", "KEYS · SCREENS · PLANS" };
     static readonly string[] PhoneScreenNames = { "AUTO", "LIGHT", "DARK" };
     static readonly string[] PhoneScreenNotes = { "BY LAMPS", "BRIGHT", "BLACK" };
     static readonly string[] PhoneReduceNotes = { "FULL LOOK", "PLAIN" };
@@ -1013,6 +1016,12 @@ public static class FrontRoomsSettingsMenu
         rr.Index = FrontRoomsSettings.RelayReadout ? 1 : 0; rr.DefaultIndex = 0;
         Note(rr, ReadoutNotes);
         list.Add(rr);
+        // 交互设计 (Red, 2026-12-09: on by default). Shown on every device: a handheld may play with a pad or a mouse, and its line says so.
+        var aim = Get(Key.AimAssist, Kind.Switch, "AIM ASSIST",
+            "With a mouse or a controller, aiming just beside a small thing, such as a key or a screen, still aims at it. On by default.", OffOn);
+        aim.Index = FrontRoomsSettings.AimAssist ? 1 : 0; aim.DefaultIndex = 1;
+        Note(aim, AimAssistNotes);
+        list.Add(aim);
         if (!FrontRoomsPhone.Exists) return;
         // TR17 (交互设计, 2026-12-17): on by default, the player's own mark on the phone's map
         var arrow = Get(Key.PhoneArrow, Kind.Switch, "PHONE MAP ARROW",
@@ -1082,6 +1091,7 @@ public static class FrontRoomsSettingsMenu
             case Key.HapticsControls: FrontRoomsSettings.SetTouchHapticsControls(index == 1); break;
             case Key.Captions: FrontRoomsSettings.SetCaptions(index == 1); break;
             case Key.RelayReadout: FrontRoomsSettings.SetRelayReadout(index == 1); break;
+            case Key.AimAssist: FrontRoomsSettings.SetAimAssist(index == 1); break;
             case Key.PhoneTextSize: FrontRoomsSettings.SetPhoneTextPercent(stop); break;
             case Key.PhoneScreen: FrontRoomsSettings.SetPhoneScreen((FrontRoomsPhoneScreenLook)index); break;
             case Key.PhoneReduce: FrontRoomsSettings.SetPhoneReduceEffects(index == 1); break;

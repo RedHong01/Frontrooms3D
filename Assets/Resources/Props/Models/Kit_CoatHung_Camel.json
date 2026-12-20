@@ -1,0 +1,43 @@
+{
+ "name": "Kit_CoatHung_Camel",
+ "supports": [],
+ "colliders": [],
+ "anchors": [],
+ "tags": [
+  "office",
+  "hide_closet"
+ ],
+ "boundsMin": [
+  -0.26063162088394165,
+  -1.0325123071670532,
+  -0.12052920460700989
+ ],
+ "boundsMax": [
+  0.2593555748462677,
+  0.014412331394851208,
+  0.12374690175056458
+ ],
+ "noCollider": true,
+ "triangles": 2716,
+ "slots": [
+  "Prop_CoatWool"
+ ],
+ "lodDistances": [
+  6.0,
+  18.0,
+  40.0
+ ],
+ "trianglesLod1": 500,
+ "frontAxis": "+Z",
+ "footprintCentre": [
+  -0.0006380230188369751,
+  0.0016088485717773438
+ ],
+ "footprintSize": [
+  0.5199871957302094,
+  0.24427610635757446
+ ],
+ "placement": "Floor",
+ "service": 0.0,
+ "minCeiling": 0.064
+}

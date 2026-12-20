@@ -39,12 +39,14 @@ Owner: the **声音设计** chat. The game's sound runs through FMOD. Gameplay c
 | `FrontRoomsWindowSash` (游戏视觉, sash look) | static `event Action<FrontRoomsWindowSash, Vector3, float, float> RailsDropped` (the point between the rails, seconds to the first and the last landing) |
 | `FrontRoomsRunRigBinder`, `FrontRoomsRunRig` (游戏视觉, Run! B, in main 2026-10-31) | static `RigBuilt` / `RigDropped` (`Action<FrontRoomsRunRoom, FrontRoomsRunRig>`); the rig's `MainsDropped(Vector3)`, `TransferRelay(int, Vector3)`, `ResetStarted(Vector3)`; the wraparounds' light name prefix `run b wrap light` (the director hums them) |
 | `FrontRoomsPhone` (交互设计, the in-game phone; bound in code 2026-12-03.31) | static events `RaiseStarted`, `Lowered`, `LowWarning` (`Action`), `ScreenChanged(FrontRoomsPhonePage)`, `ReaderChanged(bool)`, `DockedAt(Vector3 point, Vector3 normal)`, `Undocked(bool walkedAway)`; static `Active`, `Raised`, `ReaderOpen`, `Docked`. A raise on a docked phone fires `Undocked(false)`, then `RaiseStarted`, in one frame; `Lowered` also fires at the catch and the run's end. `FrontRoomsPhoneSound` (the director adds it) plays them; the Relay's three noises (A70) are 关卡设计's, not the audio's |
-| Hiding (交互设计 · 躲藏; 游戏视觉's closet) | `FrontRooms3DGame.HideEntering` / `HideLeaving` (static `Action<FrontRoomsHideSpot>`); the run's `FrontRoomsMapHunter.HideCheckBegan`; `FrontRoomsHideSpot.Kind`, `Id`, `Opening`, `HidePoint`, `StandPoint`, `Doorway`; `FrontRoomsHideCloset.Open01`, `PeekPoint` (one at each closet spot's `Doorway`) |
+| Hiding (交互设计 · 躲藏; 游戏视觉's closet) | `FrontRooms3DGame.HideEntering` / `HideLeaving` (static `Action<FrontRoomsHideSpot>`); the run's `FrontRoomsMapHunter.HideCheckBegan`; `FrontRoomsHideSpot.Kind`, `Id`, `Opening`, `HidePoint`, `StandPoint`, `Doorway`; `FrontRoomsHideCloset.Open01`, `PeekPoint` (one at each closet spot's `Doorway`), and its static `Nudged` (`Action<FrontRoomsHideCloset, Vector3, float, float>`: the closet, the moving door's free edge, degrees, seconds) |
 | `FrontRoomsMapHunter` (关卡设计, Red's 12-18 round) | `bool TryPathEntryToPlayer(out Vector3 point)` (`FrontRoomsMapHunter.Entry.cs`: the floor point where its path enters the player's room set; false in sight, off the map, in the same set, with no path or past the field's 45 m) |
 | `FrontRooms3DGame` (一楼遭遇, S3) | `static event Action<Vector3> SetPieceChargeStarted` (the charge's first frame, its feet; once a performance) |
 | `FrontRoomsRelayTraces` (关卡设计 · 追逐信号, W1) | `static event Action<Vector3, int> WallMarked` (a wall point 1.2 m up; `MarkLive` 0, `MarkTrace` 1; once per change, never per frame; S3's traces at `SetPieceLeftSpot`'s feet) |
 | `FrontRoomsWarnLamps` (关卡设计) | `static event Action<Vector3, int> WarnPhase` (the room set's centre; `PhaseDropout` 0, `PhaseSag` 1, `PhaseRestrike` 2, `PhaseHome` 3; an episode's first burst only, every Sag gets one Home) |
-| `FrontRoomsRelayRig` | `event Step(int foot, Vector3 position)`, `LegLeft`, `LegRight`, `event CeilingBrush(Vector3)` (only while `PressesCeiling`), `event Squeeze(Vector3, float)` |
+| `FrontRoomsRelayRig` | `event Step(int foot, Vector3 position)`, `LegLeft`, `LegRight`, `event CeilingBrush(Vector3)` (only while `PressesCeiling`; bound 2026-12-20.38), `event Squeeze(Vector3, float)` (bound 2026-12-20.38) |
+| `FrontRoomsMapHunter` (Red's mix, 2026-12-20.38) | `event Action<Vector3> DoorWalled` (the door, as it turns to walk up to it and listen; Relay v2 only), `CaughtHow` (set just before `Caught`) |
+| `FrontRoomsTerminalScreen` (游戏视觉, the power-on) | static `event Action<FrontRoomsTerminalScreen, string> BootSound` (`TerminalPowerOn`, `TerminalPostBeep`, `TerminalDiskSeek`), `event Action<FrontRoomsTerminalScreen, TerminalBootKind, bool> BootDone` |
 | `ZoneTheme.Office`, `ZoneHeight.Low / Tall` | surface, dampness and reverb zone; the `Stair` zone comes from `FrontRoomsMapWorld.InStairwell(cell)` (C22's stairwells: this floor's X and a one-cell start area; it widens with the walkable stair) |
 
 ## Names the audio layer discovers in the scene
@@ -206,22 +208,49 @@ The HALVERSON VISITOR handset (叙事设计's `research/narrative/97_player_phon
 - The reading pause is the director's, from `FrontRooms3DGame.ReaderHolding` (above): the EXAMINE close-up's mix with the Phone bus live, so the keys still sound.
 - The hum is locked to the room's 60 Hz mains (every partial a multiple of 60 Hz), so it never beats against the 120 Hz room hum, which is the danger cue.
 
-## Hiding (交互设计's hide events, 游戏视觉's supply closet; Red's 12-18 round, code 2026-12-19.33)
+## Hiding (交互设计's hide events, 游戏视觉's steel wardrobe; Red's 12-18 round, code 2026-12-19.33; the wardrobe, 2026-12-20.37)
 
 `FrontRoomsHideSound` (the director adds it). Going in or out is a 6 m noise to the Relay, so it is as loud as easing a door; the settle sits 9 dB under it.
 
 | Moment | Event | Where | Caption |
 |---|---|---|---|
-| a closet pulled to (its `Open01` reaching 0) | `Foley/Hide/ClosetShut`, then `Foley/Hide/Settle` 0.15 s later | the leaf (`PeekPoint`) | `[CLOSET DOOR CLICKS SHUT]` |
+| a closet pulled to (its `Open01` reaching 0) | `Foley/Hide/ClosetShut`, then `Foley/Hide/ClosetSettle` 0.15 s later (coats, two wire hangers, a shoulder on the thin side) | the leaf (`PeekPoint`) | `[CLOSET DOOR CLICKS SHUT]` |
+| `FrontRoomsHideCloset.Nudged` (the first floor's walk-in: the door easing further open by itself, once) | `Foley/Hide/ClosetCreak`, `Swing` Quick (0.6 s) or Slow (Reduce Motion's 1 s) | the door's free edge | `[CLOSET DOOR CREAKS]` |
 | `HideLeaving` at a closet; its leaf leaving 0 | `Foley/Hide/ClosetKnob`; `Foley/Hide/ClosetUnlatch` | the leaf | `[CLOSET DOOR CLICKS OPEN]` |
 | `HideEntering` / `HideLeaving` at a desk | `Foley/Hide/DeskKnock` (+ `Settle` going in) | the opening | `[DESK CREAKS]` |
 | a closet spot with no closet built (a storage corner) | `Foley/Hide/Settle` | the opening | `[BOXES SHIFT]` |
 | `HideCheckBegan` at a latched closet / an ajar one | `Relay/HideYank` / `Mechanism/Door/FastSwing` | the leaf | `[CLOSET DOOR YANKED OPEN]` |
 | `HideCheckBegan` at a desk or a storage corner | `Relay/HideCrouch` | the stand point | `[IT CROUCHES]` / `[BOXES SCRAPE]` |
 
+- The creak turns the player's head to the closet. It is no noise to the Relay and no warning of it. Measured (NRT, laptop band, the office room tone): +10 dB at 6 m, +4 dB at 12 m, gone by 18 m; the new settle as loud as the old one.
 - The closet is found once per spot at the spot's `Doorway` (within 1.5 m) and its door followed each frame, so the sounds keep to the hiding session's timing.
 - Measured (NRT): the latch at 0.6 m from the hider equals `Door/EaseClick` at 1 m (A, loudest 100 ms); the settle −9 dB under it; the desk knock −2 dB; the yank +7 dB at 1.2 m.
 - The game's stand-in captions for closets (`[BOXES SHIFT]`, `[BOXES SCRAPE]`) go once this lands (交互设计 · 躲藏's file); the desk's keep the same words, so lines never stack.
+
+## The mix's ceiling (code 2026-12-20.36)
+
+The mix runs in 5.1 and FMOD folds it to stereo after the master bus. The limiter there holds each channel at −1 dBFS, so the channels could still add up past full scale: until this, about one running step of the Relay in ten within 3 m flattened the stereo at 0 dBFS (31 of 320; walking hardly ever). A compressor after the limiter (threshold −4 dBFS, 20:1, 0.1 ms, 50 ms) now weighs all channels together: the loudest steps peak at −1.0 dBFS in stereo, about 1 dB lower (0 of 640 steps over it); quieter moments do not change. `fmod_builder.js` `masterCeiling`; the checks are `FrontRoomsSoundWork/master_ceiling/` `how_often.py`, `near_pass.py` and `route.py`.
+
+## Red's mix of 2026-12-19 (the mixer page as saved at 22:52; code 2026-12-20.38)
+
+Thirteen of its nineteen sounds, at the moments main already raises. Each keeps the level it had in the mix, measured on renders.
+
+| Moment | Event | Where | Caption |
+|---|---|---|---|
+| the Relay's blow on a wooden door | `Mechanism/Door/Blow` gains the wood splitting (+3.6 dB in all) | as before | as before |
+| it breaks a door | `Mechanism/Door/Break` gains the kick, and loose hardware 0.45 s later (+4.3 dB in all) | as before | as before |
+| it yanks a steel closet | `Relay/HideYank` gains the door bending | as before | as before |
+| its low hum | `Relay/Hum`: half of it is now a recorded transformer; as loud as before within 1 dB | as before | as before |
+| the rig's `CeilingBrush` | `Relay/CeilingBrush`, at most once in 3 s | the contact | `[CEILING RATTLES]` |
+| the rig's `Squeeze` | `Relay/DoorSqueeze`, once a crossing | the contact | `[DOOR CREAKS]` |
+| `FrontRoomsMapHunter.DoorWalled` (it listens at a shut door) | `Relay/DoorLean`, twice, once it stands there | the door, 1.2 m up | `[DOOR CREAKS]` |
+| `Caught`, unless `CaughtHow` is `DoorThrown` | `Subjective/Caught`: a contactor and a hand on the coat, under the tinnitus | 2D | none |
+| `FrontRoomsTerminalScreen.BootSound` `TerminalPowerOn` | `Screen/TerminalPowerOn`: the switch, then the tube | the terminal | none |
+| `TerminalDiskSeek` | `Screen/TerminalDisk`; it fades if `BootDone` says a key skipped the boot | the terminal | none |
+
+- The three new body sounds are heard exactly as its steps are (audible or not, `PathGain`, `Occlusion`, `Behind`, the entry of its path), 2 to 7 dB under them, so none says "near" through a wall. Their captions show only in the near half and inside 18 m of path.
+- Not bound, because main has no moment for them yet: the office chairs (three sounds), the two later beats of being pulled out (the drag, the steel desk), and a lamp going out. `TerminalPostBeep` is silent: no beep has been picked.
+- Eleven sources are Freesound's high-quality previews (OGG, about 190 kb/s; `preview-hq` in their names); the originals can replace them file for file (`recorded_library.py gap_picks`).
 
 ## Checking your change didn't break sound
 

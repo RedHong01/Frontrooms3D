@@ -168,7 +168,7 @@ public sealed partial class FrontRoomsStructuresLevel0
         // stands against a lit wall, not past the light budget's fade (review SP3-F5).
         for (var i = 9; i <= 14; i++)
             for (var j = 8; j <= 9; j++)
-                kit.Troffer(new Vector3(BX(i) + 1.5f, j == 8 ? 2.3f : 2.9f, 3f * j + 1.5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), true);
+                kit.SquarePair(new Vector3(BX(i) + 1.5f, j == 8 ? 2.3f : 2.9f, 3f * j + 1.5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), true);
     }
 
     // ---------------------------------------------------------------- (h) F7: bridges, the grid over the lanes, the patch below
@@ -199,7 +199,7 @@ public sealed partial class FrontRoomsStructuresLevel0
         kit.Guard(new Vector3(120.65f, 0f, 9f), new Vector3(120.65f, 0f, 12f), 0f, hw, wall, oak);
         kit.Guard(new Vector3(122.35f, 0f, 9f), new Vector3(122.35f, 0f, 12f), 0f, hw, wall, oak);
         kit.StepRun(new Vector3(121.5f, 0f, 12f), Vector3.forward, 1.7f, 0f, .6f, carpet, null);
-        // The carpet's grid runs on: lids and troffers over the void lanes.
+        // The carpet's grid runs on: lids and troffers over the void lanes (Q2, A111: two L11 a cell).
         kit.Shell(2.9f, 0f);
         for (var i = 18; i <= 26; i++)
             for (var j = 3; j <= 7; j++)
@@ -207,9 +207,10 @@ public sealed partial class FrontRoomsStructuresLevel0
                 var lane = i == 18 || i == 22 || i == 26 || j == 3 || j == 7;
                 if (!lane) continue;
                 kit.Lid(BX(i), 3f * j, BX(i) + 3f, 3f * j + 3f, 2.9f, ceiling);
-                kit.Troffer(new Vector3(BX(i) + 1.5f, 2.9f, 3f * j + 1.5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), false);
+                kit.SquarePair(new Vector3(BX(i) + 1.5f, 2.9f, 3f * j + 1.5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), false);
             }
-        // The patch at -3.90 under the lanes: its floor, walls, a lid under the islands and the ring, troffers under them.
+        // The patch at -3.90 under the lanes: its floor, walls, a lid under the islands and the ring, troffers under them
+        // (Q2, A111: two L11 a cell).
         kit.Shell(Patch + 2.9f, Patch);
         if (kit.New) PatchNew();
         else
@@ -225,7 +226,7 @@ public sealed partial class FrontRoomsStructuresLevel0
             kit.Lid(r.x, r.y, r.z, r.w, PatchCeil, ceiling);
             for (var x = r.x + 1.5f; x < r.z; x += 3f)
                 for (var z = r.y + 1.5f; z < r.w; z += 3f)
-                    kit.Troffer(new Vector3(x, PatchCeil, z + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), false);
+                    kit.SquarePair(new Vector3(x, PatchCeil, z + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), false);
         }
         if (kit.New) LanesNew();
     }
@@ -338,7 +339,7 @@ public sealed partial class FrontRoomsStructuresLevel0
         kit.Lid(147f, 6f, 156f, 15f, 2.9f, ceiling);
         for (var i = 0; i < 3; i++)
             for (var j = 0; j < 3; j++)
-                kit.Troffer(new Vector3(148.5f + 3f * i, 2.9f, 7.5f + 3f * j + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), false);
+                kit.SquarePair(new Vector3(148.5f + 3f * i, 2.9f, 7.5f + 3f * j + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), false);
         if (kit.New)
         {
             // K3 (NEW; S3-11): the game's lounge seating on the pit's floor (x 150..154.8, z 9..13.8 past its step runs): the charcoal
@@ -370,7 +371,8 @@ public sealed partial class FrontRoomsStructuresLevel0
         var steel = FrontRoomsPoolMaterials.Surface("Prop_SteelBeige", new Color(.75f, .72f, .65f));
         if (kit.New && FrontRoomsKitLibrary.Has("Kit_OpenShelfFile")) MezzanineNew();
         else foreach (var z in new[] { 11.6f, 13.0f, 14.4f }) kit.StandIn("file shelving row", new Vector3(177.6f, 1.05f, z), new Vector3(9.6f, 2.1f, .45f), steel);
-        for (var i = 0; i < 4; i++) kit.Troffer(new Vector3(172.5f + 3f * i, g - .2f, 12.75f), false);
+        // Q2 (A111): SquarePair takes the L03 point, so + TrofferOffsetZ centres each pair on the slab (L11 at z 12.15, 13.35).
+        for (var i = 0; i < 4; i++) kit.SquarePair(new Vector3(172.5f + 3f * i, g - .2f, 12.75f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), false);
         // B4-S: 2.5 across round a post, 15 x 0.18, 14 treads of 23 degrees (322), the last riser on the north radius, a landing
         // west of it against the west wall (the split suite's B4-S, resized after the walk test of 11-04: 1.7 across was too
         // steep for the player's controller). An unseen collision post r 0.32 keeps the walking line 0.62 m out.

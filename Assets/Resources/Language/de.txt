@@ -1,6 +1,6 @@
 # Deutsch. AI draft 2026-10-30, needs a native check before a public release (D4). English, tab, translation, tab, note. research/localization/README.md
 2 CLOSE DOORS BEHIND YOU.	2 TÜREN HINTER SICH SCHLIESSEN.	TEXT panel
-30 FPS saves battery and heat; 60 FPS moves more smoothly.	30 FPS spart Akku und Wärme; 60 FPS läuft flüssiger.
+30 FPS saves battery and heat; 60 FPS moves more smoothly.	30 FPS schont den Akku und hält das Gerät kühler; 60 FPS läuft flüssiger.	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was 30 FPS spart Akku und Wärme; 60 FPS läuft flüssiger.
 4 EXIT BY STAIR, ONE FLOOR DOWN.	4 AUSGANG ÜBER DIE TREPPE, EIN STOCKWERK TIEFER.	signed 叙事设计 2026-12-11 (50 §7), was "4 ÜBER DIE TREPPE RAUS, EIN STOCKWERK TIEFER.": RAUS is casual speech; a placard names the AUSGANG; re-bake: W1 placards and EGRESS plan art (信息设计 / 平面视觉) | TEXT panel
 4 STAIR DOORS ARE LOCKED. KEY AT SECURITY DESK.	4 TREPPENTÜREN VERSCHLOSSEN. SCHLÜSSEL AM SICHERHEITSPOSTEN.	signed 叙事设计 2026-12-11 (50 §7), was "4 TREPPENTÜREN SIND VERSPERRT. SCHLÜSSEL AM SICHERHEITSPOSTEN.": VERSCHLOSSEN is the standard word (VERSPERRT is regional) and the line is shorter; re-bake: plan art (信息设计 / 平面视觉) | TEXT panel
 AGAIN TO RESET	NOCHMAL ZUM ZURÜCKSETZEN
@@ -12,7 +12,7 @@ ARRIVE	KOMMT
 ARROW KEYS	PFEILTASTEN
 ASSIST	HILFEN
 AUTO	AUTO
-AUTO draws at the window's full size. FIXED lets you draw at a share of it.	AUTO zeichnet in voller Fenstergröße. FEST zeichnet nur einen Anteil davon.
+AUTO draws at the window's full size. FIXED lets you draw at a share of it.	AUTO zeichnet in voller Fenstergröße. Mit FEST wählst du einen Anteil davon.	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was AUTO zeichnet in voller Fenstergröße. FEST zeichnet nur einen Anteil davon.
 AUTO draws every screen at about the same number of pixels: less on big displays such as the iPhone Duo's inner one. FIXED lets you set it.	AUTO zeichnet jeden Bildschirm mit etwa gleich vielen Pixeln: weniger auf großen Displays wie dem inneren des iPhone Duo. Mit FEST stellst du es selbst ein.
 AWAY	FORT
 BACK	ZURÜCK
@@ -23,7 +23,7 @@ BEYOND BREAK: NOT TO SCALE	JENSEITS DER BRUCHLINIE: NICHT MASSSTÄBLICH	TEXT pan
 BLOOM	BLOOM
 BREAK	BRECHEN
 BREAK GLASS	GLAS ZERSCHLAGEN
-BROKEN	KAPUTT
+BROKEN	ZERSTÖRT	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was KAPUTT
 BUTTON	TASTE
 CAMERA MOTION	KAMERAWACKELN
 CANCEL	ABBRECHEN
@@ -32,7 +32,7 @@ CAUGHT	ERWISCHT
 CHANGE	ÄNDERN
 CHASE	VERFOLGT
 CHOSEN	GEWÄHLT
-CLICK THE PICTURE OR PRESS SPACE TO SEE IT FULL SCREEN	KLICKE AUF DAS BILD ODER DRÜCKE LEERTASTE FÜR VOLLBILD
+CLICK THE PICTURE OR PRESS SPACE TO SEE IT FULL SCREEN	KLICKE AUF DAS BILD ODER DRÜCKE DIE LEERTASTE FÜR VOLLBILD	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was KLICKE AUF DAS BILD ODER DRÜCKE LEERTASTE FÜR VOLLBILD
 CLOSE-UPS	NAHANSICHTEN
 CLOSER	NÄHER
 COMFORT	KOMFORT
@@ -41,26 +41,26 @@ CONTROLS OPACITY	DECKKRAFT
 CONTROLS SIZE	GRÖSSE DER STEUERUNG
 CUSTOM	EIGENE
 Captions for its steps and the other sounds that matter, with where each one comes from.	Untertitel für seine Schritte und andere wichtige Geräusche, mit der Richtung, aus der sie kommen.
-Caught in {0}.	Erwischt in {0}.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "Gefasst in {0}."
-DEFAULTS	ALLES STANDARD
-DEFAULTS?	ALLES STANDARD?
+Caught in {0}.	Erwischt: {0}.	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was Erwischt in {0}.; signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "Gefasst in {0}."
+DEFAULTS	STANDARDWERTE	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was ALLES STANDARD
+DEFAULTS?	STANDARDWERTE?	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was ALLES STANDARD?
 DETAIL	DETAILS
 DOORS IT BROKE	ZERSTÖRTE TÜREN
 DORMANT	RUHT
 DRAG	ZIEHEN
 DRAG  ·  TURN	ZIEHEN  ·  DREHEN	close-up hint, whole line
-DRAG · LOOK	ZIEHEN · BLICK
-Keys, locks and anything you can read. At a window, hold it to break the glass; BREAK GLASS on the CONTROLS page can make that a tap.	Schlüssel, Schlösser und alles Lesbare. Am Fenster halten, um das Glas zu zerschlagen; GLAS ZERSCHLAGEN auf der Seite STEUERUNG macht daraus Tippen.	signed 叙事设计 90 K5; AI draft 2026-11-01
+DRAG · LOOK	ZIEHEN · SCHAUEN	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was ZIEHEN · BLICK
+Keys, locks and anything you can read. At a window, hold it to break the glass; BREAK GLASS on the CONTROLS page can make that a tap.	Schlüssel, Schlösser und alles Lesbare. Am Fenster halten, um das Glas zu zerschlagen; mit GLAS ZERSCHLAGEN auf der Seite STEUERUNG geht das auch durch Tippen.	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was Schlüssel, Schlösser und alles Lesbare. Am Fenster halten, um das Glas zu zerschlagen; GLAS ZERSCHLAGEN auf der Seite STEUERUNG macht daraus Tippen.; signed 叙事设计 90 K5; AI draft 2026-11-01
 Drag on the look side of the screen to turn your head.	Ziehe auf der Blickseite des Bildschirms, um den Kopf zu drehen.
-Dragging up looks down.	Nach oben ziehen blickt nach unten.
+Dragging up looks down.	Ziehst du nach oben, schaust du nach unten.	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was Nach oben ziehen blickt nach unten.
 Draws the picture at this share of the screen, then scales it up. Lower is smoother and softer; text and the HUD stay sharp.	Zeichnet das Bild mit diesem Anteil des Bildschirms und skaliert es dann hoch. Niedriger ist flüssiger und weicher; Text und HUD bleiben scharf.
 END RUN	LAUF BEENDEN
 END THIS RUN?	DIESEN LAUF BEENDEN?
-ESC  RESUME	ESC  WEITER
-ESC ALWAYS PAUSES AND GOES BACK	ESC PAUSIERT UND GEHT IMMER ZURÜCK
+ESC  RESUME	ESC  FORTSETZEN	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was ESC  WEITER
+ESC ALWAYS PAUSES AND GOES BACK	ESC PAUSIERT IMMER UND GEHT ZURÜCK	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was ESC PAUSIERT UND GEHT IMMER ZURÜCK
 EVACUATION PLAN · LEVEL 0	FLUCHTPLAN · EBENE 0	TEXT panel, placard title
-EXAMINE	PRÜFEN
-EXAMINE KEY	SCHLÜSSEL PRÜFEN
+EXAMINE	BETRACHTEN	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was PRÜFEN
+EXAMINE KEY	SCHLÜSSEL BETRACHTEN	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was SCHLÜSSEL PRÜFEN
 EXIT (over the stair door)	AUSGANG (über der Treppenhaustür)	TEXT panel; the sign's short form AUSGANG (95 §5, signed 叙事设计 2026-11-04); one word for one door
 EXIT (over the stair door, padlocked)	AUSGANG (über der Treppenhaustür, mit Vorhängeschloss)	TEXT panel; the sign's short form AUSGANG (95 §5, signed 叙事设计 2026-11-04); one word for one door
 Every key and button the game uses, drawn on a keyboard and a mouse. Choose one to read what it does, or to change its key.	Jede Taste des Spiels, gezeichnet auf Tastatur und Maus. Wähle eine, um zu lesen, was sie tut, oder um sie zu ändern.
@@ -68,11 +68,11 @@ FIXED	FEST
 FLOATING	SCHWEBEND
 FLOATING starts the stick where your thumb lands; FIXED keeps it in one place.	SCHWEBEND setzt den Stick unter deinen Daumen; FEST hält ihn an einem Ort.
 FOLLOW	FOLGEN
-FOLLOW: while iOS Low Power Mode is on, the game drops to 30 FPS and LOW. IGNORE keeps your settings.	FOLGEN: Im iOS-Stromsparmodus sinkt das Spiel auf 30 FPS und NIEDRIG. IGNORIEREN behält deine Einstellungen.
+FOLLOW: while iOS Low Power Mode is on, the game drops to 30 FPS and LOW. IGNORE keeps your settings.	FOLGEN: Im iOS-Stromsparmodus schaltet das Spiel auf 30 FPS und NIEDRIG. IGNORIEREN behält deine Einstellungen.	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was FOLGEN: Im iOS-Stromsparmodus sinkt das Spiel auf 30 FPS und NIEDRIG. IGNORIEREN behält deine Einstellungen.
 FORWARD	VORWÄRTS
 FRAME COST	LEISTUNGSBEDARF
 FRAME RATE	BILDRATE
-FRAME RATE NOW	BILDRATE JETZT
+FRAME RATE NOW	AKTUELLE BILDRATE	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was BILDRATE JETZT
 FREE	FREI
 FRONT ROOMS	FRONT ROOMS
 GAMEPLAY	SPIEL
@@ -84,7 +84,7 @@ SASH OPEN  /  WALK INTO THE FRAME\nTO CLIMB THROUGH	FENSTER OFFEN  /  ZUM DURCHK
 GRAPHICS	GRAFIK
 GYRO LOOK	GYROSTEUERUNG
 HAPTICS	VIBRATION
-HDR RENDER	HDR-RENDER
+HDR RENDER	HDR-RENDERING	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was HDR-RENDER
 HIGH	HOCH
 HOLD	HALTEN
 HOLD AT GLASS: BREAK IT	AM GLAS HALTEN: ZERSCHLAGEN
@@ -96,8 +96,8 @@ HOLD {0}	{0} HALTEN
 HOLD · FORWARD ONLY	HALTEN · NUR VORWÄRTS
 HOLD · UNHEARD	HALTEN · UNGEHÖRT
 HUNT	JAGT
-Higher is smoother but costs battery and heat. 40 FPS is a steady middle step here; iOS drops 120 in Low Power Mode or when hot.	Höher ist flüssiger, kostet aber Akku und Wärme. 40 FPS ist hier eine stabile Mitte; iOS streicht 120 im Stromsparmodus oder bei Hitze.
-Hold it to run, forward only. Running is loud: it carries further than a walk.	Halten zum Rennen, nur vorwärts. Rennen ist laut: Es trägt weiter als Gehen.	signed 叙事设计 90 K2; AI draft 2026-11-01
+Higher is smoother but costs battery and heat. 40 FPS is a steady middle step here; iOS drops 120 in Low Power Mode or when hot.	Höher ist flüssiger, kostet aber Akku und erzeugt mehr Wärme. 40 FPS ist hier eine stabile Mitte; iOS streicht 120 im Stromsparmodus oder bei Hitze.	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was Höher ist flüssiger, kostet aber Akku und Wärme. 40 FPS ist hier eine stabile Mitte; iOS streicht 120 im Stromsparmodus oder bei Hitze.
+Hold it to run, forward only. Running is loud: it carries further than a walk.	Halten zum Rennen, nur vorwärts. Rennen ist laut: Es ist weiter zu hören als Gehen.	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was Halten zum Rennen, nur vorwärts. Rennen ist laut: Es trägt weiter als Gehen.; signed 叙事设计 90 K2; AI draft 2026-11-01
 Hold it to walk slowly. Slow steps are not heard; a normal walk is. A door still makes a sound.	Halten, um langsam zu gehen. Langsame Schritte sind nicht zu hören; normales Gehen schon. Eine Tür macht trotzdem ein Geräusch.	signed 叙事设计 90 K1; AI draft 2026-11-01
 How far the view turns for each point you drag. 100% turns 0.20° per point.	Wie weit sich die Sicht pro gezogenem Punkt dreht. 100% dreht 0,20° pro Punkt.
 How much close-ups, shakes and dips move the camera. OFF keeps the view still; everything still happens.	Wie stark Nahansichten, Erschütterungen und Absenkungen die Kamera bewegen. AUS hält die Sicht ruhig; alles passiert trotzdem.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "Wie stark Nahaufnahmen, Erschütterungen und Absacker die Kamera bewegen. AUS hält die Sicht ruhig; alles passiert trotzdem."
@@ -113,9 +113,9 @@ INVERT LOOK	Y-ACHSE INVERTIEREN
 IT  /  BREAKING DOOR	ES  /  BRICHT TÜR AUF
 IT  /  {0}	ES  /  {0}
 IT  {0} M	ES  {0} M
-In a close-up, each turn of the wheel zooms one step.	In einer Nahansicht zoomt jede Raddrehung eine Stufe.
-In a close-up, this fills the screen with what you are looking at, and again goes back.	In einer Nahansicht füllt sie den Bildschirm mit dem, was du ansiehst; nochmal geht zurück.
-In the pause, ends the run and goes straight back to the title; nothing asks first. Once you are caught, the same key is TRY AGAIN.	In der Pause beendet sie den Lauf und geht direkt zum Titel, ohne Rückfrage. Wurdest du erwischt, ist dieselbe Taste ERNEUT VERSUCHEN.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "In der Pause beendet sie den Lauf und geht direkt zum Titel, ohne Rückfrage. Wirst du gefasst, ist dieselbe Taste NOCHMAL."; signed 叙事设计 90 K3; AI draft 2026-11-01
+In a close-up, each turn of the wheel zooms one step.	In einer Nahansicht zoomt jede Raddrehung um eine Stufe.	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was In einer Nahansicht zoomt jede Raddrehung eine Stufe.
+In a close-up, this fills the screen with what you are looking at, and again goes back.	In einer Nahansicht füllt sie den Bildschirm mit dem, was du ansiehst; ein zweiter Druck geht zurück.	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was In einer Nahansicht füllt sie den Bildschirm mit dem, was du ansiehst; nochmal geht zurück.
+In the pause, ends the run and goes straight back to the title; nothing asks first. Once you are caught, the same key is TRY AGAIN.	In der Pause beendet sie den Lauf und geht ohne Rückfrage direkt zum Hauptmenü. Wurdest du erwischt, ist dieselbe Taste ERNEUT VERSUCHEN.	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was In der Pause beendet sie den Lauf und geht direkt zum Titel, ohne Rückfrage. Wurdest du erwischt, ist dieselbe Taste ERNEUT VERSUCHEN.; signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "In der Pause beendet sie den Lauf und geht direkt zum Titel, ohne Rückfrage. Wirst du gefasst, ist dieselbe Taste NOCHMAL."; signed 叙事设计 90 K3; AI draft 2026-11-01
 KEY	TASTE
 KEYBOARD & MOUSE	TASTATUR & MAUS
 KEYS	TASTEN
@@ -129,17 +129,17 @@ LEVEL 0 · SHEET A-2 OF 4 · PRINTED 11/89	EBENE 0 · BLATT A-2 VON 4 · GEDRUCK
 LEVEL 4 / OFFICE	EBENE 4 / BÜRO
 LEVEL B{0}	EBENE B{0}
 LISTEN	LAUSCHT
-LOCKED	GESPERRT
+LOCKED	VERRIEGELT	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was GESPERRT
 LOOK	SCHAUEN	Both senses: the camera control and the close-up prompt E  ·  LOOK
 LOOK SPEED	EMPFINDLICHKEIT
 LOW	NIEDRIG
 LOW POWER MODE	STROMSPARMODUS
-Lamp strobes become soft dips and dead tubes stop blinking. It reduces flashing; some bright changes remain.	Lampenblitze werden zu weichem Dimmen, tote Röhren hören auf zu blinken. Das reduziert Blitze; manche hellen Wechsel bleiben.
+Lamp strobes become soft dips and dead tubes stop blinking. It reduces flashing; some bright changes remain.	Lampenblitze werden zu sanftem Dimmen, defekte Röhren flackern nicht mehr. Das verringert Blitze; einige Helligkeitswechsel bleiben.	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was Lampenblitze werden zu weichem Dimmen, tote Röhren hören auf zu blinken. Das reduziert Blitze; manche hellen Wechsel bleiben.
 MAX	MAX
 MEDIUM	MITTEL
 MOUSE  ·  TURN	MAUS  ·  DREHEN	close-up hint, whole line
 MOVE	BEWEGEN
-MOVE        DRAG · LOOK\nUSE · DOOR        HOLD USE · BREAK GLASS	BEWEGEN        ZIEHEN · BLICK\nBENUTZEN · TÜR        HALTEN · GLAS ZERSCHLAGEN
+MOVE        DRAG · LOOK\nUSE · DOOR        HOLD USE · BREAK GLASS	BEWEGEN        ZIEHEN · SCHAUEN\nBENUTZEN · TÜR        HALTEN · GLAS ZERSCHLAGEN	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was BEWEGEN        ZIEHEN · BLICK\nBENUTZEN · TÜR        HALTEN · GLAS ZERSCHLAGEN
 MOVE BACK	RÜCKWÄRTS GEHEN
 MOVE FORWARD	VORWÄRTS GEHEN
 MOVE LEFT	NACH LINKS GEHEN
@@ -153,14 +153,14 @@ NEEDS THIS ZONE'S KEY	SCHLÜSSEL DIESER ZONE NÖTIG
 NO REENTRY (the door into this floor)	KEIN ZUTRITT (die Tür in dieses Stockwerk)	TEXT panel
 NOW	JETZT
 O  SETTINGS	O  EINSTELLUNGEN
-OCCUPANT ACCOUNTED FOR	INSASSE ERFASST
+OCCUPANT ACCOUNTED FOR	PERSON ERFASST	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was INSASSE ERFASST
 OFF	AUS
 ON	AN
 ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.	BEI ALARM PRÜFT EIN ETAGENWART JEDEN RAUM.	TEXT panel; FLOOR WARDEN is the story's word, keep it plain
 ON THIS DEVICE	AUF DIESEM GERÄT
 OPEN	ÖFFNEN
 OPEN DOOR	TÜR ÖFFNEN
-On the title screen, starts the run.	Startet auf dem Titelbildschirm den Lauf.
+On the title screen, starts the run.	Startet im Hauptmenü den Lauf.	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was Startet auf dem Titelbildschirm den Lauf.
 PAST THE RING · RUN	ÜBER DEN RING · RENNEN
 PAUSE · BACK	PAUSE · ZURÜCK
 PAUSED	PAUSE
@@ -172,13 +172,13 @@ PRESS A KEY OR A MOUSE BUTTON     ESC  CANCEL	DRÜCKE EINE TASTE ODER MAUSTASTE 
 PRESS SPACE TO START	LEERTASTE ZUM STARTEN
 PRESS {0} TO START	{0} ZUM STARTEN
 PREVIEW	VORSCHAU
-PREVIEW  ·  TAP ANYWHERE TO RETURN	VORSCHAU  ·  ZUM ZURÜCKKEHREN TIPPEN
-Pauses the run and opens this page; Esc again goes back to the game. In a close-up it steps back; on a page like this one it goes back a level.	Pausiert den Lauf und öffnet diese Seite; nochmal Esc führt zurück ins Spiel. In einer Nahansicht geht sie einen Schritt zurück, auf einer Seite wie dieser eine Ebene.
+PREVIEW  ·  TAP ANYWHERE TO RETURN	VORSCHAU  ·  ZUM ZURÜCKKEHREN IRGENDWO TIPPEN	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was VORSCHAU  ·  ZUM ZURÜCKKEHREN TIPPEN
+Pauses the run and opens this page; Esc again goes back to the game. In a close-up it steps back; on a page like this one it goes back a level.	Pausiert den Lauf und öffnet diese Seite; noch einmal Esc drücken führt zurück ins Spiel. In einer Nahansicht geht sie einen Schritt zurück, auf einer Seite wie dieser eine Ebene.	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was Pausiert den Lauf und öffnet diese Seite; nochmal Esc führt zurück ins Spiel. In einer Nahansicht geht sie einen Schritt zurück, auf einer Seite wie dieser eine Ebene.
 Press the key for {0}, then LEFT, BACK and RIGHT. Esc stops; the keys already set stay.	Drücke die Taste für {0}, dann LINKS, RÜCKWÄRTS und RECHTS. Esc bricht ab; schon gesetzte Tasten bleiben.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction, was "Drücke die Taste für {0}, dann LINKS, ZURÜCK und RECHTS. Esc bricht ab; schon gesetzte Tasten bleiben.": RÜCKWÄRTS as the capture step's BACKWARD row (交互设计 N8), ZURÜCK is the menus' BACK
 Press the key for {0}. Esc stops; the keys already set stay.	Drücke die Taste für {0}. Esc bricht ab; schon gesetzte Tasten bleiben.
 Press the key or mouse button you want for {0}. Esc cancels; it keeps {1}.	Drücke die Taste oder Maustaste für {0}. Esc bricht ab; {1} bleibt.
-Push the stick to walk; past its ring you run.	Drücke den Stick, um zu gehen; jenseits des Rings rennst du.
-Puts every graphics row back to this device's default. Press twice to confirm.	Setzt alle Grafikzeilen auf den Standard dieses Geräts zurück. Zweimal drücken zum Bestätigen.
+Push the stick to walk; past its ring you run.	Schiebe den Stick, um zu gehen; über den Ring hinaus rennst du.	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was Drücke den Stick, um zu gehen; jenseits des Rings rennst du.
+Puts every graphics row back to this device's default. Press twice to confirm.	Setzt alle Grafikeinstellungen auf den Standard dieses Geräts zurück. Zweimal drücken zum Bestätigen.	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was Setzt alle Grafikzeilen auf den Standard dieses Geräts zurück. Zweimal drücken zum Bestätigen.
 QUALITY	QUALITÄT
 QUIT TO TITLE	ZUM HAUPTMENÜ
 READ	LESEN
@@ -192,7 +192,7 @@ RESET GRAPHICS	GRAFIK ZURÜCKSETZEN
 RESOLUTION	AUFLÖSUNG
 RESTART	NEUSTART
 RESUME	FORTSETZEN
-RIGHT SHIFT (LOCKED)	SHIFT RECHTS (FEST)
+RIGHT SHIFT (LOCKED)	UMSCHALT RECHTS (FEST)	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was SHIFT RECHTS (FEST)
 RIGHT STICK  ·  TURN	RECHTER STICK  ·  DREHEN
 RIGHT {0} (LOCKED)	{0} RECHTS (FEST)
 RUN	RENNEN
@@ -209,7 +209,7 @@ SHUT DOOR	TÜR SCHLIESSEN
 SLOW	LANGSAM
 SLOW · UNHEARD	LANGSAM · UNGEHÖRT
 SOFT	WEICH
-SPACE OR ENTER · TITLE	LEERTASTE ODER EINGABE · TITEL	signed 叙事设计 2026-12-11 (50 §7), was "LEERTASTE ODER ENTER · TITEL": named keys follow the language (L3), with ENTER -> EINGABE (叙事设计)
+SPACE OR ENTER · TITLE	LEERTASTE ODER EINGABE · HAUPTMENÜ	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was LEERTASTE ODER EINGABE · TITEL; signed 叙事设计 2026-12-11 (50 §7), was "LEERTASTE ODER ENTER · TITEL": named keys follow the language (L3), with ENTER -> EINGABE (叙事设计)
 SPRINT	SPRINT
 STAIR A	TREPPE A	TEXT panel
 STAIR KEY	TREPPENSCHLÜSSEL
@@ -218,7 +218,7 @@ START	START
 STICK	STICK
 STICK HINTS	STICK-HINWEISE
 STICK: push past the ring to run. BUTTON: a RUN button above the stick.	STICK: Über den Ring hinaus drücken, um zu rennen. TASTE: eine RENNEN-Taste über dem Stick.
-STRAIGHT TO THE TITLE	DIREKT ZUM TITEL
+STRAIGHT TO THE TITLE	DIREKT ZUM HAUPTMENÜ	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was DIREKT ZUM TITEL
 SURVIVED	ÜBERLEBT
 SWAP	TAUSCHEN
 SWAP WITH {0}?	MIT {0} TAUSCHEN?
@@ -247,10 +247,10 @@ TAP {0}	{0} TIPPEN
 TARGET	ZIEL
 TEXT	TEXT
 THE ARROW KEYS (LOCKED)	PFEILTASTEN (FEST)
-THE ARROWS ALWAYS WALK	PFEILE LAUFEN IMMER
+THE ARROWS ALWAYS WALK	MIT DEN PFEILTASTEN GEHST DU IMMER	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was PFEILE LAUFEN IMMER
 THE MOUSE	DIE MAUS
-THE MOUSE ALWAYS LOOKS	DIE MAUS BLICKT IMMER
-THE TITLE ALWAYS STARTS WITH SPACE OR ENTER	DER TITEL STARTET IMMER MIT LEERTASTE ODER EINGABE	signed 叙事设计 2026-12-11 (50 §7), was "DER TITEL STARTET IMMER MIT LEERTASTE ODER ENTER": as above (叙事设计)
+THE MOUSE ALWAYS LOOKS	MIT DER MAUS SCHAUST DU IMMER	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was DIE MAUS BLICKT IMMER
+THE TITLE ALWAYS STARTS WITH SPACE OR ENTER	IM HAUPTMENÜ STARTEN LEERTASTE UND EINGABE IMMER	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was DER TITEL STARTET IMMER MIT LEERTASTE ODER EINGABE; signed 叙事设计 2026-12-11 (50 §7), was "DER TITEL STARTET IMMER MIT LEERTASTE ODER ENTER": as above (叙事设计)
 THE WHEEL ALWAYS STEPS THE ZOOM	DAS RAD ZOOMT IMMER STUFENWEISE	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "DAS RAD STUFT IMMER DEN ZOOM"
 THIS FLOOR MAY DIFFER FROM PLAN	DIESES STOCKWERK KANN VOM PLAN ABWEICHEN	TEXT panel
 THREAT READOUT	BEDROHUNGSANZEIGE
@@ -260,7 +260,7 @@ TRY AGAIN	ERNEUT VERSUCHEN
 TURN	DREHEN
 TYPICAL FLOOR · NOT TO SCALE	REGELGESCHOSS · NICHT MASSSTÄBLICH	TEXT panel
 Tap USE, or the door itself, to open it.	Tippe auf BENUTZEN oder auf die Tür selbst, um sie zu öffnen.
-The arrow keys walk too, whatever W A S D become, so the walk can never be lost.	Die Pfeiltasten gehen auch, was immer aus W A S D wird, also geht das Gehen nie verloren.
+The arrow keys walk too, whatever W A S D become, so the walk can never be lost.	Mit den Pfeiltasten gehst du auch, egal wie W A S D belegt sind; so kannst du das Gehen nie verlieren.	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was Die Pfeiltasten gehen auch, was immer aus W A S D wird, also geht das Gehen nie verloren.
 The frame rate the game is drawing right now, measured. Every dash lit means it holds its target.	Die gerade gemessene Bildrate. Leuchten alle Striche, wird das Ziel gehalten.
 The glow around the tubes and the lit screens. LOW uses a cheaper, slightly blockier glow.	Das Leuchten um Röhren und helle Bildschirme. NIEDRIG ist günstiger und etwas blockiger.
 The language of the menus, prompts and captions, and of the building's signs and papers.	Die Sprache der Menüs, Hinweise und Untertitel sowie der Schilder und Papiere im Gebäude.
@@ -268,16 +268,16 @@ The size of the stick, USE and the buttons.	Die Größe von Stick, BENUTZEN und 
 Turn by tilting the phone: only while a finger is on the screen, or always.	Drehen durch Neigen des Telefons: nur mit Finger auf dem Bildschirm oder immer.
 Turn your head. The game holds the mouse while you play; Esc lets it go.	Dreht den Kopf. Das Spiel hält die Maus, solange du spielst; Esc gibt sie frei.
 ULTRA	ULTRA
-UNLOCK	AUFSPERREN
+UNLOCK	ENTRIEGELN	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was AUFSPERREN
 UPSCALING	HOCHSKALIERUNG
 USE	BENUTZEN
 USE · DOOR	BENUTZEN · TÜR
 VSYNC	VSYNC
 VSYNC follows the display. A number caps the frame rate; MAX draws as fast as it can.	VSYNC folgt dem Display. Eine Zahl begrenzt die Bildrate; MAX zeichnet so schnell wie möglich.
 Vibration for doors, glass, being seen and being caught.	Vibration bei Türen, Glas und wenn du gesehen oder erwischt wirst.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "Vibration bei Türen, Glas, wenn du gesehen oder gefangen wirst."
-Vibration for the run click, USE and menu presses.	Vibration beim Rennklick, bei BENUTZEN und Menüdruck.
-W walks forward, S back, A and D to the sides. In a close-up the BACK key also steps out of it.	W geht vorwärts, S zurück, A und D zur Seite. In einer Nahansicht führt die ZURÜCK-Taste auch heraus.
-WANDER	STREIFT
+Vibration for the run click, USE and menu presses.	Vibration beim Renn-Klick, bei BENUTZEN und bei Menüeingaben.	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was Vibration beim Rennklick, bei BENUTZEN und Menüdruck.
+W walks forward, S back, A and D to the sides. In a close-up the BACK key also steps out of it.	W geht vorwärts, S rückwärts, A und D zur Seite. In einer Nahansicht führt die RÜCKWÄRTS-Taste auch heraus.	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was W geht vorwärts, S zurück, A und D zur Seite. In einer Nahansicht führt die ZURÜCK-Taste auch heraus.
+WANDER	STREIFT UMHER	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was STREIFT
 WATCH	ANSEHEN
 WATCH TV	FERNSEHEN
 WHEEL · CLOSE-UPS	RAD · NAHANSICHTEN
@@ -315,7 +315,7 @@ ZOOM STEP	ZOOM-STUFE
 [HUM DROPS]	[SUMMEN FÄLLT AB]
 [GLASS SHATTERS]	[GLAS ZERSPLITTERT]
 [GLASS CRACKS]	[GLAS BEKOMMT RISSE]
-[DOOR BREAKS]	[TÜR BRICHT]
+[DOOR BREAKS]	[TÜR BRICHT AUF]	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was [TÜR BRICHT]
 [DOOR BLOWS]	[SCHLÄGE GEGEN DIE TÜR]
 [TV]	[TV]
 [TV, MUFFLED]	[TV, GEDÄMPFT]
@@ -331,7 +331,7 @@ ALARMED	ALARMGESICHERT	body-door interaction; draft 2026-10-31
 BLOCKED	BLOCKIERT	body-door interaction; draft 2026-10-31
 BODY	KÖRPER	body-door interaction; draft 2026-10-31
 DOORS	TÜREN	body-door interaction; draft 2026-10-31
-E  ·  UNLOCK	E  ·  AUFSPERREN	body-door interaction; draft 2026-10-31
+E  ·  UNLOCK	E  ·  ENTRIEGELN	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was E  ·  AUFSPERREN; body-door interaction; draft 2026-10-31
 HOLD · QUIET STEPS	HALTEN · LEISE SCHRITTE	body-door interaction; draft 2026-10-31
 SEALED	VERSIEGELT	body-door interaction; draft 2026-10-31
 SLOW · QUIET STEPS	LANGSAM · LEISE SCHRITTE	body-door interaction; draft 2026-10-31
@@ -341,13 +341,13 @@ Slow footsteps are not heard. Doors still make a sound.	Langsame Schritte sind n
 WALK INTO DOOR	GEGEN DIE TÜR GEHEN	signed 叙事设计 90 D1; AI draft 2026-11-01
 STEP BACK TO SHUT	ZURÜCKGEHEN ZUM SCHLIESSEN	signed 叙事设计 90 D3; AI draft 2026-11-01
 WALK INTO DOORS  ·  STEP BACK TO SHUT	GEGEN TÜREN GEHEN  ·  ZURÜCKGEHEN ZUM SCHLIESSEN	signed 叙事设计 90 D4; AI draft 2026-11-01
-Walk into a door to push it. Turn, aim at the door and step back to pull it shut. USE only unlocks.	Gehe gegen eine Tür, um sie aufzudrücken. Drehe dich um, ziele auf die Tür und gehe rückwärts, um sie zuzuziehen. BENUTZEN sperrt nur auf.	signed 叙事设计 90 D2; AI draft 2026-11-01
+Walk into a door to push it. Turn, aim at the door and step back to pull it shut. USE only unlocks.	Gehe gegen eine Tür, um sie aufzudrücken. Drehe dich um, ziele auf die Tür und gehe rückwärts, um sie zuzuziehen. BENUTZEN entriegelt nur.	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was Gehe gegen eine Tür, um sie aufzudrücken. Drehe dich um, ziele auf die Tür und gehe rückwärts, um sie zuzuziehen. BENUTZEN sperrt nur auf.; signed 叙事设计 90 D2; AI draft 2026-11-01
 {0}  MOVE	{0}  BEWEGEN	key map / controller page; draft 2026-10-31
-{0}  LOOK	{0}  BLICK	key map / controller page; draft 2026-10-31
+{0}  LOOK	{0}  SCHAUEN	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was {0}  BLICK; key map / controller page; draft 2026-10-31
 {0}  SPRINT	{0}  SPRINT	key map / controller page; draft 2026-10-31
 {0}  SLOW	{0}  LANGSAM	key map / controller page; draft 2026-10-31
 {0}  USE	{0}  BENUTZEN	key map / controller page; draft 2026-10-31
-{0}  TRY AGAIN	{0}  NOCHMAL	key map / controller page; draft 2026-10-31
+{0}  TRY AGAIN	{0}  ERNEUT VERSUCHEN	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was {0}  NOCHMAL; key map / controller page; draft 2026-10-31
 MOUSE	MAUS	key map / controller page; draft 2026-10-31
 LEFT STICK	LINKER STICK	key map / controller page; draft 2026-10-31
 RIGHT STICK	RECHTER STICK	key map / controller page; draft 2026-10-31
@@ -366,14 +366,14 @@ HALF TILT · QUIET STEPS	LEICHT NEIGEN · LEISE SCHRITTE	key map / controller pa
 D-PAD · CLOSE-UPS	STEUERKREUZ · NAHANSICHTEN	key map / controller page; draft 2026-10-31
 LEAVES A CLOSE-UP	VERLÄSST DIE NAHANSICHT	key map / controller page; draft 2026-10-31
 THE RIGHT STICK	DER RECHTE STICK	key map / controller page; draft 2026-10-31
-THE LEFT STICK ALWAYS WALKS	DER LINKE STICK LÄUFT IMMER	key map / controller page; draft 2026-10-31
-THE RIGHT STICK ALWAYS LOOKS	DER RECHTE STICK BLICKT IMMER	key map / controller page; draft 2026-10-31
-{0} ALWAYS PAUSES AND GOES BACK	{0} PAUSIERT UND GEHT IMMER ZURÜCK	key map / controller page; draft 2026-10-31
+THE LEFT STICK ALWAYS WALKS	MIT DEM LINKEN STICK GEHST DU IMMER	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was DER LINKE STICK LÄUFT IMMER; key map / controller page; draft 2026-10-31
+THE RIGHT STICK ALWAYS LOOKS	MIT DEM RECHTEN STICK SCHAUST DU IMMER	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was DER RECHTE STICK BLICKT IMMER; key map / controller page; draft 2026-10-31
+{0} ALWAYS PAUSES AND GOES BACK	{0} PAUSIERT IMMER UND GEHT ZURÜCK	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was {0} PAUSIERT UND GEHT IMMER ZURÜCK; key map / controller page; draft 2026-10-31
 THE D-PAD ALWAYS STEPS THE ZOOM	DAS STEUERKREUZ ZOOMT IMMER STUFENWEISE	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "DAS STEUERKREUZ STUFT IMMER DEN ZOOM"; key map / controller page; draft 2026-10-31
 The left stick walks. Tilted less than halfway it is the slow walk, whose steps are not heard; further, a normal walk, which is.	Der linke Stick lässt dich gehen. Weniger als halb geneigt ist es der langsame Gang, dessen Schritte nicht zu hören sind; weiter geneigt der normale, der zu hören ist.	signed 叙事设计 90 K4; AI draft 2026-11-01
-In a close-up, each press of the d-pad's up or down zooms one step. In the menus the d-pad moves the choice.	In einer Nahansicht zoomt jeder Druck aufs Steuerkreuz nach oben oder unten eine Stufe. In Menüs bewegt das Steuerkreuz die Auswahl.	key map / controller page; draft 2026-10-31
-Pauses the run and opens this page; {0} again goes back to the game. In a close-up it steps back; on a page like this one it goes back a level. On the title, it and {1} start the run.	Pausiert den Lauf und öffnet diese Seite; nochmal {0} führt zurück ins Spiel. In einer Nahansicht geht sie einen Schritt zurück, auf einer Seite wie dieser eine Ebene. Auf dem Titel startet sie den Lauf, ebenso {1}.	key map / controller page; draft 2026-10-31
-Steps back out of a close-up. The menus keep their own buttons whatever this is: {0} chooses, {1} goes back.	Führt aus einer Nahansicht heraus. Menüs behalten ihre eigenen Tasten, was immer hier liegt: {0} wählt, {1} geht zurück.	key map / controller page; draft 2026-10-31
+In a close-up, each press of the d-pad's up or down zooms one step. In the menus the d-pad moves the choice.	In einer Nahansicht zoomt jeder Druck aufs Steuerkreuz nach oben oder unten um eine Stufe. In Menüs bewegt das Steuerkreuz die Auswahl.	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was In einer Nahansicht zoomt jeder Druck aufs Steuerkreuz nach oben oder unten eine Stufe. In Menüs bewegt das Steuerkreuz die Auswahl.; key map / controller page; draft 2026-10-31
+Pauses the run and opens this page; {0} again goes back to the game. In a close-up it steps back; on a page like this one it goes back a level. On the title, it and {1} start the run.	Pausiert den Lauf und öffnet diese Seite; noch einmal {0} drücken führt zurück ins Spiel. In einer Nahansicht geht sie einen Schritt zurück, auf einer Seite wie dieser eine Ebene. Im Hauptmenü startet sie den Lauf, ebenso {1}.	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was Pausiert den Lauf und öffnet diese Seite; nochmal {0} führt zurück ins Spiel. In einer Nahansicht geht sie einen Schritt zurück, auf einer Seite wie dieser eine Ebene. Auf dem Titel startet sie den Lauf, ebenso {1}.; key map / controller page; draft 2026-10-31
+Steps back out of a close-up. The menus keep their own buttons whatever this is: {0} chooses, {1} goes back.	Führt aus einer Nahansicht heraus. Menüs behalten ihre eigenen Tasten, egal was hier belegt ist: {0} wählt, {1} geht zurück.	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was Führt aus einer Nahansicht heraus. Menüs behalten ihre eigenen Tasten, was immer hier liegt: {0} wählt, {1} geht zurück.; key map / controller page; draft 2026-10-31
 Turn your head. The further you push, the faster you turn; a small push aims finely.	Dreht den Kopf. Je weiter du drückst, desto schneller drehst du; ein leichter Druck zielt fein.	key map / controller page; draft 2026-10-31
 CONTROLLER	CONTROLLER	key map / controller page; draft 2026-10-31
 Every button and stick the game uses, drawn on a controller. Choose one to read what it does, or to change its button.	Jede Taste und jeder Stick des Spiels, gezeichnet auf einem Controller. Wähle eins, um zu lesen, was es tut, oder um seine Taste zu ändern.	key map / controller page; draft 2026-10-31
@@ -382,9 +382,9 @@ Every button and stick the game uses, drawn on a controller. Choose one to read 
 {0}  GROUP	{0}  GRUPPE	key map / controller page; draft 2026-10-31
 {0}  DEFAULT	{0}  STANDARD	key map / controller page; draft 2026-10-31
 {0}  PREVIEW	{0}  VORSCHAU	key map / controller page; draft 2026-10-31
-{0}  RESUME	{0}  WEITER	key map / controller page; draft 2026-10-31
+{0}  RESUME	{0}  FORTSETZEN	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was {0}  WEITER; key map / controller page; draft 2026-10-31
 {0}  BACK	{0}  ZURÜCK	key map / controller page; draft 2026-10-31
-{0}  ALL DEFAULTS	{0}  ALLES STANDARD	key map / controller page; draft 2026-10-31
+{0}  ALL DEFAULTS	{0}  STANDARDWERTE	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was {0}  ALLES STANDARD; key map / controller page; draft 2026-10-31
 {0}  SWAP	{0}  TAUSCHEN	key map / controller page; draft 2026-10-31
 {0}  CANCEL	{0}  ABBRECHEN	key map / controller page; draft 2026-10-31
 {0}  SET	{0}  ÜBERNEHMEN	key map / controller page; draft 2026-10-31
@@ -466,7 +466,7 @@ CONTROL RM	BRANDMELDEZENTRALE	world text, 95 §5.3 (叙事设计 2026-11-03); AI
 DN	AB	world text, 95 §5 (叙事设计 2026-11-03): the stair's run arrow on the plan; AI draft
 DEFAULT  {0}	STANDARD  {0}	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 + AO HIGH	+ AO HOCH	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
-FULL RES	VOLL	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+FULL RES	NATIV	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was VOLL; settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 YOUR MIX	MEIN MIX	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 FSR 1	FSR 1	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 BILINEAR	BILINEAR	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
@@ -483,7 +483,7 @@ HALF	HALB	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 FULL	VOLL	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 25 M	25 M	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 2K	2K	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
-BLOCKY	KLOTZIG	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+BLOCKY	BLOCKIG	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was KLOTZIG; settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 SDR	SDR	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 FULL RANGE	VOLLBEREICH	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 30 FPS·LOW	30 FPS·NIEDRIG	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "30 FPS·LOW"; settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
@@ -492,17 +492,17 @@ STILL	RUHIG	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 STROBES	BLITZE	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 SOFT DIPS	SANFTES DIMMEN	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 HELD DOWN	GEHALTEN	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
-+0.35 S	+0.35 S	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
-0.20° PER PT	0.20° PRO PT	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
++0.35 S	+0,35 S	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was +0.35 S; settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+0.20° PER PT	0,20° PRO PT	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was 0.20° PRO PT; settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 DRAG UP · LOOK UP	NACH OBEN ZIEHEN · NACH OBEN SEHEN	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 DRAG UP · LOOK DOWN	NACH OBEN ZIEHEN · NACH UNTEN SEHEN	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 FINGER DOWN	BEI BERÜHRUNG	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "BEI TOUCH"; settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
-ANY TIME	IMMER	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
-UNDER THUMB	AM DAUMEN	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
-ONE SPOT	FEST	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+ANY TIME	JEDERZEIT	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was IMMER; settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+UNDER THUMB	UNTERM DAUMEN	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was AM DAUMEN; settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+ONE SPOT	AN EINEM ORT	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was FEST; settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 PUSH OUT	NACH AUSSEN	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 OVER STICK	ÜBER STICK	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
-WORDS ON THE STICK	WORTE AM STICK	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+WORDS ON THE STICK	WÖRTER AM STICK	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was WORTE AM STICK; settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 SOUNDS THAT HUNT YOU	GERÄUSCHE, DIE DICH JAGEN	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "GERÄUSCHE, DIE SIE JAGEN"; settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 STATE · DISTANCE · TIER	ZUSTAND · ENTFERNUNG · STUFE	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 How the smaller picture is scaled up to the screen. SHARP restores edges from the last few frames (STP); SOFT is a plain, smooth scale.	Wie das kleinere Bild auf den Bildschirm skaliert wird. SCHARF stellt Kanten aus den letzten Bildern wieder her (STP); WEICH skaliert einfach und glatt.	settings, UPSCALING when SHARP is STP (tech_art 20_ranked_changes §3.13, 2026-11-04; shown once FrontRooms/Surface writes motion vectors); AI draft, 叙事设计 to sign; signed 叙事设计 2026-12-11 (50 §7)
@@ -517,6 +517,7 @@ DOCUMENTS	AKTEN	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft
 NO PLAN STORED	KEIN PLAN GESPEICHERT	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 STAND STILL TO READ	ZUM LESEN STEHEN BLEIBEN	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 LOW BATTERY	AKKUWARNUNG	signed 叙事设计 97 §3.3 (status line: 11 columns or fewer); phone world text, 97 §3; AI draft 2026-12-03
+CHARGE AT AN OUTLET	AN STECKDOSE LADEN	signed 叙事设计 2026-12-19 (97 section 9): phone glass, one line at the first low-battery warning, under the warn bar's LOW BATTERY (TW6, 交互设计)
 RECHARGE	BITTE LADEN	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 NO SVC	KEIN NETZ	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 PHONE	TELEFON	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
@@ -564,7 +565,7 @@ NO DOCUMENTS	KEINE AKTEN	signed 叙事设计 97 §3.3; phone: the empty Document
 {0} NEW	{0} NEU	signed 叙事设计 97 §3.3; phone: right of the Documents heading, the count of unread pages ({0} = the number); AI draft 2026-12-03
 PHONE TEXT SIZE	TELEFON-TEXTGRÖSSE	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 Makes the phone's screen and everything on it larger. Long pages scroll.	Vergrößert das Display des Telefons samt allem darauf. Lange Seiten scrollen.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
-Makes the phone's words larger. LARGE doubles the letters, so half as many lines fit. Long pages scroll.	Vergrößert die Schrift des Telefons. GROSS verdoppelt die Buchstaben, dann passen halb so viele Zeilen darauf. Lange Seiten scrollen.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Makes the phone's words larger. LARGE doubles the letters, so half as many lines fit. Long pages scroll.	Vergrößert die Schrift des Telefons. GROSS verdoppelt die Schriftgröße, dann passen halb so viele Zeilen darauf. Lange Seiten scrollen.	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was Vergrößert die Schrift des Telefons. GROSS verdoppelt die Buchstaben, dann passen halb so viele Zeilen darauf. Lange Seiten scrollen.; phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 LARGE	GROSS	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 DOUBLE	DOPPELT	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 10 LINES	10 ZEILEN	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
@@ -573,7 +574,7 @@ PHONE SCREEN	TELEFONDISPLAY	phone settings (research/interaction/settings/IA.md 
 LIGHT	HELL	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 DARK	DUNKEL	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 AUTO turns the screen dark when the room's lamps are off. LIGHT or DARK keeps one look in every room.	AUTO schaltet das Display dunkel, wenn die Lampen im Raum aus sind. HELL oder DUNKEL behält in jedem Raum dasselbe Bild.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
-BY LAMPS	AM LICHT	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+BY LAMPS	NACH RAUMLICHT	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was AM LICHT; phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 BRIGHT	TAGHELL	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 BLACK	SCHWARZ	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 REDUCE SCREEN EFFECTS	WENIGER DISPLAYEFFEKTE	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
@@ -589,9 +590,10 @@ PHONE MAP ARROW	TELEFON-KARTENPFEIL	phone settings (research/interaction/setting
 Adds an arrow to your room on the phone's map, showing which way you face. On by default.	Zeichnet auf der Karte des Telefons einen Pfeil in deinen Raum, der deine Blickrichtung zeigt. Standardmäßig an.	UNSIGNED (交互设计 12-17, Red L4): AI draft; TR17: the arrow is on by default, the sentence after the first redrafted (was "Zeichnet auf der Karte des Telefons einen Pfeil in deinen Raum, der deine Blickrichtung zeigt. Eine Hilfe; standardmäßig aus."); phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 YOUR FACING	BLICKRICHTUNG	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 # 交互设计 2026-12-17 (TR17, side session interaction_map; Red 12-17 in 总控's chat: "开子对话做最急的 5 条"): the phone map's legend under the floor switcher (FrontRoomsPhoneScreens.Legend, FrontRoomsPhoneLegend); its first row is the TEXT panel's YOU ARE HERE. UNSIGNED (交互设计 12-17, Red L4): AI draft until 叙事设计 signs it.
-LOCKED DOOR	GESPERRTE TÜR	UNSIGNED (交互设计 12-17, Red L4): AI draft; TR17 phone map legend, row 2: beside the padlock, a door the player tried and found locked
-PLAN YOU READ	GELESENER PLAN	UNSIGNED (交互设计 12-17, Red L4): AI draft; TR17 phone map legend, row 3: beside the plan glyph (the Map key's floor plan), where a plan the player read hangs
-Lamp strobes become soft dips, dead tubes stop blinking and the phone's low warning dims smoothly. It reduces flashing; some bright changes remain.	Lampenblitze werden zu weichem Dimmen, tote Röhren hören auf zu blinken, und die Akkuwarnung des Telefons dunkelt sanft ab. Das reduziert Blitze; manche hellen Wechsel bleiben.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+LOCKED DOOR	VERRIEGELTE TÜR	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was GESPERRTE TÜR; UNSIGNED (交互设计 12-17, Red L4): AI draft; TR17 phone map legend, row 2: beside the padlock, a door the player tried and found locked
+PLAN YOU READ	GELESENER PLAN	signed 叙事设计 2026-12-19 (97 section 9): phone map legend, row 3 where the player read the plan (TR17; signed with TW5 as drafted, two lines in double type)
+PLAN STORED	PLAN IM SPEICHER	signed 叙事设计 2026-12-19 (97 section 9): phone map legend, row 3 where a terminal stored the plan (TW5, 交互设计 · 手机地图; FrontRoomsPhoneScreens.cs 571-572)
+Lamp strobes become soft dips, dead tubes stop blinking and the phone's low warning dims smoothly. It reduces flashing; some bright changes remain.	Lampenblitze werden zu sanftem Dimmen, defekte Röhren flackern nicht mehr, und die Akkuwarnung des Telefons dunkelt sanft ab. Das verringert Blitze; einige Helligkeitswechsel bleiben.	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was Lampenblitze werden zu weichem Dimmen, tote Röhren hören auf zu blinken, und die Akkuwarnung des Telefons dunkelt sanft ab. Das reduziert Blitze; manche hellen Wechsel bleiben.; phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 SCREENS	ANSICHTEN	phone key hints (N30): beside the raised phone, the keys that switch its screens; AI draft 2026-12-04, 叙事设计 to sign
 LEVEL	EBENE	phone key hints (N30): the keys that step the map's level; the glass's word in LEVEL {0}; AI draft 2026-12-04, 叙事设计 to sign
 STAMP	STEMPEL	phone key hints (N30): the key that picks a map stamp; AI draft 2026-12-04, 叙事设计 to sign
@@ -607,10 +609,10 @@ VOLUMETRIC LIGHT	VOLUMETRISCHES LICHT	settings row VOLUMETRIC LIGHT (research/in
 Haze and dust in the lamp light. HIGH traces the haze drifting through the room; LOW draws a cheaper, still haze.	Dunst und Staub im Lampenlicht. HOCH verfolgt den Dunst, wie er durch den Raum treibt; NIEDRIG zeichnet einen günstigeren, ruhigen Dunst.	settings row VOLUMETRIC LIGHT (research/interaction/settings/IA.md section 3; Lighting's air, Red 2026-12-05 00:06); AI draft 2026-12-05, for 叙事设计
 DRIFTING	TREIBEND	settings row VOLUMETRIC LIGHT (research/interaction/settings/IA.md section 3; Lighting's air, Red 2026-12-05 00:06); AI draft 2026-12-05, for 叙事设计
 TOGGLE: swipe in from the right edge to bring the phone, push it right to put it aside. HOLD: it stays up only while your thumb holds it in.	UMSCHALTEN: Wische vom rechten Rand herein, um das Telefon zu holen, schiebe es nach rechts, um es wegzulegen. HALTEN: Es bleibt nur oben, solange dein Daumen es hält.	phone settings, A78 on touch (research/interaction/settings/IA.md section 8; 交互设计's GESTURE_SPEC section 17, Red 2026-12-05 00:39); AI draft 2026-12-05, for 叙事设计
-SWIPE	WISCHEN	phone settings, A78 on touch (research/interaction/settings/IA.md section 8; 交互设计's GESTURE_SPEC section 17, Red 2026-12-05 00:39); AI draft 2026-12-05, for 叙事设计
+SWIPE	WISCHEN	signed 叙事设计 2026-12-19 (97 section 9): touch's name for the phone raise (A78): the settings' PHONE row on touch, and the reception terminal's refusal SWIPE  ·  HOLD UP THE VISITOR PHONE (TW2, 交互设计 · 手机与规则教学), as TAB and Y name it on keys and pads; the existing row, signed
 Swipe in from the right edge to bring the phone. Push it to the right to put it aside.	Wische vom rechten Rand herein, um das Telefon zu holen. Schiebe es nach rechts, um es wegzulegen.	phone settings, A78 on touch (research/interaction/settings/IA.md section 8; 交互设计's GESTURE_SPEC section 17, Red 2026-12-05 00:39); AI draft 2026-12-05, for 叙事设计
-Words beside the raised phone that name its keys, when you play with a keyboard or a pad. On touch, the marks that show where the phone comes back and how to put it away. ON shows them again.	Wörter neben dem angehobenen Telefon, die seine Tasten nennen, wenn du mit Tastatur oder Controller spielst. Bei Touch die Zeichen, die zeigen, wo das Telefon zurückkommt und wie du es weglegst. AN zeigt sie wieder.	signed 叙事设计 2026-12-11 (50 §7), was "Wörter neben dem gehobenen Telefon, die seine Tasten nennen, wenn du mit Tastatur oder Controller spielst. Bei Touch die Zeichen, die zeigen, wo das Telefon zurückkommt und wie du es weglegst. AN zeigt sie wieder.": as above (pre-mark row, 12-04/05; 叙事设计's own pass) | phone settings, A78 on touch (research/interaction/settings/IA.md section 8; 交互设计's GESTURE_SPEC section 17, Red 2026-12-05 00:39); AI draft 2026-12-05, for 叙事设计
-PHONE BY TAP	TELEFON PER TIPPEN	phone settings, A78 on touch (research/interaction/settings/IA.md section 8; 交互设计's GESTURE_SPEC section 17, Red 2026-12-05 00:39); AI draft 2026-12-05, for 叙事设计
+Words beside the raised phone that name its keys, when you play with a keyboard or a pad. On touch, the marks that show where the phone comes back and how to put it away. ON shows them again.	Wörter neben dem angehobenen Telefon, die seine Tasten nennen, wenn du mit Tastatur oder Controller spielst. Bei Touch-Steuerung die Zeichen, die zeigen, wo das Telefon zurückkommt und wie du es weglegst. AN zeigt sie wieder.	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was Wörter neben dem angehobenen Telefon, die seine Tasten nennen, wenn du mit Tastatur oder Controller spielst. Bei Touch die Zeichen, die zeigen, wo das Telefon zurückkommt und wie du es weglegst. AN zeigt sie wieder.; signed 叙事设计 2026-12-11 (50 §7), was "Wörter neben dem gehobenen Telefon, die seine Tasten nennen, wenn du mit Tastatur oder Controller spielst. Bei Touch die Zeichen, die zeigen, wo das Telefon zurückkommt und wie du es weglegst. AN zeigt sie wieder.": as above (pre-mark row, 12-04/05; 叙事设计's own pass) | phone settings, A78 on touch (research/interaction/settings/IA.md section 8; 交互设计's GESTURE_SPEC section 17, Red 2026-12-05 00:39); AI draft 2026-12-05, for 叙事设计
+PHONE BY TAP	TELEFON PER FINGERTIPP	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was TELEFON PER TIPPEN; phone settings, A78 on touch (research/interaction/settings/IA.md section 8; 交互设计's GESTURE_SPEC section 17, Red 2026-12-05 00:39); AI draft 2026-12-05, for 叙事设计
 A tap on the groove at the right edge brings the phone; a tap on its plastic puts it away.	Ein Tippen auf die Rille am rechten Rand holt das Telefon; ein Tippen auf sein Gehäuse legt es weg.	signed 叙事设计 2026-12-11 (50 §7), was "Ein Tippen auf die Rille am rechten Rand holt das Telefon; ein Tippen auf sein Plastik legt es weg.": the phone's body is its Gehäuse (pre-mark row, 12-04/05; 叙事设计's own pass) | phone settings, A78 on touch (research/interaction/settings/IA.md section 8; 交互设计's GESTURE_SPEC section 17, Red 2026-12-05 00:39); AI draft 2026-12-05, for 叙事设计
 PUT AWAY	WEGLEGEN	phone first-time cue L3, A78 on touch: three chevrons over the word on the raised phone's left plastic, at its first raises until the first push aside (交互设计's GESTURE_SPEC sections 16-17; Red 2026-12-05 00:39, question 2); must fit 59-70 pt in Bayon 17, else the chevrons show alone; AI draft 2026-12-05, 叙事设计 to sign
 # localization 2026-12-09 (README §10.2 rows 2, 10, 12): strings that reach T through constants and had no row. UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it.
@@ -628,7 +630,7 @@ AFTER HOURS · SIGN IN AT THE TERMINAL BEHIND THE DESK →	NACH DIENSTSCHLUSS ·
 MATCH LINE — SEE SHEET A-{0}	ANSCHLUSSLINIE — SIEHE BLATT A-{0}	signed 叙事设计 2026-12-11 (50 §7), localization 12-09: AI draft; EGRESS live sheet (lost-player sheet), the match line's label; 平面视觉's egress_words generator cuts the head at {0} as it cuts SHEET A- (keep {0} last: the game sets only digits after it); the sheet word as in LEVEL 0 · SHEET A-2 OF 4; the TEXT panel once 游戏视觉 composes it (README §10.2 row 6)
 SCALE: {0}	MASSSTAB: {0}	signed 叙事设计 2026-12-11 (50 §7), localization 12-09: AI draft; EGRESS live sheet's first note; {0} = the inch scale (1/16" = 1'-0"), a US format that stays (L3); the word as in NOT TO SCALE; the TEXT panel once 游戏视觉 composes it (README §10.2 row 6)
 # localization 2026-12-11 (12-10 sweep N1, N2, K2, N6; Red 12-11 in chat local_4770431b: "批准落地"): strings that reach T through constants or Row() and had no row. UNSIGNED (localization 12-11, Red L4): AI draft until 叙事设计 signs it.
-UNLOCK AT TERMINAL	AM TERMINAL ENTSPERREN	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; 12-10 sweep N1: the shut reception key cabinet's line after LOCKED (FrontRoomsMapWorld.ReceptionDesk.cs CabinetLocked, split at the dot); replaces SIGN IN AT THE TERMINAL; verb as each table's UNLOCK, place as its SIGN IN AT THE TERMINAL
+UNLOCK AT TERMINAL	AM TERMINAL ENTRIEGELN	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was AM TERMINAL ENTSPERREN; signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; 12-10 sweep N1: the shut reception key cabinet's line after LOCKED (FrontRoomsMapWorld.ReceptionDesk.cs CabinetLocked, split at the dot); replaces SIGN IN AT THE TERMINAL; verb as each table's UNLOCK, place as its SIGN IN AT THE TERMINAL
 SIGN IN	EINTRAGEN	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; 12-10 sweep N2: the reception terminal's aim line after E (ReceptionDesk.cs TerminalSignInPrompt, through PromptWords); verb of each table's SIGN IN AT THE TERMINAL, in the form of READ / TAKE KEY
 READ CARD	KARTE LESEN	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; 12-10 sweep K2: the phone hand-off kit's card (FrontRoomsInspectCatalog.cs PromptReadCard); pattern of READ SIGN / READ PLAN
 DEFAULT	STANDARD	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; 12-10 sweep N6: the key map's detail line before the default key (FrontRoomsKeyMapView.Row, .Pad.cs); word of DEFAULT  {0}
@@ -645,8 +647,8 @@ ALARM: STAIR KEY REMOVED	ALARM: TREPPENSCHLÜSSEL ENTNOMMEN	signed 叙事设计 
 ALARM: LOW-BATTERY TONE	ALARM: AKKU-WARNTON	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
 ALARM: CHARGER HEARD	ALARM: LADEGERÄT GEHÖRT	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
 ALARM: DOOR OPENED	ALARM: TÜR GEÖFFNET	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
-ALARM: DOOR UNLOCKED	ALARM: TÜR AUFGESPERRT	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
-ALARM: LOCKED DOOR TRIED	ALARM: GESPERRTE TÜR GERÜTTELT	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+ALARM: DOOR UNLOCKED	ALARM: TÜR ENTRIEGELT	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was ALARM: TÜR AUFGESPERRT; signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+ALARM: LOCKED DOOR TRIED	ALARM: AN TÜR GERÜTTELT	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was ALARM: GESPERRTE TÜR GERÜTTELT; signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
 ALARM: WINDOW PRIED	ALARM: FENSTER AUFGEHEBELT	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
 ALARM: NOISE HEARD	ALARM: GERÄUSCH GEHÖRT	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
 ALARM: FOOTSTEPS HEARD	ALARM: SCHRITTE GEHÖRT	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
@@ -664,7 +666,7 @@ MOUSE 4	MAUS 4	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI d
 MOUSE 5	MAUS 5	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
 WHEEL	MAUSRAD	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
 UNBOUND	NICHT BELEGT	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
-SHIFT	SHIFT	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+SHIFT	UMSCHALT	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was SHIFT; signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
 CTRL	STRG	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
 ALT	ALT	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
 OPTION	OPTION	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
@@ -717,7 +719,7 @@ D-PAD RIGHT	STEUERKREUZ RECHTS	signed 叙事设计 2026-12-11 (50 §7), localiza
 MOUSE SENSITIVITY	MAUSEMPFINDLICHKEIT	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
 How far the view turns as you move the mouse. 100% is the game's own speed; lower it to look finely at small things.	Wie weit sich die Sicht dreht, wenn du die Maus bewegst. 100% ist das Tempo des Spiels; weniger, um kleine Dinge genau anzusehen.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
 INVERT MOUSE	MAUS INVERTIEREN	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
-Moving the mouse up looks down.	Maus nach oben blickt nach unten.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
+Moving the mouse up looks down.	Bewegst du die Maus nach oben, schaust du nach unten.	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was Maus nach oben blickt nach unten.; signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
 MOUSE UP · LOOK UP	MAUS NACH OBEN · NACH OBEN SEHEN	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
 MOUSE UP · LOOK DOWN	MAUS NACH OBEN · NACH UNTEN SEHEN	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
 CONTROLLER LOOK SPEED	CONTROLLER-EMPFINDLICHKEIT	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
@@ -726,7 +728,7 @@ How fast the right stick turns the view. 100% turns 160° a second at full tilt.
 160°/S	160°/S	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
 240°/S	240°/S	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
 INVERT CONTROLLER	CONTROLLER INVERTIEREN	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
-Pushing the right stick up looks down.	Rechten Stick nach oben drücken blickt nach unten.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
+Pushing the right stick up looks down.	Drückst du den rechten Stick nach oben, schaust du nach unten.	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was Rechten Stick nach oben drücken blickt nach unten.; signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
 STICK UP · LOOK UP	STICK NACH OBEN · NACH OBEN SEHEN	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
 STICK UP · LOOK DOWN	STICK NACH OBEN · NACH UNTEN SEHEN	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
 # localization 2026-12-11 (run / slow-walk toggles, 交互设计 land_gait_toggles 17:28; Red 12-11 in chat local_4770431b: "批准落地"): rows for strings the code asks for and no table had.
@@ -736,7 +738,7 @@ STAYS ON	BLEIBT AN	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: 
 TOGGLE · FORWARD ONLY	UMSCHALTEN · NUR VORWÄRTS	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
 TOGGLE · UNHEARD	UMSCHALTEN · UNGEHÖRT	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
 TOGGLE · QUIET STEPS	UMSCHALTEN · LEISE SCHRITTE	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
-Press it to run, forward only, and again to walk; stopping walks too. Running is loud: it carries further than a walk.	Drücken zum Rennen, nur vorwärts, erneut drücken zum Gehen; auch Stehenbleiben beendet es. Rennen ist laut: Es trägt weiter als Gehen.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
+Press it to run, forward only, and again to walk; stopping walks too. Running is loud: it carries further than a walk.	Drücken zum Rennen, nur vorwärts, erneut drücken zum Gehen; auch Stehenbleiben beendet es. Rennen ist laut: Es ist weiter zu hören als Gehen.	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was Drücken zum Rennen, nur vorwärts, erneut drücken zum Gehen; auch Stehenbleiben beendet es. Rennen ist laut: Es trägt weiter als Gehen.; signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
 Press it to walk slowly, and again to walk; a run ends it too. Slow steps are not heard; a normal walk is. A door still makes a sound.	Drücken, um langsam zu gehen, erneut drücken zum normalen Gehen; auch Rennen beendet es. Langsame Schritte sind nicht zu hören; normales Gehen schon. Eine Tür macht trotzdem ein Geräusch.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
 Hold it to walk slowly at any tilt. Slow steps are not heard; a normal walk is. A door still makes a sound.	Halten, um bei jeder Neigung langsam zu gehen. Langsame Schritte sind nicht zu hören; normales Gehen schon. Eine Tür macht trotzdem ein Geräusch.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
 Press it to walk slowly at any tilt, and again to walk; a run ends it too. Slow steps are not heard; a normal walk is. A door still makes a sound.	Drücken, um bei jeder Neigung langsam zu gehen, erneut drücken zum normalen Gehen; auch Rennen beendet es. Langsame Schritte sind nicht zu hören; normales Gehen schon. Eine Tür macht trotzdem ein Geräusch.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
@@ -830,7 +832,7 @@ IT COMES TO SOUND.	ES FOLGT GERÄUSCHEN.	UNSIGNED (交互设计 12-17, Red L4): 
 WHERE THE LIGHTS ARE OUT, IT HAS BEEN.	WO DIE LICHTER AUS SIND, WAR ES SCHON.	UNSIGNED (交互设计 12-17, Red L4): AI draft; phone RULES page: a rule, learned when lamps it darkened went out in sight
 CLOSE DOORS BEHIND YOU.	TÜREN HINTER SICH SCHLIESSEN.	UNSIGNED (交互设计 12-17, Red L4): AI draft; signed text of the placard's row 2, number dropped; phone RULES page: a rule; the placard's row 2 without its number
 AN ALARM ZONE TRIPS THE ALARM. MAKE FOR THE LIT DOOR.	EINE ALARMZONE LÖST DEN ALARM AUS. ZUR BELEUCHTETEN TÜR.	UNSIGNED (交互设计 12-17, Red L4): AI draft; phone RULES page: a rule, learned at the first Run! trip (ALARM ZONE is the room's card)
-HIDE WHEN IT COMES.	VERSTECK DICH, WENN ES KOMMT.	UNSIGNED (交互设计 12-17, Red L4): AI draft; phone RULES page: a rule, learned at the first hide
+HIDE BEFORE IT SEES YOU. IF IT HEARS YOU GO IN, IT LOOKS IN.	VERSTECK DICH, BEVOR ES DICH SIEHT. HÖRT ES DICH HINEINGEHEN, SIEHT ES NACH.	signed 叙事设计 2026-12-19 (97 section 9): phone RULES page, the hide rule (TR22, TW10, 交互设计's codex; FrontRoomsCodex.cs 219, replaces "HIDE WHEN IT COMES.", retired once the code asks only for this one)
 IT GOES TO A RINGING PHONE.	ES GEHT ZU EINEM KLINGELNDEN TELEFON.	UNSIGNED (交互设计 12-17, Red L4): AI draft; phone RULES page: a rule, learned when the Relay went to a ringing phone
 RULES	REGELN	UNSIGNED (交互设计 12-17, Red L4): AI draft; phone: the RULES page's title in DOCUMENTS and the reader
 {0} OF {1}	{0} VON {1}	UNSIGNED (交互设计 12-17, Red L4): AI draft; phone: the RULES page's count, rules learned of all; {0} and {1} are numbers
@@ -846,20 +848,20 @@ The stair key hangs in the cabinet by the TV. The EXIT is off to one side of it.
 Some halls down here have an alarm. If one goes off around you, run for the far door and do not stop.	Manche Gänge hier unten haben einen Alarm. Geht einer in Ihrer Nähe los, rennen Sie zur Tür am anderen Ende und bleiben Sie nicht stehen.	UNSIGNED (关卡设计 12-17, Red L4): AI draft; the guard memo hint, terminal and phone Notes
 Ringing.	Es klingelt.	UNSIGNED (关卡设计 12-17, TR14's option, Red 「要做」): AI draft; the reception terminal's {LINE_214} (Call hall desk): the line rings
 No answer.	Keine Antwort.	UNSIGNED (关卡设计 12-17, TR14's option, Red 「要做」): AI draft; the reception terminal's {LINE_214} (Call hall desk): nothing rings
-ALARM: PHONE RANG	ALARM: TELEFON KLINGELTE	UNSIGNED (关卡设计 12-17, Red L4): AI draft; the caught card WHY line (TR5), alarm-log voice
-IT MAKES ITS ROUNDS. NOISE BRINGS IT STRAIGHT TO YOU.	ES MACHT SEINE RUNDEN. LÄRM FÜHRT ES DIREKT ZU DIR.	UNSIGNED (交互设计 12-17, Red L4): AI draft; English signed 叙事设计 12-17; phone RULES page: rule 7 (TR19), learned at a sweep the player perceived
+ALARM: PHONE RANG	ALARM: TELEFON GEKLINGELT	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was ALARM: TELEFON KLINGELTE; UNSIGNED (关卡设计 12-17, Red L4): AI draft; the caught card WHY line (TR5), alarm-log voice
+IT MAKES ITS ROUNDS. NOISE BRINGS IT STRAIGHT TO YOU.	ES MACHT SEINE RUNDEN. GERÄUSCHE FÜHREN ES DIREKT ZU DIR.	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was ES MACHT SEINE RUNDEN. LÄRM FÜHRT ES DIREKT ZU DIR.; UNSIGNED (交互设计 12-17, Red L4): AI draft; English signed 叙事设计 12-17; phone RULES page: rule 7 (TR19), learned at a sweep the player perceived
 # 关卡设计 2026-12-17 (TR19 with TR1, C07; Red 12-17 10:0x in 总控's chat: "开子对话做最急的 5 条"): the alarm panel's CALLED tick and RESTORE's hum return, captions (FrontRoomsSoundDirector). UNSIGNED (关卡设计 12-17, Red L4): AI draft until 叙事设计 signs it.
-[ALARM PANEL CLICKS]	[ALARMTAFEL KLICKT]	UNSIGNED (关卡设计 12-17, Red L4): AI draft; caption (FrontRoomsSoundDirector.cs, the CALLED tick: a call the player caused went out, or the stair key's take signals the panel)
+[ALARM PANEL CLICKS]	[ALARMZENTRALE KLICKT]	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was [ALARMTAFEL KLICKT]; UNSIGNED (关卡设计 12-17, Red L4): AI draft; caption (FrontRoomsSoundDirector.cs, the CALLED tick: a call the player caused went out, or the stair key's take signals the panel)
 [HUM RETURNS]	[SUMMEN KEHRT ZURÜCK]	UNSIGNED (关卡设计 12-17, Red L4): AI draft; caption (FrontRoomsSoundDirector.cs, RESTORE: it truly left after a felt warning, the room hum comes back)
 RULE · {0}	REGEL · {0}	UNSIGNED (交互设计 12-17, Red L4): AI draft; English signed 叙事设计 12-17; TR15: the landing flash naming a rule learned since the last landing (RULE · IT COMES TO SOUND.); {0} is the rule's words
 RULE: {0}	REGEL: {0}	UNSIGNED (交互设计 12-17, Red L4): AI draft; English signed 叙事设计 12-17; TR15: the caught card's alarm-log line for the rule the catch taught (RULE: IT COMES TO SOUND.); {0} is the rule's words
-Locked. Take the stair key first.	Gesperrt. Zuerst den Treppenschlüssel nehmen.	signed 叙事设计 2026-12-19 (narrative 70 §9): the reception terminal's {LOBBY_DOOR}, Unlock lobby door's STATE until the lobby door (E1) is unlocked
-Unlocked.	Entsperrt.	signed 叙事设计 2026-12-19 (narrative 70 §9): the reception terminal's {LOBBY_DOOR}, Unlock lobby door's STATE once E1 is unlocked
+Locked. Take the stair key first.	Verriegelt. Zuerst den Treppenschlüssel nehmen.	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was Gesperrt. Zuerst den Treppenschlüssel nehmen.; signed 叙事设计 2026-12-19 (narrative 70 §9): the reception terminal's {LOBBY_DOOR}, Unlock lobby door's STATE until the lobby door (E1) is unlocked
+Unlocked.	Entriegelt.	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was Entsperrt.; signed 叙事设计 2026-12-19 (narrative 70 §9): the reception terminal's {LOBBY_DOOR}, Unlock lobby door's STATE once E1 is unlocked
 HIDE	VERSTECKEN	signed 叙事设计 2026-12-19 (narrative 70 §9): the hiding spot's control after E (FrontRooms3DGame.Hide.cs HidePrompt, split at the dot; touch UseKind.Hide); line 3's verb
-LEAVE	HERAUSKOMMEN	signed 叙事设计 2026-12-19 (narrative 70 §9): the hiding spot's control after E while hidden (FrontRooms3DGame.Hide.cs LeaveHidePrompt; touch UseKind.Leave)
+LEAVE	VERLASSEN	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was HERAUSKOMMEN; signed 叙事设计 2026-12-19 (narrative 70 §9): the hiding spot's control after E while hidden (FrontRooms3DGame.Hide.cs LeaveHidePrompt; touch UseKind.Leave)
 HOLD UP THE VISITOR PHONE	DEN VISITOR HOCHHALTEN	signed 叙事设计 2026-12-19 (narrative 70 §10, the first room's stage 3): the reception terminal's E · SIGN IN refused before the raise, the raise input named beside it (OP3)
 FLOOR CHECK IN PROGRESS	STOCKWERK WIRD KONTROLLIERT	signed 叙事设计 2026-12-19 (narrative 70 §10, the first room's stage 3): E1 while the set piece holds the release, line 2 under LOCKED on the key HUD (OP4)
-Floor check in progress. The door unlocks after the check.	Etage wird kontrolliert. Die Tür wird nach der Kontrolle entsperrt.	signed 叙事设计 2026-12-19 (narrative 70 §10, the first room's stage 3): the reception terminal's {LOBBY_DOOR} while the set piece holds the release, Unlock lobby door's STATE (OP4)
+Floor check in progress. The door unlocks after the check.	Stockwerk wird kontrolliert. Die Tür wird nach der Kontrolle entriegelt.	UNSIGNED (localization de 12-19, Red: 继续做本地化的翻译): was Etage wird kontrolliert. Die Tür wird nach der Kontrolle entsperrt.; signed 叙事设计 2026-12-19 (narrative 70 §10, the first room's stage 3): the reception terminal's {LOBBY_DOOR} while the set piece holds the release, Unlock lobby door's STATE (OP4)
 # Sound (声音设计 2026-12-19): A + B's steps and hiding, B3's chase start and W1's wall; 叙事设计's words, signed 2026-12-19 (chase signals)
 [ELECTRIC CLANG: IT GIVES CHASE]	[ELEKTRISCHES KRACHEN: ES NIMMT DIE VERFOLGUNG AUF]	signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): B3, the body sound when a chase starts (StateChanged(Chase)), the first in an encounter
 [ELECTRIC CLANG]	[ELEKTRISCHES KRACHEN]	signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): B3, the same sound when a chase starts again in the same encounter
@@ -876,3 +878,16 @@ Floor check in progress. The door unlocks after the check.	Etage wird kontrollie
 [IT CROUCHES]	[ES GEHT IN DIE HOCKE]	signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): A+B, it crouches to look under a desk (HideCheckDeskCaption)
 [BOXES SHIFT]	[KARTONS VERRUTSCHEN]	signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): A+B, the player shifts in a corner of boxes (HideClosetCaption)
 [BOXES SCRAPE]	[KARTONS WERDEN VERSCHOBEN]	signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): A+B, it checks the corner of boxes (HideCheckClosetCaption)
+# localization 2026-12-19 step 17 (Red: 继续做本地化的翻译): LOOK SPEED's end notes and the readout's CHECKHIDE state
+0.12°	0,12°	UNSIGNED (localization 12-19, Red: 继续做本地化的翻译): FrontRoomsSettingsMenu.cs LookNotes, beside 0.20° PER PT: the end notes had no rows, so a decimal comma stood beside points
+0.30°	0,30°	UNSIGNED (localization 12-19, Red: 继续做本地化的翻译): FrontRoomsSettingsMenu.cs LookNotes, beside 0.20° PER PT: the end notes had no rows, so a decimal comma stood beside points
+CHECKHIDE	PRÜFT VERSTECK	UNSIGNED (localization 12-19, Red: 继续做本地化的翻译): THREAT READOUT's state while it looks into a hiding spot (FrontRooms3DGame.cs, HunterState.CheckHide looked up in capitals); showed the code word
+# Sound (声音设计 2026-12-20): the steel wardrobe's door creaking by itself on the first floor; a draft, unsigned
+[CLOSET DOOR CREAKS]	[SCHRANKTÜR KNARRT]	UNSIGNED (声音设计 12-20, a draft for 叙事设计): the first floor's closet door eases further open by itself, once, at the lamps' first flicker (FrontRoomsHideSound.OnNudged)
+# Sound (声音设计 2026-12-20): the Relay's body at a door frame, a shut door and the ceiling; drafts, unsigned
+[DOOR CREAKS]	[TÜR KNARRT]	UNSIGNED (声音设计 12-20, a draft for 叙事设计): the Relay forcing through a door frame, or leaning on a shut door as it listens (FrontRoomsRelaySound)
+[CEILING RATTLES]	[DECKE KLAPPERT]	UNSIGNED (声音设计 12-20, a draft for 叙事设计): the Relay's load scraping the ceiling grid as it walks stooped (FrontRoomsRelaySound)
+# 交互设计 2026-12-20: ASSIST > AIM ASSIST (land_aimassist). AI drafts for 叙事设计 to sign.
+AIM ASSIST	ZIELHILFE	UNSIGNED (交互设计 12-20, Red L4): AI draft; ASSIST > AIM ASSIST's label (FrontRoomsSettingsMenu.cs), on by default
+With a mouse or a controller, aiming just beside a small thing, such as a key or a screen, still aims at it. On by default.	Mit Maus oder Controller genügt es, knapp neben ein kleines Ding zu zielen, etwa einen Schlüssel oder einen Bildschirm. Standardmäßig an.	UNSIGNED (交互设计 12-20, Red L4): AI draft; AIM ASSIST's line: aiming just beside a small usable thing counts as aiming at it; nothing changes on touch
+KEYS · SCREENS · PLANS	SCHLÜSSEL · BILDSCHIRME · PLÄNE	UNSIGNED (交互设计 12-20, Red L4): AI draft; AIM ASSIST's note while ON: what it catches (door keys, not keyboard keys; terminal and TV screens; evacuation plans)

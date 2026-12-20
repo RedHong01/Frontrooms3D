@@ -1,5 +1,5 @@
 {
-  "_about": "OFFICE MEMO, pt-BR (narrative design 2026-11-03, research/narrative/95 section 5.5). AI draft. Built from interoffice.json by build_terminal_langs.py (narrative/95 §5.5); do not edit by hand.",
+  "_about": "OFFICE MEMO, pt-BR (narrative design 2026-11-03, research/narrative/95 section 5.5). AI draft. Built from interoffice.json by build_terminal_langs.py (narrative/95 §5.5); do not edit by hand. 12-19 (localization, Red 继续做本地化的翻译): the plan block, the touch words and the corrected lines are UNSIGNED drafts until narrative design signs them; lists in W/localization/lang/pt-BR/.",
   "program": "OFFICE MEMO",
   "titles": {
     "main": "Menu principal",
@@ -9,7 +9,7 @@
   },
   "main": {
     "headline": "MEMORANDOS",
-    "second": "{UNREAD} NÃO LIDOS",
+    "second": "NÃO LIDOS: {UNREAD}",
     "secondNone": "TODOS LIDOS",
     "listItem": "Fila de impressão",
     "listMessage": "Ver o que aguarda na impressora.",
@@ -40,8 +40,8 @@
         }
       ],
       "body": [
-        "Em alarme de incêndio, ande; não corra. Siga a planta afixada até a escada A.",
-        "Em alarme, um fiscal de andar verifica cada sala.",
+        "Em caso de alarme de incêndio, ande; não corra. Siga a planta afixada até a Escada A.",
+        "Ao soar o alarme, um brigadista verifica cada sala.",
         "",
         "Quebrar uma janela dispara o alarme.",
         "",
@@ -153,11 +153,34 @@
     "softCancel": "Cancelar",
     "softHelp": "Ajuda",
     "more": "Mais:",
-    "memoOf": "Memorando {N} de {M}"
+    "memoOf": "Memorando {N} de {M}",
+    "tapItem": "Toque no item",
+    "tapAgain": "Toque de novo",
+    "swipe": "Deslize",
+    "back": "VOLTAR"
   },
   "refusals": {
     "notAuthorized": "Sem autorização: só o dono de um trabalho pode alterá-lo.",
     "topOfData": "Início da pasta: não há memorandos anteriores.",
     "bottomOfData": "Fim da pasta: não há mais memorandos."
+  },
+  "plan": {
+    "item": "Planta do andar",
+    "message": "Ver este andar e o caminho até a saída a partir daqui.",
+    "title": "Planta do andar",
+    "heading": "Este andar visto daqui. O alto da planta fica à sua frente.",
+    "here": "Você está aqui",
+    "way": "Caminho: {GOAL}",
+    "exit": "SAÍDA",
+    "station": "POSTO",
+    "none": "Não há planta deste andar no arquivo.",
+    "noWay": "Não há saída marcada a partir daqui.",
+    "wayOn": "Caminho: {LEGS}. Destino: {GOAL}.",
+    "wayOff": "Caminho: {LEGS}, até a borda da planta. Mais adiante: {GOAL}.",
+    "ahead": "em frente",
+    "right": "à direita",
+    "back": "para trás",
+    "left": "à esquerda",
+    "then": ", depois "
   }
 }

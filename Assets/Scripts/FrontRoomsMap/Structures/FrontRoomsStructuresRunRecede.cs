@@ -327,7 +327,7 @@ public sealed class FrontRoomsStructuresRunRecede : FrontRoomsStructuresDistrict
     }
 
     // The vestibule (70 section 9): two Standard Level 0 cells (the zone that hosts the room; two deep so the Run door reads
-    // from 5 m, as a runner must), L0 surfaces, one L03 troffer per cell.
+    // from 5 m, as a runner must), L0 surfaces, one lamp per cell (Q2, A111: two L11, where it was one L03 troffer).
     void BuildVestibule()
     {
         var paper = FrontRoomsPoolMaterials.Surface("L0_Wallpaper", new Color(.80f, .74f, .48f));
@@ -339,8 +339,8 @@ public sealed class FrontRoomsStructuresRunRecede : FrontRoomsStructuresDistrict
         kit.WallZ(1.5f, VestZ0 - .08f, 0f, 0f, Ceil, paper);
         kit.WallX(VestZ0, -1.58f, 1.58f, 0f, Ceil, paper);
         kit.Lid(-1.5f, VestZ0, 1.5f, 0f, Ceil, tiles);
-        kit.Troffer(new Vector3(0f, Ceil, -4.5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), true);
-        kit.Troffer(new Vector3(0f, Ceil, -1.5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), true);
+        kit.SquarePair(new Vector3(0f, Ceil, -4.5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), true);
+        kit.SquarePair(new Vector3(0f, Ceil, -1.5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), true);
     }
 
     // The corridor in the game's own Run! B production dress, 1 x 14 cells; the end walls are this district's (the entrance

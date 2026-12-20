@@ -1,0 +1,43 @@
+{
+ "name": "Kit_WireHanger",
+ "supports": [],
+ "colliders": [],
+ "anchors": [],
+ "tags": [
+  "office",
+  "hide_closet"
+ ],
+ "boundsMin": [
+  -0.21310971677303314,
+  -0.1512131690979004,
+  -0.0008131728391163051
+ ],
+ "boundsMax": [
+  0.213112935423851,
+  0.014412331394851208,
+  0.0008131728391163051
+ ],
+ "noCollider": true,
+ "triangles": 128,
+ "slots": [
+  "Prop_CoatWool"
+ ],
+ "lodDistances": [
+  3.0,
+  8.0,
+  20.0
+ ],
+ "trianglesLod1": 66,
+ "frontAxis": "+Z",
+ "footprintCentre": [
+  1.6093254089355469e-06,
+  -0.0
+ ],
+ "footprintSize": [
+  0.42622265219688416,
+  0.0016263456782326102
+ ],
+ "placement": "Floor",
+ "service": 0.0,
+ "minCeiling": 0.064
+}

@@ -110,6 +110,23 @@ These raw files stay in `AudioSource/Recorded/` for provenance. No asset, bank o
 | [784207](https://freesound.org/people/OverlookHotelRecords/sounds/784207/) | OverlookHotelRecords | CC0 | Screen | CRT power |
 | [427110](https://freesound.org/people/buzzatsea/sounds/427110/) | buzzatsea | CC0 | Doors | The EXIT door's closer |
 | [727367](https://freesound.org/people/mrmonkeychunkey/sounds/727367/) | mrmonkeychunkey | CC0 | Footsteps | Player on the station's hard floor: walk, run, stop |
+| [524908](https://freesound.org/people/Engineer_815/sounds/524908/) | Engineer_815 | CC0 | Electric | The catch: a big contactor slamming in (A1) |
+| [453445](https://freesound.org/people/kyles/sounds/453445/) | kyles | CC0 | Electric | The Relay's low hum: its transformer (A2) |
+| [852144](https://freesound.org/people/studiogreenhill/sounds/852144/) | studiogreenhill | CC0 | Metal | The Relay's load scraping the ceiling grid (A3) |
+| [683717](https://freesound.org/people/sweet_niche/sounds/683717/) | sweet_niche | CC0 | Doors | The Relay forcing through a door frame (A4) |
+| [698824](https://freesound.org/people/Funky_Audio/sounds/698824/) | Funky_Audio | CC0 | Doors | The Relay leaning on a door it listens at (A5) |
+| [452609](https://freesound.org/people/kyles/sounds/452609/) | kyles | CC0 | Doors | A door breaking in: the kick (A6) |
+| [669670](https://freesound.org/people/vestibule-door/sounds/669670/) | vestibule-door | CC0 | Cloth | The catch: the grab (B4) |
+| [556714](https://freesound.org/people/NachtmahrTV/sounds/556714/) | NachtmahrTV | CC0 | Metal | The Relay yanking a steel closet: the door bending (C2) |
+| [723974](https://freesound.org/people/Saladsounds/sounds/723974/) | Saladsounds | CC0 | Doors | The Relay's blows: the wood splitting (C3) |
+| [438439](https://freesound.org/people/craigsmith/sounds/438439/) | craigsmith | CC0 | Doors | A broken door's loose hardware (C6) |
+| [616850](https://freesound.org/people/TRP/sounds/616850/) | TRP | CC0 | Screen | The office terminal's tube coming on (D2) |
+
+| BigSoundBank | Author | Licence | Folder | Used for |
+| --- | --- | --- | --- | --- |
+| [616](https://bigsoundbank.com/creaking-metallic-door-s0616.html) | Joseph SARDIN | CC0 | Doors | The office wardrobe's hinge (the first floor's nudge) |
+| [1396](https://bigsoundbank.com/floppy-disk-3-5-reading-s1396.html) | Joseph SARDIN | CC0 | Screen | The office terminal's disk (D1) |
+| [321](https://bigsoundbank.com/switch-5-s0321.html) | Joseph SARDIN | CC0 | Screen | The office terminal's power switch (D4) |
 
 The BigSoundBank creak above (CC0) also supplies `Door/door_swing_creak_loop` and `Door/door_stop_soft_03`.
 

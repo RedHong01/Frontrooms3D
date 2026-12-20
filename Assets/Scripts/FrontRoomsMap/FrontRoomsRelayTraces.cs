@@ -9,8 +9,8 @@ using UnityEngine;
 /// presence count only: this class draws nothing and touches no lamp. The walls' look (the live change, the fresh and the old trace)
 /// is the game visual line's, which reads it here (events and queries).
 /// - Live (W1): true while the Relay is on the map and shares an open space with the player within 12 m: a straight flat line from the
-///   player's feet to its feet crosses only open edges and arches between built cells (never a door, open or shut, a window unless
-///   LiveThroughGlass, a wall, a reserved cell or a receding Run! room's shut part), and it is 12 m or less away (held to 12.5 m once on, so it never strobes
+///   player's feet to its feet crosses only open edges, arches and windows between built cells (glass counts as sight: LiveThroughGlass;
+///   never a door, open or shut, a wall, a reserved cell or a receding Run! room's shut part), and it is 12 m or less away (held to 12.5 m once on, so it never strobes
 ///   at the edge). LiveNear is 1 - distance / 12 (heavier the nearer); TrailPosition follows the Relay TrailSeconds behind
 ///   (exponential), for the look's 0.5-1 s lag. LiveChanged on each edge. Never through a wall; nothing here reaches the HUD, the
 ///   phone, the plan or the map (RULES.md rule 11 as Red changed it).
@@ -76,10 +76,11 @@ public sealed class FrontRoomsRelayTraces : MonoBehaviour
     /// <summary>Live: on within LiveMetres (flat, straight), held to LiveHoldMetres; the trail's time constant (s).</summary>
     public const float LiveMetres = 12f, LiveHoldMetres = 12.5f, TrailSeconds = .75f;
     /// <summary>
-    /// Live through glass (rule 11's open point: 游戏视觉's draft for Red, briefs/system.md 2026-12-19 10:1x, "sight passes glass, not doors or
-    /// walls"): on, a window edge (glass, whole or open) counts as open for Live; off (the default, until Red takes that text), glass is a wall.
+    /// Live through glass (RULES.md rule 11 as Red rewrote it, 2026-12-19 19:5x in 系统设计's chat, 「按这段改」, A113: the walls change while
+    /// the player can see it "in the same open space, or through glass, but never through a door or a wall"): on (the default since then),
+    /// a window edge (glass, whole or open) counts as open for Live; off (tools, a quick A/B), glass is a wall as before.
     /// </summary>
-    public static bool LiveThroughGlass { get; set; }
+    public static bool LiveThroughGlass { get; set; } = true;
     /// <summary>Presence (9.7): gained a second standing and at slow work; the speeds that bound them (m/s, flat, smoothed); the decay a second; the trace's threshold.</summary>
     public const float StandRate = 1f, SlowRate = .6f, StandBelow = .3f, SlowUpTo = 2.2f, DecayRate = .1f, Threshold = 3f;
     /// <summary>The Relay's flat speed is smoothed with this time constant (s).</summary>

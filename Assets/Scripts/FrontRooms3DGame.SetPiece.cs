@@ -28,7 +28,7 @@ using UnityEngine;
 ///   the skip for no view within SetPiecePendingSeconds). The show stop then teaches as before, and it stays for the run's first send after the beat.
 /// - The pane is sealed (the reception's doors are its only way out): no E on it, no break, no pry, a solid block in the opening
 ///   (SealSetPieceWindow, at every build of that window).
-/// - Logs: one SETPIECE line per step; events rows "setpiece" (armed, start, seen, shed, ring, charge, no charge, answered, away, skipped).
+/// - Logs: one SETPIECE line per step; events rows "setpiece" (armed, start, seen, closet nudge, shed, ring, charge, no charge, answered, away, skipped).
 /// - TR14 (12-17; Red 「开子对话做最急的 5 条」, 20_requests.md TR14, 10_proposal.md §15 F11): a cause seen and heard. Its steps
 ///   are heard through the glass while the player is in the reception (FrontRoomsRelaySound.ScriptedBehindGlass: the rig's own
 ///   Step, as seen, muffled by the pane); the reception's own lamps sag from when it comes within SetPieceWarnMetres (30 m, the
@@ -146,6 +146,8 @@ public sealed partial class FrontRooms3DGame
     bool setPieceStood, setPieceCharged, setPieceRang;
     // OP8: it has come within SetPieceWarnMetres of the player this beat (the reception's warning, latched until the phone).
     bool setPieceNear;
+    // OP5: the lesson closet's door has swung wider this beat (once).
+    bool setPieceNudged;
     float setPieceRingAt = -1f;
     bool setPieceDialPending, setPieceDialled, setPieceDialHooked;
     string setPieceLine = "No answer.";
@@ -226,7 +228,7 @@ public sealed partial class FrontRooms3DGame
         if (setPieceOwnsRig) ReleaseSetPieceRig();
         setPieceShed.Clear();
         setPieceSheds = 0;
-        setPieceStandShedTried = setPieceSawToPhone = setPieceRingPerceived = setPieceStood = setPieceCharged = setPieceRang = setPieceNear = false;
+        setPieceStandShedTried = setPieceSawToPhone = setPieceRingPerceived = setPieceStood = setPieceCharged = setPieceRang = setPieceNear = setPieceNudged = false;
         setPieceRingAt = -1f;
         setPieceDialPending = setPieceDialled = false;
         setPieceLine = "No answer.";
@@ -401,6 +403,16 @@ public sealed partial class FrontRooms3DGame
             Log("SETPIECE · it comes within " + SetPieceWarnMetres.ToString("0", CultureInfo.InvariantCulture) + " m of the player in " + setPieceStage
                 + ": the reception's warning starts");
         }
+        // OP5 (教程设计's S3; TW8, 12-20): at the reception's first flicker the lesson closet's door swings a little wider by itself, so the
+        // eye goes to it as E · HIDE opens (LessonOffered). Asked again each frame of the walk-in while the closet refuses (its door moves,
+        // the player is in its way or in it), never once the warden stands. The picture only: the closet tells the sound
+        // (FrontRoomsHideCloset.Nudged).
+        if (!setPieceNear || setPieceNudged || setPieceStage != SetPieceStage.Walk) return;
+        var closet = map.LessonCloset;
+        if (closet == null || !closet.Nudge()) return;
+        setPieceNudged = true;
+        Log("SETPIECE · the lesson closet's door swings wider");
+        Event("setpiece", "closet nudge");
     }
 
     void SetPieceStageTo(SetPieceStage stage)

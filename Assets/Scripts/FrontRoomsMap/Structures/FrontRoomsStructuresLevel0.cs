@@ -6,7 +6,8 @@ using UnityEngine;
 /// <summary>
 /// SP3 (key 3) of scene 4 (RULES 5b; research/level_space/70 section 5; 20 section 4.1; 40 sections 6.2, 7.1, 11.4; 60 section 6;
 /// 62 sections 2.3, 2.6): Level 0 as it is, with its checks set into it along one straight spine. A field of 16 x 8 cells
-/// (x 0..48, z 0..24) in the game's own finish (L0_Wallpaper, L0_Carpet, L0_Ceiling, one L03 troffer per cell, walls 0.16
+/// (x 0..48, z 0..24) in the game's own finish (L0_Wallpaper, L0_Carpet, L0_Ceiling, one lamp per cell (Q2's two L11 under
+/// the standard lids, L03 in the tall rooms), walls 0.16
 /// on cell lines, LMS doorless rectangular arches 2.2 high, no doors, no windows, no round arch): the spine along row 3,
 /// a cross corridor at column 12. Along it: V1 the cut (a 2 x 2 hole in a suite's floor, rails on its four sides, its
 /// section, and an unreachable plain room 3.9 m below), V2 the drop (a room sunk 2.4 m behind a stage ledge, a 6 m wide
@@ -193,7 +194,8 @@ public sealed partial class FrontRoomsStructuresLevel0 : FrontRoomsStructuresDis
         MissingTiles(0f, 21f, new[] { new Vector2(.6f, 21.0f), new Vector2(2.4f, 23.4f) });
     }
 
-    // A cell's lid at 2.9 with 0.6 m tiles left out (black plenum above them) and its troffer.
+    // A cell's lid at 2.9 with 0.6 m tiles left out (black plenum above them) and its troffer (Q2, A111: two L11, on the centre
+    // column's 2nd and 4th tiles).
     void MissingTiles(float x, float z, Vector2[] holes)
     {
         kit.Shell(2.9f, 0f);
@@ -227,18 +229,18 @@ public sealed partial class FrontRoomsStructuresLevel0 : FrontRoomsStructuresDis
             kit.Mesh.Box(new Vector3(h0.x + .02f, y - .008f, h0.y + .3f) + tilt * new Vector3(.2975f, 0f, 0f), new Vector3(.595f, .016f, .595f), tilt, loose, false);
             if (holes.Length > 1) kit.Kit("Kit_CableWhips", new Vector3(holes[1].x + .3f, y, holes[1].y + .3f), 0f, new Vector3(.5f, .6f, .5f), plenum, false);
         }
-        kit.Troffer(new Vector3(x + 1.5f, y, z + 1.5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), false);
+        kit.SquarePair(new Vector3(x + 1.5f, y, z + 1.5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), false);
     }
 
     // ---------------------------------------------------------------- V1: the cut (must)
 
     void BuildCut()
     {
-        // The suite's troffers run on over the cut: the grid is cut from the floor only.
+        // The suite's troffers run on over the cut (Q2, A111: two L11 a cell): the grid is cut from the floor only.
         kit.Shell(2.9f, 0f);
         kit.Lid(6f, 12f, 12f, 18f, 2.9f, ceiling);
         foreach (var c in new[] { new Vector2(7.5f, 13.5f), new Vector2(10.5f, 13.5f), new Vector2(7.5f, 16.5f), new Vector2(10.5f, 16.5f) })
-            kit.Troffer(new Vector3(c.x, 2.9f, c.y + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), false);
+            kit.SquarePair(new Vector3(c.x, 2.9f, c.y + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), false);
         // The section on all four sides: carpet (the plate's), a 0.20 slab, the open plenum down to the lower grid at -1.00.
         kit.Shell(0f, PatchCeil);
         kit.Box(5f, -.25f, 11f, 13f, -.05f, 12f, concrete);       // south side
@@ -264,7 +266,7 @@ public sealed partial class FrontRoomsStructuresLevel0 : FrontRoomsStructuresDis
     }
 
     // The plain room 3.9 m below (unreachable): x 0..18, z 6..24, its ceiling at -1.00 open under the cut, one troffer per
-    // lid cell, the r1 still's desk, chair and two files by the cut.
+    // lid cell (Q2, A111: two L11), the r1 still's desk, chair and two files by the cut.
     void BuildPatch()
     {
         kit.Shell(PatchCeil, Patch);
@@ -281,7 +283,7 @@ public sealed partial class FrontRoomsStructuresLevel0 : FrontRoomsStructuresDis
             for (var j = 2; j < 8; j++)
             {
                 if (i >= 2 && i <= 3 && j >= 4 && j <= 5) continue;
-                kit.Troffer(new Vector3(3f * i + 1.5f, PatchCeil, 3f * j + 1.5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), false);
+                kit.SquarePair(new Vector3(3f * i + 1.5f, PatchCeil, 3f * j + 1.5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), false);
             }
         kit.Kit("Kit_OfficeDesk", new Vector3(8.2f, Patch, 15.4f), 20f, new Vector3(1.52f, .74f, .76f));
         kit.Kit("Kit_TaskChair", new Vector3(8.4f, Patch, 14.5f), 200f, new Vector3(.6f, .9f, .6f));
@@ -315,7 +317,7 @@ public sealed partial class FrontRoomsStructuresLevel0 : FrontRoomsStructuresDis
             for (var j = 4; j <= 7; j++)
                 kit.Troffer(new Vector3(3f * i + 1.5f, 2.9f, 3f * j + 1.5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), true, false, 1.6f, 12f);
         // The spine's cells from x 21 to the junction: view lamps (its far third is the arrival's main view; review SP3-F2).
-        for (var i = 7; i <= 12; i++) kit.Troffer(new Vector3(3f * i + 1.5f, 2.9f, 10.5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), true);
+        for (var i = 7; i <= 12; i++) kit.SquarePair(new Vector3(3f * i + 1.5f, 2.9f, 10.5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), true);
         // The Relay stand-in on the dais, seen from the stage (COMMON rule 12).
         kit.Relay(new Vector3(25.5f, -1.5f, 22.6f), new Vector3(30f, 0f, 11f));
     }
@@ -381,8 +383,8 @@ public sealed partial class FrontRoomsStructuresLevel0 : FrontRoomsStructuresDis
         kit.Box(3f, 0f, 0f, 5.4f, .3f, 1.2f, carpet);
         kit.Ramp(new Vector3(9f, 0f, .6f), Vector3.left, 1.2f, 3.6f, .3f, carpet, .15f);
         kit.Lid(3f, 0f, 9f, 3f, 2.9f, ceiling);
-        kit.Troffer(new Vector3(4.5f, 2.9f, 1.5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), false);
-        kit.Troffer(new Vector3(7.5f, 2.9f, 1.5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), false);
+        kit.SquarePair(new Vector3(4.5f, 2.9f, 1.5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), false);
+        kit.SquarePair(new Vector3(7.5f, 2.9f, 1.5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), false);
         if (kit.New && FrontRoomsKitLibrary.Has("Kit_SystemCabinet_CPU"))
         {
             ComputerRoomNew();
@@ -490,13 +492,13 @@ public sealed partial class FrontRoomsStructuresLevel0 : FrontRoomsStructuresDis
         // Glass guards on the gallery's open edge except at L's top and the B4-S's landing.
         kit.Guard(new Vector3(25.25f, 0f, 6.08f), new Vector3(33.6f, 0f, 6.08f), Gallery, FrontRoomsStructuresKit.GuardStyle.Glass);
         kit.Guard(new Vector3(34.5f, 0f, 6.08f), new Vector3(35.92f, 0f, 6.08f), Gallery, FrontRoomsStructuresKit.GuardStyle.Glass);
-        // Lamps x1.6 at the Tall lid, and troffers in the gallery's soffit over the ground route.
+        // Lamps x1.6 at the Tall lid (L03), and troffers in the gallery's soffit over the ground route (Q2, A111: two L11 a cell).
         kit.Shell(SplitCeil, 0f);
         for (var i = 8; i <= 11; i++)
         {
             for (var j = 0; j <= 2; j++)
                 kit.Troffer(new Vector3(3f * i + 1.5f, SplitCeil, 3f * j + 1.5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), false, false, 1.6f, 12f);
-            kit.Troffer(new Vector3(3f * i + 1.5f, Gallery - .2f, 7.5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), false);
+            kit.SquarePair(new Vector3(3f * i + 1.5f, Gallery - .2f, 7.5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), false);
         }
     }
 

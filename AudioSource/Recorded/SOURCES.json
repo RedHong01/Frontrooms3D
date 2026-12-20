@@ -558,5 +558,117 @@
   "license": "CC0",
   "url": "https://freesound.org/people/mrmonkeychunkey/sounds/727367/",
   "use": "Player on the station's hard floor: walk, run, stop"
+ },
+ {
+  "id": 524908,
+  "user": "Engineer_815",
+  "file": "Electric/524908__engineer_815__starter-75hp__preview-hq.ogg",
+  "license": "CC0",
+  "url": "https://freesound.org/people/Engineer_815/sounds/524908/",
+  "use": "The catch: a big contactor slamming in (A1)"
+ },
+ {
+  "id": 453445,
+  "user": "kyles",
+  "file": "Electric/453445__kyles__hum-electric-transformer-in-large-room__preview-hq.ogg",
+  "license": "CC0",
+  "url": "https://freesound.org/people/kyles/sounds/453445/",
+  "use": "The Relay's low hum: its transformer (A2)"
+ },
+ {
+  "id": 852144,
+  "user": "studiogreenhill",
+  "file": "Metal/852144__studiogreenhill__thin-metal-rattle__preview-hq.ogg",
+  "license": "CC0",
+  "url": "https://freesound.org/people/studiogreenhill/sounds/852144/",
+  "use": "The Relay's load scraping the ceiling grid (A3)"
+ },
+ {
+  "id": 683717,
+  "user": "sweet_niche",
+  "file": "Doors/683717__sweet_niche__wood-door-creaks__preview-hq.ogg",
+  "license": "CC0",
+  "url": "https://freesound.org/people/sweet_niche/sounds/683717/",
+  "use": "The Relay forcing through a door frame (A4)"
+ },
+ {
+  "id": 698824,
+  "user": "Funky_Audio",
+  "file": "Doors/698824__funky_audio__floor-boards-creaking-slowly__preview-hq.ogg",
+  "license": "CC0",
+  "url": "https://freesound.org/people/Funky_Audio/sounds/698824/",
+  "use": "The Relay leaning on a door it listens at (A5)"
+ },
+ {
+  "id": 452609,
+  "user": "kyles",
+  "file": "Doors/452609__kyles__door-wood-old-heavy-kick-open__preview-hq.ogg",
+  "license": "CC0",
+  "url": "https://freesound.org/people/kyles/sounds/452609/",
+  "use": "A door breaking in: the kick (A6)"
+ },
+ {
+  "id": 669670,
+  "user": "vestibule-door",
+  "file": "Cloth/669670__vestibule-door__grab-impact-with-clothing-rustle__preview-hq.ogg",
+  "license": "CC0",
+  "url": "https://freesound.org/people/vestibule-door/sounds/669670/",
+  "use": "The catch: the grab (B4)"
+ },
+ {
+  "id": 556714,
+  "user": "NachtmahrTV",
+  "file": "Metal/556714__nachtmahrtv__bending-metal__preview-hq.ogg",
+  "license": "CC0",
+  "url": "https://freesound.org/people/NachtmahrTV/sounds/556714/",
+  "use": "The Relay yanking a steel closet: the door bending (C2)"
+ },
+ {
+  "id": 723974,
+  "user": "Saladsounds",
+  "file": "Doors/723974__saladsounds__wooden-door-breaks__preview-hq.ogg",
+  "license": "CC0",
+  "url": "https://freesound.org/people/Saladsounds/sounds/723974/",
+  "use": "The Relay's blows: the wood splitting (C3)"
+ },
+ {
+  "id": 438439,
+  "user": "craigsmith",
+  "file": "Doors/438439__craigsmith__metal-rattling-door__preview-hq.ogg",
+  "license": "CC0",
+  "url": "https://freesound.org/people/craigsmith/sounds/438439/",
+  "use": "A broken door's loose hardware (C6)"
+ },
+ {
+  "id": 616850,
+  "user": "TRP",
+  "file": "Screen/616850__trp__tv-crt-turning-on-off-static-click__preview-hq.ogg",
+  "license": "CC0",
+  "url": "https://freesound.org/people/TRP/sounds/616850/",
+  "use": "The office terminal's tube coming on (D2)"
+ },
+ {
+  "id": "bsb-616",
+  "user": "Joseph SARDIN (BigSoundBank)",
+  "file": "Doors/bsb_616_0616.wav",
+  "license": "CC0",
+  "url": "https://bigsoundbank.com/creaking-metallic-door-s0616.html",
+  "use": "The office wardrobe's hinge (the first floor's nudge)"
+ },
+ {
+  "id": "bsb-1396",
+  "user": "Joseph SARDIN (BigSoundBank)",
+  "file": "Screen/bsb_1396_1396.wav",
+  "license": "CC0",
+  "url": "https://bigsoundbank.com/floppy-disk-3-5-reading-s1396.html",
+  "use": "The office terminal's disk (D1)"
+ },
+ {
+  "id": "bsb-321",
+  "user": "Joseph SARDIN (BigSoundBank)",
+  "file": "Screen/bsb_321_0321.wav",
+  "license": "CC0",
+  "url": "https://bigsoundbank.com/switch-5-s0321.html",
+  "use": "The office terminal's power switch (D4)"
  }
 ]

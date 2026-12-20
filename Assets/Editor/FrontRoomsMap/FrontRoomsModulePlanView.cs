@@ -340,12 +340,17 @@ public sealed class FrontRoomsModulePlanView
 
         if (e.type == EventType.Repaint)
         {
+            // The lamp the game hangs in this module's cells, asked once a repaint as BuildFixture asks it (FrontRoomsMapWorld.LampFor:
+            // FrontRoomsLampKit.ForCell, or the map's tools switch SquareLampsForTools; the ceiling of the module's height; its kit
+            // checks load the lamp kits once): Square, Q2's two L11 a cell (A111); every other lamp (L03, the pendant, the wrap) keeps
+            // L03's rectangle as before. Until ForCell says Square (the game visual line's Q3) the plan draws L03, as the game hangs it.
+            var square = FrontRoomsMapWorld.LampFor(m.theme, m.height, MapGrid.CeilingHeight(m.height), m.backOfHouse) == FrontRoomsLampKit.MapLamp.Square;
             for (var j = 0; j < m.depth; j++)
             for (var i = 0; i < m.width; i++)
             {
                 var r = CellRect(i, j);
                 EditorGUI.DrawRect(r, m.theme == ZoneTheme.Office ? FloorOffice : Floor0);
-                DrawLamp(r, m.LampAt(i, j));
+                DrawLamp(r, m.LampAt(i, j), square);
             }
             foreach (var s in m.EntryStrips())
             {
@@ -642,11 +647,14 @@ public sealed class FrontRoomsModulePlanView
         else EditorGUI.DrawRect(line, OpenColor);
     }
 
-    static void DrawLamp(Rect cell, ModuleLamp lamp)
+    static void DrawLamp(Rect cell, ModuleLamp lamp, bool square)
     {
-        // The troffer sits in X [1.2, 1.8], Z [1.2, 2.4] of the cell (north up in the plan).
+        // L03 fills X [1.2, 1.8], Z [1.2, 2.4] of the cell (north up in the plan); Q2's two L11 (square) the centre column's 2nd
+        // and 4th tiles, Z [0.6, 1.2] and [1.8, 2.4] on the same X (ModuleUnits.SquareLensOffsetZ south and north of the centre).
         var s = cell.width / MapGrid.CellSize;
         var r = new Rect(cell.x + 1.2f * s, cell.y + (MapGrid.CellSize - 2.4f) * s, .6f * s, 1.2f * s);
+        // Q2 (A111 ruling 2, until always-lit): a square-lamp cell's own Dead burns Dim (MapWorld.BuildFixture), so it is drawn Dim.
+        if (square && lamp == ModuleLamp.Dead) lamp = ModuleLamp.Dim;
         Color c;
         switch (lamp)
         {
@@ -658,7 +666,13 @@ public sealed class FrontRoomsModulePlanView
             case ModuleLamp.Steady: c = Color.white; break;
             default: c = new Color(1f, 1f, 1f, .45f); break;
         }
-        EditorGUI.DrawRect(r, c);
+        if (square)
+        {
+            // The south L11 (Z [0.6, 1.2], the fixture's first lens), then the north one (Z [1.8, 2.4]).
+            EditorGUI.DrawRect(new Rect(cell.x + 1.2f * s, cell.y + 1.8f * s, .6f * s, .6f * s), c);
+            EditorGUI.DrawRect(new Rect(cell.x + 1.2f * s, cell.y + .6f * s, .6f * s, .6f * s), c);
+        }
+        else EditorGUI.DrawRect(r, c);
     }
 
     /// <summary>

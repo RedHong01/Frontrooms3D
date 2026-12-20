@@ -1,0 +1,43 @@
+{
+ "name": "Kit_CoatHung_Charcoal",
+ "supports": [],
+ "colliders": [],
+ "anchors": [],
+ "tags": [
+  "office",
+  "hide_closet"
+ ],
+ "boundsMin": [
+  -0.2582373321056366,
+  -1.1731057167053223,
+  -0.13050462305545807
+ ],
+ "boundsMax": [
+  0.26155006885528564,
+  0.014412331394851208,
+  0.1401817798614502
+ ],
+ "noCollider": true,
+ "triangles": 2715,
+ "slots": [
+  "Prop_CoatWool"
+ ],
+ "lodDistances": [
+  6.0,
+  18.0,
+  40.0
+ ],
+ "trianglesLod1": 500,
+ "frontAxis": "+Z",
+ "footprintCentre": [
+  0.001656368374824524,
+  0.004838578402996063
+ ],
+ "footprintSize": [
+  0.5197874009609222,
+  0.27068640291690826
+ ],
+ "placement": "Floor",
+ "service": 0.0,
+ "minCeiling": 0.064
+}

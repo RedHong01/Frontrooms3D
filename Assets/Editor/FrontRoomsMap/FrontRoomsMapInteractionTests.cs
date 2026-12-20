@@ -377,6 +377,9 @@ public static partial class FrontRoomsMapInteractionTests
         var roots = new List<GameObject>();
         var profiles = new List<FrontRoomsLevelProfile>();
         var naturalSwing = FrontRoomsMapWorld.NaturalDoorSwing;
+        var squareWas = FrontRoomsMapWorld.SquareLampsForTools;
+        // Q2 (A111): FR_SQUARE_LAMPS=1 runs the suite with the square lamps on (as the game will be once ForCell returns Square).
+        if (Environment.GetEnvironmentVariable("FR_SQUARE_LAMPS") == "1") FrontRoomsMapWorld.SquareLampsForTools = 1;
         try
         {
             Relay(roots);
@@ -459,6 +462,7 @@ public static partial class FrontRoomsMapInteractionTests
         finally
         {
             FrontRoomsMapWorld.NaturalDoorSwing = naturalSwing;
+            FrontRoomsMapWorld.SquareLampsForTools = squareWas;
             checkTag = "";
             foreach (var r in roots)
             {

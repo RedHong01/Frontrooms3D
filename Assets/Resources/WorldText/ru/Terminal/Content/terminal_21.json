@@ -1,5 +1,5 @@
 {
-  "_about": "VISITOR REGISTER, ru (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_21.json by build_reception_langs.py; do not edit by hand. 12-19 (叙事设计 E local_36726157; Red 12-18/19 in the course chat: one door, unlocked from this terminal with the stair key in hand): memo 1 is Unlock lobby door; the key register has no hooks; D.K.'s memo drops the sign-out lines here. Stage 3 (12-19, Red 「做第三步」 in 关卡设计's fork chat; 教程设计's OP3 and OP4): holding the VISITOR up to this terminal signs in, memo 0 is the visitor's pass, and {LOBBY_DOOR} has a third word while the set piece's floor check holds the release. The 12-19 words are signed by 叙事设计 in every language. 12-17 (关卡设计, TR14's option, Red 「要做」 in the side session's chat; UNSIGNED draft): memo 5, Call hall desk (English signed by 叙事设计 12-17; the other languages UNSIGNED drafts), rings the floor-1 set piece's far phone while its Relay walks to or stands at the glass (FrontRooms3DGame.SetPiece.cs SetPieceDialMemo; keep it the 6th memo). {LINE_214} is the game's token: Ringing. or No answer. (table rows).",
+  "_about": "VISITOR REGISTER, ru (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_21.json by build_reception_langs.py; do not edit by hand. 12-19 (叙事设计 E local_36726157; Red 12-18/19 in the course chat: one door, unlocked from this terminal with the stair key in hand): memo 1 is Unlock lobby door; the key register has no hooks; D.K.'s memo drops the sign-out lines here. Stage 3 (12-19, Red 「做第三步」 in 关卡设计's fork chat; 教程设计's OP3 and OP4): holding the VISITOR up to this terminal signs in, memo 0 is the visitor's pass, and {LOBBY_DOOR} has a third word while the set piece's floor check holds the release. The 12-19 words are signed by 叙事设计 in every language. 12-17 (关卡设计, TR14's option, Red 「要做」 in the side session's chat; UNSIGNED draft): memo 5, Call hall desk (English signed by 叙事设计 12-17; the other languages UNSIGNED drafts), rings the floor-1 set piece's far phone while its Relay walks to or stands at the glass (FrontRooms3DGame.SetPiece.cs SetPieceDialMemo; keep it the 6th memo). {LINE_214} is the game's token: Ringing. or No answer. (table rows). 12-19 (localization, Red 继续做本地化的翻译): the plan block, the touch words and the corrected lines are UNSIGNED drafts until narrative design signs them; lists in W/localization/lang/ru/.",
   "program": "VISITOR REGISTER",
   "titles": {
     "main": "Главное меню",
@@ -40,7 +40,7 @@
         "Путь к ВЫХОДУ на этом этаже теперь в вашем VISITOR.",
         "",
         "Далее: возьмите ключ от лестницы со щитка рядом с пожарным пультом за этим столом,",
-        "затем выберите в главном меню Отпереть дверь вестибюля.",
+        "затем выберите в главном меню пункт \"Отпереть дверь вестибюля\".",
         "",
         "Эвакуация: на каждом этаже найдите ВЫХОД на лестницу A и спуститесь.",
         "Лестница A ведёт вниз."
@@ -81,7 +81,7 @@
         },
         {
           "label": "Кому:",
-          "value": "Дневная смена"
+          "value": "Дневной смене"
         },
         {
           "label": "Тема:",
@@ -109,7 +109,7 @@
         },
         {
           "label": "Кому:",
-          "value": "Все арендаторы"
+          "value": "Всем арендаторам"
         },
         {
           "label": "Дата:",
@@ -139,7 +139,7 @@
         },
         {
           "label": "Кому:",
-          "value": "Все арендаторы"
+          "value": "Всем арендаторам"
         },
         {
           "label": "Дата:",
@@ -151,7 +151,7 @@
         }
       ],
       "body": [
-        "При пожарной тревоге идите шагом, не бегите. По вывешенному плану к лестнице A.",
+        "При пожарной тревоге идите шагом, не бегите. Следуйте к лестнице A по вывешенному плану.",
         "При тревоге дежурный по этажу проверяет каждое помещение.",
         "",
         "Разбитое окно включает тревогу.",
@@ -259,11 +259,34 @@
     "softCancel": "Отмена",
     "softHelp": "Справка",
     "more": "Ещё:",
-    "memoOf": "Страница {N} из {M}"
+    "memoOf": "Страница {N} из {M}",
+    "tapItem": "Нажмите на пункт",
+    "tapAgain": "Нажмите ещё раз",
+    "swipe": "Проведите",
+    "back": "НАЗАД"
   },
   "refusals": {
     "notAuthorized": "Нет прав: изменить журнал ключей может только охрана.",
     "topOfData": "Начало списка: перед этой страницей ничего нет.",
     "bottomOfData": "Конец списка: после этой страницы ничего нет."
+  },
+  "plan": {
+    "item": "План этажа",
+    "message": "Посмотреть этаж и путь к выходу от этого стола.",
+    "title": "План этажа",
+    "heading": "Этот этаж от этого стола. Вверх по плану - это вперёд.",
+    "here": "Вы здесь",
+    "way": "Путь к цели ({GOAL})",
+    "exit": "ВЫХ.",
+    "station": "ПОСТ",
+    "none": "Плана этого этажа нет в архиве.",
+    "noWay": "Отсюда путь к выходу не отмечен.",
+    "wayOn": "Путь: {LEGS}, до цели ({GOAL}).",
+    "wayOff": "Путь: {LEGS}, до края плана. Цель ({GOAL}) за ним.",
+    "ahead": "прямо",
+    "right": "направо",
+    "back": "назад",
+    "left": "налево",
+    "then": ", затем "
   }
 }

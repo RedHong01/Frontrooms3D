@@ -18,6 +18,7 @@
 		<relationship name="effects">
 			<destination>{738a3c63-c60e-49b0-9a0c-4662311398a4}</destination>
 			<destination>{11091c74-de5f-4267-979c-1de1719c95ee}</destination>
+			<destination>{0bb7ae44-efc5-4ef1-a6d8-3635322f60db}</destination>
 		</relationship>
 	</object>
 	<object class="MixerBusPanner" id="{cdb6c386-68fd-44a4-9984-0f20c244f0f1}">
@@ -29,6 +30,20 @@
 	<object class="LimiterEffect" id="{11091c74-de5f-4267-979c-1de1719c95ee}">
 		<property name="ceiling">
 			<value>-1</value>
+		</property>
+	</object>
+	<object class="CompressorEffect" id="{0bb7ae44-efc5-4ef1-a6d8-3635322f60db}">
+		<property name="threshold">
+			<value>-4</value>
+		</property>
+		<property name="ratio">
+			<value>20</value>
+		</property>
+		<property name="attackTime">
+			<value>0.100000001</value>
+		</property>
+		<property name="releaseTime">
+			<value>50</value>
 		</property>
 	</object>
 </objects>

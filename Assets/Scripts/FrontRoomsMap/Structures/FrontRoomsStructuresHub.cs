@@ -5,7 +5,7 @@ using UnityEngine.Rendering;
 
 /// <summary>
 /// Scene 4's hub (key 0; PLAN 2.4, showcase_scenes/10 section 4): a Level 0 hall in the game's own finish (L0_Wallpaper,
-/// L0_Carpet, L0_Ceiling on its 0.6 m grid, the L03 troffer at the game's lens drive, one per cell), 8 x 5 cells at Standard
+/// L0_Carpet, L0_Ceiling on its 0.6 m grid, the game's square lamps at its lens drive, two L11 a cell), 8 x 5 cells at Standard
 /// 2.9 m. The walker spawns on its south side facing an arc of nine pads, one per district in key order (SP1-SP6, the
 /// pool route, the kit row, SP7), each under a placard with its key, name and one line on what to try. Beside the spawn: the
 /// keys, and what is not in this scene. No picture: no render of the new districts exists yet.
@@ -34,12 +34,14 @@ public sealed class FrontRoomsStructuresHub : FrontRoomsStructuresDistrict
         mesh.Box(new Vector3(0f, Ceiling * .5f, Depth), new Vector3(Width + t, Ceiling, t), wall);
         mesh.Finish("Hub", Meshes);
 
-        // One L03 troffer per cell, as the map hangs them (its lens 0.3 m north of the cell centre, the spot 0.06 m under it).
+        // The game's square lamps, one lamp per cell (Q2, A111: two L11 on the cell's centre column's 2nd and 4th tiles, cell
+        // z 0.9 and 2.1, as the map hangs them), on L03's point 0.3 m north of the cell centre, the spot 0.06 m under it (scene 4's
+        // Light stays there: FrontRoomsStructuresKit.SquarePair); L03 there while Q2 is off or L11's kit is missing.
         for (var j = 0; j < 5; j++)
         for (var i = 0; i < 8; i++)
         {
             var c = new Vector3(-hx + (i + .5f) * MapGrid.CellSize, Ceiling, (j + .5f) * MapGrid.CellSize + ModuleUnits.TrofferOffsetZ);
-            Troffer(host, root, c, Key, false);
+            SquarePair(host, root, c, Key, false);
         }
 
         // The pads: an arc of radius 7 round the spawn, from 45 degrees west to 45 degrees east, in key order: inside the
@@ -111,8 +113,35 @@ public sealed class FrontRoomsStructuresHub : FrontRoomsStructuresDistrict
             lens.shadowCastingMode = ShadowCastingMode.Off;
             drive = lensMaterial != null && lensMaterial.HasProperty("_EmissionColor") ? lensMaterial.GetColor("_EmissionColor") : new Color(2.2f, 2.1f, 1.8f);
         }
+        var light = HubLight(root.transform);
+        host.Look.AddLamp(district, light, lens, drive, view);
+    }
+
+    /// <summary>
+    /// Q2 (A111): the game's square lamps on the same ceiling point as Troffer (local; L03's point, the cell centre +
+    /// TrofferOffsetZ): FrontRoomsStructuresKit.SquarePairRoot's two L11 (cell z 0.9 and 2.1), both at the map's Level 0 lens
+    /// drive (L11's is L03's), and the same spot under the point (scene 4's Light stays there, FrontRoomsStructuresKit.SquarePair):
+    /// one lamp in the Look with both lenses. Q2 off or L11's kit missing: Troffer, as before.
+    /// </summary>
+    public static void SquarePair(FrontRoomsStructures host, Transform parent, Vector3 ceilingLocal, int district, bool view)
+    {
+        var fixture = FrontRoomsStructuresKit.SquarePairRoot(parent, ceilingLocal, out var south, out var north);
+        if (fixture == null)
+        {
+            Troffer(host, parent, ceilingLocal, district, view);
+            return;
+        }
+        var drive = FrontRoomsTrofferKit.LensDrive(FrontRoomsSurfaces.TryGet("Troffer_Lens"));
+        var light = HubLight(fixture.transform);
+        host.Look.AddLamp(district, light, south, drive, view, north);
+    }
+
+    // The map's spot under a hub lamp's root, L03's and Q2's alike: 0.06 m under the ceiling point, straight down, 162 / 96
+    // degrees, Level 0's colour and intensity, range 10, shadows by the budget.
+    static Light HubLight(Transform root)
+    {
         var lightGo = new GameObject("Light");
-        lightGo.transform.SetParent(root.transform, false);
+        lightGo.transform.SetParent(root, false);
         lightGo.transform.localPosition = new Vector3(0f, -ModuleUnits.LampDrop, 0f);
         lightGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
         var light = lightGo.AddComponent<Light>();
@@ -126,7 +155,7 @@ public sealed class FrontRoomsStructuresHub : FrontRoomsStructuresDistrict
         light.shadows = LightShadows.None;
         light.shadowStrength = .92f;
         light.shadowNearPlane = .1f;
-        host.Look.AddLamp(district, light, lens, drive, view);
+        return light;
     }
 
     public override FrontRoomsStructuresLook.Preset PresetAt(Vector3 world) => FrontRoomsStructuresLook.Preset.Level0;

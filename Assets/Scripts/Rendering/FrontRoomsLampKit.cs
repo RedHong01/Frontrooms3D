@@ -105,8 +105,10 @@ public static class FrontRoomsLampKit
 {
     public enum Family : byte { Strip, RemotePlate, Pendant, Wrap, WallBox, Niche, NicheSmall, Flush, Globe, WallPack, DockArm }
 
-    /// <summary>What the map hangs at a cell (ForCell, BuildMapLamp, LensDrive).</summary>
-    public enum MapLamp : byte { Troffer, Pendant, Wrap }
+    /// <summary>What the map hangs at a cell (ForCell, BuildMapLamp, LensDrive). Square: L11, L03's 2'x2' sibling
+    /// (FrontRoomsTrofferKit.BuildSquare), one per 0.6 m tile where a caller places it; ForCell never returns it (its placement in
+    /// the zoned rooms is the lighting-zones line's and Red's).</summary>
+    public enum MapLamp : byte { Troffer, Pendant, Wrap, Square }
 
     public const string ResourceRoot = "Props/Lamps/";
     public const string LensName = "Lens", HousingName = "Housing", GlowName = "Glow";
@@ -561,7 +563,8 @@ public static class FrontRoomsLampKit
     }
 
     /// <summary>The map's lamp centred on its fixture root (on the ceiling plane): the lens renderer named "Lens", and for the
-    /// pendant its glow renderer ("Lens glow", else null). Null (nothing built) when the kit is missing: the map's flat lens.</summary>
+    /// pendant its glow renderer ("Lens glow", else null). Null (nothing built) when the kit is missing: the map's flat lens.
+    /// Square (L11) is centred on the root as L03 is: put the root on a 0.6 m tile's centre.</summary>
     public static MeshRenderer BuildMapLamp(MapLamp lamp, Transform fixtureRoot, out MeshRenderer glow)
     {
         glow = null;
@@ -569,16 +572,18 @@ public static class FrontRoomsLampKit
         {
             case MapLamp.Pendant: return Build(Family.Pendant, fixtureRoot, Vector3.zero, Quaternion.identity, LensName, PhoneTier, out glow);
             case MapLamp.Wrap: return Build(Family.Wrap, fixtureRoot, Vector3.zero, Quaternion.identity, LensName, PhoneTier);
+            case MapLamp.Square: return FrontRoomsTrofferKit.BuildSquare(fixtureRoot);
             default: return FrontRoomsTrofferKit.Build(fixtureRoot);
         }
     }
 
-    /// <summary>The map's lens drive for its lamp: L03's (FrontRoomsTrofferKit.LensDrive: the zone lens at 1.8 as seen); the
-    /// pendant's and the wrap's the zone lens's tint at their own peak (1.4, 1.8), as the option renders drove them.</summary>
+    /// <summary>The map's lens drive for its lamp: L03's (FrontRoomsTrofferKit.LensDrive: the zone lens at 1.8 as seen), and the
+    /// same for Square (L11, the same lens at the same peak); the pendant's and the wrap's the zone lens's tint at their own peak
+    /// (1.4, 1.8), as the option renders drove them.</summary>
     public static Color LensDrive(MapLamp lamp, Material zoneLens)
     {
         var c = FrontRoomsTrofferKit.LensDrive(zoneLens);
-        if (lamp == MapLamp.Troffer) return c;
+        if (lamp == MapLamp.Troffer || lamp == MapLamp.Square) return c;
         var peak = lamp == MapLamp.Pendant ? PendantLensPeak : WrapLensPeak;
         var m = Mathf.Max(1e-4f, c.maxColorComponent);
         return new Color(c.r / m * peak, c.g / m * peak, c.b / m * peak, 1f);

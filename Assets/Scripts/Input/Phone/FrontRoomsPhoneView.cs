@@ -2782,7 +2782,7 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     /// unchanged (D21).</summary>
     struct DrawKey
     {
-        public string Lang, Warn, Toast, Foreign;
+        public string Lang, Warn, Remedy, Toast, Foreign;
         public FrontRoomsPhoneRecords Records;
         public FrontRoomsPhoneDocument Reader;
         public int Version, Settings, Type, CurrentFloor, Page, MapFloor, Cell, Stamp, Arrow, Selected, PointerCol, PointerRow, Codex;
@@ -2793,6 +2793,7 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
 
         public bool Same(ref DrawKey o) =>
             string.Equals(Lang, o.Lang, StringComparison.Ordinal) && string.Equals(Warn, o.Warn, StringComparison.Ordinal)
+            && string.Equals(Remedy, o.Remedy, StringComparison.Ordinal)
             && string.Equals(Toast, o.Toast, StringComparison.Ordinal) && string.Equals(Foreign, o.Foreign, StringComparison.Ordinal)
             && ReferenceEquals(Records, o.Records) && ReferenceEquals(Reader, o.Reader) && Version == o.Version && Codex == o.Codex
             && Settings == o.Settings && Type == o.Type && CurrentFloor == o.CurrentFloor && Page == o.Page && MapFloor == o.MapFloor
@@ -2817,6 +2818,7 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         k.Type = TypeScale;
         k.Page = (int)page;
         k.Warn = WarnWord();
+        k.Remedy = RemedyWord();
         k.Reader = ReaderShown();
         int col, row;
         if (PointerDot(out col, out row))
@@ -2894,6 +2896,7 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         s.Page = page;
         s.ReaderDoc = ReaderShown();
         s.Warn = WarnWord();
+        s.Remedy = RemedyWord();
         s.Toast = ToastWord();
         s.Items = null;
         s.Foreign = null;
@@ -3005,7 +3008,7 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     int dealBeganFrame = -1, dealComposedFrame = -1;
     // what the deal began under: a change ends it (SPEC 7.13); EnsureMetrics counts its layouts
     int dealDensity, dealType, dealMetrics, metricsStamp;
-    string dealLang, dealWarn;
+    string dealLang, dealWarn, dealRemedy;
     FrontRoomsPhoneDocument dealFiled;
     // SPEC 9.7's three buffers, made with the first rasterise and again when the density changes: the destination as drawn
     // (before the pointer), the old hand's plain bytes (its scroll column kept in x 141-143), the content last composed (for
@@ -3062,7 +3065,8 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         && metricsValid && metricsStamp == dealMetrics && dotCanvas != null && destBytes != null
         && destBytes.Length == dotCanvas.A.Length && dotCanvas.Density == dealDensity && dotCanvas.T == dealType
         && string.Equals(LanguageCode(), dealLang, StringComparison.Ordinal)
-        && string.Equals(WarnWord(), dealWarn, StringComparison.Ordinal) && ToastWord() == null && !GarbleNow();
+        && string.Equals(WarnWord(), dealWarn, StringComparison.Ordinal) && string.Equals(RemedyWord(), dealRemedy, StringComparison.Ordinal)
+        && ToastWord() == null && !GarbleNow();
 
     /// <summary>A switch on the press frame, in its action, before LateUpdate rasterises the destination (SPEC 9.3): the old
     /// hand taken from the page shown (or, mid-deal, from the content last composed), the clock started. <paramref name="side"/>
@@ -3142,6 +3146,7 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         dealType = dotCanvas.T;
         dealLang = LanguageCode();
         dealWarn = WarnWord();
+        dealRemedy = RemedyWord();
         dealMetrics = metricsStamp;
         dealFiled = null;
     }
@@ -3528,6 +3533,10 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         if (FrontRoomsPhone.LowBatteryShown) return FrontRoomsLanguage.T("LOW BATTERY");
         return null;
     }
+
+    /// <summary>TW6: the remedy under the warn bar, CHARGE AT AN OUTLET, while the warn bar shows and the remedy is not learned
+    /// (FrontRoomsPhone.RemedyUnlearned); none in the preview.</summary>
+    string RemedyWord() => WarnWord() != null && FrontRoomsPhone.RemedyUnlearned ? FrontRoomsLanguage.T("CHARGE AT AN OUTLET") : null;
 
     /// <summary>STAND STILL TO READ for its 1.5 s (the toast, decision 10), else null.</summary>
     string ToastWord() => !isPreview && Time.unscaledTime < toastUntil && !string.IsNullOrEmpty(toastText) ? toastText : null;

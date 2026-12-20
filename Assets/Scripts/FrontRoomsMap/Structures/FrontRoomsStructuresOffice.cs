@@ -147,10 +147,10 @@ public sealed class FrontRoomsStructuresOffice : FrontRoomsStructuresDistrict
         // B9's lid and lamps (its cells are the slope's).
         kit.Shell(L0, 0f);
         kit.Lid(18f, 0f, 30f, 3f, L0, ceiling);
-        for (var i = 6; i <= 9; i++) kit.Troffer(new Vector3(3f * i + 1.5f, L0, 1.5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), false, true);
+        for (var i = 6; i <= 9; i++) kit.SquarePair(new Vector3(3f * i + 1.5f, L0, 1.5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), false, true);
         kit.Lid(27f, 9f, 30f, 15f, L0, ceiling);
-        kit.Troffer(new Vector3(28.5f, L0, 10.5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), false, true);
-        kit.Troffer(new Vector3(28.5f, L0, 13.5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), false, true);
+        kit.SquarePair(new Vector3(28.5f, L0, 10.5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), false, true);
+        kit.SquarePair(new Vector3(28.5f, L0, 13.5f + FrontRooms.Map.ModuleUnits.TrofferOffsetZ), false, true);
     }
 
     FrontRoomsStructuresKit.Plate Plate(float y0) => new FrontRoomsStructuresKit.Plate(0f, 0f, y0, 10, 8)

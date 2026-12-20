@@ -1,0 +1,44 @@
+{
+ "name": "Kit_SteelWardrobe_Body",
+ "supports": [],
+ "colliders": [],
+ "anchors": [],
+ "tags": [
+  "office",
+  "hide_closet"
+ ],
+ "noCollider": true,
+ "boundsMin": [
+  -0.4569999873638153,
+  0.0,
+  -0.3050000071525574
+ ],
+ "boundsMax": [
+  0.4569999873638153,
+  1.9809999465942383,
+  0.3140895366668701
+ ],
+ "triangles": 2544,
+ "slots": [
+  "Prop_SteelWardrobe"
+ ],
+ "lodDistances": [
+  6.0,
+  18.0,
+  60.0
+ ],
+ "trianglesLod1": 666,
+ "trianglesLod2": 80,
+ "frontAxis": "+Z",
+ "footprintCentre": [
+  -0.0,
+  0.004544764757156372
+ ],
+ "footprintSize": [
+  0.9139999747276306,
+  0.6190895438194275
+ ],
+ "placement": "Floor",
+ "service": 0.0,
+ "minCeiling": 2.031
+}

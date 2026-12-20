@@ -373,6 +373,15 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     {
         public Light light;
         public Renderer panel;
+        // Q2 (A111, 12-19): a square-lamp cell's second L11, the north one (cell-local (1.5, 2.1)). `panel` is the first, the south
+        // one (1.5, 0.9), and stays the field tools read by reflection (FrontRoomsReflectionCapture). Written the panel's block or
+        // user value every time the panel is: one drive, one level, one dip. Null for every other lamp.
+        public Renderer panel2;
+        // Q2: both L11 of a square-lamp cell were built (its own Dead burns Dim, A111 ruling 2, until always-lit).
+        public bool square;
+        // Q2 guard: the lens has more than one material slot (desktop L11's depth lens). A block reaches every slot, a user value
+        // only through slot 0's material, so such a lens keeps the block on every tier. Set once at the build.
+        public bool blockOnly;
         // Zone lamps (O-C): the lit ceiling of an indirect lamp, its own renderer (GlassRT never traces it), written the
         // panel's block every time the panel is. Null for every other lamp.
         public Renderer glow;
@@ -4565,6 +4574,30 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         return false;
     }
 
+    /// <summary>
+    /// Tools and tests (Q2, A111): 1 hangs the square lamps (two L11 a cell) wherever the map would hang L03 under a non-Tall
+    /// ceiling, when FrontRoomsTrofferKit.SquareAvailable, ahead of FrontRoomsLampKit.ForCell (the game visual line's Q3); -1
+    /// hangs L03 there even where ForCell says Square (the baseline a test compares with); 0, the default, lets ForCell alone
+    /// decide. Clones that film Q2 set 1 instead of the zone-look proto's Q branch.
+    /// </summary>
+    public static int SquareLampsForTools { get; set; }
+
+    /// <summary>The lamp a map cell hangs: FrontRoomsLampKit.ForCell (the one decision; the Office room markers read it too), or
+    /// SquareLampsForTools' choice. The plan view asks the same.</summary>
+    public static FrontRoomsLampKit.MapLamp LampFor(ZoneTheme theme, ZoneHeight height, float ceiling, bool backOfHouse)
+    {
+        var kind = FrontRoomsLampKit.ForCell(theme, height, ceiling, backOfHouse);
+        if (SquareLampsForTools < 0 && kind == FrontRoomsLampKit.MapLamp.Square) return FrontRoomsLampKit.MapLamp.Troffer;
+        if (SquareLampsForTools > 0 && kind == FrontRoomsLampKit.MapLamp.Troffer && height != ZoneHeight.Tall && FrontRoomsTrofferKit.SquareAvailable)
+            return FrontRoomsLampKit.MapLamp.Square;
+        return kind;
+    }
+
+    /// <summary>Q2 is on for the game: the tools switch's choice (SquareLampsForTools), else ForCell's answer for a plain Level 0
+    /// Standard troffer cell, which the game visual line's Q3 flips when it lands after this package. Scene 4's pairs
+    /// (FrontRoomsStructuresKit.SquarePairRoot) follow it, so the package stays inert until then.</summary>
+    public static bool SquareLampsOn => LampFor(ZoneTheme.Level0, ZoneHeight.Standard, MapGrid.CeilingHeight(ZoneHeight.Standard), false) == FrontRoomsLampKit.MapLamp.Square;
+
     void BuildFixture(BuiltChunk chunk, GridCoord cell, Vector3 localCenter, float height, ThemeMaterials theme, ModuleLamp lamp, int tier, bool backOfHouse = false)
     {
         // A module can take a lamp out altogether.
@@ -4580,9 +4613,16 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         // centred on this root on the ceiling plane: "Lens" (a direct child, the one renderer TickFixtures drives, beside
         // "Light" for GlassRT), unlit housings (desktop), the pendant's lit ceiling ("Lens glow", written the same block); no
         // colliders, shadows off. Its drive is the zone lens's colour at the lamp's own level as seen (LensDrive). Without
-        // the kits it builds nothing and returns null: the flat lens as before.
+        // the kits it builds nothing and returns null: the flat lens as before. Q2 (A111): a non-Tall troffer cell hangs two
+        // L11 on a centred root (ModuleUnits.SquareLensOffsetZ), one lamp still: one Light, one mode, one drive. LampFor
+        // decides: ForCell, or the tools switch (SquareLampsForTools).
         var zone = Cache.ZoneOf(cell);
-        var kind = FrontRoomsLampKit.ForCell(zone.theme, zone.height, height, backOfHouse);
+        var kind = LampFor(zone.theme, zone.height, height, backOfHouse);
+        // Q2 (A111 ruling 1): a square-lamp cell's root on the cell centre (its two L11 hang ModuleUnits.SquareLensOffsetZ -Z and
+        // +Z of it: cell-local (1.5, 0.9) and (1.5, 2.1)). Set before the lenses are built: BuildSquare reads the plane and each
+        // lens's place as it registers the lens for the Relay's body.
+        if (kind == FrontRoomsLampKit.MapLamp.Square)
+            root.transform.localPosition = localCenter + new Vector3(0f, height, 0f);
         // O-C's 8 ft pendant (ZL_PEND, ends at +-1.224 m, long side along z) at the troffers' +0.3 m would put its north end
         // 0.10 m into a north wall's face (1.42 m) and, at the EXIT, through the top of the sign (游戏视觉, 11-04: 26 of 60
         // Office floors). It keeps the offset only where its north edge is open into a cell of the same height; else it
@@ -4603,11 +4643,43 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
             root.transform.localPosition = localCenter + new Vector3(0f, height, 0f);
             root.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
         }
-        var pr = FrontRoomsLampKit.BuildMapLamp(kind, root.transform, out var glow);
+        MeshRenderer pr, pr2 = null, glow = null;
+        if (kind == FrontRoomsLampKit.MapLamp.Square)
+        {
+            // Q2: two L11, one FrontRoomsTrofferKit.BuildSquare each, ModuleUnits.SquareLensOffsetZ -Z and +Z of the root: the centre
+            // column's 2nd and 4th tiles, not turned (identity, as filmed), both "Lens". The south (-Z) one first, so it is `panel`
+            // and the root's first "Lens" child (FrontRoomsAir and GlassRT find children by name); the north one only if the south
+            // one was built. No lens or a half pair is no pair: everything the two calls added comes off the root (hidden and
+            // detached now, so nothing draws or finds it, then destroyed), and the cell hangs L03 at its +0.3 m exactly as before Q2.
+            var before = root.transform.childCount;
+            pr = FrontRoomsTrofferKit.BuildSquare(root.transform, new Vector3(0f, 0f, -ModuleUnits.SquareLensOffsetZ), Quaternion.identity, FrontRoomsTrofferKit.LensName);
+            if (pr != null)
+                pr2 = FrontRoomsTrofferKit.BuildSquare(root.transform, new Vector3(0f, 0f, ModuleUnits.SquareLensOffsetZ), Quaternion.identity, FrontRoomsTrofferKit.LensName);
+            if (pr == null || pr2 == null)
+            {
+                for (var i = root.transform.childCount - 1; i >= before; i--)
+                {
+                    var added = root.transform.GetChild(i).gameObject;
+                    added.SetActive(false);
+                    added.transform.SetParent(null, false);
+                    Kill(added);
+                }
+                kind = FrontRoomsLampKit.MapLamp.Troffer;
+                root.transform.localPosition = localCenter + new Vector3(0f, height, ModuleUnits.TrofferOffsetZ);
+                pr2 = null;
+                pr = FrontRoomsLampKit.BuildMapLamp(kind, root.transform, out glow);
+            }
+        }
+        else pr = FrontRoomsLampKit.BuildMapLamp(kind, root.transform, out glow);
         if (pr != null)
         {
             fixture.panel = pr;
+            fixture.panel2 = pr2;
+            // Q2: a whole pair only (its own Dead burns Dim below); a lens with more than one material slot keeps the block.
+            fixture.square = pr2 != null;
+            fixture.blockOnly = pr2 != null && pr.sharedMaterials.Length > 1;
             fixture.glow = glow;
+            // Square: L03's drive (FrontRoomsLampKit.LensDrive), no gain.
             fixture.emission = FrontRoomsLampKit.LensDrive(kind, theme.lens);
         }
         else
@@ -4639,7 +4711,10 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         ShippedShadowFilter(light);
         light.type = LightType.Spot;
         light.spotAngle = 162f;
-        light.innerSpotAngle = 96f;
+        // A square-lamp cell's Light carries the mark FrontRooms/Surface lights the cell from its two lenses by (FrontRoomsPairLight.hlsl):
+        // its walls, the door heads of the north and south ones above all, take what those two lenses give them when ray traced, not
+        // M1's single point over the centre (the paragraph above speaks of the long lamp, the wrap and the pendant).
+        light.innerSpotAngle = fixture.square ? ModuleUnits.SquareLightInner : 96f;
         light.color = theme.lampColor;
         light.range = height > 4f ? 12f : 10f;
         light.shadows = LightShadows.None;
@@ -4669,6 +4744,11 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         if (lamp == ModuleLamp.Auto) fixture.mode = SingleDecay(cell, fixture.mode);
         // A module's lamp: Steady..Dim map onto modes 0..4.
         if (lamp != ModuleLamp.Auto) fixture.mode = (int)lamp - 1;
+        // Q2 (A111 ruling 2; until always-lit, research/lamp_warn/30_always_lit.md): two dark L11 side by side are the Relay's sign
+        // (A98), so a square-lamp cell's own Dead, rolled or the module's, burns Dim. After SingleDecay, which keeps the cell decided
+        // Dead for its neighbours (every other cell rolls as before); before the run-time mode, which still wins (tools and tests set
+        // Dead). Overrides, holds and the start / exit / blackout factors act later and are untouched. LampModeOf says the same.
+        if (fixture.square && fixture.mode == 3) fixture.mode = 4;
         // A mode set at run time wins over both (the rolls above are still drawn, so the rest stay put).
         if (lampModes.TryGetValue(cell, out var set)) fixture.mode = (int)set - 1;
         fixture.ambientHold = ambientHolds.Contains(cell);
@@ -5007,9 +5087,9 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     /// under LightBudgetHandheldMin. 22 where the cap is 32 (WebGL, Android), 118 on iOS (128), 246 in the Editor on a
     /// desktop target: the Editor's cap follows the build target, not the handheld preview, so a harness standing in for
     /// WebGL or Android sets LightBudgetForTools = 22. With no more lamps than that within lightRadius it never binds and the
-    /// lit set is the desktop's: one lamp per 3 m cell puts at most 93-94 within 16 m (PC_Lockers, the strip-lit pool locker
-    /// room, adds up to 8: a second strip lens in each of its 6 cells and its 2 globes). Read once (the platform's cap cannot
-    /// change while the game runs), and logged once with the cap it read.
+    /// lit set is the desktop's: one lamp per 3 m cell (a Q2 cell's two L11 are one lamp: one Light) puts at most 93-94 within
+    /// 16 m (PC_Lockers, the strip-lit pool locker room, adds up to 8: a second strip lens in each of its 6 cells and its 2
+    /// globes). Read once (the platform's cap cannot change while the game runs), and logged once with the cap it read.
     /// </summary>
     public static int LightBudgetHandheld
     {
@@ -5094,7 +5174,7 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
                 }
                 // Off: only a real change of glow reaches the renderer, or a lens on screen.
                 if (f.shadowMode != LightShadows.None) SetShadow(f, LightShadows.None, ShadowStrength);
-                if (seen && (f.panel.isVisible || f.glow != null && f.glow.isVisible) || Mathf.Abs(factor - f.emissionWritten) > FarEmissionStep) WriteEmission(f, factor);
+                if (seen && LensSeen(f) || Mathf.Abs(factor - f.emissionWritten) > FarEmissionStep) WriteEmission(f, factor);
             }
         }
         if (cap > 0) BudgetLights(cap, dt);
@@ -5108,7 +5188,7 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         {
             // The bonuses only reorder lamps a few metres apart.
             f.budgetScore = f.budgetDistance;
-            if (f.panel.isVisible || f.glow != null && f.glow.isVisible) f.budgetScore -= BudgetSeenMetres;
+            if (LensSeen(f)) f.budgetScore -= BudgetSeenMetres;
             if (f.budgetWanted && f.budget >= 0f) f.budgetScore -= BudgetHoldMetres;
         }
         budgetLit.Sort(ByBudgetScore);
@@ -5133,12 +5213,16 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         }
     }
 
+    // A lamp's lens was drawn last frame: its lens (either L11 of a square-lamp cell, Q2) or its glow. The near tick's off-lamp
+    // write, the budget's seen bonus and LensDue read it.
+    static bool LensSeen(Fixture f) => f.panel.isVisible || (f.panel2 != null && f.panel2.isVisible) || (f.glow != null && f.glow.isVisible);
+
     // H5's C6 (handhelds, FrontRoomsUserValue.Enabled): the near path's two calls write a lens only when a camera drew it (or its
     // glow) last frame or its value moved (Q0: an unchanged value is not written again, a changed one always is). With Enabled
     // false (desktop, WebGL, the Editor) every call writes, as before. A metal-halide lamp (hid) writes every call as before: it
     // keeps its block, and HidLevel retints its drive (f.emission) each tick, which the factor and the dip do not carry.
     bool LensDue(Fixture f, float factor) =>
-        !FrontRoomsUserValue.Enabled || f.hid || f.panel.isVisible || (f.glow != null && f.glow.isVisible) || factor != f.emissionWritten || f.dip != f.dipWritten;
+        !FrontRoomsUserValue.Enabled || f.hid || LensSeen(f) || factor != f.emissionWritten || f.dip != f.dipWritten;
 
     void WriteEmission(Fixture f, float factor)
     {
@@ -5146,13 +5230,23 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         // block set it), its level and dip in the user value; the glow keeps its block until FrontRooms/LampGlow reads the value.
         // The factor is Max(0.04, level x Held) = 0.04 .. 1 (Level, HeldLevel and HidLevel peak at 1, an override only lowers it,
         // Held is 0 .. 1), inside the value's 0 .. 1.99994: no clamp (FrontRoomsUserValue.Lens would saturate past it anyway).
-        if (FrontRoomsUserValue.Enabled && !f.hid && FrontRoomsUserValue.CanWrite(f.panel))
+        // Q2: a square-lamp cell's second L11 takes exactly what the first takes, here and below (one drive, one level, one dip). A
+        // lens with more than one material slot (blockOnly: desktop L11's depth lens) keeps the block on every tier: only a block
+        // reaches every slot.
+        if (FrontRoomsUserValue.Enabled && !f.hid && !f.blockOnly && FrontRoomsUserValue.CanWrite(f.panel))
         {
             var shared = FrontRoomsUserValue.LensMaterial(f.panel.sharedMaterial, f.emission);
             if (FrontRoomsUserValue.IsLens(shared))
             {
+                var value = FrontRoomsUserValue.Lens(factor, f.dip);
                 if (f.panel.sharedMaterial != shared) f.panel.sharedMaterial = shared;
-                FrontRoomsUserValue.Write(f.panel, FrontRoomsUserValue.Lens(factor, f.dip));
+                FrontRoomsUserValue.Write(f.panel, value);
+                if (f.panel2 != null)
+                {
+                    // Q2: the same L11 material at the same drive, so the same shared instance and the same value.
+                    if (f.panel2.sharedMaterial != shared) f.panel2.sharedMaterial = shared;
+                    FrontRoomsUserValue.Write(f.panel2, value);
+                }
                 if (f.glow != null)
                 {
                     f.glow.GetPropertyBlock(block);
@@ -5169,6 +5263,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         block.SetColor(EmissionColorId, f.emission * factor);
         block.SetFloat(LampDipId, f.dip);
         f.panel.SetPropertyBlock(block);
+        // Q2: the second L11 the same block (A111 ruling 1); the whole-renderer call reaches every material slot.
+        if (f.panel2 != null) f.panel2.SetPropertyBlock(block);
         if (f.glow != null) f.glow.SetPropertyBlock(block);
         f.emissionWritten = factor;
         f.dipWritten = f.dip;
@@ -5196,7 +5292,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     /// its start and exit groups not held, at baseIntensity × level × fade, soft shadows
     /// as the pick (M2) or the forced exit rule gives them; otherwise off). A lit lens carries
     /// exactly the current glow and its lamp's override dip (_FR_LampDip, V1); an
-    /// unlit one within <see cref="FarEmissionStep"/> of it. Returns the number of
+    /// unlit one within <see cref="FarEmissionStep"/> of it. A square-lamp cell's
+    /// second lens (Q2) carries exactly the first one's block. Returns the number of
     /// disagreements, with what they were.
     /// </summary>
     public int CheckLampStatesForTools(out int lit, out int total, List<string> problems)
@@ -5205,6 +5302,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         var mismatches = 0;
         var p = player.position;
         var read = new MaterialPropertyBlock();
+        // Q2: the second lens's block, read beside the first's (SameLensBlock).
+        var read2 = new MaterialPropertyBlock();
         // On a budget tier (row 12) the light's share is the budget's (BudgetStateForTools checks the choice itself).
         var cap = TickFixturesEveryLens && !TickFixturesNearOnly ? 0 : LightBudget;
         // M2: a lamp casts when the pick gave it a share (at ShadowStrength x its share) or, on desktop, when it is forced; at most
@@ -5238,6 +5337,7 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
             else if (on && (glow - expectedGlow).maxColorComponent > 1e-4f) problem = "lit glow " + glow + " expected " + expectedGlow;
             else if (on && Mathf.Abs(read.GetFloat(LampDipId) - f.dip) > 1e-5f) problem = "lens dip " + read.GetFloat(LampDipId) + " expected " + f.dip;
             else if (!on && Mathf.Abs(glow.maxColorComponent - expectedGlow.maxColorComponent) > FarEmissionStep * Mathf.Max(f.emission.maxColorComponent, 1e-6f) + 1e-4f) problem = "far glow " + glow + " expected about " + expectedGlow;
+            else if (f.panel2 != null && !SameLensBlock(f.panel2, read, read2)) problem = "second lens " + read2.GetColor(EmissionColorId) + " dip " + read2.GetFloat(LampDipId) + " differs from the first";
             if (on) lit++;
             if (problem == null) continue;
             mismatches++;
@@ -5249,6 +5349,13 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
             if (problems != null && problems.Count < 12) problems.Add(casting + " lamps cast, over " + ShadowLamps + " + " + ShadowFadeSlack);
         }
         return mismatches;
+    }
+
+    // Q2: a square-lamp cell's second lens carries exactly the first one's block (both are written from one block in one call).
+    static bool SameLensBlock(Renderer r, MaterialPropertyBlock first, MaterialPropertyBlock scratch)
+    {
+        r.GetPropertyBlock(scratch);
+        return scratch.GetColor(EmissionColorId) == first.GetColor(EmissionColorId) && scratch.GetFloat(LampDipId) == first.GetFloat(LampDipId);
     }
 
     /// <summary>
@@ -7778,7 +7885,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     /// chunk will take (Cache.TierOf: its first generation's, kept through a
     /// revisit shift, else the current GenerationTier). Off where there is no
     /// lamp: a module's Off (no fixture, so SetLampMode cannot reach it), the
-    /// start area, or X.
+    /// start area, or X. A square-lamp cell's own Dead (Q2, A111 ruling 2) reads
+    /// Dim, as BuildFixture builds it; a mode set at run time reads as set.
     /// </summary>
     public ModuleLamp LampModeOf(GridCoord cell) => LampModeOf(cell, true);
 
@@ -7795,14 +7903,30 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         }
         if (lamp == ModuleLamp.Off) return ModuleLamp.Off;
         if (withSet && lampModes.TryGetValue(cell, out var set)) return set;
-        if (lamp != ModuleLamp.Auto) return lamp;
+        if (lamp != ModuleLamp.Auto) return SquareDim(cell, data, lamp);
         var rng = MapHash.Hash(Cache.Generator.Seed, cell.x, cell.y, 211) | 1u;
         // Modes 0..4 (steady, stutter, failing, dead, dim) are ModuleLamp.Steady..Dim.
         var rolled = (tierRules ?? DefaultTierRules).At(tier).LampMode(Rand(ref rng));
         if (FrontRoomsTransitionLightLead.On && FrontRoomsTransitionLightLead.Borders)
             rolled = FrontRoomsTransitionLightLead.BorderMode(rolled, Cache.ZoneOf(cell).theme, BorderThemes(cell, borderKinds), borderKinds);
-        return (ModuleLamp)(rolled + 1);
+        return SquareDim(cell, data, (ModuleLamp)(rolled + 1));
     }
+
+    // Q2: the cell hangs two L11. Built: what was built. Not built: the lamp BuildFixture will ask for (LampFor at the zone's
+    // ceiling), back-of-house read from the generated chunk (an ungenerated one predicts none, as LampModeOf predicts Auto lamps
+    // there). The zone comes from the generator, which records nothing (Cache.ZoneOf meets a zone at its first lookup, its tier
+    // and its Run! room), so LampModeOf stays pure. Asked only for Dead modes; no allocation.
+    bool SquareCell(GridCoord cell, MapChunk data)
+    {
+        if (fixtureByCell.TryGetValue(cell, out var f)) return f.square;
+        var zone = Cache.Generator.ZoneOf(cell);
+        var backOfHouse = false;
+        if (data != null) { var o = data.Origin; backOfHouse = BackOfHouse(data, cell.x - o.x, cell.y - o.y); }
+        return LampFor(zone.theme, zone.height, MapGrid.CeilingHeight(zone.height), backOfHouse) == FrontRoomsLampKit.MapLamp.Square;
+    }
+
+    // A111 ruling 2: a square-lamp cell's own Dead reads Dim (as BuildFixture builds it).
+    ModuleLamp SquareDim(GridCoord cell, MapChunk data, ModuleLamp m) => m == ModuleLamp.Dead && SquareCell(cell, data) ? ModuleLamp.Dim : m;
 
     // ---------- Lamp overrides (interface v1: the phosphor ink, the Relay warning) ----------
     // Agreed 2026-10-03 by the map chat, the wallpaper-print chat and 系统设计
@@ -7870,7 +7994,8 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     /// <summary>A built lamp's logical level this frame, overrides included (0..1); NoLamp where there is none.</summary>
     public float LampLevel(GridCoord cell) => fixtureByCell.TryGetValue(cell, out var f) ? f.level : NoLamp;
 
-    /// <summary>Tools and tests (V1): the _FR_LampDip a built lamp's lens carries now, read back from its renderer; NoLamp without one.</summary>
+    /// <summary>Tools and tests (V1): the _FR_LampDip a built lamp's lens carries now, read back from its renderer; NoLamp without one.
+    /// A square-lamp cell's first lens (Q2): CheckLampStatesForTools holds the second to it.</summary>
     public float LensDipForTools(GridCoord cell)
     {
         if (!fixtureByCell.TryGetValue(cell, out var f)) return NoLamp;
@@ -7878,6 +8003,9 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
         f.panel.GetPropertyBlock(read);
         return read.GetFloat(LampDipId);
     }
+
+    /// <summary>Tools and tests (Q2): the lens renderers the cell's lamp drives (0 none built, 1, 2 a square-lamp cell).</summary>
+    public int LampLensCountForTools(GridCoord cell) => fixtureByCell.TryGetValue(cell, out var f) ? (f.panel2 != null ? 2 : 1) : 0;
 
     /// <summary>A built lamp's logical level this frame before any override (its own temperament); NoLamp where there is none.</summary>
     public float LampBaseLevel(GridCoord cell) => fixtureByCell.TryGetValue(cell, out var f) ? f.baseLevel : NoLamp;

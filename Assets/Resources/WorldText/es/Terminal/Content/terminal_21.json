@@ -1,5 +1,5 @@
 {
-  "_about": "VISITOR REGISTER, es (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_21.json by build_reception_langs.py; do not edit by hand. 12-19 (叙事设计 E local_36726157; Red 12-18/19 in the course chat: one door, unlocked from this terminal with the stair key in hand): memo 1 is Unlock lobby door; the key register has no hooks; D.K.'s memo drops the sign-out lines here. Stage 3 (12-19, Red 「做第三步」 in 关卡设计's fork chat; 教程设计's OP3 and OP4): holding the VISITOR up to this terminal signs in, memo 0 is the visitor's pass, and {LOBBY_DOOR} has a third word while the set piece's floor check holds the release. The 12-19 words are signed by 叙事设计 in every language. 12-17 (关卡设计, TR14's option, Red 「要做」 in the side session's chat; UNSIGNED draft): memo 5, Call hall desk (English signed by 叙事设计 12-17; the other languages UNSIGNED drafts), rings the floor-1 set piece's far phone while its Relay walks to or stands at the glass (FrontRooms3DGame.SetPiece.cs SetPieceDialMemo; keep it the 6th memo). {LINE_214} is the game's token: Ringing. or No answer. (table rows).",
+  "_about": "VISITOR REGISTER, es (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_21.json by build_reception_langs.py; do not edit by hand. 12-19 (叙事设计 E local_36726157; Red 12-18/19 in the course chat: one door, unlocked from this terminal with the stair key in hand): memo 1 is Unlock lobby door; the key register has no hooks; D.K.'s memo drops the sign-out lines here. Stage 3 (12-19, Red 「做第三步」 in 关卡设计's fork chat; 教程设计's OP3 and OP4): holding the VISITOR up to this terminal signs in, memo 0 is the visitor's pass, and {LOBBY_DOOR} has a third word while the set piece's floor check holds the release. The 12-19 words are signed by 叙事设计 in every language. 12-17 (关卡设计, TR14's option, Red 「要做」 in the side session's chat; UNSIGNED draft): memo 5, Call hall desk (English signed by 叙事设计 12-17; the other languages UNSIGNED drafts), rings the floor-1 set piece's far phone while its Relay walks to or stands at the glass (FrontRooms3DGame.SetPiece.cs SetPieceDialMemo; keep it the 6th memo). {LINE_214} is the game's token: Ringing. or No answer. (table rows). 12-19 (localization, Red 继续做本地化的翻译): the plan block, the touch words and the corrected lines are UNSIGNED drafts until narrative design signs them; lists in W/localization/lang/es/.",
   "program": "VISITOR REGISTER",
   "titles": {
     "main": "Menú principal",
@@ -37,12 +37,12 @@
       ],
       "body": [
         "Su entrada está registrada. El teléfono VISITOR queda a su nombre.",
-        "El camino a la SALIDA de esta planta ya está en su VISITOR.",
+        "El camino a la SALIDA de este piso ya está en su VISITOR.",
         "",
         "Siguiente paso: tome la llave de escalera de su placa junto al panel de incendios, detrás de este puesto",
         "y luego elija Desbloquear puerta del vestíbulo, en el menú principal.",
         "",
-        "Evacuación: en cada planta, busque la SALIDA a la escalera A y baje.",
+        "Evacuación: en cada piso, busque la SALIDA a la escalera A y baje.",
         "La escalera A es el camino para bajar."
       ],
       "sign": "Seguridad"
@@ -65,8 +65,8 @@
         "Fuera de horario, los visitantes salen por la escalera A.",
         "La puerta del vestíbulo solo se desbloquea si tiene en la mano la llave de escalera.",
         "",
-        "La llave de escalera es la única llave de esta planta. Solo abre la SALIDA.",
-        "El camino a la SALIDA de esta planta ya está en su VISITOR."
+        "La llave de escalera es la única llave de este piso. Solo abre la SALIDA.",
+        "El camino a la SALIDA de este piso ya está en su VISITOR."
       ],
       "sign": "Seguridad"
     },
@@ -90,9 +90,9 @@
       ],
       "body": [
         "Dejé mi teléfono VISITOR en el puesto de seguridad.",
-        "Guarda el plano de cada planta que leí.",
+        "Guarda cada plano de piso que leí.",
         "",
-        "Levántenlo para ver el plano. Guárdenlo para tener las manos libres.",
+        "Levántelo para ver el plano. Guárdelo para tener las manos libres.",
         "",
         "Le queda poca batería. Hay un cargador en el puesto de seguridad de abajo."
       ],
@@ -196,7 +196,7 @@
         "owner": "Nivel 0",
         "pages": "Largo",
         "status": "Junto al panel",
-        "message": "La única llave de esta planta, en la placa junto al panel de incendios."
+        "message": "La única llave de este piso, en la placa junto al panel de incendios."
       },
       {
         "job": "--",
@@ -208,11 +208,11 @@
       },
       {
         "job": "--",
-        "document": "Llaves de escalera, más abajo",
-        "owner": "Cada una",
+        "document": "Escalera A, pisos inferiores",
+        "owner": "Cada uno",
         "pages": "Largo",
         "status": "En cada puesto",
-        "message": "La llave de escalera de cada planta cuelga en su puesto de seguridad."
+        "message": "La llave de escalera de cada piso cuelga en su puesto de seguridad."
       }
     ]
   },
@@ -259,11 +259,34 @@
     "softCancel": "Cancelar",
     "softHelp": "Ayuda",
     "more": "Más:",
-    "memoOf": "Página {N} de {M}"
+    "memoOf": "Página {N} de {M}",
+    "tapItem": "Tocar un elemento",
+    "tapAgain": "Tocarlo otra vez",
+    "swipe": "Deslizar",
+    "back": "ATRÁS"
   },
   "refusals": {
     "notAuthorized": "Sin autorización: solo Seguridad puede cambiar el registro de llaves.",
     "topOfData": "Inicio de la lista: nada antes de esta página.",
     "bottomOfData": "Fin de la lista: nada después de esta página."
+  },
+  "plan": {
+    "item": "Plano del piso",
+    "message": "Ver este piso y el camino de salida desde este escritorio.",
+    "title": "Plano del piso",
+    "heading": "Este piso desde este escritorio. Arriba está lo que tiene delante.",
+    "here": "Usted está aquí",
+    "way": "El camino: {GOAL}",
+    "exit": "SALIDA",
+    "station": "PUESTO",
+    "none": "No hay plano archivado de este piso.",
+    "noWay": "No hay salida marcada desde aquí.",
+    "wayOn": "El camino: {LEGS}; destino: {GOAL}.",
+    "wayOff": "El camino: {LEGS}, hasta el borde del plano. Más allá: {GOAL}.",
+    "ahead": "de frente",
+    "right": "a la derecha",
+    "back": "hacia atrás",
+    "left": "a la izquierda",
+    "then": ", luego "
   }
 }

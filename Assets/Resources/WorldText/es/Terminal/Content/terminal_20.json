@@ -1,5 +1,5 @@
 {
-  "_about": "VISITOR REGISTER, es (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_20.json by build_reception_langs.py; do not edit by hand. 12-19 (叙事设计 E local_36726157; Red 12-18/19 in the course chat: one door, unlocked from this terminal with the stair key in hand): memo 1 is Unlock lobby door; the key register has no hooks; D.K.'s memo drops the sign-out lines here. Stage 3 (12-19, Red 「做第三步」 in 关卡设计's fork chat; 教程设计's OP3 and OP4): holding the VISITOR up to this terminal signs in, memo 0 is the visitor's pass, and {LOBBY_DOOR} has a third word while the set piece's floor check holds the release. The 12-19 words are signed by 叙事设计 in every language.",
+  "_about": "VISITOR REGISTER, es (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_20.json by build_reception_langs.py; do not edit by hand. 12-19 (叙事设计 E local_36726157; Red 12-18/19 in the course chat: one door, unlocked from this terminal with the stair key in hand): memo 1 is Unlock lobby door; the key register has no hooks; D.K.'s memo drops the sign-out lines here. Stage 3 (12-19, Red 「做第三步」 in 关卡设计's fork chat; 教程设计's OP3 and OP4): holding the VISITOR up to this terminal signs in, memo 0 is the visitor's pass, and {LOBBY_DOOR} has a third word while the set piece's floor check holds the release. The 12-19 words are signed by 叙事设计 in every language. 12-19 (localization, Red 继续做本地化的翻译): the plan block, the touch words and the corrected lines are UNSIGNED drafts until narrative design signs them; lists in W/localization/lang/es/.",
   "program": "VISITOR REGISTER",
   "titles": {
     "main": "Menú principal",
@@ -143,7 +143,7 @@
         "owner": "Nivel 0",
         "pages": "Largo",
         "status": "Junto al panel",
-        "message": "La única llave de esta planta, en la placa junto al panel de incendios."
+        "message": "La única llave de este piso, en la placa junto al panel de incendios."
       },
       {
         "job": "--",
@@ -155,11 +155,11 @@
       },
       {
         "job": "--",
-        "document": "Llaves de escalera, más abajo",
-        "owner": "Cada una",
+        "document": "Escalera A, pisos inferiores",
+        "owner": "Cada uno",
         "pages": "Largo",
         "status": "En cada puesto",
-        "message": "La llave de escalera de cada planta cuelga en su puesto de seguridad."
+        "message": "La llave de escalera de cada piso cuelga en su puesto de seguridad."
       }
     ]
   },
@@ -206,11 +206,34 @@
     "softCancel": "Cancelar",
     "softHelp": "Ayuda",
     "more": "Más:",
-    "memoOf": "Página {N} de {M}"
+    "memoOf": "Página {N} de {M}",
+    "tapItem": "Tocar un elemento",
+    "tapAgain": "Tocarlo otra vez",
+    "swipe": "Deslizar",
+    "back": "ATRÁS"
   },
   "refusals": {
     "notAuthorized": "Sin autorización: solo Seguridad puede cambiar el registro de llaves.",
     "topOfData": "Inicio de la lista: nada antes de esta página.",
     "bottomOfData": "Fin de la lista: nada después de esta página."
+  },
+  "plan": {
+    "item": "Plano del piso",
+    "message": "Ver este piso y el camino de salida desde este escritorio.",
+    "title": "Plano del piso",
+    "heading": "Este piso desde este escritorio. Arriba está lo que tiene delante.",
+    "here": "Usted está aquí",
+    "way": "El camino: {GOAL}",
+    "exit": "SALIDA",
+    "station": "PUESTO",
+    "none": "No hay plano archivado de este piso.",
+    "noWay": "No hay salida marcada desde aquí.",
+    "wayOn": "El camino: {LEGS}; destino: {GOAL}.",
+    "wayOff": "El camino: {LEGS}, hasta el borde del plano. Más allá: {GOAL}.",
+    "ahead": "de frente",
+    "right": "a la derecha",
+    "back": "hacia atrás",
+    "left": "a la izquierda",
+    "then": ", luego "
   }
 }

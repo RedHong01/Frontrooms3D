@@ -28,6 +28,14 @@ using UnityEngine;
 // - ReceptionLessonCloset (12-18, tutorial design's S3; the hiding line's MarkLesson, its station half here): with one door and the
 //   set piece's gallery the map builds one closet facing the glass; SyncLessonSpots yields exactly its spot (Lesson), Allowed takes
 //   it in the station, its stand cell is a built station cell.
+// - ReceptionLessonSight (TW8, Red's D1 2026-12-19): in each gallery layout (west row 2, west row 3, east row 1; the first of 40
+//   seeds from 20261217 at title door rows 1 and 3 whose plan has it, the profile's own station module, one door) the lesson
+//   closet's HIDE spot and offer stand lie inside the warden's sight strip as FrontRooms3DGame.SetPieceSightClear computes it from
+//   the 13.5 m stand through the sealed pane, the stand at least LessonStripMin in either way across it, the hidden eye LessonEyeMin,
+//   and so does the walk in; the hidden eye sees the hall to its far end, through the shut doors' louvres (FrontRoomsSightLine from the
+//   eye itself, the doors as they stand hidden); a player there not hiding is charged (SetPieceCharges), a hiding one never; with the
+//   pane in the west wall the player at the stair key's plate sees its middle past the closet; the closet's body, swing and stand point
+//   hold nothing else.
 // - ReceptionTakeRaise (12-19, TW1, the tutorial line's P2 option B, per run): with the guard's phone laid on the desk, the take's own
 //   raise never signs in: a plain take (no presenter) is the take's raise while a game raise is coming and while it is up, over once
 //   the phone is down again; a presented take (a stub shot) is the take's while the shot runs and over when it closes with nothing
@@ -59,6 +67,7 @@ public static partial class FrontRoomsMapInteractionTests
         ReceptionOff(roots, profile, template);
         ReceptionOneDoor(roots, profile, template);
         ReceptionLessonCloset(roots, profile, template);
+        ReceptionLessonSight(roots, profile);
         ReceptionTerminalUnlock(roots, profile, template);
         ReceptionRaiseAndHold(roots, profile, template);
         ReceptionTakeRaise(roots, profile, template);
@@ -721,6 +730,205 @@ public static partial class FrontRoomsMapInteractionTests
             return;
         }
         Check(false, label + "no door row gave the station a gallery (" + tried + "): untested");
+    }
+
+    // TW8 (Red's D1, 2026-12-19, all as recommended; research/tutorial/10_proposal.md 3d, 20_requests.md TW8): in every layout the lesson
+    // closet stands inside the warden's sight strip, so a player at it is charged unless hidden. The pane is sealed as the game seals it
+    // (FrontRooms3DGame.SealSetPieceWindow, SetPiece.cs: the pane's and the latch's colliders off, a see-through box of the glass plus
+    // 0.1 m, 0.08 m thick, its centre 1.175 m up). The strip's edges are found with SetPieceSightClear itself, in 2 cm steps across the
+    // gallery's line from the point: an eye still seen 3 m out means no wall round the cut (FAIL, untested). The 1.4 m offer's seen
+    // share is printed, not asked: the offer disc (2.8 m) is wider than the strip (1.7-2.6 m at the closets).
+    // The hidden eye needs less: it is never charged, and the counter's end stands 0.4 m beside it in the west row 2.
+    const float LessonStripMin = .5f, LessonEyeMin = .3f;
+    static readonly string[] LessonLayouts = { "west row 2", "west row 3", "east row 1" };
+    static readonly Collider[] lessonHits = new Collider[32];
+
+    static void ReceptionLessonSight(List<GameObject> roots, FrontRoomsLevelProfile profile)
+    {
+        const string label = "reception gate, the lesson closet in the warden's strip (TW8, D1): ";
+        var module = profile.StationData();
+        var tw = "no station module";
+        var template = module != null ? StartGroupTemplate.From(module, FrontRoomsMapWorld.KitFootprint, out tw) : null;
+        if (template == null) { Check(false, label + "no station template: " + tw); return; }
+        var modules = profile.ModuleData();
+        var doorX = Mathf.FloorToInt(FrontRooms3DGame.TitleCenterX / MapGrid.CellSize);
+        var done = new bool[LessonLayouts.Length];
+        var plans = 0;
+        var unplaced = "";
+        for (var s = 0; s < 40 && Array.IndexOf(done, false) >= 0; s++)
+            foreach (var row in new[] { 1, 3 })
+            {
+                var seed = 20261217 + s;
+                // FrontRoomsSetPieceTests' title door rows (DoorCell).
+                var door = new GridCoord(doorX, Mathf.FloorToInt((FrontRoomsRoomStream.RoomLength * (row + .5f) + MapGrid.CellSize * .5f) / MapGrid.CellSize));
+                var probe = FrontRoomsStartGroup.Plan(FrontRoomsExitPlanner.CacheFor(profile.generation, modules, seed, 1), template, door);
+                plans++;
+                if (!probe.Ready || probe.gallery == null) continue;
+                var name = LessonLayoutName(probe.layout);
+                if (!FrontRoomsMapWorld.LessonClosetPlace(probe.layout.gallerySide, probe.layout.galleryRow, true, out _, out _))
+                {
+                    unplaced += "seed " + seed + " " + name + "; ";
+                    continue;
+                }
+                var k = Array.IndexOf(LessonLayouts, name);
+                if (k < 0 || done[k]) continue;
+                done[k] = LessonSightAt(roots, profile, module, template, seed, door, name, 901f + 6f * k, label);
+            }
+        if (unplaced.Length > 0) Check(false, label + "galleries LessonClosetPlace has no place for: " + unplaced);
+        for (var k = 0; k < LessonLayouts.Length; k++)
+            if (!done[k]) Check(false, label + LessonLayouts[k] + ": none of " + plans + " plans (40 seeds from 20261217, title door rows 1 and 3) had it: untested");
+    }
+
+    static string LessonLayoutName(StartGroupLayout l) => (l.gallerySide < 0 ? "west" : "east") + " row " + l.galleryRow;
+
+    // One layout's world: true once its row is written (pass or fail), false when the world's own plan has another layout (look on).
+    static bool LessonSightAt(List<GameObject> roots, FrontRoomsLevelProfile profile, RoomModuleData module, StartGroupTemplate template, int seed, GridCoord door,
+        string want, float period, string label)
+    {
+        var world = World(roots, profile, period, "MAP INTERACTION TEST / lesson closet sight " + want);
+        world.BuildForCapture();
+        world.KeyPickupNeedsE = true;
+        world.NextFloor(seed, 1, new RectInt(0, 0, 0, 0), default(GridCoord));
+        var plan = FrontRoomsStartGroup.Plan(world.Cache, template, door);
+        if (!plan.Ready || plan.gallery == null || LessonLayoutName(plan.layout) != want) return false;
+        var l = plan.layout;
+        var tag = label + want + " (seed " + seed + ", D " + l.door + ", " + plan.gallery + "): ";
+        world.SetStartArea(new RectInt(l.door.x - FrontRoomsStartGroup.StripHalfCells, l.door.y - 8, FrontRoomsStartGroup.StripHalfCells * 2 + 1, 8), l.door);
+        if (!world.SetStation(plan, module)) { Check(false, tag + "SetStation refused the plan"); return true; }
+        world.SetExitArea(plan.exit.exitCell);
+        // As the game asks it on floor 1: the doors, no read gate, one door, the terminal's unlock (stage 2).
+        var set = world.SetReception(true, false, false, false, true, true);
+        world.SetExitLocked(true);
+        var eye = world.Player;
+        eye.position = world.CellCenter(l.door) + Vector3.up * .05f;
+        world.Begin(eye, false);
+        world.StreamForTools(eye.position, 0f);
+        if (world.Station != null) world.Station.CompleteProps();
+        Physics.SyncTransforms();
+        var closet = world.LessonCloset;
+        var spots = new List<FrontRoomsHideSpot>();
+        var id = 3000;
+        FrontRoomsHideSpots.SyncLessonSpots(world, spots, ref id);
+        var spot = closet != null ? spots.Find(sp => sp.Lesson && sp.Closet == closet) : null;
+        if (!set || spot == null) { Check(false, tag + "SetReception " + set + ", the closet " + (closet != null) + ", its lesson spot " + (spot != null)); return true; }
+        // The warden's stand and the pane's centre, where SetPiece.cs's SetPieceLine and SetPiecePaneCentre put them.
+        const float cs = MapGrid.CellSize;
+        var glassX = (l.gallerySide < 0 ? l.station.x : l.station.x + l.station.w) * cs;
+        var lineZ = (l.station.y + l.galleryRow + .5f) * cs;
+        var feet = world.transform.TransformPoint(new Vector3(glassX + l.gallerySide * FrontRooms3DGame.SetPieceStandMetres, 0f, lineZ));
+        var window = world.NearestIntactWindowForTools(world.transform.TransformPoint(new Vector3(glassX, 1.175f, lineZ)));
+        if (window == null || window.root == null || window.edge != MapGrid.EdgeId(l.GalleryWindowIn, l.Gallery(0)))
+        {
+            Check(false, tag + "the gallery's pane is not built: untested");
+            return true;
+        }
+        if (window.pane != null) foreach (var c in window.pane.GetComponentsInChildren<Collider>(true)) c.enabled = false;
+        if (window.latch != null) window.latch.enabled = false;
+        var sealObject = new GameObject("Set piece seal (lesson sight test)");
+        sealObject.transform.SetParent(window.root, false);
+        var seal = sealObject.AddComponent<BoxCollider>();
+        seal.center = new Vector3(0f, 1.175f, 0f);
+        seal.size = new Vector3(1.37f + .1f, 1.62f + .1f, .08f);
+        Physics.SyncTransforms();
+        FrontRoomsSightLine.SetSeeThrough(seal, true);
+        try
+        {
+            var along = world.transform.TransformDirection(new Vector3(-l.gallerySide, 0f, 0f));
+            var across = Vector3.Cross(Vector3.up, along).normalized;
+            // A standing camera: the eye over feet raised by the controller's 0.03 m skin (HideStandFeet).
+            var standUp = ModuleUnits.PlayerEye + .03f;
+            var hideEye = spot.HidePoint + Vector3.up * spot.EyeHeight;
+            var standEye = spot.StandPoint + Vector3.up * standUp;
+            var hideSeen = FrontRooms3DGame.SetPieceSightClear(feet, hideEye);
+            var standSeen = FrontRooms3DGame.SetPieceSightClear(feet, standEye);
+            var hideMargin = LessonStripMargin(feet, hideEye, across, out var hideEdge);
+            var standMargin = LessonStripMargin(feet, standEye, across, out var standEdge);
+            // The camera's picture offsets and bob: the stand's margin over 1.45-1.85 m.
+            var bandMargin = float.MaxValue;
+            for (var h = 1.45f; h <= 1.851f; h += .1f) bandMargin = Mathf.Min(bandMargin, LessonStripMargin(feet, spot.StandPoint + Vector3.up * h, across, out _));
+            // The walk in: from the stand point toward the hidden feet, to 0.35 m from the planned front, the body's radius either side.
+            var walkIn = true;
+            var wayIn = spot.HidePoint - spot.StandPoint;
+            wayIn *= (FrontRoomsHideSpots.ClosetStandOut - .35f) / Mathf.Max(.1f, -Vector3.Dot(wayIn, spot.Out));
+            for (var t = 0f; t <= 1.001f && walkIn; t += .1f)
+                for (var side = -1; side <= 1 && walkIn; side++)
+                    walkIn = FrontRooms3DGame.SetPieceSightClear(feet, spot.StandPoint + wayIn * t + across * (side * ModuleUnits.PlayerRadius) + Vector3.up * standUp);
+            // The 1.4 m offer (HideReach, flat, from the feet): in front of the opening (0.2 m past the hidden feet), the controller fitting.
+            var reach = FrontRooms3DGame.HideReach;
+            int offer = 0, offerSeen = 0;
+            for (var dx = -reach; dx <= reach + 1e-3f; dx += .1f)
+                for (var dz = -reach; dz <= reach + 1e-3f; dz += .1f)
+                {
+                    if (dx * dx + dz * dz > reach * reach + 1e-4f) continue;
+                    var f = spot.StandPoint + new Vector3(dx, 0f, dz);
+                    var off = f - spot.HidePoint;
+                    off.y = 0f;
+                    if (Vector3.Dot(off, spot.Out) <= .2f || !FrontRoomsHideSpots.ControllerClear(f, .03f, null)) continue;
+                    offer++;
+                    if (FrontRooms3DGame.SetPieceSightClear(feet, f + Vector3.up * standUp)) offerSeen++;
+                }
+            // Clear of all but itself: its body (the aim box less 2 cm), the half in front that its door opens over (0.35 m out) and the stand.
+            var others = new List<string>();
+            LessonOverlaps(spot.AimBox.center, spot.AimBox.extents - Vector3.one * .02f, Quaternion.identity, closet.transform, others);
+            LessonOverlaps(closet.transform.TransformPoint(new Vector3(closet.OpeningCentreX, 1.02f, .16f)), new Vector3(.21f, .9f, .22f), closet.transform.rotation, closet.transform, others);
+            // The hider sees the hall to its far end, where the phone rings: the gallery's line 1 m short of the far wall.
+            var farEnd = world.transform.TransformPoint(new Vector3(glassX + l.gallerySide * (l.galleryLength * cs - 1f), 0f, lineZ));
+            var farSeen = FrontRooms3DGame.SetPieceSightClear(farEnd, hideEye);
+            // SetPieceSightClear stops short of the eye, so the doors are never on its line: the whole line, the doors shut as while hidden.
+            closet.SetOpen(0f, 0f);
+            Physics.SyncTransforms();
+            var louvres = FrontRoomsSightLine.Clear(farEnd + Vector3.up * ModuleUnits.RelayEye, hideEye);
+            closet.SetOpen(FrontRoomsHideCloset.DefaultOpen, 0f);
+            Physics.SyncTransforms();
+            // From the stair key's plate (its taker stands 0.8 m west of it), where the beat is armed: the pane's middle, as SetPiecePaneInView asks.
+            var taker = world.transform.TransformPoint(new Vector3(l.station.x * cs + 9.4f, standUp, l.station.y * cs + 10.4f));
+            var paneMiddle = world.transform.TransformPoint(new Vector3(glassX, 1.175f, lineZ));
+            var paneSeen = !Physics.Linecast(taker, paneMiddle + (taker - paneMiddle).normalized * .3f, ~0, QueryTriggerInteraction.Ignore);
+            var standClear = FrontRoomsHideSpots.ControllerClear(spot.StandPoint, .03f, null) && world.InStation(world.CellOf(spot.StandPoint));
+            var charged = FrontRooms3DGame.SetPieceCharges(false, standSeen) && FrontRooms3DGame.SetPieceCharges(false, hideSeen);
+            var hiderSafe = !FrontRooms3DGame.SetPieceCharges(true, standSeen) && !FrontRooms3DGame.SetPieceCharges(true, hideSeen);
+            var local = world.transform.InverseTransformPoint(closet.transform.position) - new Vector3(l.station.x * cs, 0f, l.station.y * cs);
+            var facing = world.transform.InverseTransformDirection(spot.Out);
+            Check(hideSeen && farSeen && louvres && (paneSeen || l.gallerySide > 0) && standSeen && hideEdge && standEdge && hideMargin >= LessonEyeMin && standMargin >= LessonStripMin && bandMargin >= LessonStripMin
+                    && walkIn && charged && hiderSafe && others.Count == 0 && standClear,
+                tag + "the closet at station " + local.ToString("F2") + " facing " + facing.ToString("F0") + "; from the 13.5 m stand SetPieceSightClear sees the HIDE spot "
+                + hideSeen + " (" + hideMargin.ToString("0.00") + " m inside" + (hideEdge ? "" : ", NO EDGE within 3 m") + ") and the offer stand " + standSeen + " ("
+                + standMargin.ToString("0.00") + " m at the camera, " + bandMargin.ToString("0.00") + " m over 1.45-1.85 m" + (standEdge ? "" : ", NO EDGE within 3 m")
+                + "), the walk in " + walkIn + ", the hall's far end from the hidden eye " + farSeen + ", through the shut doors' louvres " + louvres + "; the pane's middle from the stair key's plate " + paneSeen + "; not hiding there charged " + charged + ", hiding never " + hiderSafe + "; the 1.4 m offer seen on " + offerSeen + " of "
+                + offer + " feet (" + (offer > 0 ? (100f * offerSeen / offer).ToString("0") : "0") + " %); nothing but the closet in its body or swing "
+                + (others.Count == 0 ? "True" : "False (" + string.Join(", ", others.ToArray()) + ")") + ", the stand's controller fits in the station " + standClear);
+        }
+        finally
+        {
+            FrontRoomsSightLine.SetSeeThrough(seal, false);
+            FrontRoomsSightLine.Prune();
+        }
+        return true;
+    }
+
+    // How far across the gallery's line the eye may move either way and still be seen (SetPieceSightClear, 2 cm steps), the smaller;
+    // edge false when it is still seen 3 m out (no wall round the cut).
+    static float LessonStripMargin(Vector3 feet, Vector3 eye, Vector3 across, out bool edge)
+    {
+        edge = true;
+        if (!FrontRooms3DGame.SetPieceSightClear(feet, eye)) return 0f;
+        var best = float.MaxValue;
+        for (var s = -1; s <= 1; s += 2)
+        {
+            var d = .02f;
+            while (d <= 3f && FrontRooms3DGame.SetPieceSightClear(feet, eye + across * (s * d))) d += .02f;
+            if (d > 3f) edge = false;
+            best = Mathf.Min(best, d - .02f);
+        }
+        return best;
+    }
+
+    // The colliders in a box that are not the closet's own, by name.
+    static void LessonOverlaps(Vector3 centre, Vector3 half, Quaternion turn, Transform own, List<string> into)
+    {
+        var n = Physics.OverlapBoxNonAlloc(centre, half, lessonHits, turn, ~0, QueryTriggerInteraction.Ignore);
+        for (var i = 0; i < n; i++)
+            if (lessonHits[i] != null && !lessonHits[i].transform.IsChildOf(own) && !into.Contains(lessonHits[i].name)) into.Add(lessonHits[i].name);
     }
 
     // RG7 A8 (lands with CONTRACT_map_A8): E1 and E2 as built: the opening by the guard (both cells' ceilings against

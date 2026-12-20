@@ -1,0 +1,44 @@
+{
+ "name": "Kit_SteelWardrobe_LeafL",
+ "supports": [],
+ "colliders": [],
+ "anchors": [],
+ "tags": [
+  "office",
+  "hide_closet"
+ ],
+ "noCollider": true,
+ "boundsMin": [
+  -0.4369499981403351,
+  0.10499999672174454,
+  -0.027459999546408653
+ ],
+ "boundsMax": [
+  0.004299987573176622,
+  1.940000057220459,
+  0.00646458612754941
+ ],
+ "triangles": 2022,
+ "slots": [
+  "Prop_SteelWardrobe"
+ ],
+ "lodDistances": [
+  6.0,
+  18.0,
+  60.0
+ ],
+ "trianglesLod1": 346,
+ "trianglesLod2": 34,
+ "frontAxis": "+Z",
+ "footprintCentre": [
+  -0.21632500528357923,
+  -0.010497706709429622
+ ],
+ "footprintSize": [
+  0.4412499857135117,
+  0.03392458567395806
+ ],
+ "placement": "Floor",
+ "service": 0.0,
+ "minCeiling": 1.99
+}

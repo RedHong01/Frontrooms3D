@@ -102,6 +102,10 @@ public static class FrontRoomsPhone
     public static string KeyName => FrontRoomsInput.ControlName(FrontRoomsInput.Bind.Phone);   // Tab unless rebound (12-11)
     /// <summary>The pad's raise button's name, in the pad's family.</summary>
     public static string PadName => FrontRoomsInput.ControlName(FrontRoomsInput.Bind.PadPhone);   // A90: Y (was RB), unless rebound (12-11)
+    /// <summary>TW2 (交互设计, 2026-12-19; 教程设计's plan section 3d P2): touch's name for the raise, SWIPE (叙事设计's signed row, the
+    /// settings' touch PHONE row's word), as KeyName and PadName name the key and the button: the reception terminal's refusal
+    /// reads SWIPE  ·  HOLD UP THE VISITOR PHONE on touch (关卡设计's line). The edge mark is the gesture's own sign.</summary>
+    public static string TouchName => FrontRoomsLanguage.T("SWIPE");
 
     // ------------------------------------------------------------------ state (read only)
     // [Preserve] on each member here that 游戏视觉's body binds by name (FrontRoomsPhoneBody.CoreLink: its Member, Optional, First
@@ -204,6 +208,14 @@ public static class FrontRoomsPhone
     public static bool LowBatteryShown { get; private set; }
     /// <summary>The status line's warning word reads RECHARGE: raised, not dead, in the last five raised seconds.</summary>
     public static bool RechargeShown => Active && Raised && !Dead && SecondsLeft <= RechargeWordSeconds;
+    /// <summary>TW6 (交互设计, 2026-12-19; 教程设计's plan section 3d P6): the warn bar names the remedy, CHARGE AT AN OUTLET,
+    /// until the player has docked the phone while LOW BATTERY stood (a charge started after a warning), per machine, under
+    /// the touch hints' prefix: PHONE HINTS OFF retires it and ON gives it back (FrontRoomsPhoneHints.SetPhoneHintsTaught).</summary>
+    public const string RemedyPref = "FrontRooms.Touch.Taught.PhoneCharge";
+    /// <summary>The remedy is not learned on this machine (read from PlayerPrefs on every call, as the hints' flags are).</summary>
+    public static bool RemedyUnlearned => PlayerPrefs.GetInt(RemedyPref, 0) == 0;
+    /// <summary>The dock's write and PHONE HINTS': learned, or given back. No Save: that waits, as the hints' does.</summary>
+    public static void SetRemedyTaught(bool learned) => PlayerPrefs.SetInt(RemedyPref, learned ? 1 : 0);
     /// <summary>A raise from code (RaiseOnMap) holds the phone up in HOLD as in TOGGLE, until the raise input's next press.</summary>
     internal static bool RaisedByCall;
 
@@ -327,6 +339,8 @@ public static class FrontRoomsPhone
         Lift = 0f;
         DockPoint = point;
         DockNormal = normal.sqrMagnitude > .0001f ? normal.normalized : Vector3.forward;
+        // TW6: a charge started while LOW BATTERY stood teaches the remedy
+        if (LowBatteryShown && RemedyUnlearned) SetRemedyTaught(true);
         LowBatteryShown = false;
         // The note condition "dock" is 关卡设计's to post, in its OnPhoneDocked (教程设计 12-03: one owner for every condition).
         if (DockedAt != null) DockedAt(DockPoint, DockNormal);
