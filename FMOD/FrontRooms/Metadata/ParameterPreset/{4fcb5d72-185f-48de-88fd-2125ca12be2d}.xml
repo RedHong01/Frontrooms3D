@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="ParameterPreset" id="{4fcb5d72-185f-48de-88fd-2125ca12be2d}">
+		<property name="name">
+			<value>Gait</value>
+		</property>
+		<relationship name="folder">
+			<destination>{ec392971-797d-45c0-a935-5395b25ee4d3}</destination>
+		</relationship>
+		<relationship name="parameter">
+			<destination>{50e6c57f-21bb-4a76-9b4f-52e47f9e650b}</destination>
+		</relationship>
+	</object>
+	<object class="GameParameter" id="{50e6c57f-21bb-4a76-9b4f-52e47f9e650b}">
+		<property name="parameterType">
+			<value>2</value>
+		</property>
+		<property name="maximum">
+			<value>3</value>
+		</property>
+		<property name="enumerationLabels">
+			<value>Walk</value>
+			<value>Run</value>
+			<value>Stop</value>
+		</property>
+	</object>
+</objects>

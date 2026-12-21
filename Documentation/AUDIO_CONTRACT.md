@@ -309,6 +309,27 @@ The verified sound audit (`Work/FrontRoomsSoundWork/warn_sound/audit_verified.js
 - door-1: the stop hit plays on the frame the leaf reaches its open limit (once per motion). A one-frame close takes its latch tier from its last angle.
 - cost-2 / cost-3: discovery keeps a per-scene `HashSet<Transform>` instead of the global id table. Event descriptions are looked up once per path, and global parameters go by id and only when they change.
 
+## The lamps step back, the air comes forward (code 2026-12-20.42)
+
+Red, 2026-12-20: 「目前在游戏里灯光的噪声有一点太重了，有点影响听力，我希望你能够适当的调低一些，这样玩家可以听到比如说通风管道等其他环境声（没有的话就下载）然后compose」.
+
+The lamps (all cuts at track or event level; the Hum bus stays at 0 dB, so FixtureEvent and BallastStarve keep their level as warning cues):
+- `Ambience/HumBed`: the Hum track -17 -> -24 dB, a further -6 dB in the stairwell (Zone automation: Stair), and a fixed -8 dB high shelf at 3.5 kHz on the event for the loop's 5.2 / 7.1 kHz whine. The Beat track, its Tension curve (the danger cue) and Groan are untouched; against the quieter Hum the Beat's beating reads earlier (at Tension .4 it sits 11.5 dB under the Hum, was 18.5).
+- `Ambience/Fixture`: -28 -> -34 dB and the same fixed -8 dB shelf at 3.5 kHz.
+- Hum plus four lamps: -38.8 -> -45.9 LUFS at the listener.
+
+The air (new, all on the Air bus, all CC0 and steady: no ticks, knocks, bubbles or voices, nothing that can pass for a cue):
+- `Ambience/Vent` (3D, Zone, Flow, VentTake): a ceiling diffuser. `FrontRoomsVentSound` puts one in every built cell with `((x + 2y) mod 5) == 0`, on the free ceiling tile at cell-local (0.9, 0.9) beside the lamp, 2 cm under the zone's ceiling. It voices the nearest 2 (3 under a Tall ceiling) within 10 m in the listener's room set, started 0.71 s apart; Flow = 0.6 + 0.4 x MapHash.Unit(Hash(seed, x, y, 409)) sets level (-4..0 dB) and pitch (-1..+1 st); VentTake (salt 411) picks one of three recordings (BigSoundBank 3598, Freesound 85716, 366100). Darkened by a -14 dB shelf at 1 kHz: the hall air brings the hiss. `FrontRoomsVentSound.Diffusers / DiffuserAt / HasDiffuser` give the places, for a grille.
+- `Ambience/AirHandler` (2D, Zone): the building's air handler far off, under 500 Hz (BigSoundBank 1233).
+- `Ambience/Pipe` (3D, Zone): water in a pipe behind a wall, 80-800 Hz, at about one built cell in 26 (salt 419), the nearest within 7 m in the room set (Freesound 443868).
+- Quiet in the stairwell, the start area, the pool and other reserved cells, from a catch until the next run, and with no map (menus); the AMB bus pauses with the game. Zone automation (Stair -80) backs the code up. No captions: ambience is not a cue.
+
+Levels (non-real-time renders through FMOD's WAV writer, nothing played; LUFS at the listener, Tension .05; main's banks / these):
+- Whole ambience: Low and Standard -37.7 / -39.3, Tall -37.3 / -39.9, Office -38.1 / -40.0, Corridor -38.1 / -41.1, Stair -38.7 / -48.7 (now 9.4 dB under the halls, was 1).
+- The lamps sit 5.6 dB under the air and vents in Standard, 4.7 in Office, 4.8 in Tall.
+- A diffuser straight overhead -38.7 LUFS, 6 m away -53.3, 8 m -65.8; the air handler -50.8; the pipe 2 m away -52.4.
+- The Relay's steps over the whole ambience, 150-2000 Hz: at a 12 m path 18 dB (was 16) and behind one shut door 16 (was 14) in Standard; at least 18 / 16 in every zone; no octave from 250 Hz to 2 kHz loses more than 0.1 dB. Standing under a diffuser with the pipe 2 m away: 16 / 13.
+
 ## Checking your change didn't break sound
 
 - `python3 Tools/audio/fmod_check.py contract`: the banks contain every event and parameter the code uses.

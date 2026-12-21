@@ -548,6 +548,14 @@ def scr(name):
     return SCR + name
 
 
+# Red 2026-12-20 「目前在游戏里灯光的噪声有一点太重了…这样玩家可以听到比如说通风管道等其他环境声」: the lamps step back, the air comes forward.
+# Levels set by non-real-time renders against main's banks (W/ambience): the lamp layers 4-6 dB under the air and vent bed, the whole
+# ambience no louder than before, the Relay's steps at least 10 dB over it in 150-2000 Hz at a 12 m path and behind one shut door.
+HUM_DB, FIXTURE_DB = -24, -34                      # were -17 and -28
+VENT_DB, VENT_SHELF = -4, -14                      # the diffuser loops are levelled to -30 dBFS RMS; the shelf at 1 kHz keeps them dark
+VENT_TAKE = {"a": 0, "b": 0, "c": 0}               # per take, to even out their weight
+HANDLER_DB, PIPE_DB = -13, -10
+
 OCCLUSION_DB = [[0, 0], [.55, -6], [.85, -10], [1, -12]]   # walls cost level, not only top end
 # S2: BeaconGain / BeaconCutoff carry dB and Hz as computed by FrontRoomsScreenSound. FMOD interpolates an automation
 # curve in the property's own display scale (log frequency, fader taper), not in these units, so a two-point line from
@@ -733,6 +741,9 @@ SPEC = {
         "OldTube": dict(min=0, max=1, isGlobal=True),
         "FixtureEvent": dict(labels=["Strike", "Tick", "Pop"]),
         "Leaf": dict(labels=["Lead", "Follow"]),
+        # Red 2026-12-20 (the lamps step back, the air comes forward): a ceiling diffuser's own strength (0.6-1, from the cell) and its recording
+        "Flow": dict(min=0, max=1, initial=1),
+        "VentTake": dict(labels=["A", "B", "C"]),
         # S2: the station TV's level and top end from the path to the set (FrontRoomsScreenSound), in dB and Hz
         "BeaconGain": dict(min=-80, max=0, initial=0),
         "BeaconCutoff": dict(min=100, max=22000, initial=22000),
@@ -757,12 +768,16 @@ SPEC = {
     "oldTube": OLD_TUBE,
     "events": [
         # ---------------------------------------------------------- ambience
-        dict(path="Ambience/HumBed", bus="Hum", bank="Ambience", params=["Tension", "Groan"], ahdsr=[1500, 2000],
+        dict(path="Ambience/HumBed", bus="Hum", bank="Ambience", params=["Tension", "Groan", "Zone"], ahdsr=[1500, 2000],
              note="Room-tone hum. Global Tension fades in a detuned layer (120 vs 118.5 Hz) whose beating is the danger cue. "
-                  "Groan (0-1, from WarnBurst only) is the ballast brown-out under a warning burst: -5 dB, -70 cents.",
+                  "Groan (0-1, from WarnBurst only) is the ballast brown-out under a warning burst: -5 dB, -70 cents. "
+                  "Red 2026-12-20 「灯光的噪声有一点太重了，有点影响听力」: the Hum layer -7 dB (-17 to -24), a further -6 dB in the stairwell, "
+                  "and a fixed -8 dB high shelf at 3.5 kHz on the event for its 5.2 / 7.1 kHz whine. The Beat and its Tension curve are untouched.",
              masterAuto=[dict(prop="volume", param="Groan", points=GROAN_DB)],
-             tracks=[dict(name="Hum", sounds=[dict(files=[rec("Ambience/amb_hum_bed_loop.wav")], loop=True, volume=-17,
-                                                   auto=[dict(prop="pitch", param="Groan", points=GROAN_PITCH)])]),
+             shelf=dict(param="Groan", freq=3500, points=[[0, -8], [2, -8]]),
+             tracks=[dict(name="Hum", sounds=[dict(files=[rec("Ambience/amb_hum_bed_loop.wav")], loop=True, volume=HUM_DB,
+                                                   auto=[dict(prop="pitch", param="Groan", points=GROAN_PITCH)])],
+                          auto=[dict(prop="volume", param="Zone", points=[[0, 0], [3, 0], [4, -6], [5, 0]])]),
                      dict(name="Beat", sounds=[dict(files=[rec("Ambience/amb_hum_beat_loop.wav")], loop=True, volume=-17,
                                                     auto=[dict(prop="pitch", param="Groan", points=GROAN_PITCH)])],
                           auto=[dict(prop="volume", param="Tension", points=[[0, -60], [.35, -20], [1, -1]])])]),
@@ -791,8 +806,10 @@ SPEC = {
              tracks=[dict(name="Slam", sounds=[dict(files=lib("Ambience/amb_far_door"), volume=-12, randPitch=1)])]),
         dict(path="Ambience/Fixture", spatial=True, min=.5, max=9.0, rolloff=0, extent=140, bus="Hum", bank="Ambience", params=["Level"],
              ahdsr=[40, 120], note="One per lit fixture near the listener (4 voices, started 0.53 s apart so the same loop never sums in phase). "
-                  "Level = the lamp's brightness this frame. -28 dB: measured in-game 2026-10-02, 6 lamps at -16 were louder than the footsteps.",
-             tracks=[dict(name="Hum", sounds=[dict(files=[rec("Ambience/amb_fixture_close_loop.wav")], loop=True, volume=-28)],
+                  "Level = the lamp's brightness this frame. -28 dB: measured in-game 2026-10-02, 6 lamps at -16 were louder than the footsteps. "
+                  "-34 dB and a fixed -8 dB shelf at 3.5 kHz since Red's 2026-12-20 round (the lamps step back, the air comes forward).",
+             shelf=dict(param="Level", freq=3500, points=[[0, -8], [1, -8]]),
+             tracks=[dict(name="Hum", sounds=[dict(files=[rec("Ambience/amb_fixture_close_loop.wav")], loop=True, volume=FIXTURE_DB)],
                           auto=[dict(prop="volume", param="Level", points=[[0, -60], [.05, -30], [1, 0]])])]),
         dict(path="Ambience/FixtureEvent", spatial=True, min=.5, max=14.0, rolloff=0, extent=100, bus="Hum", bank="Ambience",
              params=["FixtureEvent"],
@@ -806,6 +823,27 @@ SPEC = {
              ahdsr=[150, 600], note="Red's 12-18 round (游戏视觉's lamp proposal 2.1/2.3): a starved ballast buzzing at the room set's lamps "
                   "through a warning episode's first sag (WarnPhase sag to home); never 2D. Synthesized on the room's mains.",
              tracks=[dict(name="Buzz", sounds=[dict(files=[rec("Ambience/amb_ballast_starve_loop.wav")], loop=True, volume=BALLAST_DB)])]),
+        # Red 2026-12-20 「这样玩家可以听到比如说通风管道等其他环境声」: the building's air. Ceiling diffusers placed by the map's own cells
+        # (FrontRoomsVentSound.Diffusers: one built cell in five), a far air handler under everything, water in a pipe behind the wall now and
+        # then. All CC0 recordings, steady, no ticks or knocks (nothing that could pass for a cue). Never in the stairwell.
+        dict(path="Ambience/Vent", spatial=True, min=1.0, max=10.0, rolloff=0, extent=120, bus="Air", bank="Ambience",
+             params=["Zone", "Flow", "VentTake"], ahdsr=[2500, 2500],
+             note="A ceiling diffuser's airflow (FrontRoomsVentSound: the nearest 2, 3 in Tall zones, in the listener's room set, started out of phase). "
+                  "Flow (0.6-1 from the cell) sets its level and pitch; VentTake picks one of three CC0 vents. Darkened above 1 kHz: the hall air brings the hiss.",
+             shelf=dict(param="Flow", freq=1000, points=[[0, VENT_SHELF], [1, VENT_SHELF]]),
+             tracks=[dict(name="Air", sounds=[dict(files=[rec("Ambience/amb_vent_diffuser_%s_loop.wav" % k)], loop=True, volume=VENT_DB + VENT_TAKE[k],
+                                                   cond=[["VentTake", k.upper()]],
+                                                   auto=[dict(prop="pitch", param="Flow", points=[[0, -1], [1, 1]])]) for k in "abc"],
+                          auto=[dict(prop="volume", param="Flow", points=[[0, -4], [1, 0]]),
+                                dict(prop="volume", param="Zone", points=[[0, 0], [1, 0], [2, -2], [3, 0], [4, -80], [5, -3]])])]),
+        dict(path="Ambience/AirHandler", bus="Air", bank="Ambience", params=["Zone"], ahdsr=[3000, 3000],
+             note="The building's air handler, far off: a low, steady machine weight under the halls (2D, under 500 Hz). Off in the stairwell.",
+             tracks=[dict(name="Rumble", sounds=[dict(files=[rec("Ambience/amb_vent_rumble_loop.wav")], loop=True, volume=HANDLER_DB)],
+                          auto=[dict(prop="volume", param="Zone", points=[[0, 0], [1, 0], [2, 2], [3, -2], [4, -80], [5, -3]])])]),
+        dict(path="Ambience/Pipe", spatial=True, min=1.0, max=7.0, extent=90, bus="Air", bank="Ambience", params=["Zone"], ahdsr=[3000, 3000],
+             note="Water running in a pipe behind a wall, muffled, at a few of the map's cells (FrontRoomsVentSound.Pipes; the nearest one, in the room set).",
+             tracks=[dict(name="Flow", sounds=[dict(files=[rec("Ambience/amb_pipe_flow_loop.wav")], loop=True, volume=PIPE_DB)],
+                          auto=[dict(prop="volume", param="Zone", points=[[0, 0], [3, 0], [4, -80], [5, 0]])])]),
         # ---------------------------------------------------------- door modules
         dict(path="Mechanism/Door/Handle", **DOOR3D, max_=20.0,
              tracks=[dict(name="Handle", sounds=[dict(files=lib("Door/door_handle_press"), randPitch=1, randVol=1.5)])]),

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="ParameterPreset" id="{5e661359-d905-4e10-a3b8-c9a7b9442930}">
+		<property name="name">
+			<value>Stamina</value>
+		</property>
+		<relationship name="folder">
+			<destination>{ec392971-797d-45c0-a935-5395b25ee4d3}</destination>
+		</relationship>
+		<relationship name="parameter">
+			<destination>{6218c9f1-6f8f-409c-b113-d34918e76612}</destination>
+		</relationship>
+	</object>
+	<object class="GameParameter" id="{6218c9f1-6f8f-409c-b113-d34918e76612}">
+		<property name="initialValue">
+			<value>1</value>
+		</property>
+	</object>
+</objects>

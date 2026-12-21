@@ -53,6 +53,8 @@ public static class FrontRoomsSettingsMenu
         Monitor, WindowMode, AspectRatio, DisplayResolution, ApplyDisplay,
         // AIM ASSIST on ASSIST (交互设计, Red 12-09: research/interaction/controls_settings/20_design.md).
         AimAssist,
+        // VSYNC and SUPER RESOLUTION on the desktop's GRAPHICS (settings line, Red 2026-12-20 15:28).
+        VSync, SuperResolution,
     }
 
     public static readonly Tab[] Tabs = { Tab.Graphics, Tab.Comfort, Tab.Controls, Tab.Assist };
@@ -175,6 +177,10 @@ public static class FrontRoomsSettingsMenu
     static readonly string[] HandheldRateNames = { "30 FPS", "60 FPS" };
     static readonly string[] ProMotionRateNames = { "30 FPS", "40 FPS", "60 FPS", "120 FPS" };
     static readonly string[] DesktopRateNames = { "VSYNC", "30", "60", "120", "MAX" };
+    // With the VSYNC row (desktop players and the Editor; WebGL keeps the names above): the first segment follows the screen's refresh.
+    static readonly string[] DesktopSyncedRateNames = { "DISPLAY", "30", "60", "120", "MAX" };
+    // SUPER RESOLUTION: NVIDIA DLSS's modes after OFF (FrontRoomsQuality.SuperResolution 0-4).
+    static readonly string[] SuperResolutionNames = { "OFF", "DLAA", "QUALITY", "BALANCED", "PERFORMANCE" };
 
     // What each choice means, under its own segment or stop (SETTINGS_MOTION.md, 平面视觉's mock, facts from FrontRoomsQuality).
     // Drafts until 叙事设计 signs them; a note that does not fit its segment is shortened here, never cut with "…".
@@ -188,6 +194,17 @@ public static class FrontRoomsSettingsMenu
     static readonly string[] HandheldRateNotes = { "33 MS", "17 MS" };
     static readonly string[] ProMotionRateNotes = { "33 MS", "25 MS", "17 MS", "8 MS" };
     static readonly string[] DesktopRateNotes = { "DISPLAY", "33 MS", "17 MS", "8 MS", "NO CAP" };
+    static readonly string[] VSyncNotes = { "MAY TEAR", "NO TEARING" };
+    // FRAME RATE's notes with the VSYNC row: DISPLAY's is the refresh ("120 HZ", digits), MAX's says VSYNC holds it while it is on.
+    static readonly string[] syncedRateNotes = new string[5];
+
+    static string[] SyncedRateNotes()
+    {
+        syncedRateNotes[0] = FrontRoomsQuality.RefreshNote;
+        for (var i = 1; i < 4; i++) syncedRateNotes[i] = FrontRoomsLanguage.T(DesktopRateNotes[i]);
+        syncedRateNotes[4] = FrontRoomsLanguage.T(FrontRoomsQuality.VSync == 1 ? "VSYNC" : "NO CAP");
+        return syncedRateNotes;
+    }
     static readonly string[] AntiAliasingNotes = { "JAGGED", "MSAA 2×", "MSAA 4×" };
     static readonly string[] AmbientOcclusionNotes = { "HALF", "FULL" };
     static readonly string[] ShadowNotes = { "25 M", "2K", "FULL" };
@@ -314,8 +331,61 @@ public static class FrontRoomsSettingsMenu
         list.Add(f);
 
         list.Add(Header(Tab.Graphics, "DETAIL"));
+        // SUPER RESOLUTION first, where NVIDIA DLSS runs (a Windows player on an RTX card; Red 2026-12-20 15:28): while a mode is on,
+        // DLSS sets the drawn size and smooths the edges, so the resolution rows, UPSCALING and ANTI-ALIASING step aside. Its one
+        // note is the pixels DLSS draws, under the current mode (digits, untranslated, as RESOLUTION's).
+        if (FrontRoomsQuality.SuperResolutionAvailable)
+        {
+            var sr = Get(Key.SuperResolution, Kind.Segments, "SUPER RESOLUTION",
+                "NVIDIA DLSS draws fewer pixels and rebuilds the full picture from the last frames: smoother, almost as sharp. DLAA keeps every pixel and only smooths the edges. OFF draws at RENDER RESOLUTION.",
+                SuperResolutionNames, cost: 3, visual: true);
+            sr.Index = FrontRoomsQuality.SuperResolution; sr.DefaultIndex = 0;
+            sr.Notes = FrontRoomsQuality.SuperResolutionPixelNotes;
+            list.Add(sr);
+        }
+        var dlss = FrontRoomsQuality.SuperResolutionDrawing;
         // RENDER RESOLUTION on the desktop, below DISPLAY's RESOLUTION (the output); handhelds and WebGL keep RESOLUTION, which has
         // no twin there. Its notes on every platform are the pixels each choice draws: digits, so set untranslated (12-11).
+        if (!dlss) ResolutionRows(list, defaults);
+        // VSYNC before FRAME RATE on a desktop player and in the Editor (Red 2026-12-20 15:28): the caps below ride on it.
+        if (FrontRoomsQuality.VSyncRow)
+        {
+            var vs = Get(Key.VSync, Kind.Switch, "VSYNC",
+                "ON waits for the screen, so the picture never tears. OFF sends each frame out as soon as it is drawn: a little less delay, but a line may tear across the picture.",
+                OffOn);
+            vs.Index = FrontRoomsQuality.VSync; vs.DefaultIndex = 1;
+            Note(vs, VSyncNotes);
+            list.Add(vs);
+        }
+        var synced = FrontRoomsQuality.VSyncRow;
+        var rateNames = synced ? DesktopSyncedRateNames : !Handheld ? DesktopRateNames : FrontRoomsQuality.ProMotion ? ProMotionRateNames : HandheldRateNames;
+        var fr = Get(Key.FrameRate, Kind.Segments, "FRAME RATE",
+            synced ? "DISPLAY matches the screen's refresh. A number caps the frame rate; MAX draws as fast as it can while VSYNC is off."
+                : !Handheld ? "VSYNC follows the display. A number caps the frame rate; MAX draws as fast as it can."
+                : FrontRoomsQuality.ProMotion ? "Higher is smoother but costs battery and heat. 40 FPS is a steady middle step here; iOS drops 120 in Low Power Mode or when hot."
+                : "30 FPS saves battery and heat; 60 FPS moves more smoothly.",
+            rateNames, mono: true);
+        fr.Compact = Handheld && FrontRoomsQuality.ProMotion;
+        if (synced) fr.Notes = SyncedRateNotes();
+        else Note(fr, !Handheld ? DesktopRateNotes : FrontRoomsQuality.ProMotion ? ProMotionRateNotes : HandheldRateNotes);
+        fr.Index = FrontRoomsQuality.FrameRate;
+        fr.DefaultIndex = Handheld ? System.Array.IndexOf(FrontRoomsQuality.FrameRates, 60) : 0;
+        list.Add(fr);
+        // While STP or DLSS draws the picture it smooths the edges itself and MSAA is off, so the row would change nothing.
+        if (!FrontRoomsQuality.TemporalUpscaling && !dlss)
+        {
+            var aa = Get(Key.AntiAliasing, Kind.Segments, "ANTI-ALIASING",
+                "Smooths jagged edges. HIGH samples each pixel four times, LOW twice.", OffLowHigh, cost: 1, visual: true);
+            Note(aa, AntiAliasingNotes);
+            aa.Index = FrontRoomsQuality.AntiAliasing; aa.DefaultIndex = defaults == FrontRoomsQuality.Preset.Ultra || defaults == FrontRoomsQuality.Preset.High ? 2 : 1;
+            list.Add(aa);
+        }
+        DetailRows(list, defaults);
+    }
+
+    // RENDER RESOLUTION (or RESOLUTION), RENDER SCALE and UPSCALING, as before SUPER RESOLUTION.
+    static void ResolutionRows(List<Row> list, FrontRoomsQuality.Preset defaults)
+    {
         var res = Get(Key.Resolution, Kind.Segments, FrontRoomsDisplay.Active ? "RENDER RESOLUTION" : "RESOLUTION",
             Handheld ? "AUTO draws every screen at about the same number of pixels: less on big displays such as the iPhone Duo's inner one. FIXED lets you set it."
                      : "AUTO draws at the window's full size. FIXED lets you draw at a share of it.",
@@ -346,26 +416,11 @@ public static class FrontRoomsSettingsMenu
             Note(up, stp ? TemporalUpscalingNotes : UpscalingNotes);
             list.Add(up);
         }
-        var rateNames = !Handheld ? DesktopRateNames : FrontRoomsQuality.ProMotion ? ProMotionRateNames : HandheldRateNames;
-        var fr = Get(Key.FrameRate, Kind.Segments, "FRAME RATE",
-            !Handheld ? "VSYNC follows the display. A number caps the frame rate; MAX draws as fast as it can."
-                : FrontRoomsQuality.ProMotion ? "Higher is smoother but costs battery and heat. 40 FPS is a steady middle step here; iOS drops 120 in Low Power Mode or when hot."
-                : "30 FPS saves battery and heat; 60 FPS moves more smoothly.",
-            rateNames, mono: true);
-        fr.Compact = Handheld && FrontRoomsQuality.ProMotion;
-        Note(fr, !Handheld ? DesktopRateNotes : FrontRoomsQuality.ProMotion ? ProMotionRateNotes : HandheldRateNotes);
-        fr.Index = FrontRoomsQuality.FrameRate;
-        fr.DefaultIndex = Handheld ? System.Array.IndexOf(FrontRoomsQuality.FrameRates, 60) : 0;
-        list.Add(fr);
-        // While STP draws the picture it smooths the edges itself and MSAA is off, so the row would change nothing.
-        if (!FrontRoomsQuality.TemporalUpscaling)
-        {
-            var aa = Get(Key.AntiAliasing, Kind.Segments, "ANTI-ALIASING",
-                "Smooths jagged edges. HIGH samples each pixel four times, LOW twice.", OffLowHigh, cost: 1, visual: true);
-            Note(aa, AntiAliasingNotes);
-            aa.Index = FrontRoomsQuality.AntiAliasing; aa.DefaultIndex = defaults == FrontRoomsQuality.Preset.Ultra || defaults == FrontRoomsQuality.Preset.High ? 2 : 1;
-            list.Add(aa);
-        }
+    }
+
+    // AMBIENT OCCLUSION down to RESET GRAPHICS.
+    static void DetailRows(List<Row> list, FrontRoomsQuality.Preset defaults)
+    {
         if (FrontRoomsQuality.AmbientOcclusionAvailable)
         {
             var ao = Get(Key.AmbientOcclusion, Kind.Segments, "AMBIENT OCCLUSION",
@@ -1048,6 +1103,8 @@ public static class FrontRoomsSettingsMenu
             case Key.RenderScale: FrontRoomsQuality.SetRenderScale(stop); break;
             case Key.Upscaling: FrontRoomsQuality.SetUpscaling(index); break;
             case Key.FrameRate: FrontRoomsQuality.SetFrameRate(index); break;
+            case Key.VSync: FrontRoomsQuality.SetVSync(index); break;
+            case Key.SuperResolution: FrontRoomsQuality.SetSuperResolution(index); break;
             case Key.AntiAliasing: FrontRoomsQuality.SetAntiAliasing(index); break;
             case Key.AmbientOcclusion: FrontRoomsQuality.SetAmbientOcclusion(index); break;
             case Key.Shadows: FrontRoomsQuality.SetShadows(index); break;

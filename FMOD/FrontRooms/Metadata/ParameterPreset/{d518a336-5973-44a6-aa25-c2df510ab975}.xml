@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="ParameterPreset" id="{d518a336-5973-44a6-aa25-c2df510ab975}">
+		<property name="name">
+			<value>ChairHit</value>
+		</property>
+		<relationship name="folder">
+			<destination>{ec392971-797d-45c0-a935-5395b25ee4d3}</destination>
+		</relationship>
+		<relationship name="parameter">
+			<destination>{3a3ed5aa-ceaf-4da4-a5e1-e74e6aac6f88}</destination>
+		</relationship>
+	</object>
+	<object class="GameParameter" id="{3a3ed5aa-ceaf-4da4-a5e1-e74e6aac6f88}">
+		<property name="parameterType">
+			<value>2</value>
+		</property>
+		<property name="maximum">
+			<value>2</value>
+		</property>
+		<property name="enumerationLabels">
+			<value>Soft</value>
+			<value>Steel</value>
+		</property>
+	</object>
+</objects>

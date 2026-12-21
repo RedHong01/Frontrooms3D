@@ -17,9 +17,12 @@ public static class FrontRoomsFmodVerify
 
     static readonly Dictionary<string, string[]> Contract = new Dictionary<string, string[]>
     {
-        { SoundIds.HumBed, new[] { SoundIds.Param.Tension, SoundIds.Param.Groan } },
+        { SoundIds.HumBed, new[] { SoundIds.Param.Tension, SoundIds.Param.Groan, SoundIds.Param.Zone } },
         { SoundIds.AirBed, new[] { SoundIds.Param.Zone } },
         { SoundIds.Fixture, new[] { SoundIds.Param.Level } },
+        { SoundIds.Vent, new[] { SoundIds.Param.Zone, SoundIds.Param.Flow, SoundIds.Param.VentTake } },
+        { SoundIds.AirHandler, new[] { SoundIds.Param.Zone } },
+        { SoundIds.Pipe, new[] { SoundIds.Param.Zone } },
         { SoundIds.FixtureEvent, new[] { SoundIds.Param.FixtureEvent } },
         { SoundIds.DoorHandle, new string[0] },
         { SoundIds.DoorUnlatch, new string[0] },

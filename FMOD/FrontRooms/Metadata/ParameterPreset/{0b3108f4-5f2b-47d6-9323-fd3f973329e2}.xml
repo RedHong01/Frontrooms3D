@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="ParameterPreset" id="{0b3108f4-5f2b-47d6-9323-fd3f973329e2}">
+		<property name="name">
+			<value>Arousal</value>
+		</property>
+		<relationship name="folder">
+			<destination>{ec392971-797d-45c0-a935-5395b25ee4d3}</destination>
+		</relationship>
+		<relationship name="parameter">
+			<destination>{35282f15-bb5b-43bd-a41c-d0b8b3cd000e}</destination>
+		</relationship>
+	</object>
+	<object class="GameParameter" id="{35282f15-bb5b-43bd-a41c-d0b8b3cd000e}" />
+</objects>

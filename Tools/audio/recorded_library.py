@@ -223,6 +223,13 @@ CATALOG = [
      "The aged screen bulging: glass under load"),
     (176577, "sgarrison2127", "176577__sgarrison2127__creaking-glass-slowed-down__preview-hq.ogg", "CC0", "Glass",
      "The same: the long one"),
+    # Red 2026-12-20 (the lamps step back, the air comes forward): the building's air. HQ previews for now; swap in the originals.
+    (85716, "tmkappelt", "85716__tmkappelt__preview-hq.ogg", "CC0", "Ambience",
+     "A ceiling diffuser, take B (Ambience/Vent)"),
+    (366100, "leonelmail", "366100__leonelmail__preview-hq_decoded.flac", "CC0", "Ambience",
+     "A ceiling diffuser, take C: office-building air conditioning (Ambience/Vent)"),
+    (443868, "eardeer", "443868__eardeer__preview-hq.ogg", "CC0", "Ambience",
+     "Water running in a pipe behind the wall (Ambience/Pipe)"),
 ]
 
 # BigSoundBank originals (CC0, recorded by Joseph SARDIN): number, file, folder, page, what it becomes
@@ -233,6 +240,10 @@ BSB = [
      "The office terminal's disk (D1)"),
     (321, "bsb_321_0321.wav", "Screen", "https://bigsoundbank.com/switch-5-s0321.html",
      "The office terminal's power switch (D4)"),
+    (3598, "bsb_3598_3598.wav", "Ambience", "https://bigsoundbank.com/ventilation-5-s3598.html",
+     "A ceiling diffuser, take A (Ambience/Vent)"),
+    (1233, "bsb_1233_1233.wav", "Ambience", "https://bigsoundbank.com/air-water-heat-pump-back-s1233.html",
+     "The far air handler (Ambience/AirHandler)"),
 ]
 
 TITLES = {  # Freesound titles, for attribution
@@ -2760,6 +2771,35 @@ def chase_only():
     print("rebuilt B3;", len(MANIFEST), "assets in", LIB)
 
 
+# ----------------------------------------------------------------- the building's air (2026-12-20)
+# Red 2026-12-20 「目前在游戏里灯光的噪声有一点太重了，有点影响听力，我希望你能够适当的调低一些，这样玩家可以听到比如说通风管道等其他环境声」.
+# The loops were made by the sound line from the CC0 originals beside them in Recorded/Ambience and are taken as they are (like the caught
+# TV's channel switch): mono 48 kHz, an equal-power crossfaded loop point, 50 Hz mains notched where a source had it, the rumble lowpassed
+# twice at 450 Hz (far off, under the Relay's step band), the pipe bandpassed 80-800 Hz (in the wall). Steady: no tick, knock or bubble.
+VENTS = (
+    ("amb_vent_diffuser_a_loop", "3598", "a ceiling diffuser, take A: a steady, even hiss (45 s, 2 s crossfade)"),
+    ("amb_vent_diffuser_b_loop", "85716", "a ceiling diffuser, take B: lighter, a little brighter (45 s)"),
+    ("amb_vent_diffuser_c_loop", "366100", "a ceiling diffuser, take C: office air conditioning, more 250-500 Hz body (45 s)"),
+    ("amb_vent_rumble_loop", "1233", "the far air handler: forward then reversed (17.9 s source), lowpassed at 450 Hz twice (32 s)"),
+    ("amb_pipe_flow_loop", "443868", "water running in a pipe behind the wall, 80-800 Hz (23 s)"),
+)
+
+
+def build_vents():
+    for name, sid, note in VENTS:
+        x = list(decode(os.path.join(RAW, "Ambience", "%s__from_%s.wav" % (name, sid)), SR))
+        emit_one("Ambience/%s.wav" % name, level_rms(x, -30.0), "%s, made by the sound line (Recorded/Ambience)" % sid, note)
+
+
+def vents_only():
+    """Rebuild the building's air alone into the existing library."""
+    with open(os.path.join(LIB, "LIBRARY.json")) as f:
+        MANIFEST.update(json.load(f))
+    build_vents()
+    write_manifest()
+    print("rebuilt the building's air;", len(MANIFEST), "assets in", LIB)
+
+
 def write_manifest():
     os.makedirs(BUILD, exist_ok=True)
     for path in (os.path.join(BUILD, "library_manifest.json"), os.path.join(LIB, "LIBRARY.json")):
@@ -2810,6 +2850,7 @@ def build():
     build_gap_picks()
     build_turning()
     build_chase()
+    build_vents()
     write_manifest()
     print("built", len(MANIFEST), "assets into", LIB)
 
@@ -2859,4 +2900,4 @@ if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "build"
     {"ingest": ingest, "analyze": analyze, "build": build, "credits": credits, "phone": phone_only,
      "round18": round18_only, "wardrobe": wardrobe_only, "gap_picks": gap_picks_only,
-     "turning": turning_only, "relay_hit": relay_hit_only, "chase": chase_only}[cmd]()
+     "turning": turning_only, "relay_hit": relay_hit_only, "chase": chase_only, "vents": vents_only}[cmd]()

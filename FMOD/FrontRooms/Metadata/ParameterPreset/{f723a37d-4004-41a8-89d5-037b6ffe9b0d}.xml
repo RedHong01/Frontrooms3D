@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="ParameterPreset" id="{f723a37d-4004-41a8-89d5-037b6ffe9b0d}">
+		<property name="name">
+			<value>Leaf</value>
+		</property>
+		<relationship name="folder">
+			<destination>{ec392971-797d-45c0-a935-5395b25ee4d3}</destination>
+		</relationship>
+		<relationship name="parameter">
+			<destination>{f8c85596-2765-4b34-8d05-678bee266f2d}</destination>
+		</relationship>
+	</object>
+	<object class="GameParameter" id="{f8c85596-2765-4b34-8d05-678bee266f2d}">
+		<property name="parameterType">
+			<value>2</value>
+		</property>
+		<property name="maximum">
+			<value>2</value>
+		</property>
+		<property name="enumerationLabels">
+			<value>Lead</value>
+			<value>Follow</value>
+		</property>
+	</object>
+</objects>

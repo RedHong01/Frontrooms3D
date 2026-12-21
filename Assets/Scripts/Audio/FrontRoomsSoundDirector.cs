@@ -136,6 +136,8 @@ namespace FrontRooms.Audio
             chairs = gameObject.AddComponent<FrontRoomsChairSound>();
             // The black and white round the Relay (游戏视觉's FrontRoomsWarnLook; Red 2026-12-20): the same.
             gameObject.AddComponent<FrontRoomsWarnSound>();
+            // The building's air: ceiling diffusers, a far air handler, a pipe in the wall (Red 2026-12-20, the lamps step back): the same.
+            gameObject.AddComponent<FrontRoomsVentSound>();
         }
 
         /// <summary>The ears (the camera's listener), for sounds placed by the player (FrontRoomsPhoneSound).</summary>

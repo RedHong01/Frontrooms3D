@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="ParameterPreset" id="{c06bfc2b-7a13-4080-b897-5addb23925e3}">
+		<property name="name">
+			<value>BeaconCutoff</value>
+		</property>
+		<relationship name="folder">
+			<destination>{ec392971-797d-45c0-a935-5395b25ee4d3}</destination>
+		</relationship>
+		<relationship name="parameter">
+			<destination>{7c8d31a5-4bb6-4269-9260-5492dbc39691}</destination>
+		</relationship>
+	</object>
+	<object class="GameParameter" id="{7c8d31a5-4bb6-4269-9260-5492dbc39691}">
+		<property name="minimum">
+			<value>100</value>
+		</property>
+		<property name="maximum">
+			<value>22000</value>
+		</property>
+		<property name="initialValue">
+			<value>22000</value>
+		</property>
+	</object>
+</objects>

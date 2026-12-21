@@ -137,12 +137,17 @@ These raw files stay in `AudioSource/Recorded/` for provenance. No asset, bank o
 | [541812](https://freesound.org/people/hetanoyokozuki/sounds/541812/) | hetanoyokozuki | CC0 | Screen | The aged screen: what is left of a tube's hum over 320 Hz |
 | [174754](https://freesound.org/people/sgarrison2127/sounds/174754/) | sgarrison2127 | CC0 | Glass | The aged screen bulging: glass under load |
 | [176577](https://freesound.org/people/sgarrison2127/sounds/176577/) | sgarrison2127 | CC0 | Glass | The same: the long one |
+| [85716](https://freesound.org/people/tmkappelt/sounds/85716/) | tmkappelt | CC0 | Ambience | A ceiling diffuser, take B (Ambience/Vent) |
+| [366100](https://freesound.org/people/leonelmail/sounds/366100/) | leonelmail | CC0 | Ambience | A ceiling diffuser, take C: office-building air conditioning (Ambience/Vent) |
+| [443868](https://freesound.org/people/eardeer/sounds/443868/) | eardeer | CC0 | Ambience | Water running in a pipe behind the wall (Ambience/Pipe) |
 
 | BigSoundBank | Author | Licence | Folder | Used for |
 | --- | --- | --- | --- | --- |
 | [616](https://bigsoundbank.com/creaking-metallic-door-s0616.html) | Joseph SARDIN | CC0 | Doors | The office wardrobe's hinge (the first floor's nudge) |
 | [1396](https://bigsoundbank.com/floppy-disk-3-5-reading-s1396.html) | Joseph SARDIN | CC0 | Screen | The office terminal's disk (D1) |
 | [321](https://bigsoundbank.com/switch-5-s0321.html) | Joseph SARDIN | CC0 | Screen | The office terminal's power switch (D4) |
+| [3598](https://bigsoundbank.com/ventilation-5-s3598.html) | Joseph SARDIN | CC0 | Ambience | A ceiling diffuser, take A (Ambience/Vent) |
+| [1233](https://bigsoundbank.com/air-water-heat-pump-back-s1233.html) | Joseph SARDIN | CC0 | Ambience | The far air handler (Ambience/AirHandler) |
 
 The BigSoundBank creak above (CC0) also supplies `Door/door_swing_creak_loop` and `Door/door_stop_soft_03`.
 

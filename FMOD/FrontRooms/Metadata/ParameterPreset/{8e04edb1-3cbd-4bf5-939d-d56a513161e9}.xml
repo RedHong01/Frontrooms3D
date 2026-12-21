@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="ParameterPreset" id="{8e04edb1-3cbd-4bf5-939d-d56a513161e9}">
+		<property name="name">
+			<value>WallKind</value>
+		</property>
+		<relationship name="folder">
+			<destination>{ec392971-797d-45c0-a935-5395b25ee4d3}</destination>
+		</relationship>
+		<relationship name="parameter">
+			<destination>{4ef81b4f-5d5d-4846-aab7-788d57d4ec74}</destination>
+		</relationship>
+	</object>
+	<object class="GameParameter" id="{4ef81b4f-5d5d-4846-aab7-788d57d4ec74}">
+		<property name="parameterType">
+			<value>2</value>
+		</property>
+		<property name="maximum">
+			<value>2</value>
+		</property>
+		<property name="enumerationLabels">
+			<value>Crack</value>
+			<value>Settle</value>
+		</property>
+	</object>
+</objects>

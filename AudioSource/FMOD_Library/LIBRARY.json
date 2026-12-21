@@ -209,6 +209,31 @@
   "seconds": 9.5958,
   "source": "454098@38.00s"
  },
+ "Ambience/amb_pipe_flow_loop.wav": {
+  "note": "water running in a pipe behind the wall, 80-800 Hz (23 s)",
+  "seconds": 23.0,
+  "source": "443868, made by the sound line (Recorded/Ambience)"
+ },
+ "Ambience/amb_vent_diffuser_a_loop.wav": {
+  "note": "a ceiling diffuser, take A: a steady, even hiss (45 s, 2 s crossfade)",
+  "seconds": 45.0,
+  "source": "3598, made by the sound line (Recorded/Ambience)"
+ },
+ "Ambience/amb_vent_diffuser_b_loop.wav": {
+  "note": "a ceiling diffuser, take B: lighter, a little brighter (45 s)",
+  "seconds": 45.0,
+  "source": "85716, made by the sound line (Recorded/Ambience)"
+ },
+ "Ambience/amb_vent_diffuser_c_loop.wav": {
+  "note": "a ceiling diffuser, take C: office air conditioning, more 250-500 Hz body (45 s)",
+  "seconds": 45.0,
+  "source": "366100, made by the sound line (Recorded/Ambience)"
+ },
+ "Ambience/amb_vent_rumble_loop.wav": {
+  "note": "the far air handler: forward then reversed (17.9 s source), lowpassed at 450 Hz twice (32 s)",
+  "seconds": 32.0,
+  "source": "1233, made by the sound line (Recorded/Ambience)"
+ },
  "Chair/chair_bump_01.wav": {
   "note": "an office chair running into something",
   "seconds": 0.862,

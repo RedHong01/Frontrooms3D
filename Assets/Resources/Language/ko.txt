@@ -898,3 +898,12 @@ KEYS · SCREENS · PLANS	열쇠 · 화면 · 대피도	UNSIGNED (交互设计 12
 # Sound (声音设计 2026-12-20): the Relay shoving a chair aside, the black and white running over the walls; drafts, unsigned
 [CHAIR SHOVED ASIDE]	[의자가 밀려남]	UNSIGNED (声音设计 12-20, a draft for 叙事设计): the Relay's boot sweeping an office chair away before it reaches under a desk (FrontRoomsRelaySound)
 [CLATTER RUNS OVER THE WALLS]	[벽을 따라 딸깍거림이 번짐]	UNSIGNED (声音设计 12-20, a draft for 叙事设计): the black and white round the Relay turning the squares near the player, small relays and cards (FrontRoomsWarnSound)
+# Settings (设置菜单与画质预设 2026-12-20, Red 15:28 「还需要增加超分辨率+垂直同步等选项，超分辨率windows端点利用 Nvidia」): VSYNC and SUPER RESOLUTION on the desktop's GRAPHICS; drafts, unsigned
+SUPER RESOLUTION	초해상도	UNSIGNED (设置菜单与画质预设 12-20, Red: 超分辨率+垂直同步): AI draft; SUPER RESOLUTION's label (NVIDIA DLSS; Windows on an RTX card only)
+NVIDIA DLSS draws fewer pixels and rebuilds the full picture from the last frames: smoother, almost as sharp. DLAA keeps every pixel and only smooths the edges. OFF draws at RENDER RESOLUTION.	NVIDIA DLSS는 픽셀을 적게 그리고 직전 프레임들로 전체 화면을 다시 만듭니다. 더 부드럽고 거의 같은 만큼 선명합니다. DLAA는 모든 픽셀을 유지하고 가장자리만 부드럽게 합니다. 끔은 렌더 해상도로 그립니다.	UNSIGNED (设置菜单与画质预设 12-20, Red: 超分辨率+垂直同步): AI draft
+DLAA	DLAA	UNSIGNED (设置菜单与画质预设 12-20, Red: 超分辨率+垂直同步): AI draft; DLSS's native mode: NVIDIA's own name, kept
+PERFORMANCE	성능	UNSIGNED (设置菜单与画质预设 12-20, Red: 超分辨率+垂直同步): AI draft; a SUPER RESOLUTION segment (DLSS Performance, 50 %): keep it short, it shares a row with four
+ON waits for the screen, so the picture never tears. OFF sends each frame out as soon as it is drawn: a little less delay, but a line may tear across the picture.	켬은 화면을 기다려서 티어링이 생기지 않습니다. 끔은 프레임을 다 그리면 바로 출력합니다. 반응은 조금 빨라지지만 티어링이 생길 수 있습니다.	UNSIGNED (设置菜单与画质预设 12-20, Red: 超分辨率+垂直同步): AI draft
+MAY TEAR	티어링 가능	UNSIGNED (设置菜单与画质预设 12-20, Red: 超分辨率+垂直同步): AI draft; VSYNC OFF's note
+NO TEARING	티어링 없음	UNSIGNED (设置菜单与画质预设 12-20, Red: 超分辨率+垂直同步): AI draft; VSYNC ON's note
+DISPLAY matches the screen's refresh. A number caps the frame rate; MAX draws as fast as it can while VSYNC is off.	화면은 디스플레이 주사율을 따릅니다. 숫자는 프레임 레이트를 제한합니다. 수직 동기화가 꺼져 있으면 최대는 가능한 한 빠르게 그립니다.	UNSIGNED (设置菜单与画质预设 12-20, Red: 超分辨率+垂直同步): AI draft

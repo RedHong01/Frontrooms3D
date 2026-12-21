@@ -11,6 +11,9 @@ namespace FrontRooms.Audio
         public const string AirBed = "event:/Ambience/AirBed";
         public const string Fixture = "event:/Ambience/Fixture";
         public const string FixtureEvent = "event:/Ambience/FixtureEvent";
+        public const string Vent = "event:/Ambience/Vent";                 // a ceiling diffuser's airflow (FrontRoomsVentSound, 2026-12-20)
+        public const string AirHandler = "event:/Ambience/AirHandler";     // the building's air handler, far off (2D)
+        public const string Pipe = "event:/Ambience/Pipe";                 // water in a pipe behind a wall, at a few cells
 
         // Door modules
         public const string DoorHandle = "event:/Mechanism/Door/Handle";
@@ -226,6 +229,8 @@ namespace FrontRooms.Audio
             public const string Bulge = "Bulge";           // PaneCreak, PaneGroan: FrontRoomsWarnLook.Tube
             public const string OldTube = "OldTube";       // global: the room through the old set's speaker
             public const string Leaf = "Leaf";             // Lead, Follow: the two leaves of a stream double door
+            public const string Flow = "Flow";             // Vent: the diffuser's strength, 0.6..1 from its cell
+            public const string VentTake = "VentTake";     // Vent: A, B, C (which recording)
         }
 
         // Labeled parameter values are sent as their index.

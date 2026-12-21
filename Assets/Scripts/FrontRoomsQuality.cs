@@ -4,6 +4,13 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
+#if ENABLE_UPSCALER_FRAMEWORK
+// Windows players only: the build clone turns on URP 17.6's upscaler framework for DLSS (SUPER RESOLUTION); main, the Editor,
+// Mac, iOS and WebGL compile without it. The framework marks UpscalingFilterSelection obsolete; this file maps it onto the
+// framework's upscaler names (ReadFilter, WriteFilter), so the warnings say nothing new.
+#pragma warning disable 618
+#endif
+
 /// <summary>
 /// Render-quality presets and details (Settings › GRAPHICS), on every platform (Red, 2026-10-24: "我希望在游戏build里
 /// （mac/iphone/ipad全平台）都有调整不同渲染质量预设/细节参数的选择"). Research, numbers and the preset ladder:
@@ -57,6 +64,17 @@ public static class FrontRoomsQuality
     public static int Air { get; private set; } = 1;
     /// <summary>0 FOLLOW iOS Low Power Mode (30 FPS and LOW while it is on), 1 IGNORE.</summary>
     public static int LowPower { get; private set; }
+    /// <summary>VSYNC on a desktop player and in the Editor (Red, 2026-12-20 15:28: "目前从画质选项上来说，还需要增加超分辨率+垂直同步等
+    /// 选项"): 1 ON, the quality level's vsync as shipped; 0 OFF. FRAME RATE's caps ride on it: ON holds a cap as a whole share
+    /// of the display's refresh (vSyncCount 2 for 60 on a 120 Hz screen), OFF caps with targetFrameRate and may tear. A handheld
+    /// (iOS always syncs) and WebGL (the browser paces the frames) have no row: there FRAME RATE keeps its VSYNC segment.
+    /// Outside the presets, so QUALITY never reads CUSTOM for it; RESET GRAPHICS turns it back ON.</summary>
+    public static int VSync { get; private set; } = 1;
+    /// <summary>SUPER RESOLUTION (Red, same words: "超分辨率windows端点利用 Nvidia"): 0 OFF, then NVIDIA DLSS's modes 1 DLAA (every
+    /// pixel, smoothed), 2 QUALITY, 3 BALANCED, 4 PERFORMANCE. It draws only where DLSS runs (SuperResolutionAvailable: a Windows
+    /// player built with the upscaler framework, on an NVIDIA RTX card); elsewhere the stored pick waits and nothing changes.
+    /// Outside the presets; RESET GRAPHICS turns it OFF.</summary>
+    public static int SuperResolution { get; private set; }
 
     /// <summary>The details differ from the last preset picked: QUALITY reads CUSTOM.</summary>
     public static bool IsCustom => !Matches(CurrentPreset);
@@ -75,15 +93,32 @@ public static class FrontRoomsQuality
     public static bool SharpIsTemporal { get; private set; }
     /// <summary>STP draws the picture now (SharpIsTemporal and SHARP picked); MSAA is off, since STP does not run with it.</summary>
     public static bool TemporalUpscaling { get; private set; }
+    /// <summary>VSYNC is a row here: a desktop player or the Editor, not a handheld or WebGL.</summary>
+    public static bool VSyncRow => !Handheld && !WebPlayer;
+    /// <summary>DLSS can draw here, so SUPER RESOLUTION is a row: a Windows player with the upscaler framework and the NVIDIA module
+    /// compiled in, on a card whose driver offers DLSS (URP's own check, DLSSIUpscaler). False until the pipeline exists, and on
+    /// every other platform.</summary>
+    public static bool SuperResolutionAvailable
+    {
+#if ENABLE_UPSCALER_FRAMEWORK
+        get => !Handheld && FindDlss();
+#else
+        get => false;
+#endif
+    }
+    /// <summary>DLSS draws the picture now (SUPER RESOLUTION picked and available): it sets the drawn size itself and smooths the
+    /// edges, so RENDER RESOLUTION, RENDER SCALE, UPSCALING and ANTI-ALIASING step aside and MSAA is off.</summary>
+    public static bool SuperResolutionDrawing { get; private set; }
     // For the run log (技术美术's H1, 50_handheld.md; 遥测 reads them): what draws now, not the picks.
     /// <summary>FRAME RATE as picked, in frames per second (FrameRate is the index into FrameRates): 30, 40, 60 or 120 on a
     /// handheld; on a desktop 0 follows the display and -1 is MAX. The rate in effect is TargetFps (Low Power Mode holds 30).</summary>
     public static int FrameRateFps => FrameRates[Mathf.Clamp(FrameRate, 0, FrameRates.Length - 1)];
     /// <summary>The upscaling filter Apply wrote to the URP asset (Auto until the first Apply).</summary>
     public static UpscalingFilterSelection EffectiveUpscaling { get; private set; }
-    /// <summary>The upscaler drawing the picture now, for logs (no allocation): "STP", "FSR" or "bilinear"; "none" at 100 %,
-    /// where URP runs no scaling pass for Auto or bilinear (it runs STP and FSR even at 100 %).</summary>
-    public static string UpscalerName => EffectiveUpscaling == UpscalingFilterSelection.STP || EffectiveUpscaling == UpscalingFilterSelection.FSR
+    /// <summary>The upscaler drawing the picture now, for logs (no allocation): "DLSS", "STP", "FSR" or "bilinear"; "none" at 100 %,
+    /// where URP runs no scaling pass for Auto or bilinear (it runs DLSS, STP and FSR even at 100 %).</summary>
+    public static string UpscalerName => SuperResolutionDrawing ? FilterNames[DlssKeyFilter]
+        : EffectiveUpscaling == UpscalingFilterSelection.STP || EffectiveUpscaling == UpscalingFilterSelection.FSR
         || EffectiveRenderScale < .999f ? FilterNames[(int)EffectiveUpscaling] : "none";
     /// <summary>MSAA samples of the game camera's targets as Apply wrote them (1 = off); 0 until the first Apply. The iOS
     /// drawable's own count is H8's (SingleSampleDrawable).</summary>
@@ -165,6 +200,10 @@ public static class FrontRoomsQuality
             Air = Mathf.Clamp(PlayerPrefs.GetInt(Prefix + "Air", Air), 0, 1);
         }
         LowPower = Mathf.Clamp(PlayerPrefs.GetInt(Prefix + "LowPower", 0), 0, 1);
+        // A record from before the VSYNC row: FRAME RATE's caps and MAX ran without vsync, its VSYNC segment (stored 0) with it.
+        VSync = PlayerPrefs.HasKey(Prefix + "VSync") ? Mathf.Clamp(PlayerPrefs.GetInt(Prefix + "VSync"), 0, 1)
+            : VSyncRow && PlayerPrefs.GetInt(Prefix + "FrameRateFps", 0) != 0 ? 0 : 1;
+        SuperResolution = Mathf.Clamp(PlayerPrefs.GetInt(Prefix + "SuperResolution", 0), 0, DlssModes.Length);
         FrontRoomsQualityRunner.Ensure();
     }
 
@@ -190,8 +229,13 @@ public static class FrontRoomsQuality
         SaveAll();
     }
 
-    /// <summary>Back to this device's default (RESET GRAPHICS).</summary>
-    public static void ResetToDefault() => PickPreset(DefaultPreset);
+    /// <summary>Back to this device's default (RESET GRAPHICS), VSYNC ON and SUPER RESOLUTION OFF with it.</summary>
+    public static void ResetToDefault()
+    {
+        VSync = 1;
+        SuperResolution = 0;
+        PickPreset(DefaultPreset);
+    }
 
     public static void SetResolution(int value) { Resolution = Mathf.Clamp(value, 0, 1); SaveAll(); }
     public static void SetRenderScale(int percent) { RenderScalePercent = SnapScale(percent); Resolution = 1; SaveAll(); }
@@ -203,6 +247,8 @@ public static class FrontRoomsQuality
     public static void SetBloom(int value) { Bloom = Mathf.Clamp(value, 0, 1); SaveAll(); }
     public static void SetAir(int value) { Air = Mathf.Clamp(value, 0, 1); SaveAll(); }
     public static void SetLowPower(int value) { LowPower = Mathf.Clamp(value, 0, 1); SaveAll(); }
+    public static void SetVSync(int value) { VSync = Mathf.Clamp(value, 0, 1); SaveAll(); }
+    public static void SetSuperResolution(int value) { SuperResolution = Mathf.Clamp(value, 0, DlssModes.Length); SaveAll(); }
 
     static void SetDetailsFrom(Preset p)
     {
@@ -247,6 +293,8 @@ public static class FrontRoomsQuality
         PlayerPrefs.SetInt(Prefix + "Bloom", Bloom);
         PlayerPrefs.SetInt(Prefix + "Air", Air);
         PlayerPrefs.SetInt(Prefix + "LowPower", LowPower);
+        PlayerPrefs.SetInt(Prefix + "VSync", VSync);
+        PlayerPrefs.SetInt(Prefix + "SuperResolution", SuperResolution);
         PlayerPrefs.Save();
         Apply();
         Changed?.Invoke();
@@ -259,6 +307,10 @@ public static class FrontRoomsQuality
         public UniversalRenderPipelineAsset Asset;
         public float RenderScale;
         public UpscalingFilterSelection Upscaling;
+#if ENABLE_UPSCALER_FRAMEWORK
+        /// <summary>The framework's own pick as the asset shipped it ("Bilinear" when the asset never had one), put back as it was.</summary>
+        public string UpscalerName;
+#endif
         public int Msaa, MainShadowRes, AddShadowRes, Cascades;
         public float ShadowDistance;
         public int VSync;
@@ -459,18 +511,23 @@ public static class FrontRoomsQuality
         var bl = useLow ? 0 : Bloom;
         var air = useLow ? 0 : Air;
 
-        EffectiveRenderScale = ResolveScale(useLow);
-        Write(urp.renderScale, EffectiveRenderScale, v => urp.renderScale = v);
+        // SUPER RESOLUTION: DLSS picks the drawn size from its mode, so the asset's own scale stays at 100 % under it and the
+        // filter below is the one full resolution has (no spatial pass); EffectiveRenderScale reports DLSS's share for the logs.
+        SuperResolutionDrawing = SuperResolution > 0 && !useLow && SuperResolutionAvailable && SetDlssMode(SuperResolution);
+        var spatialScale = SuperResolutionDrawing ? 1f : ResolveScale(useLow);
+        EffectiveRenderScale = SuperResolutionDrawing ? DlssShare() : spatialScale;
+        Write(urp.renderScale, spatialScale, v => urp.renderScale = v);
         // URP runs STP (and FSR) even at 100 %, so the handheld asset's STP becomes Auto there: full resolution keeps MSAA.
-        SharpIsTemporal = Handheld && !useLow && Resolution == 0 && EffectiveRenderScale < .999f && orig.StpBuilt && MotionVectorsKnown();
+        SharpIsTemporal = Handheld && !useLow && Resolution == 0 && spatialScale < .999f && orig.StpBuilt && MotionVectorsKnown();
         TemporalUpscaling = SharpIsTemporal && Upscaling == 0;
         var filter = TemporalUpscaling ? UpscalingFilterSelection.STP
-            : EffectiveRenderScale < .999f ? (Upscaling == 0 ? UpscalingFilterSelection.FSR : UpscalingFilterSelection.Linear)
+            : spatialScale < .999f ? (Upscaling == 0 ? UpscalingFilterSelection.FSR : UpscalingFilterSelection.Linear)
             : orig.Upscaling == UpscalingFilterSelection.STP ? UpscalingFilterSelection.Auto : orig.Upscaling;
-        if (urp.upscalingFilter != filter) urp.upscalingFilter = filter;
+        WriteUpscaler(urp, filter, SuperResolutionDrawing);
         EffectiveUpscaling = filter;
 
-        var msaa = TemporalUpscaling || aa == 0 ? 1 : aa == 1 ? 2 : orig.Msaa;
+        // DLSS, like STP, smooths the edges from its own jittered frames and does not run with MSAA.
+        var msaa = TemporalUpscaling || SuperResolutionDrawing || aa == 0 ? 1 : aa == 1 ? 2 : orig.Msaa;
         if (urp.msaaSampleCount != msaa) urp.msaaSampleCount = msaa;
         MsaaSamples = msaa;
         // That count is the intermediates' only; an iOS screen stays at one sample (H8), also after a rotation or a fold.
@@ -499,17 +556,19 @@ public static class FrontRoomsQuality
         FrontRoomsAir.AirForQuality = (int)(air == 1 ? FrontRoomsAirMethod.March : FrontRoomsAirMethod.Analytic);
         if (WebPlayer) FrontRoomsMapWorld.WallRowsForQuality = 1;
 
-        appliedKey = (msaa & 15) | ((int)filter & 15) << 4 | (EffectiveRenderScale < .999f ? 1 << 8 : 0)
+        appliedKey = (msaa & 15) | ((SuperResolutionDrawing ? DlssKeyFilter : (int)filter) & 15) << 4 | (EffectiveRenderScale < .999f ? 1 << 8 : 0)
             | (Handheld ? 0 : (cascades & 7) << 9) | (bl == 0 ? 1 << 12 : 0) | (air == 1 ? 1 << 13 : 0);
         keyApplied = true;
         NotePipelineKey();
     }
 
-    // PipelineKey's bits: what Apply writes (MSAA 0-3, upscaling filter 4-7, scaled 8, cascades 9-11 on desktop and WebGL
-    // only (0 on a handheld, which has no shadowed directional light: H15), bloom LOW 12, air march 13) and HDR (15), the
-    // game camera's own switch (FrontRooms3DGame.ApplyHdrMode).
+    // PipelineKey's bits: what Apply writes (MSAA 0-3, upscaling filter 4-7 (DLSS is 5, after the enum's STP 4), scaled 8,
+    // cascades 9-11 on desktop and WebGL only (0 on a handheld, which has no shadowed directional light: H15), bloom LOW 12,
+    // air march 13) and HDR (15), the game camera's own switch (FrontRooms3DGame.ApplyHdrMode). DLSS's mode changes only the
+    // drawn size, so it is left out like RENDER SCALE.
     const int HdrKeyBit = 1 << 15;
-    static readonly string[] FilterNames = { "auto", "bilinear", "point", "FSR", "STP" };
+    const int DlssKeyFilter = 5;
+    static readonly string[] FilterNames = { "auto", "bilinear", "point", "FSR", "STP", "DLSS" };
     static int appliedKey;
     static bool keyApplied, keyKnown;
 
@@ -617,18 +676,59 @@ public static class FrontRoomsQuality
             return;
         }
         var cap = DesktopFrameRates[Mathf.Clamp(FrameRate, 0, DesktopFrameRates.Length - 1)];
-        if (cap == 0)
+        var refresh = RefreshHz;
+        if (!VSyncRow)
         {
-            // As shipped: the quality level's vsync and the game's 60.
-            if (QualitySettings.vSyncCount != orig.VSync) QualitySettings.vSyncCount = orig.VSync;
+            // WebGL as before the VSYNC row: FRAME RATE's first segment is the quality level's vsync, a cap or MAX turns it off.
+            if (cap == 0)
+            {
+                // As shipped: the quality level's vsync and the game's 60.
+                if (QualitySettings.vSyncCount != orig.VSync) QualitySettings.vSyncCount = orig.VSync;
+                if (Application.targetFrameRate != 60) Application.targetFrameRate = 60;
+                TargetFps = orig.VSync > 0 ? refresh / orig.VSync : 60;
+            }
+            else
+            {
+                if (QualitySettings.vSyncCount != 0) QualitySettings.vSyncCount = 0;
+                if (Application.targetFrameRate != cap) Application.targetFrameRate = cap;
+                TargetFps = cap > 0 ? cap : Mathf.Max(60, refresh);
+            }
+            return;
+        }
+        if (VSync == 1)
+        {
+            // VSYNC ON. DISPLAY and MAX: the quality level's vsync as shipped (1 at Ultra, the level a desktop boots), at least 1.
+            // A cap: the whole share of the refresh nearest to it (Unity drops targetFrameRate while vsync runs on a desktop),
+            // so 60 on a 120 Hz screen syncs every second refresh, 30 on a 60 Hz one too, 120 on a 60 Hz one stays at 60.
+            var every = cap > 0 ? Mathf.Clamp(Mathf.RoundToInt((float)refresh / cap), 1, 4) : Mathf.Max(1, orig.VSync);
+            if (QualitySettings.vSyncCount != every) QualitySettings.vSyncCount = every;
             if (Application.targetFrameRate != 60) Application.targetFrameRate = 60;
-            TargetFps = orig.VSync > 0 ? Mathf.Max(30, Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value)) / orig.VSync : 60;
+            TargetFps = refresh / every;
         }
         else
         {
+            // VSYNC OFF: frames go out as soon as they are drawn (they may tear). DISPLAY caps at the refresh, MAX does not cap.
+            var fps = cap == 0 ? refresh : cap;
             if (QualitySettings.vSyncCount != 0) QualitySettings.vSyncCount = 0;
-            if (Application.targetFrameRate != cap) Application.targetFrameRate = cap;
-            TargetFps = cap > 0 ? cap : Mathf.Max(60, Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value));
+            if (Application.targetFrameRate != fps) Application.targetFrameRate = fps;
+            TargetFps = fps > 0 ? fps : Mathf.Max(60, refresh);
+        }
+    }
+
+    /// <summary>The display's refresh in whole hertz (59.94 reads 60), at least 30.</summary>
+    static int RefreshHz => Mathf.Max(30, Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value));
+
+    static int refreshNoteHz = -1;
+    static string refreshNote = string.Empty;
+
+    /// <summary>FRAME RATE DISPLAY's note on a desktop with the VSYNC row: the refresh it follows, "120 HZ" (digits, untranslated).</summary>
+    public static string RefreshNote
+    {
+        get
+        {
+            var hz = RefreshHz;
+            if (hz != refreshNoteHz) { refreshNoteHz = hz; refreshNote = hz + " HZ"; }
+            return refreshNote;
         }
     }
 
@@ -643,7 +743,10 @@ public static class FrontRoomsQuality
         {
             Asset = urp,
             RenderScale = urp.renderScale,
-            Upscaling = urp.upscalingFilter,
+            Upscaling = ReadFilter(urp),
+#if ENABLE_UPSCALER_FRAMEWORK
+            UpscalerName = urp.upscalerName,
+#endif
             Msaa = urp.msaaSampleCount,
             ShadowDistance = urp.shadowDistance,
             Cascades = urp.shadowCascadeCount,
@@ -670,6 +773,9 @@ public static class FrontRoomsQuality
         var urp = orig.Asset;
         urp.renderScale = orig.RenderScale;
         urp.upscalingFilter = orig.Upscaling;
+#if ENABLE_UPSCALER_FRAMEWORK
+        urp.upscalerName = orig.UpscalerName;
+#endif
         urp.msaaSampleCount = orig.Msaa;
         urp.shadowDistance = orig.ShadowDistance;
         urp.shadowCascadeCount = orig.Cascades;
@@ -677,6 +783,7 @@ public static class FrontRoomsQuality
         urp.additionalLightsShadowmapResolution = orig.AddShadowRes;
         SetSsaoDownsample(orig.SsaoDownsample);
         QualitySettings.vSyncCount = orig.VSync;
+        SuperResolutionDrawing = false;
         orig = null;
         keyApplied = keyKnown = false;
         PipelineKey = 0;
@@ -748,6 +855,189 @@ public static class FrontRoomsQuality
         if (!Handheld || surfaceMotionVectors || orig == null || !orig.StpBuilt || !SurfaceWritesMotionVectors()) return;
         Apply();
         Changed?.Invoke();
+    }
+
+    // ------------------------------------------------------------- SUPER RESOLUTION (NVIDIA DLSS on Windows)
+
+    // URP 17.6 carries NVIDIA DLSS as an upscaler of its upscaler framework (com.unity.render-pipelines.core, DLSSIUpscaler), compiled
+    // only with ENABLE_UPSCALER_FRAMEWORK (a scripting define) and the NVIDIA module (ENABLE_NVIDIA_MODULE, from the package
+    // com.unity.modules.nvidia) on a Windows target (ENABLE_NVIDIA). The Windows build clone turns both on (windows_dlss_switches.py
+    // in the settings work folder); main keeps them off, so the Editor, Mac, iOS and WebGL draw exactly as before and SUPER
+    // RESOLUTION is no row there. With the framework the asset's upscaler is a name (upscalerName) instead of the enum, hence
+    // ReadFilter and WriteUpscaler. DLSS is picked by name only after URP's own check passed (DLSSIUpscaler.m_DLSSReady: the
+    // plugin loaded, an NVIDIA card, the driver offers DLSS); a pick it cannot run would draw nothing. Its mode goes into the
+    // framework's options (DLSSOptions.dlssQualityMode, a QualityMode resolution): DLSS then sets the drawn size itself, and the
+    // framework makes a new DLSS context when the mode changes. Every game camera draws through it, as with FSR 1 and RENDER SCALE.
+    static readonly string[] DlssModes = { "DLAA", "MaximumQuality", "Balanced", "MaximumPerformance" };
+
+    static UpscalingFilterSelection ReadFilter(UniversalRenderPipelineAsset urp)
+    {
+#if ENABLE_UPSCALER_FRAMEWORK
+        switch (urp.upscalerName)
+        {
+            case FrameworkBilinear: return UpscalingFilterSelection.Linear;
+            case FrameworkPoint: return UpscalingFilterSelection.Point;
+            case FrameworkFsr: return UpscalingFilterSelection.FSR;
+            case FrameworkStp: return UpscalingFilterSelection.STP;
+            default: return UpscalingFilterSelection.Auto;
+        }
+#else
+        return urp.upscalingFilter;
+#endif
+    }
+
+    static void WriteUpscaler(UniversalRenderPipelineAsset urp, UpscalingFilterSelection filter, bool dlss)
+    {
+#if ENABLE_UPSCALER_FRAMEWORK
+        var name = dlss && dlssUpscaler != null ? dlssUpscaler.name : FrameworkName(filter);
+        if (urp.upscalerName != name) urp.upscalerName = name;
+#else
+        if (urp.upscalingFilter != filter) urp.upscalingFilter = filter;
+#endif
+    }
+
+#if ENABLE_UPSCALER_FRAMEWORK
+    // URP's names for its own upscalers (UniversalRenderPipeline.k_UpscalerName_*, internal).
+    const string FrameworkAuto = "Automatic", FrameworkBilinear = "Bilinear", FrameworkPoint = "Nearest-Neighbor";
+    const string FrameworkFsr = "FidelityFX Super Resolution 1.0", FrameworkStp = "Spatial-Temporal Post-Processing";
+
+    static string FrameworkName(UpscalingFilterSelection filter) => filter == UpscalingFilterSelection.Linear ? FrameworkBilinear
+        : filter == UpscalingFilterSelection.Point ? FrameworkPoint : filter == UpscalingFilterSelection.FSR ? FrameworkFsr
+        : filter == UpscalingFilterSelection.STP ? FrameworkStp : FrameworkAuto;
+
+    static Upscaling dlssFramework;
+    static IUpscaler dlssUpscaler;
+    static UpscalerOptions dlssOptions;
+    static PropertyInfo dlssQualityProperty;
+    static int dlssModeSet = -1;
+    static bool dlssLooked, dlssReady, dlssHooked;
+
+    // Looks once per pipeline (URP makes the framework and its DLSS in the pipeline's constructor, so not before the first
+    // frame draws); a new pipeline (a quality level or an asset switch) is looked at again.
+    static bool FindDlss()
+    {
+        if (dlssLooked) return dlssReady;
+        if (!(RenderPipelineManager.currentPipeline is UniversalRenderPipeline)) return false;
+        if (!dlssHooked)
+        {
+            dlssHooked = true;
+            RenderPipelineManager.activeRenderPipelineCreated += ForgetDlss;
+        }
+        dlssLooked = true;
+        dlssReady = false;
+        dlssUpscaler = null; dlssOptions = null; dlssQualityProperty = null; dlssModeSet = -1;
+        var why = "the upscaler framework has no DLSS (the NVIDIA module is not in this build)";
+        try
+        {
+            var field = typeof(UniversalRenderPipeline).GetField("upscaling", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+            dlssFramework = field != null ? field.GetValue(null) as Upscaling : null;
+            if (dlssFramework == null) why = "URP's upscaler framework was not found";
+            else
+            {
+                foreach (var name in dlssFramework.upscalerNames)
+                {
+                    var upscaler = dlssFramework.GetIUpscalerByName(name);
+                    if (upscaler == null || upscaler.GetType().Name != "DLSSIUpscaler") continue;
+                    var ready = upscaler.GetType().GetField("m_DLSSReady", BindingFlags.Instance | BindingFlags.NonPublic);
+                    var options = dlssFramework.GetGlobalOptions(upscaler);
+                    var quality = options != null ? options.GetType().GetProperty("dlssQualityMode") : null;
+                    if (ready == null || !(bool)ready.GetValue(upscaler)) why = "no DLSS on this card or driver (URP's check, see the line above)";
+                    else if (quality == null || !quality.PropertyType.IsEnum) why = "DLSS's options have no quality mode";
+                    else
+                    {
+                        dlssUpscaler = upscaler; dlssOptions = options; dlssQualityProperty = quality; dlssReady = true;
+                        options.resolutionMode = UpscalerResolutionMode.QualityMode;
+                    }
+                    break;
+                }
+            }
+        }
+        catch (Exception e) { why = e.GetType().Name + ": " + e.Message; dlssReady = false; }
+        Debug.Log("[FrontRooms] QUALITY - SUPER RESOLUTION " + (dlssReady ? "available: " + dlssUpscaler.name + " (" + SystemInfo.graphicsDeviceName + ")" : "not available: " + why));
+        return dlssReady;
+    }
+
+    // A new pipeline made its own framework and DLSS, which have not been checked yet: until the runner looks again (within half a
+    // second) the asset names the filter full resolution has, never a DLSS that might not run.
+    static void ForgetDlss()
+    {
+        var urp = Asset;
+        if (urp != null && dlssUpscaler != null && urp.upscalerName == dlssUpscaler.name) urp.upscalerName = FrameworkName(EffectiveUpscaling);
+        SuperResolutionDrawing = false;
+        dlssLooked = false; dlssReady = false; dlssFramework = null; dlssUpscaler = null; dlssOptions = null; dlssModeSet = -1;
+    }
+
+    // The mode into DLSS's options (1 DLAA, 2 QUALITY, 3 BALANCED, 4 PERFORMANCE); false if it would not take it.
+    static bool SetDlssMode(int pick)
+    {
+        if (!dlssReady || pick < 1 || pick > DlssModes.Length) return false;
+        if (pick == dlssModeSet) return true;
+        try
+        {
+            dlssQualityProperty.SetValue(dlssOptions, Enum.Parse(dlssQualityProperty.PropertyType, DlssModes[pick - 1]));
+            dlssModeSet = pick;
+            return true;
+        }
+        catch (Exception e)
+        {
+            // Taken as no DLSS for this pipeline: the row goes, the picture stays at RENDER RESOLUTION, no retry loop.
+            Debug.LogWarning("[FrontRooms] QUALITY - SUPER RESOLUTION mode " + DlssModes[pick - 1] + " refused, DLSS off: " + e.Message);
+            dlssReady = false;
+            return false;
+        }
+    }
+
+    // The size DLSS draws for the game camera now (its quality mode's, from the driver); the screen's own until it answers.
+    static Vector2Int DlssDrawn(Vector2Int screen)
+    {
+        if (!dlssReady) return screen;
+        try { var size = dlssUpscaler.GetResolutionInfo(screen, dlssOptions).qualityModeResolution; return size.x > 0 && size.y > 0 ? size : screen; }
+        catch (Exception) { return screen; }
+    }
+#else
+    static bool SetDlssMode(int pick) => false;
+    static Vector2Int DlssDrawn(Vector2Int screen) => screen;
+#endif
+
+    static Vector2Int ScreenSize => new Vector2Int(Mathf.Max(1, Screen.width), Mathf.Max(1, Screen.height));
+
+    // DLSS's drawn width as a share of the screen's, for EffectiveRenderScale (logs and the run log's snapshot).
+    static float DlssShare() { var screen = ScreenSize; return Mathf.Clamp01((float)DlssDrawn(screen).x / screen.x); }
+
+    static readonly string[] superResolutionNotes = { string.Empty, string.Empty, string.Empty, string.Empty, string.Empty };
+    static Vector2Int superResolutionNotesScreen;
+    static int superResolutionNotesFor = -1;
+
+    /// <summary>SUPER RESOLUTION's notes: one, under the current choice, the pixels DLSS draws ("2560×1440"; DLAA the screen's
+    /// own), "" under the others and under OFF, whose pixels RENDER RESOLUTION shows. Digits, untranslated, as RESOLUTION's.</summary>
+    public static string[] SuperResolutionPixelNotes
+    {
+        get
+        {
+            var screen = ScreenSize;
+            var pick = SuperResolutionDrawing ? SuperResolution : 0;
+            if (screen == superResolutionNotesScreen && pick == superResolutionNotesFor) return superResolutionNotes;
+            superResolutionNotesScreen = screen;
+            superResolutionNotesFor = pick;
+            var drawn = DlssDrawn(screen);
+            for (var i = 0; i < superResolutionNotes.Length; i++) superResolutionNotes[i] = i == pick && i > 0 ? drawn.x + "×" + drawn.y : string.Empty;
+            return superResolutionNotes;
+        }
+    }
+
+    // Runner, every half second: the pipeline (and with it DLSS) exists only once the first frame draws, after the first Apply,
+    // so a stored pick takes effect as soon as DLSS has been looked at, and again after a new pipeline.
+    internal static void RecheckSuperResolution()
+    {
+#if ENABLE_UPSCALER_FRAMEWORK
+        if (Handheld || orig == null) return;
+        var looked = dlssLooked;
+        var want = SuperResolution > 0 && FindDlss();
+        if (looked == dlssLooked && want == SuperResolutionDrawing) return;
+        if (!dlssLooked) return;
+        Apply();
+        Changed?.Invoke();
+#endif
     }
 
     // A global override volume above the film look and the zone grades. BLOOM LOW overrides one parameter only. A handheld
@@ -905,6 +1195,7 @@ public sealed class FrontRoomsQualityRunner : MonoBehaviour
         {
             nextMotionPoll = Time.unscaledTime + .5f;
             FrontRoomsQuality.RecheckMotionVectors();
+            FrontRoomsQuality.RecheckSuperResolution();
         }
         if (Time.unscaledTime >= nextPowerPoll)
         {

@@ -143,6 +143,7 @@ Build state read for this audit: `FRONTROOMS_RELAY_V2` is defined for Standalone
 | Moment | Trigger | Sound now | Status |
 |---|---|---|---|
 | Lamp hum, four nearest voices | `Dir`:463-522 | `Ambience/Fixture` (Level) | Recorded |
+| Ceiling diffusers, the far air handler, a pipe in the wall (2026-12-20) | `FrontRoomsVentSound` | `Ambience/Vent` (Zone, Flow, VentTake), `Ambience/AirHandler`, `Ambience/Pipe` | Recorded |
 | Lamp strike and ballast tick from intensity | `Dir`:524-551 | `Ambience/FixtureEvent` Strike / Tick | Recorded |
 | Failing, stuttering or dead tubes (tier odds in `FrontRoomsLevel0.asset`) | no event; only intensity reaches `LampEvents`. `FixtureKind.Pop` is never sent (`SoundIds.cs`:195) | ticks and strikes for the four nearest lamps. The pop in the bank is never triggered | Partial |
 | Warning burst: the room hum sags | `FrontRoomsWarnLamps.cs`:308 `WarnBurst` (+`G`:1261) -> `Dir`:664-687 | `HumBed` Groan 1 (-15 dB, -150 cents), `[LIGHTS DIP]` or `[HUM DROPS]` | Recorded |
