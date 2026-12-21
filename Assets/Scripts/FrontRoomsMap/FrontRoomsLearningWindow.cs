@@ -4,11 +4,13 @@ using UnityEngine;
 /// A97 item 8, the learning window (research/relay_pursuit/50_lamp_territory.md 4.2; A99, Red 2026-12-09: all as recommended).
 /// Run-level: it opens at the run's first placement (a dispatch or a sweep; FirstSend in a station run) and closes for
 /// good at the start of the CloseEpisodes-th warning episode after it (an episode: WarnStage 0 to 1 or more while the Relay is out)
-/// or CloseSeconds of game time after it, whichever comes first. It never opens again in the run (a retry reloads the scene, a
+/// or CloseSeconds of game time after it, whichever comes first (the 2nd episode or 240 s since the encounter pace of 2026-12-21,
+/// Red: the Relay locks on more easily; it was the 3rd or 600 s). It never opens again in the run (a retry reloads the scene, a
 /// new run makes a new director). While it is open:
-/// - the dry spell is at most DrySpellSeconds(tier): T1 120 s, T2-T4 125 / 130 / 135 s, T5 140 s (unchanged), never more than
+/// - the dry spell is at most DrySpellSeconds(tier): 90 s at every tier (2026-12-21; was T1 120 s ... T5 140 s), never more than
 ///   the tier's own (FrontRoomsRelayDirectorPolicy.DrySpellLimit; the tier rows and the policy defaults are not touched);
-/// - the quiet-player sweep's nearest waypoint (waypoint 1) stands at W SweepNearMinW-SweepNearMaxW (16-20 m; 21-30 m after it),
+/// - the quiet-player sweep's nearest waypoint (waypoint 1) stands at W SweepNearMinW-SweepNearMaxW (12-16 m; 14-22 m after it;
+///   16-20 and 21-30 m until 2026-12-21),
 ///   every other waypoint and leg as today (FrontRoomsMapHunter.V3b);
 /// - no lock-on beyond C37's 9 m: the spotting meter is held under the G3 gate's level unless the player is within
 ///   CloseLockOnMetres, measured as the C37 hold measures it ("almost" still plays; FrontRoomsMapHunter.V4b).
@@ -19,14 +21,14 @@ using UnityEngine;
 public sealed class FrontRoomsLearningWindow
 {
     /// <summary>It closes at the start of this warning episode after it opened (episodes 1 and 2 lie inside it).</summary>
-    public const int CloseEpisodes = 3;
+    public const int CloseEpisodes = 2;
     /// <summary>It closes this many seconds of game time after it opened.</summary>
-    public const float CloseSeconds = 600f;
-    /// <summary>The quiet-player sweep's waypoint 1 inside the window, W in metres (today's band: FrontRoomsMapHunter.SweepMinW-SweepNearMaxW, 21-30 m).</summary>
-    public const float SweepNearMinW = 16f, SweepNearMaxW = 20f;
+    public const float CloseSeconds = 240f;
+    /// <summary>The quiet-player sweep's waypoint 1 inside the window, W in metres (today's band: FrontRoomsMapHunter.SweepMinW-SweepNearMaxW, 14-22 m).</summary>
+    public const float SweepNearMinW = 12f, SweepNearMaxW = 16f;
 
     // The dry spell inside the window, tiers 1-5 (index 0 unused, as the director's rules).
-    static readonly float[] DrySpells = { 0f, 120f, 125f, 130f, 135f, 140f };
+    static readonly float[] DrySpells = { 0f, 90f, 90f, 90f, 90f, 90f };
 
     /// <summary>What closed it.</summary>
     public enum CloseReason : byte { None, Episodes, Seconds }

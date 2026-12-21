@@ -423,7 +423,7 @@ public static class FrontRoomsRelayDirectorTests
                 && d.Calls == 1 && d.Drops == 1 && d.Phase == FrontRoomsRelayDirectorPhase.Encounter;
         });
 
-        Check("Away: RELAX 100 s at tier 1 after an exit (Attention 20, no Restore without a warning); half (50 s) after an unbuilt cell, with Restore after a felt stage", () =>
+        Check("Away: RELAX 70 s at tier 1 after an exit (Attention 20, no Restore without a warning); half (35 s) after an unbuilt cell, with Restore after a felt stage", () =>
         {
             var h1 = new FakeHunter();
             var d1 = new FrontRoomsRelayDirector(h1);
@@ -434,7 +434,7 @@ public static class FrontRoomsRelayDirectorTests
             PlaceOnMap(d1, h1);
             Tick(d1, h1, 3f);
             h1.SendAway(FrontRoomsRelayAwayReason.ExitReached);
-            var exit = d1.Phase == FrontRoomsRelayDirectorPhase.Relax && Near(d1.Policy.RelaxRemaining, 100f) && restores1 == 0 && aways1 == 1
+            var exit = d1.Phase == FrontRoomsRelayDirectorPhase.Relax && Near(d1.Policy.RelaxRemaining, 70f) && restores1 == 0 && aways1 == 1
                 && d1.LastAwayReason == FrontRoomsRelayAwayReason.ExitReached && Near(d1.Policy.Attention, 20f) && Near(d1.OnMapSeconds, 0f);
 
             var h2 = new FakeHunter();
@@ -448,7 +448,7 @@ public static class FrontRoomsRelayDirectorTests
             h2.WarnStage = 0;
             Tick(d2, h2, 2f);
             h2.SendAway(FrontRoomsRelayAwayReason.UnbuiltCell);
-            var unbuilt = d2.Phase == FrontRoomsRelayDirectorPhase.Relax && Near(d2.Policy.RelaxRemaining, 50f) && restores2 == 1
+            var unbuilt = d2.Phase == FrontRoomsRelayDirectorPhase.Relax && Near(d2.Policy.RelaxRemaining, 35f) && restores2 == 1
                 && d2.LastAwayReason == FrontRoomsRelayAwayReason.UnbuiltCell;
             return exit && felt && unbuilt;
         });
@@ -814,7 +814,7 @@ public static class FrontRoomsRelayDirectorTests
             return swept && lookOk && firstSendStandIn;
         });
 
-        Check("the guarantee (12-17), on: an encounter nothing of which is perceived ends in BUILD-UP and the next sweep is handed step 1 before its Sweep; the hunter's stage 2 (or its PlayerPerceivesRelay, or a chase) is noted, that Away RELAXes 100 s and the step goes back to 0; off (the default), nothing is noted and the step stays 0", () =>
+        Check("the guarantee (12-17), on: an encounter nothing of which is perceived ends in BUILD-UP and the next sweep is handed step 1 before its Sweep; the hunter's stage 2 (or its PlayerPerceivesRelay, or a chase) is noted, that Away RELAXes 70 s (T1) and the step goes back to 0; off (the default), nothing is noted and the step stays 0", () =>
         {
             var h = new FakeHunterV3b();
             var d = new FrontRoomsRelayDirector(h) { GuaranteeEnabled = true };
@@ -837,7 +837,7 @@ public static class FrontRoomsRelayDirectorTests
             TickV3b(d, h, Dt);
             h.PlayerPerceivesRelay = false;
             h.SendAway(FrontRoomsRelayAwayReason.GiveUp);
-            var felt = noted.Count == 1 && noted[0] == "stage 2" && d.Phase == FrontRoomsRelayDirectorPhase.Relax && Near(d.Policy.RelaxRemaining, 100f) && d.Policy.SweepStep == 0;
+            var felt = noted.Count == 1 && noted[0] == "stage 2" && d.Phase == FrontRoomsRelayDirectorPhase.Relax && Near(d.Policy.RelaxRemaining, 70f) && d.Policy.SweepStep == 0;
             // A chase is perceived (TrackChase).
             TickV3b(d, h, 101f);
             d.Summon(new Vector3(40f, 0f, 40f));

@@ -26,22 +26,22 @@ using UnityEngine;
 ///   investigating, the device more than 20 walking cells away, unseen, stage 0, W at least 30 m: straight from the map
 ///   to Arrive at a new placement, no Away hooks); in a chase or a break there is no re-dispatch (V3c: the director
 ///   queues the trip, heard and queued).
-/// - The quiet-player sweep (Q2): a zone along the player's recent heading, 4 waypoints (W at least 21 m, the nearest
-///   21-30 m, every leg at least 21 m when planned), patrolled for the tier's sweep seconds; then the give-up beat and
+/// - The quiet-player sweep (Q2): a zone along the player's recent heading, 4 waypoints (W at least 14 m, the nearest
+///   14-22 m, every leg at least 14 m when planned), patrolled for the tier's sweep seconds; then the give-up beat and
 ///   Withdraw. Ears and eyes as usual: a noise or a sighting makes it an ordinary encounter. V3c (systems design
-///   2026-10-30, "(b) + guard"): waypoint 1 is picked where it can step in, so the first leg keeps W at least 21 m from
+///   2026-10-30, "(b) + guard"): waypoint 1 is picked where it can step in, so the first leg keeps W at least 14 m from
 ///   the placement (PlaceSweepV2); only when no waypoint passes does the placement keep soft rule b at the sweep's W.
-///   Every leg (and its replans) is planned on cells at W 21 m or more (PlanSweepLegV2).
-///   A97 item 8 (50_lamp_territory.md 4.2): inside the run's learning window (LearningWindow) waypoint 1 stands at W 16-20 m
+///   Every leg (and its replans) is planned on cells at W 14 m or more (PlanSweepLegV2).
+///   A97 item 8 (50_lamp_territory.md 4.2): inside the run's learning window (LearningWindow) waypoint 1 stands at W 12-16 m
 ///   (FrontRoomsLearningWindow.SweepNearMinW-SweepNearMaxW), so it brushes stage 2 and its steps are heard; the legs into and out
-///   of it (and their replans, the region it is placed from, its route's licences) keep W 16 m or more; waypoints 2-4 and every
-///   other leg are as above. With no waypoint 1 at 16-20 m, or none there it can step in for (its tries and its guard fail), it
-///   falls back to 21-30 m (LastSweepLearningFallback, in the report).
+///   of it (and their replans, the region it is placed from, its route's licences) keep W 12 m or more; waypoints 2-4 and every
+///   other leg are as above. With no waypoint 1 at 12-16 m, or none there it can step in for (its tries and its guard fail), it
+///   falls back to 14-22 m (LastSweepLearningFallback, in the report).
 ///   The guarantee (关卡设计 12-17; IFrontRoomsRelayHunterGuarantee, FrontRoomsRelayDirectorPolicy.Guarantee): the director's SweepStep
-///   moves waypoint 1 nearer by bands, 0 today's (21-30 m), 1 about 20 m (the learning window's 16-20 m), 2 about 12 m (10-14 m);
+///   moves waypoint 1 nearer by bands, 0 today's (14-22 m), 1 about 14 m (the learning window's 12-16 m), 2 about 12 m (10-14 m, unchanged);
 ///   the nearest band tried is the step, one nearer inside the learning window (whose own band is 1), and a band that holds no
 ///   cell, or none it can step in for, falls back to the next band out, said in the report. The legs into and out of waypoint 1
-///   keep W at the band's floor (21, 16 or 10 m); waypoints 2-4 and every other leg keep 21 m.
+///   keep W at the band's floor (14, 12 or 10 m); waypoints 2-4 and every other leg keep 14 m.
 /// </summary>
 public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b, IFrontRoomsRelayHunterGuarantee
 {
@@ -56,7 +56,9 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b, IFr
     public const float HandoffMinW = 30f;
     /// <summary>The sweep (Q2): 4 waypoints, every waypoint and leg at least SweepMinW, the nearest SweepMinW to SweepNearMaxW.</summary>
     public const int SweepWaypoints = 4;
-    public const float SweepMinW = 21f, SweepNearMaxW = 30f;
+    // Encounter pace (Red 2026-12-21: the Relay locks on more easily): 14-22 m, every leg 14 m or more (was 21-30 m, 21 m), so a
+    // sweep's legs run inside stage 2 (W under 18 m: its steps heard) and within the 15 m calm sight where the way runs straight.
+    public const float SweepMinW = 14f, SweepNearMaxW = 22f;
     /// <summary>The guarantee's nearest band (12-17): waypoint 1 at about 12 m of walking W (stage 2 throughout: its steps heard).</summary>
     public const float SweepCloseMinW = 10f, SweepCloseMaxW = 14f;
     // The sweep's zone is looked for this far from the player (cells of walking); legs between waypoints run 3-12 open cells
@@ -97,8 +99,8 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b, IFr
     bool sightSearchV2;
     // Scratch: the shortest plan kept while the licensed one is tried; the sweep's candidates.
     readonly List<GridCoord> planKeepV2 = new List<GridCoord>(), sweepPoolV2 = new List<GridCoord>(), sweepOtherV2 = new List<GridCoord>();
-    // V3c (Fix 3): waypoint 1's candidates (W 21-30 m along the heading), their order and sort keys, the ones tried; the
-    // region round the one tried whose every cell keeps W at least 21 m on the way to it (PlaceV2 keeps to it while
+    // V3c (Fix 3): waypoint 1's candidates (W 14-22 m along the heading), their order and sort keys, the ones tried; the
+    // region round the one tried whose every cell keeps W at least 14 m on the way to it (PlaceV2 keeps to it while
     // sweepSafeOnlyV2); PlaceV2 keeps soft rule b at every stage while sweepKeepRouteV2 (the guard); the heading the sweep
     // was sent along (a step-in re-pick reuses it).
     readonly List<GridCoord> sweepFirstV2 = new List<GridCoord>(), sweepTriedV2 = new List<GridCoord>();
@@ -107,25 +109,25 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b, IFr
     readonly HashSet<GridCoord> sweepSafeV2 = new HashSet<GridCoord>();
     bool sweepSafeOnlyV2, sweepKeepRouteV2;
     Vector3 sweepHeadingV2 = Vector3.forward;
-    // A97 item 8: this sweep's waypoint 1 stands in the learning window's band (its legs keep W 16 m), and the floor of the leg
+    // A97 item 8: this sweep's waypoint 1 stands in the learning window's band (its legs keep W 12 m), and the floor of the leg
     // under way (SweepMinW but on a leg into or out of that waypoint 1); the window's band's cells tried before today's band was
     // (0: it held none).
     bool sweepLearningV2;
     float sweepLegMinWV2 = SweepMinW;
     int sweepLearningTriedV2;
-    // The guarantee (12-17): the band waypoint 1 came from (0 today's, 1 about 20 m, 2 about 12 m), and the report of the nearer
+    // The guarantee (12-17): the band waypoint 1 came from (0 today's, 1 about 14 m, 2 about 12 m), and the report of the nearer
     // bands tried before it ("" none).
     int sweepBandV2;
     string sweepCloserTriedV2 = "";
 
-    /// <summary>The guarantee (12-17, the director's): waypoint 1's step nearer for the next sweeps (0 today's band, 1 about 20 m, 2 about 12 m).</summary>
+    /// <summary>The guarantee (12-17, the director's): waypoint 1's step nearer for the next sweeps (0 today's band, 1 about 14 m, 2 about 12 m).</summary>
     public int SweepStep { get; set; }
-    /// <summary>The guarantee: the band the last sweep's waypoint 1 came from (0 21-30 m, 1 16-20 m, 2 10-14 m).</summary>
+    /// <summary>The guarantee: the band the last sweep's waypoint 1 came from (0 14-22 m, 1 12-16 m, 2 10-14 m).</summary>
     public int LastSweepBand => sweepBandV2;
     /// <summary>The guarantee: the last sweep placement was moved nearer by SweepStep (a step above 0).</summary>
     public bool LastSweepCloser { get; private set; }
 
-    /// <summary>The guarantee's bands (0 today's, 1 about 20 m, 2 about 12 m): waypoint 1's W from and to, the floor of the legs into and out of it.</summary>
+    /// <summary>The guarantee's bands (0 today's, 1 about 14 m, 2 about 12 m): waypoint 1's W from and to, the floor of the legs into and out of it.</summary>
     public static float SweepBandMinW(int band) => band >= 2 ? SweepCloseMinW : band == 1 ? FrontRoomsLearningWindow.SweepNearMinW : SweepMinW;
     public static float SweepBandMaxW(int band) => band >= 2 ? SweepCloseMaxW : band == 1 ? FrontRoomsLearningWindow.SweepNearMaxW : SweepNearMaxW;
 
@@ -150,15 +152,15 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b, IFr
     public IReadOnlyList<GridCoord> SweepWaypointsV2 => sweepWaysV2;
     /// <summary>The last Sweep's first waypoint (the call's estimate as placed).</summary>
     public Vector3 SweepTarget { get; private set; }
-    /// <summary>V3c, tools: the last sweep placement fell back to soft rule b at the sweep's W (no waypoint 1 it could step in for with every cell of the way at W 21 m or more).</summary>
+    /// <summary>V3c, tools: the last sweep placement fell back to soft rule b at the sweep's W (no waypoint 1 it could step in for with every cell of the way at W 14 m or more).</summary>
     public bool LastSweepRuleB { get; private set; }
     /// <summary>V3c, tools: waypoint-1 candidates the last sweep placement tried (at most SweepFirstTries).</summary>
     public int LastSweepFirstTries { get; private set; }
-    /// <summary>A97 item 8: the last sweep placement's waypoint 1 stands at the learning window's W 16-20 m (its legs keep W 16 m).</summary>
+    /// <summary>A97 item 8: the last sweep placement's waypoint 1 stands at the learning window's W 12-16 m (its legs keep W 12 m).</summary>
     public bool LastSweepLearning { get; private set; }
     /// <summary>
-    /// A97 item 8: the last sweep placement was in the learning window but found no waypoint 1 at W 16-20 m, none there or none it
-    /// could step in for (its tries and the guard all failed): today's 21-30 m.
+    /// A97 item 8: the last sweep placement was in the learning window but found no waypoint 1 at W 12-16 m, none there or none it
+    /// could step in for (its tries and the guard all failed): today's 14-22 m.
     /// </summary>
     public bool LastSweepLearningFallback { get; private set; }
     /// <summary>The WALL listen under way (stopped at a door it may not open or break).</summary>
@@ -276,7 +278,7 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b, IFr
         BeginArriveV2(placed, false);
         // A97 item 8: a sweep's encounter counts toward the show stop's ShowTries encounters (it tries none itself).
         NoteShowEncounterV2();
-        // V3c: the doors it may open on its way to waypoint 1 that keeps W at least 21 m are this dispatch's licences too.
+        // V3c: the doors it may open on its way to waypoint 1 that keeps W at least 14 m are this dispatch's licences too.
         LicenseSweepRouteV2();
         sweepV2 = true;
         sweepWayV2 = 0;
@@ -292,9 +294,9 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b, IFr
         "sweep of " + sweepWaysV2.Count + " waypoints from " + sweepWaysV2[0] + " (W " + WAtV2(sweepWaysV2[0], world.CellCenter(sweepWaysV2[0]), playerFeet).ToString("0.0") + " m), "
         + sweepLeftV2.ToString("0") + " s - " + (LastSweepRuleB ? "rule b kept at the sweep's W (no waypoint 1 to step in for in " + LastSweepFirstTries + " tries)"
             : "waypoint 1 where it steps in (" + LastSweepFirstTries + (LastSweepFirstTries == 1 ? " try" : " tries") + ")") + " - "
-        + (LastSweepLearning ? "learning window: waypoint 1 at W 16-20 m, its legs at 16 m or more - "
-            : LastSweepLearningFallback ? "learning window: no waypoint 1 at W 16-20 m" + (sweepLearningTriedV2 > 0 ? " it could step in for (" + sweepLearningTriedV2 + " tried, then rule b)" : "")
-                + ", today's 21-30 m - " : "")
+        + (LastSweepLearning ? "learning window: waypoint 1 at W " + BandText(1) + ", its legs at " + SweepBandMinW(1).ToString("0") + " m or more - "
+            : LastSweepLearningFallback ? "learning window: no waypoint 1 at W " + BandText(1) + (sweepLearningTriedV2 > 0 ? " it could step in for (" + sweepLearningTriedV2 + " tried, then rule b)" : "")
+                + ", today's " + BandText(0) + " - " : "")
         // The guarantee (12-17): the step that moved it nearer, the band it came from, and the nearer bands tried first.
         + (SweepStep > 0 ? "closer (step " + SweepStep + ", the band " + BandText(SweepNearestBandV2) + "): waypoint 1 at W " + BandText(sweepBandV2) + ", its legs at "
             + SweepBandMinW(sweepBandV2).ToString("0") + " m or more" + sweepCloserTriedV2 + " - " : "");
@@ -725,7 +727,7 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b, IFr
         var left = Mathf.Max(1, path.Count - pathIndex);
         if (SweepLegActiveV2)
         {
-            // V3c: a sweep's way round keeps every cell at W 21 m or more, as its legs do (A97 item 8: the leg's own floor).
+            // V3c: a sweep's way round keeps every cell at W 14 m or more, as its legs do (A97 item 8: the leg's own floor).
             EnsurePlayerField(world.CellOf(sightFeet));
             SearchV2(here, 64, planThroughDoors ? 1 : 0, sweepLegMinWV2, sightFeet);
         }
@@ -870,14 +872,14 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b, IFr
 
     /// <summary>
     /// V3c (Fix 3, systems design 2026-10-30, "(b) + guard"): waypoint 1 picked where the Relay can step in, and the
-    /// placement for it. Its candidates (SweepFirstCandidatesV2: W 21-30 m, in V3b's heading order) are tried in turn, at
+    /// placement for it. Its candidates (SweepFirstCandidatesV2: W 14-22 m, in V3b's heading order) are tried in turn, at
     /// most SweepFirstTries and none within SweepSpacingCells of one tried: the region round it whose every cell keeps W at
     /// least SweepMinW on the way to it (doors it may open pass; at most ArriveWideMax steps) must hold a placement by
     /// Arrive v2's rules (PlaceV2 kept to that region, soft rule b counted as kept), so the first leg can keep W at least
-    /// 21 m from the step-in. Only when none does (the guard): V3b's waypoint 1, the heading's best, placed with soft rule
+    /// 14 m from the step-in. Only when none does (the guard): V3b's waypoint 1, the heading's best, placed with soft rule
     /// b kept at every stage (the route never nearer the player than waypoint 1, the sweep's W). Then waypoints 2-4
     /// (PickSweepRestV2). False, nothing placed: no candidate, or no placement (LastArriveReport says why). A97 item 8: inside
-    /// the learning window, when its 16-20 m band held cells but neither its tries nor its guard placed one, today's 21-30 m
+    /// the learning window, when its 12-16 m band held cells but neither its tries nor its guard placed one, today's 14-22 m
     /// band is tried the same way once (LastSweepLearningFallback, said in the report).
     /// </summary>
     bool PlaceSweepV2(FrontRoomsRelayCall call, bool relaxed, Vector3 playerFeet, Vector3 playerEye, Vector3 playerForward, Vector3 heading, out FrontRoomsRelayCall placed)
@@ -898,7 +900,7 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b, IFr
         var placedFirst = PlaceSweepFirstV2(call, relaxed, playerFeet, playerEye, playerForward, out placed, out var first);
         var before = "";
         // A band nearer than today's that held cells but no waypoint 1 it could step in for (nor its guard): the next band out,
-        // the same way. A97 item 8: the learning window's 16-20 m then today's 21-30 m; the guarantee (12-17): about 12 m first.
+        // the same way. A97 item 8: the learning window's 12-16 m then today's 14-22 m; the guarantee (12-17): about 12 m first.
         while (!placedFirst && sweepBandV2 > 0)
         {
             var band = sweepBandV2;
@@ -956,7 +958,7 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b, IFr
             placed = tryCall;
         }
         if (placed != null) return true;
-        // The guard: no waypoint 1 it could step in for keeps W 21 m all the way: rule b at the sweep's W.
+        // The guard: no waypoint 1 it could step in for keeps W 14 m all the way: rule b at the sweep's W.
         var guardCall = SweepCallV2(call, best);
         sweepKeepRouteV2 = true;
         var guarded = PlaceV2(guardCall, relaxed, playerFeet, playerEye, playerForward);
@@ -972,12 +974,12 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b, IFr
         new FrontRoomsRelayCall(world.CellCenter(first), 0, FrontRoomsRelayCallCause.Sweep, call.Explicit, call.Queued, call.AttentionAtCall);
 
     /// <summary>
-    /// Waypoint 1's candidates: the cells at W 21-30 m (SweepCellOkV2, at most SweepSearchCells of walking) on the
+    /// Waypoint 1's candidates: the cells at W 14-22 m (SweepCellOkV2, at most SweepSearchCells of walking) on the
     /// player's side of <paramref name="heading"/> (dot at least 0), ordered as V3b picked its one: in a zone next to the
     /// player's within 60 deg of the heading, then in a zone next to theirs, then their own zone; the larger dot first,
-    /// then the search's order. False: none. A97 item 8: inside the learning window the band is 16-20 m first, today's 21-30 m
+    /// then the search's order. False: none. A97 item 8: inside the learning window the band is 12-16 m first, today's 14-22 m
     /// only when it holds none or when none of its cells could be placed (LastSweepLearning, LastSweepLearningFallback; the
-    /// sweep's legs into and out of a waypoint 1 from the window's band keep W 16 m). The guarantee (12-17): the nearest band tried
+    /// sweep's legs into and out of a waypoint 1 from the window's band keep W 12 m). The guarantee (12-17): the nearest band tried
     /// is SweepNearestBandV2 (the step, one nearer in the window: 10-14 m at most), then each band out in turn; none nearer than
     /// <paramref name="maxBand"/> (PlaceSweepV2's fallback when a band's cells could not be placed).
     /// </summary>
@@ -1000,7 +1002,7 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b, IFr
             SweepFirstBandV2(feet, head, playerZone, SweepBandMinW(band), SweepBandMaxW(band));
             if (sweepFirstV2.Count > 0) sweepBandV2 = band;
         }
-        // A97 item 8's flags as before: the window's own band (16-20 m) held its waypoint 1, or the window fell back to today's.
+        // A97 item 8's flags as before: the window's own band (12-16 m) held its waypoint 1, or the window fell back to today's.
         LastSweepLearning = sweepLearningV2 = LearningWindow && sweepFirstV2.Count > 0 && sweepBandV2 == 1;
         LastSweepLearningFallback = LearningWindow && sweepBandV2 == 0;
         sweepOrderV2.Sort((a, b) =>
@@ -1034,7 +1036,7 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b, IFr
     }
 
     // A97 item 8: the floor of the first leg (from the placement into waypoint 1), and of the leg out of it: the learning window's
-    // 16 m for a waypoint 1 from its band, else SweepMinW.
+    // 12 m for a waypoint 1 from its band, else SweepMinW.
     float SweepFirstLegMinWV2 => SweepBandMinW(sweepBandV2);
 
     // The cells round <paramref name="first"/> (at most ArriveWideMax steps, doors it may open) whose way to it keeps W at
@@ -1063,7 +1065,7 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b, IFr
 
     /// <summary>
     /// The sweep's waypoints after <paramref name="first"/> (V3b's rule): up to 3 more, each 3-12 open cells from the last,
-    /// every route cell at W 21 m or more, none within 2 cells of another, in waypoint 1's zone first.
+    /// every route cell at W 14 m or more, none within 2 cells of another, in waypoint 1's zone first.
     /// </summary>
     void PickSweepRestV2(GridCoord first, Vector3 feet)
     {
@@ -1077,7 +1079,7 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b, IFr
             SearchV2(last, SweepLegMaxCells, 0);
             sweepPoolV2.Clear();
             sweepOtherV2.Clear();
-            // A97 item 8: the leg out of a waypoint 1 from the learning window's band keeps its 16 m; every other leg SweepMinW.
+            // A97 item 8: the leg out of a waypoint 1 from the learning window's band keeps its 12 m; every other leg SweepMinW.
             var legMinW = last == first ? SweepFirstLegMinWV2 : SweepMinW;
             foreach (var pair in depth)
             {
@@ -1096,7 +1098,7 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b, IFr
 
     /// <summary>
     /// V3c: the sweep's dispatch also licenses (OPEN) the shut doors it may open on its way from the placement to waypoint
-    /// 1 that keeps every cell at W 21 m or more (the way PlaceSweepV2 found), so the first leg can take that way.
+    /// 1 that keeps every cell at W 14 m or more (the way PlaceSweepV2 found), so the first leg can take that way.
     /// </summary>
     void LicenseSweepRouteV2()
     {
@@ -1127,7 +1129,7 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b, IFr
     }
 
     // Every cell of the last search's way from <paramref name="from"/> back to <paramref name="to"/> at W <paramref name="minW"/> or
-    // more (SweepMinW; A97 item 8: 16 m out of a waypoint 1 from the learning window's band).
+    // more (SweepMinW; A97 item 8: 12 m out of a waypoint 1 from the learning window's band).
     bool LegKeepsOffV2(GridCoord from, GridCoord to, Vector3 feet, float minW)
     {
         for (var c = from; c != to; )
@@ -1162,7 +1164,7 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b, IFr
     }
 
     /// <summary>
-    /// The next waypoint in order (round again after the last) with a way from here that keeps W at least 21 m now (RELAY
+    /// The next waypoint in order (round again after the last) with a way from here that keeps W at least 14 m now (RELAY
     /// 6: "when planned"; V3c: the way is planned on such cells only, PlanSweepLegV2, not the shortest way checked after);
     /// the first leg goes through the dispatch's licensed doors, the others keep to shut doors. False: none.
     /// </summary>
@@ -1174,7 +1176,7 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b, IFr
             var i = ((sweepWayV2 < 0 ? -1 : sweepWayV2) + k) % count;
             var way = sweepWaysV2[i];
             if (way == from) continue;
-            // A97 item 8: the leg's floor, kept for its replans: 16 m into or out of a waypoint 1 from the learning window's band.
+            // A97 item 8: the leg's floor, kept for its replans: 12 m into or out of a waypoint 1 from the learning window's band.
             sweepLegMinWV2 = i == 0 || sweepWayV2 == 0 ? SweepFirstLegMinWV2 : SweepMinW;
             if (!PlanSweepLegV2(from, way, first && i == 0)) continue;
             sweepWayV2 = i;
@@ -1202,7 +1204,7 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b, IFr
         pathIndex = 0;
         if (from == to) return true;
         EnsurePlayerField(world.CellOf(sightFeet));
-        // A97 item 8: the leg's own floor (SweepMinW, or 16 m on a leg into or out of the learning window's waypoint 1).
+        // A97 item 8: the leg's own floor (SweepMinW, or 12 m on a leg into or out of the learning window's waypoint 1).
         SearchV2(from, 64, throughDoors ? 1 : 0, sweepLegMinWV2, sightFeet);
         var planned = BuildPathV2(from, to);
         // A door act lasts only while the new way still goes through that door (as PlanRouteV2).
@@ -1210,7 +1212,7 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV3b, IFr
         return planned;
     }
 
-    // A sweep's leg is under way (its legs and their replans keep W at least 21 m).
+    // A sweep's leg is under way (its legs and their replans keep W at least 14 m).
     bool SweepLegActiveV2 => sweepV2 && State == HunterState.Wander;
 
     /// <summary>The sweep is over (its time, FADE, or no leg keeps off the player): the give-up beat, then Withdraw.</summary>

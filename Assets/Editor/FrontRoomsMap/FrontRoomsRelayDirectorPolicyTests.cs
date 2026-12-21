@@ -355,7 +355,7 @@ public static class FrontRoomsRelayDirectorPolicyTests
             EncounterOf(policy);
             policy.NotePerceived("stage 2");
             policy.NotifyAway(FrontRoomsRelayAwayReason.GiveUp);
-            var relax = policy.Phase == FrontRoomsRelayDirectorPhase.Relax && Near(policy.RelaxRemaining, 100f);
+            var relax = policy.Phase == FrontRoomsRelayDirectorPhase.Relax && Near(policy.RelaxRemaining, 70f);
             EncounterAfterRelax(policy);
             policy.NotifyAway(FrontRoomsRelayAwayReason.GiveUp);
             return !policy.Guarantee && relax && policy.Phase == FrontRoomsRelayDirectorPhase.Relax && policy.SweepStep == 0 && policy.UnperceivedStreak == 0;
@@ -383,11 +383,11 @@ public static class FrontRoomsRelayDirectorPolicyTests
             policy.NotePerceived("seen");
             var how = policy.EncounterPerceived && policy.PerceivedHow == "brownout";
             policy.NotifyAway(FrontRoomsRelayAwayReason.GiveUp);
-            var reset = policy.Phase == FrontRoomsRelayDirectorPhase.Relax && Near(policy.RelaxRemaining, 100f) && policy.SweepStep == 0 && !policy.EncounterPerceived && policy.PerceivedHow == null;
+            var reset = policy.Phase == FrontRoomsRelayDirectorPhase.Relax && Near(policy.RelaxRemaining, 70f) && policy.SweepStep == 0 && !policy.EncounterPerceived && policy.PerceivedHow == null;
             return first && second && capped && how && reset && string.Join(",", steps.ToArray()) == "1s,2s,2s,0p";
         }, ref checks);
 
-        Check("the guarantee on: after a quiet Away the sweep comes a dry spell later (240 s at T1, no RELAX before it); a sweep dropped by PENDING moves the band nearer too; Disarm keeps the step (a perceived encounter cut short resets it); unarmed, nothing is noted", () =>
+        Check("the guarantee on: after a quiet Away the sweep comes a dry spell later (150 s at T1, no RELAX before it); a sweep dropped by PENDING moves the band nearer too; Disarm keeps the step (a perceived encounter cut short resets it); unarmed, nothing is noted", () =>
         {
             var policy = NewPolicy();
             policy.SetGuarantee(true);
@@ -398,12 +398,12 @@ public static class FrontRoomsRelayDirectorPolicyTests
             for (var i = 0; i < 60; i++) policy.Tick(1f);
             EncounterOf(policy);
             policy.NotifyAway(FrontRoomsRelayAwayReason.GiveUp);
-            for (var i = 0; i < 245 && swept < 0f; i++)
+            for (var i = 0; i < 155 && swept < 0f; i++)
             {
                 clock += 1f;
                 policy.Tick(1f);
             }
-            var dry = Mathf.Abs(swept - policy.DrySpellLimit) <= 1f && Near(policy.DrySpellLimit, 240f) && policy.Phase == FrontRoomsRelayDirectorPhase.Pending && policy.SweepStep == 1;
+            var dry = Mathf.Abs(swept - policy.DrySpellLimit) <= 1f && Near(policy.DrySpellLimit, 150f) && policy.Phase == FrontRoomsRelayDirectorPhase.Pending && policy.SweepStep == 1;
             for (var i = 0; i < 12; i++) policy.Tick(1f);
             var dropped = policy.Phase == FrontRoomsRelayDirectorPhase.BuildUp && policy.SweepStep == 2;
             policy.Disarm();

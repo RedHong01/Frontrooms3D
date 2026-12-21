@@ -157,8 +157,9 @@ public interface IFrontRoomsRelayHunterGuarantee
 ///   hunter without it keeps the stand-in: a chase's start is the lock-on (the +15), counted the same way.
 /// - Floor 1's hold (A40) is kept: a trip while the first call is held always queues until the gate.
 /// - A97 item 8 (50_lamp_territory.md 4.2), the learning window (FrontRoomsLearningWindow, run-level like FirstSendDone): with
-///   LearningWindowEnabled (the game's switch; off here) it opens at the run's first placement and closes at the start of its 3rd
-///   warning episode (the hunter's WarnStage 0 to 1 or more while the Relay is out) or 600 s of game time after it (Tick runs its
+///   LearningWindowEnabled (the game's switch; off here) it opens at the run's first placement and closes at the start of its 2nd
+///   warning episode (the hunter's WarnStage 0 to 1 or more while the Relay is out) or 240 s of game time after it (CloseEpisodes,
+///   CloseSeconds; the 3rd and 600 s until 2026-12-21) (Tick runs its
 ///   clock armed or not); the policy reads it for the dry spell, a hunter that implements IFrontRoomsRelayHunterLearning for the
 ///   sweep's waypoint 1 and the lock-on beyond 9 m. LearningWindowChanged as it opens and as it closes.
 /// - The guarantee (关卡设计 12-17; Red 12-17 00:0x in the coordinator's chat, 「就这么改」; FrontRoomsRelayDirectorPolicy.Guarantee):
@@ -373,7 +374,7 @@ public sealed class FrontRoomsRelayDirector
     /// With the device's point.
     /// </summary>
     public event Action<Vector3> QueuedCallOut;
-    /// <summary>A97 item 8: the learning window opened (at the run's first placement) or closed (its 3rd warning episode, or 600 s).</summary>
+    /// <summary>A97 item 8: the learning window opened (at the run's first placement) or closed (its CloseEpisodes-th warning episode, or CloseSeconds).</summary>
     public event Action<FrontRoomsLearningWindow> LearningWindowChanged;
 
     /// <summary>

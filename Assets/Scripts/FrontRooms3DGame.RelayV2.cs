@@ -263,7 +263,7 @@ public sealed partial class FrontRooms3DGame
     }
 
     // A97 item 8: the learning window opened (the run's first placement: the first send in a station run; the director has set
-    // LastCall and LastPlacement to it) or closed (its 3rd warning episode, or 600 s): one RELAY line.
+    // LastCall and LastPlacement to it) or closed (its CloseEpisodes-th warning episode, or CloseSeconds): one RELAY line.
     void OnLearningWindowChanged(FrontRoomsLearningWindow w)
     {
         var inv = CultureInfo.InvariantCulture;

@@ -108,7 +108,7 @@ public sealed class FrontRoomsLevelProfile : ScriptableObject
     public bool territoryShed = false;
 
     [Header("The first lesson (A97 item 8, A99; 50_lamp_territory.md 4.2)")]
-    [Tooltip("The learning window: from the run's first send until the start of its 3rd warning episode or 10 minutes, whichever comes first, once a run. Inside it the dry spell is 120 s at T1 (125 / 130 / 135 s at T2-T4, T5's 140 s unchanged, never longer than the tier's own), the quiet-player sweep's nearest waypoint stands at W 16-20 m (21-30 m after it) so it brushes stage 2, and no lock-on comes beyond 9 m (the spotting meter held under 0.9 unless the player is within 9 m; the almost scuff-and-turn still plays). On by default. Off: today's numbers throughout. -learningWindowOff / -learningWindowOn on the command line win in the Editor and a desktop player (off wins). The show stop (the run's first encounter shows its dark) needs the Relay's ground above and has no switch of its own.")]
+    [Tooltip("The learning window: from the run's first send until the start of its 2nd warning episode or 4 minutes, whichever comes first, once a run. Inside it the dry spell is 90 s (never longer than the tier's own), the quiet-player sweep's nearest waypoint stands at W 12-16 m (14-22 m after it) so it walks in stage 2, and no lock-on comes beyond 9 m (the spotting meter held under 0.9 unless the player is within 9 m; the almost scuff-and-turn still plays). On by default. Off: today's numbers throughout. -learningWindowOff / -learningWindowOn on the command line win in the Editor and a desktop player (off wins). The show stop (the run's first encounter shows its dark) needs the Relay's ground above and has no switch of its own.")]
     public bool learningWindow = true;
 
     [Header("Lost-player help (20_design.md sections 8, 9; Red 2026-11-12: C+D)")]
@@ -351,9 +351,9 @@ public sealed class FrontRoomsTierV2
     [Tooltip("Seconds one chase may last before FADE (a logged backstop).")]
     public float chaseCap = 25f;
     [Tooltip("RELAX after an Away (half after an unbuilt-cell Away).")]
-    public float relaxSeconds = 100f;
+    public float relaxSeconds = 70f;
     [Tooltip("BUILD-UP seconds with no call before the quiet-player sweep.")]
-    public float drySpellSeconds = 240f;
+    public float drySpellSeconds = 150f;
     [Tooltip("How long a sweep patrols.")]
     public float sweepSeconds = 40f;
     [Header("Hunter (RELAY 5, 7, 8, 11)")]
@@ -407,8 +407,10 @@ public sealed class FrontRoomsTierRules
     static readonly int[] V2Redispatch = { 1, 1, 2, 2, 3 };
     static readonly int[] V2LockOnCap = { 2, 2, 2, 3, 3 };
     static readonly float[] V2ChaseCap = { 25f, 27f, 30f, 32f, 35f };
-    static readonly float[] V2Relax = { 100f, 90f, 80f, 70f, 60f };
-    static readonly float[] V2DrySpell = { 240f, 210f, 180f, 160f, 140f };
+    // Encounter pace (Red 2026-12-21, after Brian's Alpha grade and the Dec 20 playtests: meet the Relay sooner and more often):
+    // RELAX 100/90/80/70/60 -> 70/60/55/50/45 s, the dry spell before a quiet player's sweep 240/210/180/160/140 -> 150/135/120/105/90 s.
+    static readonly float[] V2Relax = { 70f, 60f, 55f, 50f, 45f };
+    static readonly float[] V2DrySpell = { 150f, 135f, 120f, 105f, 90f };
     static readonly float[] V2Sweep = { 40f, 45f, 50f, 55f, 60f };
     static readonly float[] V2ArriveDelay = { 3f, 2.75f, 2.5f, 2.25f, 2f };
     static readonly float[] V2SpotMul = { 1f, .95f, .9f, .85f, .8f };

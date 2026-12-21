@@ -132,8 +132,9 @@ public sealed class FrontRoomsRelayDirectorRules
     public int[] redispatchBudget = { 0, 1, 1, 2, 2, 3 };
     public int[] lockOnCap = { 0, 2, 2, 2, 3, 3 };
     public float[] chaseCap = { 0f, 25f, 27f, 30f, 32f, 35f };
-    public float[] relaxSeconds = { 0f, 100f, 90f, 80f, 70f, 60f };
-    public float[] drySpellSeconds = { 0f, 240f, 210f, 180f, 160f, 140f };
+    // Encounter pace (Red 2026-12-21): the tier table's (FrontRoomsTierRules) RELAX and dry spell, mirrored here.
+    public float[] relaxSeconds = { 0f, 70f, 60f, 55f, 50f, 45f };
+    public float[] drySpellSeconds = { 0f, 150f, 135f, 120f, 105f, 90f };
 
     public float firstRunGraceSeconds = 60f;
     public float pendingTimeoutSeconds = 10f;
@@ -323,14 +324,14 @@ public sealed class FrontRoomsRelayDirectorPolicy
 
     /// <summary>
     /// The dry spell's limit now (BUILD-UP with no call this long: the quiet-player sweep): the tier's drySpellSeconds; while the
-    /// learning window is open, FrontRoomsLearningWindow.DrySpellSeconds(tier) (T1 120 s ... T5 140 s) or the tier's own, whichever
+    /// learning window is open, FrontRoomsLearningWindow.DrySpellSeconds(tier) (90 s at every tier since 2026-12-21) or the tier's own, whichever
     /// is less. The rules' rows are never changed: the window is read here only.
     /// </summary>
     public float DrySpellLimit
     {
         get
         {
-            var today = rules.At(rules.drySpellSeconds, tier, 240f);
+            var today = rules.At(rules.drySpellSeconds, tier, 150f);
             return learningWindow ? Mathf.Min(today, FrontRoomsLearningWindow.DrySpellSeconds(tier)) : today;
         }
     }
@@ -353,7 +354,7 @@ public sealed class FrontRoomsRelayDirectorPolicy
     /// nothing perceived (NotePerceived never called while it was out), and every sweep call dropped by PENDING, moves the next
     /// sweep's waypoint 1 one band nearer (SweepStep, at most CloserSteps), and after such an Away BUILD-UP starts at once (the
     /// dry spell from 0: nothing was felt, so no RELAX is owed); an encounter perceived resets the step and RELAXes as ever
-    /// (relaxSeconds by tier). The dry spell before a sweep is unchanged (DrySpellLimit: 240 s at T1, the learning window's 120 s).
+    /// (relaxSeconds by tier). The dry spell before a sweep is unchanged (DrySpellLimit: 150 s at T1, the learning window's 90 s; 240 s and 120 s until the encounter pace of 2026-12-21).
     /// </summary>
     public bool Guarantee => guarantee;
 

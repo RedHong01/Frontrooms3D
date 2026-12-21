@@ -455,8 +455,9 @@ public sealed partial class FrontRoomsMapHunter
     /// tier's worth of walking.
     /// </summary>
     public const int StationExploreCells = 150;
-    /// <summary>The onboarding gate's fallback: due this long after the start door shut behind the player (the game's clock, never from Space; 150 s until Red 2026-10-30, 180 s until Red 2026-12-16: the teacher's Alpha grade, meet the Relay in the first few minutes), wherever the player is.</summary>
-    public const float StationSendSeconds = 90f;
+    /// <summary>The onboarding gate's fallback: due this long after the start door shut behind the player (the game's clock, never from Space; 150 s until Red 2026-10-30, 180 s until Red 2026-12-16: the teacher's Alpha grade, meet the Relay in the first few minutes; 90 s until the encounter pace of
+    /// Red 2026-12-21), wherever the player is.</summary>
+    public const float StationSendSeconds = 60f;
     /// <summary>The tools' old gate (-autopilotOnboardOff, the 5-argument StationSendDue): its fallback, M7's 150 s before the onboarding (A15, 61 9).</summary>
     public const float OnboardOffSendSeconds = 150f;
     /// <summary>

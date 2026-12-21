@@ -6,21 +6,22 @@ using UnityEngine;
 /// <summary>
 /// EditMode tests for A97 item 8's learning window (research/relay_pursuit/50_lamp_territory.md 4.2): FrontRoomsLearningWindow,
 /// the policy's DrySpellLimit and FrontRoomsRelayDirector's open, close and hand-over, driven against a fake hunter (no scene, no
-/// map). The hunter's half (the sweep's waypoint 1 at W 16-20 m, no lock-on beyond 9 m) and the show stop are
+/// map). The hunter's half (the sweep's waypoint 1 at W 12-16 m, no lock-on beyond 9 m) and the show stop are
 /// FrontRoomsMapInteractionTests' FirstLessonRows. Covered: the numbers and the profile's switch (on); the window alone (off it
-/// never opens; it opens once; an episode is a stage 0 to 1 or more edge, nothing else; it closes at the start of the 3rd and at
-/// 600 s, the episodes first, and never opens again); the policy's dry spell by tier (T1 120, T2-T4 125 / 130 / 135, T5 140 inside;
-/// today's 240 / 210 / 180 / 160 / 140 outside; never more than the tier's own; the tier rows and the policy defaults untouched)
+/// never opens; it opens once; an episode is a stage 0 to 1 or more edge, nothing else; it closes at the start of the 2nd and at
+/// 240 s, the episodes first, and never opens again); the policy's dry spell by tier (90 s at every tier inside; the tier's own
+/// 150 / 135 / 120 / 105 / 90 outside; never more than the tier's own; the tier rows and the policy defaults alike; encounter pace
+/// 2026-12-21, before it the 3rd episode, 600 s, inside T1 120 ... T5 140, outside 240 / 210 / 180 / 160 / 140)
 /// and the sweep's call at it; the director: off by default (today's numbers whatever is placed), the open at the run's first
 /// placement with the policy and the hunter's half told and LearningWindowChanged once (its handler reads that placement as the
 /// director's last: LastPlacement, LastCall, Calls), an episode only while the Relay is out,
-/// the close at the 3rd episode and at 600 s with both told again, the clock running while disarmed, Disarm and Arm keeping it,
-/// and the dry spell's sweep 120 s into BUILD-UP while open and 240 s after the close.
+/// the close at the 2nd episode and at 240 s with both told again, the clock running while disarmed, Disarm and Arm keeping it,
+/// and the dry spell's sweep 90 s into BUILD-UP while open and 150 s after the close.
 /// Headless: -executeMethod FrontRoomsLearningWindowTests.RunBatch -quit (throws on FAIL).
 /// </summary>
 public static class FrontRoomsLearningWindowTests
 {
-    // A quarter second is exact in binary, so 600 s is exactly 2400 ticks.
+    // A quarter second is exact in binary, so 240 s is exactly 960 ticks.
     const float Dt = .25f;
     static readonly Vector3 Feet = new Vector3(10f, 0f, 5f);
     static readonly Vector3 Eye = new Vector3(10f, 1.6f, 5f);
@@ -97,62 +98,60 @@ public static class FrontRoomsLearningWindowTests
     {
         checks = 0;
 
-        Check("the numbers: closes at episode 3 or 600 s; the dry spell inside T1 120, T2 125, T3 130, T4 135, T5 140 (clamped below and above); the sweep's waypoint 1 at W 16-20 m; a new profile and the shipped one have it on", () =>
+        Check("the numbers: closes at episode 2 or 240 s; the dry spell inside 90 s at every tier (clamped below and above); the sweep's waypoint 1 at W 12-16 m; a new profile and the shipped one have it on", () =>
         {
             var fresh = ScriptableObject.CreateInstance<FrontRoomsLevelProfile>();
             var freshOn = fresh.learningWindow;
             UnityEngine.Object.DestroyImmediate(fresh);
-            return FrontRoomsLearningWindow.CloseEpisodes == 3 && Near(FrontRoomsLearningWindow.CloseSeconds, 600f)
-                && Near(FrontRoomsLearningWindow.DrySpellSeconds(1), 120f) && Near(FrontRoomsLearningWindow.DrySpellSeconds(2), 125f)
-                && Near(FrontRoomsLearningWindow.DrySpellSeconds(3), 130f) && Near(FrontRoomsLearningWindow.DrySpellSeconds(4), 135f)
-                && Near(FrontRoomsLearningWindow.DrySpellSeconds(5), 140f) && Near(FrontRoomsLearningWindow.DrySpellSeconds(0), 120f)
-                && Near(FrontRoomsLearningWindow.DrySpellSeconds(9), 140f) && Near(FrontRoomsLearningWindow.SweepNearMinW, 16f)
-                && Near(FrontRoomsLearningWindow.SweepNearMaxW, 20f) && freshOn && FrontRoomsLevelProfiles.Resolve().learningWindow;
+            return FrontRoomsLearningWindow.CloseEpisodes == 2 && Near(FrontRoomsLearningWindow.CloseSeconds, 240f)
+                && Near(FrontRoomsLearningWindow.DrySpellSeconds(1), 90f) && Near(FrontRoomsLearningWindow.DrySpellSeconds(2), 90f)
+                && Near(FrontRoomsLearningWindow.DrySpellSeconds(3), 90f) && Near(FrontRoomsLearningWindow.DrySpellSeconds(4), 90f)
+                && Near(FrontRoomsLearningWindow.DrySpellSeconds(5), 90f) && Near(FrontRoomsLearningWindow.DrySpellSeconds(0), 90f)
+                && Near(FrontRoomsLearningWindow.DrySpellSeconds(9), 90f) && Near(FrontRoomsLearningWindow.SweepNearMinW, 12f)
+                && Near(FrontRoomsLearningWindow.SweepNearMaxW, 16f) && freshOn && FrontRoomsLevelProfiles.Resolve().learningWindow;
         });
 
-        Check("the window alone: off it never opens; on it opens once at its clock; only a stage 0 to 1+ edge is an episode; the 3rd closes it (Episodes) and it never opens again", () =>
+        Check("the window alone: off it never opens; on it opens once at its clock; only a stage 0 to 1+ edge is an episode; the 2nd closes it (Episodes) and it never opens again", () =>
         {
             var w = new FrontRoomsLearningWindow();
             w.Tick(5f, 0);
             var off = !w.Open() && !w.HasOpened && !w.IsOpen && !w.Tick(1f, 1) && w.Episodes == 0;
             w.Enabled = true;
             var opened = w.Open() && w.IsOpen && Near(w.OpenedAt, 6f) && !w.Open() && w.Episodes == 0 && w.ClosedBy == FrontRoomsLearningWindow.CloseReason.None;
-            var steps = new[] { 1, 2, 1, 0, 0, 2, 2, 0 };
+            var steps = new[] { 1, 2, 1, 0, 0, 0 };
             var changed = false;
             foreach (var stage in steps) changed |= w.Tick(Dt, stage);
-            var two = !changed && w.IsOpen && w.Episodes == 2;
-            var closed = w.Tick(Dt, 1) && !w.IsOpen && w.HasOpened && w.Episodes == 3 && w.ClosedBy == FrontRoomsLearningWindow.CloseReason.Episodes
+            var one = !changed && w.IsOpen && w.Episodes == 1;
+            var closed = w.Tick(Dt, 2) && !w.IsOpen && w.HasOpened && w.Episodes == 2 && w.ClosedBy == FrontRoomsLearningWindow.CloseReason.Episodes
                 && Near(w.ClosedAt, w.Clock);
             w.Tick(Dt, 0);
-            var after = !w.Tick(Dt, 1) && w.Episodes == 3 && !w.Open() && !w.IsOpen;
-            return off && opened && two && closed && after;
+            var after = !w.Tick(Dt, 1) && w.Episodes == 2 && !w.Open() && !w.IsOpen;
+            return off && opened && one && closed && after;
         });
 
-        Check("the window alone: 600 s of its clock after the open closes it (Seconds), not a tick before; the episodes come first in one tick", () =>
+        Check("the window alone: 240 s of its clock after the open closes it (Seconds), not a tick before; the episodes come first in one tick", () =>
         {
             var w = new FrontRoomsLearningWindow { Enabled = true };
             w.Tick(3f, 0);
             w.Open();
             var closedEarly = false;
-            for (var i = 0; i < 2399; i++) closedEarly |= w.Tick(Dt, 0);
-            var stillOpen = !closedEarly && w.IsOpen && Near(w.SecondsOpen, 599.75f);
-            var closes = w.Tick(Dt, 0) && w.ClosedBy == FrontRoomsLearningWindow.CloseReason.Seconds && Near(w.SecondsOpen, 600f) && Near(w.ClosedAt, 603f);
+            for (var i = 0; i < 959; i++) closedEarly |= w.Tick(Dt, 0);
+            var stillOpen = !closedEarly && w.IsOpen && Near(w.SecondsOpen, 239.75f);
+            var closes = w.Tick(Dt, 0) && w.ClosedBy == FrontRoomsLearningWindow.CloseReason.Seconds && Near(w.SecondsOpen, 240f) && Near(w.ClosedAt, 243f);
             var e = new FrontRoomsLearningWindow { Enabled = true };
             e.Open();
             e.Tick(Dt, 1);
             e.Tick(Dt, 0);
-            e.Tick(Dt, 1);
-            e.Tick(Dt, 0);
-            for (var i = 0; i < 2395; i++) e.Tick(Dt, 0);
-            var both = e.Tick(Dt, 1) && e.ClosedBy == FrontRoomsLearningWindow.CloseReason.Episodes && e.Episodes == 3;
+            for (var i = 0; i < 957; i++) e.Tick(Dt, 0);
+            var both = e.Tick(Dt, 1) && e.ClosedBy == FrontRoomsLearningWindow.CloseReason.Episodes && e.Episodes == 2;
             return stillOpen && closes && both;
         });
 
-        Check("the policy's dry spell: outside the window the tier's own (240 / 210 / 180 / 160 / 140), inside T1 120 / 125 / 130 / 135 / T5 140; never more than the tier's own; the tier rows and the defaults untouched", () =>
+        Check("the policy's dry spell: outside the window the tier's own (150 / 135 / 120 / 105 / 90), inside 90 s at every tier; never more than the tier's own; the tier rows and the defaults alike", () =>
         {
             var defaults = new FrontRoomsRelayDirectorRules();
-            float[] today = { 0f, 240f, 210f, 180f, 160f, 140f };
-            float[] inside = { 0f, 120f, 125f, 130f, 135f, 140f };
+            float[] today = { 0f, 150f, 135f, 120f, 105f, 90f };
+            float[] inside = { 0f, 90f, 90f, 90f, 90f, 90f };
             var ok = true;
             for (var t = 1; t <= 5; t++)
             {
@@ -165,20 +164,20 @@ public static class FrontRoomsLearningWindowTests
                 ok &= Near(policy.DrySpellLimit, today[t]);
             }
             var shorter = new FrontRoomsRelayDirectorRules();
-            shorter.drySpellSeconds[1] = 100f;
+            shorter.drySpellSeconds[1] = 60f;
             var short1 = new FrontRoomsRelayDirectorPolicy(shorter, 1);
             short1.SetLearningWindow(true);
             var table = new FrontRoomsTierRules().DirectorRules();
             var rowsSame = true;
             for (var t = 1; t <= 5; t++) rowsSame &= Near(table.drySpellSeconds[t], today[t]);
-            return ok && Near(short1.DrySpellLimit, 100f) && rowsSame && table.ClampTier(9) == 5;
+            return ok && Near(short1.DrySpellLimit, 60f) && rowsSame && table.ClampTier(9) == 5;
         });
 
-        Check("the policy's sweep call: inside the window at T1 the dry spell's Sweep call comes 120 s into BUILD-UP (none at 119.75 s); outside at 240 s", () =>
+        Check("the policy's sweep call: inside the window at T1 the dry spell's Sweep call comes 90 s into BUILD-UP (none at 89.75 s); outside at 150 s", () =>
         {
             var inside = SweepAfter(true);
             var outside = SweepAfter(false);
-            return Near(inside, 120f) && Near(outside, 240f);
+            return Near(inside, 90f) && Near(outside, 150f);
         });
 
         Check("the director, off by default: a director made as tools and tests make one places its calls with today's numbers; the window never opens and nothing is told", () =>
@@ -192,10 +191,10 @@ public static class FrontRoomsLearningWindowTests
             Tick(d, h, Dt);
             var placed = h.State == HunterState.Arrive && d.LastPlacement == FrontRoomsRelayPlacement.FirstSend;
             return !d.LearningWindowEnabled && placed && !d.LearningWindow.HasOpened && !d.Policy.LearningWindow && !h.LearningWindow && h.LearningSets == 0 && told == 0
-                && Near(d.Policy.DrySpellLimit, 240f);
+                && Near(d.Policy.DrySpellLimit, 150f);
         });
 
-        Check("the director, on: the window opens at the run's first placement (the station run's FirstSend), the policy and the hunter's half told, LearningWindowChanged once, its handler reading that placement; an episode only while the Relay is out; the 3rd closes it and both are told again", () =>
+        Check("the director, on: the window opens at the run's first placement (the station run's FirstSend), the policy and the hunter's half told, LearningWindowChanged once, its handler reading that placement; an episode only while the Relay is out; the 2nd closes it and both are told again", () =>
         {
             var h = new FakeHunter();
             var d = new FrontRoomsRelayDirector(h) { LearningWindowEnabled = true };
@@ -226,19 +225,15 @@ public static class FrontRoomsLearningWindowTests
             Tick(d, h, 1f);
             h.WarnStage = 0;
             Tick(d, h, 1f);
-            h.WarnStage = 2;
-            Tick(d, h, 1f);
-            var two = d.LearningWindow.Episodes == 2 && d.LearningWindow.IsOpen && told == 1;
-            h.WarnStage = 0;
-            Tick(d, h, Dt);
+            var stillOne = d.LearningWindow.Episodes == 1 && d.LearningWindow.IsOpen && told == 1;
             h.WarnStage = 1;
             Tick(d, h, Dt);
-            var closed = !d.LearningWindow.IsOpen && d.LearningWindow.ClosedBy == FrontRoomsLearningWindow.CloseReason.Episodes && d.LearningWindow.Episodes == 3
+            var closed = !d.LearningWindow.IsOpen && d.LearningWindow.ClosedBy == FrontRoomsLearningWindow.CloseReason.Episodes && d.LearningWindow.Episodes == 2
                 && !d.Policy.LearningWindow && !h.LearningWindow && h.LearningSets == 2 && told == 2;
-            return notYet && open && backstage && one && two && closed;
+            return notYet && open && backstage && one && stillOne && closed;
         });
 
-        Check("the director, on: 600 s of game time after the open closes it (Seconds); the clock runs while it is disarmed (a floor change); Disarm and Arm keep it, it never opens again", () =>
+        Check("the director, on: 240 s of game time after the open closes it (Seconds); the clock runs while it is disarmed (a floor change); Disarm and Arm keep it, it never opens again", () =>
         {
             var h = new FakeHunter();
             var d = new FrontRoomsRelayDirector(h) { LearningWindowEnabled = true };
@@ -247,15 +242,15 @@ public static class FrontRoomsLearningWindowTests
             Tick(d, h, Dt);
             var open = d.LearningWindow.IsOpen && d.LastPlacement == FrontRoomsRelayPlacement.Normal;
             var openedAt = d.LearningWindow.OpenedAt;
-            Tick(d, h, 100f);
+            Tick(d, h, 40f);
             d.Disarm();
-            Tick(d, h, 200f);
-            var disarmed = !d.Armed && d.LearningWindow.IsOpen && Near(d.LearningWindow.Clock - openedAt, 300f) && d.Policy.LearningWindow;
+            Tick(d, h, 100f);
+            var disarmed = !d.Armed && d.LearningWindow.IsOpen && Near(d.LearningWindow.Clock - openedAt, 140f) && d.Policy.LearningWindow;
             d.Arm(false, false);
-            Tick(d, h, 299.75f);
+            Tick(d, h, 99.75f);
             var stillOpen = d.LearningWindow.IsOpen;
             Tick(d, h, Dt);
-            var closed = !d.LearningWindow.IsOpen && d.LearningWindow.ClosedBy == FrontRoomsLearningWindow.CloseReason.Seconds && Near(d.LearningWindow.SecondsOpen, 600f)
+            var closed = !d.LearningWindow.IsOpen && d.LearningWindow.ClosedBy == FrontRoomsLearningWindow.CloseReason.Seconds && Near(d.LearningWindow.SecondsOpen, 240f)
                 && !d.Policy.LearningWindow && !h.LearningWindow;
             h.SendAway(FrontRoomsRelayAwayReason.Test);
             d.Disarm();
@@ -267,9 +262,9 @@ public static class FrontRoomsLearningWindowTests
             return open && disarmed && stillOpen && closed && never;
         });
 
-        Check("the director, on: the dry spell's sweep comes 120 s into BUILD-UP after an Away while the window is open (T1), 240 s once it has closed", () =>
+        Check("the director, on: the dry spell's sweep comes 90 s into BUILD-UP after an Away while the window is open (T1), 150 s once it has closed", () =>
         {
-            return Near(DirectorSweepAfter(false), 120f) && Near(DirectorSweepAfter(true), 240f);
+            return Near(DirectorSweepAfter(false), 90f) && Near(DirectorSweepAfter(true), 150f);
         });
 
         Debug.Log("[LearningWindowTests] PASS: " + checks + " checks");
@@ -293,8 +288,8 @@ public static class FrontRoomsLearningWindowTests
         return -1f;
     }
 
-    // Through the director at T1 with the window on: the first placement opens it; with closeFirst three episodes close it; then the
-    // Relay goes Away (RELAX 100 s) and BUILD-UP runs with nothing heard: the seconds into BUILD-UP at which the policy's Sweep call
+    // Through the director at T1 with the window on: the first placement opens it; with closeFirst CloseEpisodes episodes close it; then the
+    // Relay goes Away (RELAX 70 s) and BUILD-UP runs with nothing heard: the seconds into BUILD-UP at which the policy's Sweep call
     // starts pending (-1 when none in 300 s).
     static float DirectorSweepAfter(bool closeFirst)
     {
@@ -307,7 +302,7 @@ public static class FrontRoomsLearningWindowTests
         if (closeFirst)
         {
             h.State = HunterState.Listen;
-            for (var n = 0; n < 3; n++)
+            for (var n = 0; n < FrontRoomsLearningWindow.CloseEpisodes; n++)
             {
                 h.WarnStage = 1;
                 Tick(d, h, Dt);

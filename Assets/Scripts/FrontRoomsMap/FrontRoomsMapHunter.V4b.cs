@@ -26,14 +26,16 @@ public interface IFrontRoomsRelayHunterV4b
 /// sight, the lock-on, the chase and the search.
 /// - Head: LookYaw, degrees off the body (Heading), clamped to 70. It canvasses in Listen and Search, sweeps 40 walking,
 ///   tracks the player from meter 0.5, locks forward in a chase. Under FADE and in Withdraw it stays forward (the forward cone).
-/// - Sight: calm cone 60 H / 40 V round the head, 12 m in 3D (tuning.sightRange, 0 = blind); chase cone 110 round the
+/// - Sight: calm cone 60 H / 40 V round the head, 15 m in 3D (CalmSightMetres, or tuning.sightRange if that is more; 0 = blind;
+///   12 m until the encounter pace of 2026-12-21); chase cone 110 round the
 ///   body, 15 m. No light term. SeesPlayer still means "ray and cone pass this tick". All of the Relay's own rays go
 ///   through RelaySightRayV2, where a door's vision panel is opaque (A42).
 /// - Spotting meter: full in T(d) = (0.30 + 0.04 d) x spotMul (x 2 under FADE and in Withdraw); half rate for a player still
 ///   0.5 s past 6 m; drains 0.5/s after 0.3 s; never fills for a player in a sanctuary cell.
 /// - Touch: within 1.5 m flat, the two cells the same or joined by an Open passage, a capsule clear: fills at 4/s, exempt
 ///   from the G3 gate, off at sightRange 0.
-/// - G3 gate, per lock-on: the meter stays at 0.9 or less until stage 1 or more has run 3 s and stage 2 has run 1 s, both
+/// - G3 gate, per lock-on: the meter stays at 0.9 or less until stage 1 or more has run 2 s and stage 2 has run 0.5 s (3 s and
+///   1 s until the encounter pace of 2026-12-21), both
 ///   unbroken. Held over 1.5 s it drops the stare and takes a cautious look at the glimpse point. Every hold is logged
 ///   (GateHolds, GateHoldLogged). A97 item 8: inside the run's learning window the meter is also held at 0.9 while the player is
 ///   beyond CloseLockOnMetres (LearningCapsV2): no gate hold is logged, held over 1.5 s it only drops the stare; a gate hold under
@@ -57,8 +59,14 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV4b
 
     /// <summary>The head, degrees off the body; the sweep while walking.</summary>
     public const float HeadLimitDegrees = 70f, WalkSweepDegrees = 40f;
-    /// <summary>Calm sight: degrees round the head, across and up or down (12 m is tuning.sightRange).</summary>
+    /// <summary>Calm sight: degrees round the head, across and up or down (its reach: CalmSightMetres).</summary>
     public const float CalmConeDegrees = 60f, CalmConeUpDegrees = 40f;
+    /// <summary>
+    /// Calm sight's reach, metres in 3D: at least this, or tuning.sightRange where that is more (0 there still blinds it). The
+    /// encounter pace (Red 2026-12-21: 「将敌人变得更容易锁定到玩家，但是在抓到玩家这件事上可以保持现在的难度」) raised it from the
+    /// scene's 12 m to the chase's own 15 m (ChaseSightMetres): it spots from further, and the chase, its speed and the catch are as before.
+    /// </summary>
+    public const float CalmSightMetres = 15f;
     /// <summary>Chase sight: degrees round the body, and its reach (fixed across tiers).</summary>
     public const float ChaseConeDegrees = 110f, ChaseSightMetres = 15f;
     /// <summary>T(d) = (SpotBaseSeconds + SpotSecondsPerMetre d) x spotMul; times SpotWithdrawScale under FADE and in Withdraw.</summary>
@@ -70,7 +78,8 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV4b
     /// <summary>"Almost": it stops, the head tracks, shots cancel (Threat).</summary>
     public const float AlmostLevel = .5f;
     /// <summary>The G3 gate: the meter's ceiling until both runs are met; held longer than GateHoldSeconds it takes a cautious look.</summary>
-    public const float GateLevel = .9f, GateStage1Seconds = 3f, GateStage2Seconds = 1f, GateHoldSeconds = 1.5f;
+    // Encounter pace (Red 2026-12-21): the warning still comes before every lock-on, shorter (3 s and 1 s before).
+    public const float GateLevel = .9f, GateStage1Seconds = 2f, GateStage2Seconds = .5f, GateHoldSeconds = 1.5f;
     /// <summary>Touch: flat metres, and the meter's fill per second.</summary>
     public const float TouchMetres = 1.5f, TouchFillPerSecond = 4f;
     /// <summary>The committed hold (fixed at every tier; the cue is 0.1 s shorter), the re-acquisition's, and the ramp to chase speed.</summary>
@@ -250,6 +259,9 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV4b
 
     float SpotMulV2 => TierV2 != null ? TierV2.spotMul : 1f;
 
+    /// <summary>Calm sight's reach now: CalmSightMetres, or the tuning's sightRange where that is more (SeesV2 has already returned for 0).</summary>
+    public float CalmReachV2 => Mathf.Max(CalmSightMetres, tuning.sightRange);
+
     // The G3 gate's two runs (the hunter's own warning timers: they reset when the stage drops).
     bool GateOpenV2 => GateOpenForTools || (WarnRunSeconds + TimeSlack >= GateStage1Seconds && WarnStage2RunSeconds + TimeSlack >= GateStage2Seconds);
 
@@ -268,7 +280,7 @@ public sealed partial class FrontRoomsMapHunter : IFrontRoomsRelayHunterV4b
         var eye = position + Vector3.up * EyeHeight;
         var chase = State == HunterState.Chase;
         var to = playerEye - eye;
-        if (to.magnitude > (chase ? ChaseSightMetres : tuning.sightRange)) return false;
+        if (to.magnitude > (chase ? ChaseSightMetres : CalmReachV2)) return false;
         var flat = Flat(to);
         var off = Vector3.Angle(chase ? Flat(Heading) : LookDirection, flat);
         if (flat.sqrMagnitude > 1e-6f && off > (chase ? ChaseConeDegrees : CalmConeDegrees)) return false;

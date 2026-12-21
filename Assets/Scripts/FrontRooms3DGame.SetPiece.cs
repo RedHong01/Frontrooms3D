@@ -77,7 +77,8 @@ public sealed partial class FrontRooms3DGame
     public const float SetPieceStandMetres = 13.5f;
     /// <summary>The first send stays held this long after the beat, and at most SetPiecePendingSeconds while the beat is armed (OP8:
     /// it starts as play resumes after the take, so only a long pause comes near that).</summary>
-    public const float SetPieceHoldAfter = 20f, SetPiecePendingSeconds = 90f;
+    // SetPieceHoldAfter: 20 s until the encounter pace (Red 2026-12-21: meet the Relay sooner); the beat and the hunter still never meet.
+    public const float SetPieceHoldAfter = 10f, SetPiecePendingSeconds = 90f;
     /// <summary>OP8 (12-19): the reception's warning starts once it comes this near the player: the real warning's stage-1 band
     /// (FrontRoomsMapHunter's WarnStage1Enter, public as FirstSendMaxW).</summary>
     public const float SetPieceWarnMetres = FrontRoomsMapHunter.FirstSendMaxW;

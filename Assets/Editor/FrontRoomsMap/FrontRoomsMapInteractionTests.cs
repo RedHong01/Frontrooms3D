@@ -188,7 +188,7 @@ using UnityEngine;
 ///   with the static entrance on it and the liner gone; ClearStation takes the carve and the set away.
 /// - A26 step 5, M7: floor 1's first send with a station (plan 4.10; the pin seed at both door parities, set up as the game
 ///   will, the stand-in station): the onboarding's gate (Red 2026-10-30, the 3-argument StationSendDue: Waiting at 149
-///   cells explored and at 179.9 s, Explored at 150 cells, Fallback at 180 s, the key taken changing nothing, Waiting with no
+///   cells explored and at 59.9 s, Explored at 150 cells, Fallback at 60 s, the key taken changing nothing, Waiting with no
 ///   station); the tools' gate (-autopilotOnboardOff, the 5-argument StationSendDue) at path distance 0, 1 and 2 through E1
 ///   and through E2, with and without the key, the key needed or not: Dormant / Dormant / sent (never sent without the key
 ///   while it is needed), sent at 150 s wherever the player is, never from the stream room; A15's third-zone rung retired
@@ -330,7 +330,7 @@ using UnityEngine;
 ///   station, X and carve let go of what they changed; RelayLit in a shed cell within 16 m). The presence, shed, hold, relight,
 ///   cap and Reset rows are FrontRoomsFixtureTickTests.Territory's.
 /// - The first lesson (A97 item 8, research/relay_pursuit/50_lamp_territory.md 4.1, 4.2; FrontRoomsMapInteractionTests.FirstLesson.cs):
-///   FirstLessonRows (the learning window: no lock-on beyond 9 m, the sweep's waypoint 1 at W 16-20 m; the show stop with the
+///   FirstLessonRows (the learning window: no lock-on beyond 9 m, the sweep's waypoint 1 at W 12-16 m; the show stop with the
 ///   territory lamps on: a pick checked against its rules 1-5, the stop played out, the tries, none with them off, the FLOW far side).
 ///   The window's numbers, the policy's dry spell and the director's open and close are FrontRoomsLearningWindowTests'.
 /// Writes Verification/map-interaction-tests.json.
@@ -4266,7 +4266,7 @@ public static partial class FrontRoomsMapInteractionTests
               && Col(r => r.hearing) == "1/1.07/1.14/1.21/1.3" && Col(r => r.spotMul) == "1/0.95/0.9/0.85/0.8" && Col(r => r.arriveDelay) == "3/2.75/2.5/2.25/2"
               && Col(r => r.searchSeconds) == "15/15/16/17/18" && Col(r => r.searchSpots) == "3/3/3/4/4" && Col(r => r.patrolSeconds) == "0/0/15/25/35"
               && Col(r => r.zonesPerDevice) == "3/2.5/2/1.75/1.5" && Col(r => r.sweepSeconds) == "40/45/50/55/60" && Col(r => r.callThreshold) == "60/56/52/48/45"
-              && Col(r => r.relaxSeconds) == "100/90/80/70/60" && rules.V2At(9) == rules.V2At(5) && rules.V2At(0) == rules.V2At(1),
+              && Col(r => r.relaxSeconds) == "70/60/55/50/45" && Col(r => r.drySpellSeconds) == "150/135/120/105/90" && rules.V2At(9) == rules.V2At(5) && rules.V2At(0) == rules.V2At(1),
             label + "tier table: v2 rows T1-T5 chase " + Col(r => r.chaseSpeed) + " m/s, break " + Col(r => r.breakDoorSeconds) + " s, hearing " + Col(r => r.hearing)
             + ", spotMul " + Col(r => r.spotMul) + ", arrive " + Col(r => r.arriveDelay) + " s, search " + Col(r => r.searchSeconds) + " s / " + Col(r => r.searchSpots)
             + " spots, patrol " + Col(r => r.patrolSeconds) + " s, one device per " + Col(r => r.zonesPerDevice) + " zones");
@@ -8247,9 +8247,9 @@ public static partial class FrontRoomsMapInteractionTests
             var headOk = Sees(321, 70f, 129f, r, spot, fwd) && !Sees(323, 70f, 131f, r, spot, fwd) && Sees(325, -70f, -129f, r, spot, fwd) && !Sees(327, -70f, -131f, r, spot, fwd);
             var rear = !Sees(329, 70f, 180f, r, spot, fwd) && !Sees(331, -70f, 180f, r, spot, fwd);
             var vertical = SeesEye(333, 39f) && !SeesEye(335, 41f) && SeesEye(337, -39f) && !SeesEye(339, -41f);
-            var range = Sees(341, 0f, 0f, 10.9f, line0, dir) && (lineMetres < 12.5f || (Sees(343, 0f, 0f, 11.9f, line0, dir) && !Sees(345, 0f, 0f, 12.1f, line0, dir)));
+            var range = lineMetres >= 15.5f && Sees(343, 0f, 0f, 14.9f, line0, dir) && !Sees(345, 0f, 0f, 15.1f, line0, dir);
             Check(edge && headOk && rear && vertical && range,
-                label + "the calm cone: 59 deg in, 61 out, either side (" + edge + "); round the head, 129 in, 131 out with the head at 70 (" + headOk + "); the rear blind (" + rear + "); 39 deg in, 41 out, up and down (" + vertical + "); 11.9 m in, 12.1 m out (" + range + ")");
+                label + "the calm cone: 59 deg in, 61 out, either side (" + edge + "); round the head, 129 in, 131 out with the head at 70 (" + headOk + "); the rear blind (" + rear + "); 39 deg in, 41 out, up and down (" + vertical + "); 14.9 m in, 15.1 m out (" + range + ", clear line " + lineMetres.ToString("0.0", inv) + " m)");
         }
 
         // 4. The spotting meter.
@@ -8382,17 +8382,20 @@ public static partial class FrontRoomsMapInteractionTests
                 + " or more and at " + looked.ToString("0.00", inv) + " s it walks on, a cautious look at the glimpse point (Search, cautious " + searchCautious + ", " + searchSpots + " spot, " + Flat(h.Position - glimpse).ToString("0.0", inv) + " m from it)");
         }
 
-        // 6. The G3 gate: stage 2 at once here (W under 18 m), so the 3 s run is what it waits for.
+        // 6. The G3 gate: stage 2 starts at once (W under 18 m). Fill the meter early enough in this fixture
+        // to hold it at the gate for 1.5 s and exercise the cautious look before the 2 s warning opens the gate.
         {
             var feet = line0 + dir * 9f;
             Put(feet);
             var h = New(null, 365, line0, dir, false);
+            h.TierV2 = new FrontRoomsTierV2 { spotMul = .2f };
             var lines = new List<string>();
             h.GateHoldLogged += line => lines.Add(line);
             var top = 0f;
             var t = 0f;
             var acquiredAt = -1f;
             h.TargetAcquired += p => acquiredAt = t;
+            var heldAt = -1f;
             var lookAt = -1f;
             var from = h.Position;
             for (var i = 0; i < 420 && acquiredAt < 0f; i++)
@@ -8400,13 +8403,15 @@ public static partial class FrontRoomsMapInteractionTests
                 t += Dt;
                 Step(h, feet, true);
                 if (acquiredAt < 0f && h.WarnRunSeconds < FrontRoomsMapHunter.GateStage1Seconds - .02f) top = Mathf.Max(top, h.Spotting);
-                if (lookAt < 0f && h.Moving && h.Spotting >= FrontRoomsMapHunter.GateLevel - .01f) lookAt = t;
+                if (heldAt < 0f && h.GateHolds == 1) heldAt = t;
+                if (lookAt < 0f && heldAt >= 0f && acquiredAt < 0f && h.Moving && h.Spotting >= FrontRoomsMapHunter.GateLevel - .01f) lookAt = t;
             }
-            var walked = Flat(h.Position - from);
-            var ok = acquiredAt >= FrontRoomsMapHunter.GateStage1Seconds - 3f * Dt && top <= FrontRoomsMapHunter.GateLevel + 1e-4f && h.LastLockOnStage1Seconds >= FrontRoomsMapHunter.GateStage1Seconds - 1e-3f
-                && h.LastLockOnStage2Seconds >= FrontRoomsMapHunter.GateStage2Seconds - 1e-3f && h.GateHolds == 1 && lines.Count == 1 && h.LastGateHoldSeconds > FrontRoomsMapHunter.GateHoldSeconds;
-            var looks = lookAt > 0f && lookAt >= FrontRoomsMapHunter.GateHoldSeconds && walked > .5f;
-            Check(ok, label + "the G3 gate: the meter stays at " + top.ToString("0.00", inv) + " or less until stage 1 or more has run 3 s and stage 2 1 s: lock-on at " + acquiredAt.ToString("0.00", inv) + " s (runs " + h.LastLockOnStage1Seconds.ToString("0.00", inv) + " / "
+            var walked = Flat(feet - from) - Flat(feet - h.Position);
+            var ok = acquiredAt >= 2f - 3f * Dt && Mathf.Abs(top - FrontRoomsMapHunter.GateLevel) <= 1e-4f && h.LastLockOnStage1Seconds >= 2f - 1e-3f
+                && h.LastLockOnStage2Seconds >= .5f - 1e-3f && Mathf.Approximately(FrontRoomsMapHunter.GateStage1Seconds, 2f)
+                && Mathf.Approximately(FrontRoomsMapHunter.GateStage2Seconds, .5f) && h.GateHolds == 1 && lines.Count == 1 && h.LastGateHoldSeconds > FrontRoomsMapHunter.GateHoldSeconds;
+            var looks = heldAt >= 0f && lookAt >= heldAt + FrontRoomsMapHunter.GateHoldSeconds - Dt && walked > .5f;
+            Check(ok, label + "the G3 gate: the meter stays at " + top.ToString("0.00", inv) + " or less until stage 1 or more has run 2 s and stage 2 0.5 s: lock-on at " + acquiredAt.ToString("0.00", inv) + " s (runs " + h.LastLockOnStage1Seconds.ToString("0.00", inv) + " / "
                 + h.LastLockOnStage2Seconds.ToString("0.00", inv) + " s, stage " + h.LastLockOnStage + "); one hold logged (" + h.GateHolds + ", " + h.LastGateHoldSeconds.ToString("0.00", inv) + " s): " + (lines.Count > 0 ? lines[0] : "none"));
             Check(looks, label + "held at the gate over 1.5 s it drops the stare and takes a cautious look: walking at " + lookAt.ToString("0.00", inv) + " s, " + walked.ToString("0.0", inv) + " m closer by the lock-on");
 
@@ -9069,7 +9074,8 @@ public static partial class FrontRoomsMapInteractionTests
         // 15. The Threat reading's source.
         {
             var tuning = new FrontRoomsHunterTuning { sightRange = 12f };
-            var feet = line0 + dir * 9f;
+            // Stay on one side of the close lock-on boundary even when Step shifts the player.
+            var feet = line0 + dir * 8.5f;
             Put(feet);
             var h = New(tuning, 453, line0, dir, false);
             h.DebugHoldLook(0f);
@@ -9080,7 +9086,8 @@ public static partial class FrontRoomsMapInteractionTests
             h.GateOpenForTools = true;
             for (var i = 0; i < 60 && !h.LockedOn; i++) Step(h, feet, true);
             var locked = h.LockedOn && h.LockingOn && h.Threat.TargetAcquiredRecently && h.ThreatPerceivable(null) && h.State != HunterState.Chase;
-            for (var i = 0; i < 90 && h.State != HunterState.Chase; i++) Step(h, feet, true);
+            var holdTicks = Mathf.CeilToInt(h.LastLockOnHoldSeconds / Dt) + 2;
+            for (var i = 0; i < holdTicks && h.State != HunterState.Chase; i++) Step(h, feet, true);
             var inChase = h.State == HunterState.Chase && h.Threat.TargetAcquiredRecently && h.InChase;
             tuning.sightRange = 0f;
             for (var i = 0; i < 180 && h.State == HunterState.Chase; i++) Step(h, feet);
@@ -14304,7 +14311,7 @@ public static partial class FrontRoomsMapInteractionTests
         }
 
         // 0. The onboarding's gate (Red 2026-10-30, delay by exploration; the 3-argument StationSendDue the game asks): Explored at
-        //    StationExploreCells (150) unique floor cells, else Fallback at StationSendSeconds (90; 180 until 2026-12-16) since the start door
+        //    StationExploreCells (150) unique floor cells, else Fallback at StationSendSeconds (60) since the start door
         //    shut, else Waiting; Explored first when both hold; no station (or no world): Waiting whatever the counts. The
         //    key and the player's cell are no argument at all (the stream room cannot count: the game's floorExplored is
         //    the tier's cells, never the title's rooms, the station or X).
@@ -14312,19 +14319,19 @@ public static partial class FrontRoomsMapInteractionTests
         var onbSeconds = FrontRoomsMapHunter.StationSendSeconds;
         var onb149 = FrontRoomsMapHunter.StationSendDue(world, 0f, onbExplore - 1);
         var onb150 = FrontRoomsMapHunter.StationSendDue(world, 0f, onbExplore);
-        var onb1799 = FrontRoomsMapHunter.StationSendDue(world, onbSeconds - .1f, 0);
-        var onb180 = FrontRoomsMapHunter.StationSendDue(world, onbSeconds, 0);
+        var onbBeforeFallback = FrontRoomsMapHunter.StationSendDue(world, onbSeconds - .1f, 0);
+        var onbAtFallback = FrontRoomsMapHunter.StationSendDue(world, onbSeconds, 0);
         var onbBoth = FrontRoomsMapHunter.StationSendDue(world, onbSeconds, onbExplore);
         var onbUnder = FrontRoomsMapHunter.StationSendDue(world, onbSeconds - .1f, onbExplore - 1);
         var onbNull = FrontRoomsMapHunter.StationSendDue(null, 1000f, 1000);
         var onbKeyBefore = world.StationKeyIsTaken;
-        Check(onbExplore == 150 && Mathf.Approximately(onbSeconds, 90f) && Mathf.Approximately(FrontRoomsMapHunter.OnboardOffSendSeconds, 150f) && !FrontRoomsMapHunter.StationSendNeedsKey
+        Check(onbExplore == 150 && Mathf.Approximately(onbSeconds, 60f) && Mathf.Approximately(FrontRoomsMapHunter.OnboardOffSendSeconds, 150f) && !FrontRoomsMapHunter.StationSendNeedsKey
                 && (int)FrontRoomsMapHunter.StationGate.Explored == 4 && (int)FrontRoomsMapHunter.StationGate.Fallback == 2 && (int)FrontRoomsMapHunter.StationGate.Left == 1
                 && onb149 == FrontRoomsMapHunter.StationGate.Waiting && onb150 == FrontRoomsMapHunter.StationGate.Explored
-                && onb1799 == FrontRoomsMapHunter.StationGate.Waiting && onb180 == FrontRoomsMapHunter.StationGate.Fallback
+                && onbBeforeFallback == FrontRoomsMapHunter.StationGate.Waiting && onbAtFallback == FrontRoomsMapHunter.StationGate.Fallback
                 && onbBoth == FrontRoomsMapHunter.StationGate.Explored && onbUnder == FrontRoomsMapHunter.StationGate.Waiting && onbNull == FrontRoomsMapHunter.StationGate.Waiting && !onbKeyBefore,
             label + "the onboarding's gate (3-argument StationSendDue, StationExploreCells " + onbExplore + ", StationSendSeconds " + onbSeconds.ToString("0") + ", the key gates "
-            + FrontRoomsMapHunter.StationSendNeedsKey + "): 149 cells " + onb149 + ", 150 cells " + onb150 + "; " + (onbSeconds - .1f).ToString("0.0") + " s " + onb1799 + ", " + onbSeconds.ToString("0") + " s " + onb180 + "; both " + onbBoth
+            + FrontRoomsMapHunter.StationSendNeedsKey + "): 149 cells " + onb149 + ", 150 cells " + onb150 + "; " + (onbSeconds - .1f).ToString("0.0") + " s " + onbBeforeFallback + ", " + onbSeconds.ToString("0") + " s " + onbAtFallback + "; both " + onbBoth
             + "; 149 cells at " + (onbSeconds - .1f).ToString("0.0") + " s " + onbUnder + "; no world " + onbNull + " (key taken " + onbKeyBefore + ")");
 
         // 1. The tools' gate (-autopilotOnboardOff: M7's old gate, the 5-argument StationSendDue) at path distance 0, 1 and

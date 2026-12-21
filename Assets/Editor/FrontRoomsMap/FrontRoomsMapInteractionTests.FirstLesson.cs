@@ -8,10 +8,10 @@ using UnityEngine;
 // FirstLessonRows runs the hunter's half on built maps (under FRONTROOMS_RELAY_V2). FirstLessonLockOn: inside the learning window a
 // first lock-on comes within C37's 9 m only (10 m and 9.05 m: the meter held at the G3 gate's 0.9, "almost" played, no gate hold;
 // 8.95 m and 8 m lock on); the window closed, 10 m locks on. FirstLessonSweep: inside the window the sweep's waypoint 1 stands at W
-// 16-20 m (or today's 21-30 m, said so, when none fits), waypoints 2-4 at 21 m or more, the walk into waypoint 1 kept at W 16 m and
-// reaching it; at the same spots without the window, today's 21-30 m. FirstLessonCloser (the guarantee, 12-17): sweeps the
+// 12-16 m (or 14-22 m, said so, when none fits), waypoints 2-4 at 14 m or more, the walk into waypoint 1 kept at W 12 m and
+// reaching it; at the same spots without the window, 14-22 m. FirstLessonCloser (the guarantee, 12-17): sweeps the
 // director's step moves nearer (about 20 m, about 12 m; inside the window one band nearer again) stand in the band they say,
-// never nearer than asked, waypoints 2-4 at 21 m, a walk into a 10-14 m waypoint 1 kept at its 10 m floor. FirstLessonShow, the territory lamps on: a show circuit found
+// never nearer than asked, waypoints 2-4 at 14 m, a walk into a 10-14 m waypoint 1 kept at its 10 m floor. FirstLessonShow, the territory lamps on: a show circuit found
 // on a clear line satisfies rules 1-5 checked apart from the hunter (seen from the player's eye through what the rule lets pass,
 // 15-30 m straight from the feet and from that viewpoint, W 30 m or less, behind the player with no FLOW target and so is every
 // cell its circuit would shed, those more than 2 cells off the player's cell, lit cells between and none shed, reachable with no
@@ -263,12 +263,12 @@ public static partial class FrontRoomsMapInteractionTests
             else if (on.LastSweepLearning && w1 >= FrontRoomsLearningWindow.SweepNearMinW - .01f && w1 <= FrontRoomsLearningWindow.SweepNearMaxW + .01f) inBand++;
             for (var i = 1; i < ways.Count; i++)
                 if (WAt(ways[i]) < FrontRoomsMapHunter.SweepMinW - .01f) restBad++;
-            if (on.LastSweepLearning != on.LastArriveReport.Contains("learning window: waypoint 1 at W 16-20 m")
-                || on.LastSweepLearningFallback != on.LastArriveReport.Contains("learning window: no waypoint 1 at W 16-20 m")) reportBad++;
+            if (on.LastSweepLearning != on.LastArriveReport.Contains("learning window: waypoint 1 at W 12-16 m")
+                || on.LastSweepLearningFallback != on.LastArriveReport.Contains("learning window: no waypoint 1 at W 12-16 m")) reportBad++;
             var row = spot + ": W1 " + w1.ToString("0.0", inv) + " m (" + (on.LastSweepLearning ? "the window's band" : "fallback") + "), " + ways.Count + " waypoints";
             if (on.LastSweepLearning && !on.LastSweepRuleB)
             {
-                // The walk: into waypoint 1 its way keeps W 16 m or more, and gets there.
+                // The walk: into waypoint 1 its way keeps the learning-window floor and gets there.
                 walked++;
                 var r = new DoorRunV3b(on);
                 var least = float.PositiveInfinity;
@@ -290,9 +290,9 @@ public static partial class FrontRoomsMapInteractionTests
         }
         Check(placedOn >= 3 && inBand >= 1 && inBand + fallbacks == placedOn && restBad == 0 && reportBad == 0 && placedOff >= 3 && offInBand == placedOff && walked >= 1 && reached >= 1
               && walkLeast >= FrontRoomsLearningWindow.SweepNearMinW - MapGrid.CellSize,
-            label + placedOn + " of " + spots.Count + " placed inside the window: " + inBand + " with waypoint 1 at W 16-20 m, " + fallbacks + " at today's 21-30 m (none fitting, said so), waypoints 2-4 under 21 m "
+            label + placedOn + " of " + spots.Count + " placed inside the window: " + inBand + " with waypoint 1 at W 12-16 m, " + fallbacks + " at 14-22 m (none fitting, said so), waypoints 2-4 under 14 m "
             + restBad + ", reports wrong " + reportBad + "; " + walked + " walked, " + reached + " reached waypoint 1, least W walking " + (float.IsPositiveInfinity(walkLeast) ? "-" : walkLeast.ToString("0.0", inv))
-            + " m; without the window " + offInBand + " of " + placedOff + " at today's 21-30 m - " + string.Join("; ", rows));
+            + " m; without the window " + offInBand + " of " + placedOff + " at 14-22 m - " + string.Join("; ", rows));
     }
 
     // The guarantee (12-17; FrontRoomsRelayDirectorPolicy.Guarantee): at the same spots as FirstLessonSweep's, sweeps moved nearer by
