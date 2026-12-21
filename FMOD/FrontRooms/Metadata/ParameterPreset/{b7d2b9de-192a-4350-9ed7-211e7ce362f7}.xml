@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="ParameterPreset" id="{b7d2b9de-192a-4350-9ed7-211e7ce362f7}">
+		<property name="name">
+			<value>Flow</value>
+		</property>
+		<relationship name="folder">
+			<destination>{ec392971-797d-45c0-a935-5395b25ee4d3}</destination>
+		</relationship>
+		<relationship name="parameter">
+			<destination>{ec370317-c584-4c0e-9cea-07937430aff3}</destination>
+		</relationship>
+	</object>
+	<object class="GameParameter" id="{ec370317-c584-4c0e-9cea-07937430aff3}">
+		<property name="initialValue">
+			<value>1</value>
+		</property>
+	</object>
+</objects>

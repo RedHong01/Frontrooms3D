@@ -71,6 +71,11 @@ public static class FrontRoomsPostStack
         data.renderShadows = true;
         data.antialiasing = AntialiasingMode.None; // the pipeline's 4x MSAA keeps the grain sharp
         data.dithering = true;
+        // A NaN or Inf pixel in the HDR colour never reaches post. URP's bloom prefilter does min(clamp, c), which turns a NaN
+        // into the clamp (65472), the strongest bloom source there is: one bad pixel on a thin edge seen edge-on became a soft
+        // white glow some 300 px across with a black dot at its centre, flashing as the edge came and went (Red 12-20, every
+        // platform). StopNaN writes 0 over such pixels before bloom; valid pixels are untouched.
+        data.stopNaN = true;
         // the walkable stair's own grade (FrontRoomsStairShell.BuildGrade) is a set of local volumes whose trigger boxes stand on Ignore
         // Raycast, so no aim, prompt or sight ray meets them; the camera reads volumes there too (nothing else carries a volume on it)
         data.volumeLayerMask = data.volumeLayerMask.value | (1 << FrontRoomsStairShell.GradeLayer);

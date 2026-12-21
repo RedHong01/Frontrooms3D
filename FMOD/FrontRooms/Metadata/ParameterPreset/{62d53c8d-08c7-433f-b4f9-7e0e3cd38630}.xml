@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="ParameterPreset" id="{62d53c8d-08c7-433f-b4f9-7e0e3cd38630}">
+		<property name="name">
+			<value>Occlusion</value>
+		</property>
+		<relationship name="folder">
+			<destination>{ec392971-797d-45c0-a935-5395b25ee4d3}</destination>
+		</relationship>
+		<relationship name="parameter">
+			<destination>{3fcfecbc-07e8-423b-91c6-dcd931a8d5f3}</destination>
+		</relationship>
+	</object>
+	<object class="GameParameter" id="{3fcfecbc-07e8-423b-91c6-dcd931a8d5f3}" />
+</objects>

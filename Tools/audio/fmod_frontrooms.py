@@ -551,10 +551,10 @@ def scr(name):
 # Red 2026-12-20 「目前在游戏里灯光的噪声有一点太重了…这样玩家可以听到比如说通风管道等其他环境声」: the lamps step back, the air comes forward.
 # Levels set by non-real-time renders against main's banks (W/ambience): the lamp layers 4-6 dB under the air and vent bed, the whole
 # ambience no louder than before, the Relay's steps at least 10 dB over it in 150-2000 Hz at a 12 m path and behind one shut door.
-HUM_DB, FIXTURE_DB = -24, -34                      # were -17 and -28
-VENT_DB, VENT_SHELF = -4, -14                      # the diffuser loops are levelled to -30 dBFS RMS; the shelf at 1 kHz keeps them dark
+HUM_DB, FIXTURE_DB = -27, -34                      # were -17 and -28; -27 from Red's ambience console (12-20 17:1x)
+VENT_DB, VENT_SHELF = -7, -14                      # the diffuser loops are levelled to -30 dBFS RMS; the shelf at 1 kHz keeps them dark; -7 from Red's ambience console
 VENT_TAKE = {"a": 0, "b": 0, "c": 0}               # per take, to even out their weight
-HANDLER_DB, PIPE_DB = -13, -10
+HANDLER_DB, PIPE_DB = -16, -10  # -16 from Red's ambience console
 
 OCCLUSION_DB = [[0, 0], [.55, -6], [.85, -10], [1, -12]]   # walls cost level, not only top end
 # S2: BeaconGain / BeaconCutoff carry dB and Hz as computed by FrontRoomsScreenSound. FMOD interpolates an automation

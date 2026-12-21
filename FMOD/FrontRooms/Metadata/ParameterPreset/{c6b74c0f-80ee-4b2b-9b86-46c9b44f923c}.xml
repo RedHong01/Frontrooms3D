@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="ParameterPreset" id="{c6b74c0f-80ee-4b2b-9b86-46c9b44f923c}">
+		<property name="name">
+			<value>AngularVelocity</value>
+		</property>
+		<relationship name="folder">
+			<destination>{ec392971-797d-45c0-a935-5395b25ee4d3}</destination>
+		</relationship>
+		<relationship name="parameter">
+			<destination>{b494baec-de8a-4184-9514-d2864d340058}</destination>
+		</relationship>
+	</object>
+	<object class="GameParameter" id="{b494baec-de8a-4184-9514-d2864d340058}" />
+</objects>

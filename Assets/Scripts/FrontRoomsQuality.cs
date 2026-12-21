@@ -5,9 +5,9 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
 #if ENABLE_UPSCALER_FRAMEWORK
-// Windows players only: the build clone turns on URP 17.6's upscaler framework for DLSS (SUPER RESOLUTION); main, the Editor,
-// Mac, iOS and WebGL compile without it. The framework marks UpscalingFilterSelection obsolete; this file maps it onto the
-// framework's upscaler names (ReadFilter, WriteFilter), so the warnings say nothing new.
+// Standalone (Windows, Mac, the Editor) compiles with URP 17.6's upscaler framework since 2026-12-20 (Red: "给我合并到主项目",
+// for DLSS's SUPER RESOLUTION); iOS and WebGL compile without it. The framework marks UpscalingFilterSelection obsolete; this
+// file maps it onto the framework's upscaler names (ReadFilter, WriteUpscaler), so the warnings say nothing new.
 #pragma warning disable 618
 #endif
 
@@ -70,9 +70,10 @@ public static class FrontRoomsQuality
     /// (iOS always syncs) and WebGL (the browser paces the frames) have no row: there FRAME RATE keeps its VSYNC segment.
     /// Outside the presets, so QUALITY never reads CUSTOM for it; RESET GRAPHICS turns it back ON.</summary>
     public static int VSync { get; private set; } = 1;
-    /// <summary>SUPER RESOLUTION (Red, same words: "超分辨率windows端点利用 Nvidia"): 0 OFF, then NVIDIA DLSS's modes 1 DLAA (every
-    /// pixel, smoothed), 2 QUALITY, 3 BALANCED, 4 PERFORMANCE. It draws only where DLSS runs (SuperResolutionAvailable: a Windows
-    /// player built with the upscaler framework, on an NVIDIA RTX card); elsewhere the stored pick waits and nothing changes.
+    /// <summary>SUPER RESOLUTION (Red, same words: "超分辨率windows端点利用 Nvidia"; 16:42 "mac上则是metal的上采样"): 0 OFF, then
+    /// 1 DLAA on Windows / NATIVE on a Mac (every pixel, smoothed), 2 QUALITY, 3 BALANCED, 4 PERFORMANCE: NVIDIA DLSS in a Windows
+    /// player on an RTX card, Apple MetalFX on a Mac (SuperResolutionAvailable, SuperResolutionEngine); elsewhere the stored pick
+    /// waits and nothing changes.
     /// Outside the presets; RESET GRAPHICS turns it OFF.</summary>
     public static int SuperResolution { get; private set; }
 
@@ -95,9 +96,9 @@ public static class FrontRoomsQuality
     public static bool TemporalUpscaling { get; private set; }
     /// <summary>VSYNC is a row here: a desktop player or the Editor, not a handheld or WebGL.</summary>
     public static bool VSyncRow => !Handheld && !WebPlayer;
-    /// <summary>DLSS can draw here, so SUPER RESOLUTION is a row: a Windows player with the upscaler framework and the NVIDIA module
-    /// compiled in, on a card whose driver offers DLSS (URP's own check, DLSSIUpscaler). False until the pipeline exists, and on
-    /// every other platform.</summary>
+    /// <summary>A temporal upscaler can draw here, so SUPER RESOLUTION is a row: DLSS in a Windows player (compiled for the Windows
+    /// target only) on a card whose driver offers DLSS (URP's own check, DLSSIUpscaler), or MetalFX on a Mac and in a Mac Editor
+    /// whose GPU runs it (FrontRoomsMetalFX.Ready). False until the pipeline exists, on a handheld and in WebGL.</summary>
     public static bool SuperResolutionAvailable
     {
 #if ENABLE_UPSCALER_FRAMEWORK
@@ -109,6 +110,21 @@ public static class FrontRoomsQuality
     /// <summary>DLSS draws the picture now (SUPER RESOLUTION picked and available): it sets the drawn size itself and smooths the
     /// edges, so RENDER RESOLUTION, RENDER SCALE, UPSCALING and ANTI-ALIASING step aside and MSAA is off.</summary>
     public static bool SuperResolutionDrawing { get; private set; }
+    /// <summary>The engine behind SUPER RESOLUTION here, for the menu's words: "DLSS" (a Windows player on an NVIDIA RTX card),
+    /// "MetalFX" (a Mac whose GPU runs Apple's temporal scaler) or "" where there is none.</summary>
+    /// <summary>SUPER RESOLUTION is Apple MetalFX here (a Mac), so the menu names its modes NATIVE etc.</summary>
+    public static bool SuperResolutionIsMetalFX => SuperResolutionEngine == "MetalFX";
+    public static string SuperResolutionEngine
+    {
+        get
+        {
+#if ENABLE_UPSCALER_FRAMEWORK
+            return !SuperResolutionAvailable ? string.Empty : srMetalFX ? "MetalFX" : "DLSS";
+#else
+            return string.Empty;
+#endif
+        }
+    }
     // For the run log (技术美术's H1, 50_handheld.md; 遥测 reads them): what draws now, not the picks.
     /// <summary>FRAME RATE as picked, in frames per second (FrameRate is the index into FrameRates): 30, 40, 60 or 120 on a
     /// handheld; on a desktop 0 follows the display and -1 is MAX. The rate in effect is TargetFps (Low Power Mode holds 30).</summary>
@@ -117,7 +133,7 @@ public static class FrontRoomsQuality
     public static UpscalingFilterSelection EffectiveUpscaling { get; private set; }
     /// <summary>The upscaler drawing the picture now, for logs (no allocation): "DLSS", "STP", "FSR" or "bilinear"; "none" at 100 %,
     /// where URP runs no scaling pass for Auto or bilinear (it runs DLSS, STP and FSR even at 100 %).</summary>
-    public static string UpscalerName => SuperResolutionDrawing ? FilterNames[DlssKeyFilter]
+    public static string UpscalerName => SuperResolutionDrawing ? FilterNames[SrKeyFilter]
         : EffectiveUpscaling == UpscalingFilterSelection.STP || EffectiveUpscaling == UpscalingFilterSelection.FSR
         || EffectiveRenderScale < .999f ? FilterNames[(int)EffectiveUpscaling] : "none";
     /// <summary>MSAA samples of the game camera's targets as Apply wrote them (1 = off); 0 until the first Apply. The iOS
@@ -391,7 +407,7 @@ public static class FrontRoomsQuality
         var urp = Asset;
         if (urp == null || urp.name != HandheldPipelineName) return;
         if (orig == null || orig.Asset != urp) Capture(urp);
-        if (urp.upscalingFilter == UpscalingFilterSelection.STP) urp.upscalingFilter = UpscalingFilterSelection.Auto;
+        if (ReadFilter(urp) == UpscalingFilterSelection.STP) WriteUpscaler(urp, UpscalingFilterSelection.Auto, false);
     }
 
     static void RestoreRenderer()
@@ -556,19 +572,32 @@ public static class FrontRoomsQuality
         FrontRoomsAir.AirForQuality = (int)(air == 1 ? FrontRoomsAirMethod.March : FrontRoomsAirMethod.Analytic);
         if (WebPlayer) FrontRoomsMapWorld.WallRowsForQuality = 1;
 
-        appliedKey = (msaa & 15) | ((SuperResolutionDrawing ? DlssKeyFilter : (int)filter) & 15) << 4 | (EffectiveRenderScale < .999f ? 1 << 8 : 0)
+        appliedKey = (msaa & 15) | ((SuperResolutionDrawing ? SrKeyFilter : (int)filter) & 15) << 4 | (EffectiveRenderScale < .999f ? 1 << 8 : 0)
             | (Handheld ? 0 : (cascades & 7) << 9) | (bl == 0 ? 1 << 12 : 0) | (air == 1 ? 1 << 13 : 0);
         keyApplied = true;
         NotePipelineKey();
     }
 
-    // PipelineKey's bits: what Apply writes (MSAA 0-3, upscaling filter 4-7 (DLSS is 5, after the enum's STP 4), scaled 8,
+    // PipelineKey's bits: what Apply writes (MSAA 0-3, upscaling filter 4-7 (DLSS 5 and MetalFX 6, after the enum's STP 4), scaled 8,
     // cascades 9-11 on desktop and WebGL only (0 on a handheld, which has no shadowed directional light: H15), bloom LOW 12,
     // air march 13) and HDR (15), the game camera's own switch (FrontRooms3DGame.ApplyHdrMode). DLSS's mode changes only the
     // drawn size, so it is left out like RENDER SCALE.
     const int HdrKeyBit = 1 << 15;
-    const int DlssKeyFilter = 5;
-    static readonly string[] FilterNames = { "auto", "bilinear", "point", "FSR", "STP", "DLSS" };
+    const int DlssKeyFilter = 5, MetalFXKeyFilter = 6;
+    static readonly string[] FilterNames = { "auto", "bilinear", "point", "FSR", "STP", "DLSS", "MetalFX" };
+
+    // The temporal upscaler drawing SUPER RESOLUTION, as PipelineKey's filter value and its name in logs.
+    static int SrKeyFilter
+    {
+        get
+        {
+#if ENABLE_UPSCALER_FRAMEWORK
+            return srMetalFX ? MetalFXKeyFilter : DlssKeyFilter;
+#else
+            return DlssKeyFilter;
+#endif
+        }
+    }
     static int appliedKey;
     static bool keyApplied, keyKnown;
 
@@ -774,7 +803,7 @@ public static class FrontRoomsQuality
         urp.renderScale = orig.RenderScale;
         urp.upscalingFilter = orig.Upscaling;
 #if ENABLE_UPSCALER_FRAMEWORK
-        urp.upscalerName = orig.UpscalerName;
+        SetUpscalerName(urp, orig.UpscalerName);
 #endif
         urp.msaaSampleCount = orig.Msaa;
         urp.shadowDistance = orig.ShadowDistance;
@@ -857,14 +886,17 @@ public static class FrontRoomsQuality
         Changed?.Invoke();
     }
 
-    // ------------------------------------------------------------- SUPER RESOLUTION (NVIDIA DLSS on Windows)
+    // ------------------------------------------------------------- SUPER RESOLUTION (NVIDIA DLSS on Windows, Apple MetalFX on a Mac)
 
     // URP 17.6 carries NVIDIA DLSS as an upscaler of its upscaler framework (com.unity.render-pipelines.core, DLSSIUpscaler), compiled
     // only with ENABLE_UPSCALER_FRAMEWORK (a scripting define) and the NVIDIA module (ENABLE_NVIDIA_MODULE, from the package
-    // com.unity.modules.nvidia) on a Windows target (ENABLE_NVIDIA). The Windows build clone turns both on (windows_dlss_switches.py
-    // in the settings work folder); main keeps them off, so the Editor, Mac, iOS and WebGL draw exactly as before and SUPER
-    // RESOLUTION is no row there. With the framework the asset's upscaler is a name (upscalerName) instead of the enum, hence
-    // ReadFilter and WriteUpscaler. DLSS is picked by name only after URP's own check passed (DLSSIUpscaler.m_DLSSReady: the
+    // com.unity.modules.nvidia) on a Windows target (ENABLE_NVIDIA). Main carries both since 2026-12-20 (Red: "给我合并到主项目"):
+    // the define in the Standalone scripting defines (Windows, Mac and the Editor; not iOS or WebGL, which keep the enum) and the
+    // module in Packages/manifest.json, so every Windows build from the project has DLSS. On a Mac and in the Editor the framework
+    // runs without DLSS: SUPER RESOLUTION is no row there and the spatial filters (Automatic, Bilinear, FSR 1) draw as before.
+    // With the framework the asset's upscaler is a name (upscalerName, m_SelectedUpscalerName: the two URP assets in
+    // Assets/Settings carry the name of their old filter, Automatic and Spatial-Temporal Post-Processing, so the Editor's handheld
+    // preview keeps its STP) instead of the enum, hence ReadFilter and WriteUpscaler. DLSS is picked by name only after URP's own check passed (DLSSIUpscaler.m_DLSSReady: the
     // plugin loaded, an NVIDIA card, the driver offers DLSS); a pick it cannot run would draw nothing. Its mode goes into the
     // framework's options (DLSSOptions.dlssQualityMode, a QualityMode resolution): DLSS then sets the drawn size itself, and the
     // framework makes a new DLSS context when the mode changes. Every game camera draws through it, as with FSR 1 and RENDER SCALE.
@@ -873,6 +905,7 @@ public static class FrontRoomsQuality
     static UpscalingFilterSelection ReadFilter(UniversalRenderPipelineAsset urp)
     {
 #if ENABLE_UPSCALER_FRAMEWORK
+        if (!FrameworkInUrp) return urp.upscalingFilter;
         switch (urp.upscalerName)
         {
             case FrameworkBilinear: return UpscalingFilterSelection.Linear;
@@ -889,14 +922,18 @@ public static class FrontRoomsQuality
     static void WriteUpscaler(UniversalRenderPipelineAsset urp, UpscalingFilterSelection filter, bool dlss)
     {
 #if ENABLE_UPSCALER_FRAMEWORK
-        var name = dlss && dlssUpscaler != null ? dlssUpscaler.name : FrameworkName(filter);
-        if (urp.upscalerName != name) urp.upscalerName = name;
-#else
-        if (urp.upscalingFilter != filter) urp.upscalingFilter = filter;
+        if (SetUpscalerName(urp, dlss && dlssName != null ? dlssName : FrameworkName(filter))) return;
 #endif
+        if (urp.upscalingFilter != filter) urp.upscalingFilter = filter;
     }
 
 #if ENABLE_UPSCALER_FRAMEWORK
+    // Names and reflection only below, no framework type in a declaration: the Roslyn gate compiles this file against package
+    // assemblies that a reference clone built before the define was in main (no Upscaling, IUpscaler or UpscalerOptions there,
+    // and upscalerName without a setter), while Unity compiles the packages with the define. So the code compiles either way and
+    // asks at run time: the setter of upscalerName is there only when URP has the framework (FrameworkInUrp); without it the
+    // enum path above is the right one.
+
     // URP's names for its own upscalers (UniversalRenderPipeline.k_UpscalerName_*, internal).
     const string FrameworkAuto = "Automatic", FrameworkBilinear = "Bilinear", FrameworkPoint = "Nearest-Neighbor";
     const string FrameworkFsr = "FidelityFX Super Resolution 1.0", FrameworkStp = "Spatial-Temporal Post-Processing";
@@ -905,12 +942,43 @@ public static class FrontRoomsQuality
         : filter == UpscalingFilterSelection.Point ? FrameworkPoint : filter == UpscalingFilterSelection.FSR ? FrameworkFsr
         : filter == UpscalingFilterSelection.STP ? FrameworkStp : FrameworkAuto;
 
-    static Upscaling dlssFramework;
-    static IUpscaler dlssUpscaler;
-    static UpscalerOptions dlssOptions;
+    static PropertyInfo upscalerNameSetter;
+    static bool upscalerNameLooked;
+
+    static bool FrameworkInUrp
+    {
+        get
+        {
+            if (!upscalerNameLooked)
+            {
+                upscalerNameLooked = true;
+                var property = typeof(UniversalRenderPipelineAsset).GetProperty("upscalerName", BindingFlags.Instance | BindingFlags.Public);
+                upscalerNameSetter = property != null && property.CanWrite ? property : null;
+            }
+            return upscalerNameSetter != null;
+        }
+    }
+
+    // The asset's upscaler by name; false when URP has no framework (the caller writes the enum instead).
+    static bool SetUpscalerName(UniversalRenderPipelineAsset urp, string name)
+    {
+        if (!FrameworkInUrp || string.IsNullOrEmpty(name)) return false;
+        if (urp.upscalerName != name) upscalerNameSetter.SetValue(urp, name);
+        return true;
+    }
+
+    static object dlssFramework;          // UnityEngine.Rendering.Upscaling
+    static object dlssUpscaler;           // DLSSIUpscaler, an IUpscaler
+    static object dlssOptions;            // DLSSOptions, an UpscalerOptions
+    static string dlssName;
     static PropertyInfo dlssQualityProperty;
+    static MethodInfo dlssResolutionInfo;  // IUpscaler.GetResolutionInfo(Vector2Int, UpscalerOptions)
+    static FieldInfo dlssQualityResolution; // UpscalerResolutionInfo.qualityModeResolution
     static int dlssModeSet = -1;
     static bool dlssLooked, dlssReady, dlssHooked;
+    // The Mac's engine (FrontRoomsMetalFX, a custom upscaler of the framework over Assets/Plugins/macOS/libFrontRoomsMetalFX.dylib;
+    // Red 2026-12-20 16:42 「mac上则是metal的上采样」): found by name like DLSS, its mode set through FrontRoomsMetalFX.SetMode.
+    static bool srMetalFX;
 
     // Looks once per pipeline (URP makes the framework and its DLSS in the pipeline's constructor, so not before the first
     // frame draws); a new pipeline (a quality level or an asset switch) is looked at again.
@@ -925,35 +993,60 @@ public static class FrontRoomsQuality
         }
         dlssLooked = true;
         dlssReady = false;
-        dlssUpscaler = null; dlssOptions = null; dlssQualityProperty = null; dlssModeSet = -1;
-        var why = "the upscaler framework has no DLSS (the NVIDIA module is not in this build)";
+        dlssUpscaler = null; dlssOptions = null; dlssName = null; dlssQualityProperty = null; dlssResolutionInfo = null; dlssModeSet = -1;
+        srMetalFX = false;
+        var why = "the upscaler framework has neither DLSS (a Windows player) nor MetalFX (a Mac)";
         try
         {
             var field = typeof(UniversalRenderPipeline).GetField("upscaling", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
-            dlssFramework = field != null ? field.GetValue(null) as Upscaling : null;
+            dlssFramework = field != null ? field.GetValue(null) : null;
+            var framework = dlssFramework != null ? dlssFramework.GetType() : null;
+            var names = framework != null ? framework.GetProperty("upscalerNames")?.GetValue(dlssFramework) as System.Collections.IEnumerable : null;
+            var byName = framework != null ? framework.GetMethod("GetIUpscalerByName", new[] { typeof(string) }) : null;
+            var globalOptions = framework != null ? framework.GetMethod("GetGlobalOptions") : null;
             if (dlssFramework == null) why = "URP's upscaler framework was not found";
+            else if (names == null || byName == null || globalOptions == null) why = "URP's upscaler framework has another shape";
             else
             {
-                foreach (var name in dlssFramework.upscalerNames)
+                foreach (var entry in names)
                 {
-                    var upscaler = dlssFramework.GetIUpscalerByName(name);
+                    var name = entry as string;
+                    var upscaler = name != null ? byName.Invoke(dlssFramework, new object[] { name }) : null;
                     if (upscaler == null || upscaler.GetType().Name != "DLSSIUpscaler") continue;
-                    var ready = upscaler.GetType().GetField("m_DLSSReady", BindingFlags.Instance | BindingFlags.NonPublic);
-                    var options = dlssFramework.GetGlobalOptions(upscaler);
+                    var type = upscaler.GetType();
+                    var ready = type.GetField("m_DLSSReady", BindingFlags.Instance | BindingFlags.NonPublic);
+                    var options = globalOptions.Invoke(dlssFramework, new[] { upscaler });
                     var quality = options != null ? options.GetType().GetProperty("dlssQualityMode") : null;
+                    MethodInfo info = null;
+                    foreach (var method in type.GetMethods(BindingFlags.Instance | BindingFlags.Public))
+                        if (method.Name == "GetResolutionInfo" && method.GetParameters().Length == 2) { info = method; break; }
                     if (ready == null || !(bool)ready.GetValue(upscaler)) why = "no DLSS on this card or driver (URP's check, see the line above)";
                     else if (quality == null || !quality.PropertyType.IsEnum) why = "DLSS's options have no quality mode";
+                    else if (info == null) why = "DLSS gives no resolution info";
                     else
                     {
-                        dlssUpscaler = upscaler; dlssOptions = options; dlssQualityProperty = quality; dlssReady = true;
-                        options.resolutionMode = UpscalerResolutionMode.QualityMode;
+                        dlssUpscaler = upscaler; dlssOptions = options; dlssName = name; dlssQualityProperty = quality; dlssResolutionInfo = info;
+                        dlssQualityResolution = info.ReturnType.GetField("qualityModeResolution");
+                        var mode = options.GetType().GetProperty("resolutionMode");
+                        if (mode != null && mode.CanWrite && mode.PropertyType.IsEnum) mode.SetValue(options, Enum.Parse(mode.PropertyType, "QualityMode"));
+                        dlssReady = true;
                     }
                     break;
                 }
+#if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
+                if (!dlssReady)
+                {
+                    var listed = false;
+                    foreach (var entry in names) if (entry as string == FrontRoomsMetalFX.UpscalerName) { listed = true; break; }
+                    if (!listed) why = "MetalFX is not in URP's upscaler list (it registers before the pipeline is made)";
+                    else if (!FrontRoomsMetalFX.Ready) why = "MetalFX is listed but not ready (see the MetalFX line above)";
+                    else { dlssName = FrontRoomsMetalFX.UpscalerName; srMetalFX = true; dlssReady = true; }
+                }
+#endif
             }
         }
         catch (Exception e) { why = e.GetType().Name + ": " + e.Message; dlssReady = false; }
-        Debug.Log("[FrontRooms] QUALITY - SUPER RESOLUTION " + (dlssReady ? "available: " + dlssUpscaler.name + " (" + SystemInfo.graphicsDeviceName + ")" : "not available: " + why));
+        Debug.Log("[FrontRooms] QUALITY - SUPER RESOLUTION " + (dlssReady ? "available: " + dlssName + " (" + SystemInfo.graphicsDeviceName + ")" : "not available: " + why));
         return dlssReady;
     }
 
@@ -962,16 +1055,26 @@ public static class FrontRoomsQuality
     static void ForgetDlss()
     {
         var urp = Asset;
-        if (urp != null && dlssUpscaler != null && urp.upscalerName == dlssUpscaler.name) urp.upscalerName = FrameworkName(EffectiveUpscaling);
+        if (urp != null && dlssName != null && urp.upscalerName == dlssName) SetUpscalerName(urp, FrameworkName(EffectiveUpscaling));
         SuperResolutionDrawing = false;
-        dlssLooked = false; dlssReady = false; dlssFramework = null; dlssUpscaler = null; dlssOptions = null; dlssModeSet = -1;
+        dlssLooked = false; dlssReady = false; dlssFramework = null; dlssUpscaler = null; dlssOptions = null; dlssName = null; dlssModeSet = -1;
+        srMetalFX = false;
     }
 
-    // The mode into DLSS's options (1 DLAA, 2 QUALITY, 3 BALANCED, 4 PERFORMANCE); false if it would not take it.
+    // The mode into DLSS's options (1 DLAA, 2 QUALITY, 3 BALANCED, 4 PERFORMANCE) or MetalFX's share (1 NATIVE, 2-4 the same
+    // steps); false if it would not take it.
     static bool SetDlssMode(int pick)
     {
         if (!dlssReady || pick < 1 || pick > DlssModes.Length) return false;
         if (pick == dlssModeSet) return true;
+#if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
+        if (srMetalFX)
+        {
+            if (!FrontRoomsMetalFX.SetMode(pick)) return false;
+            dlssModeSet = pick;
+            return true;
+        }
+#endif
         try
         {
             dlssQualityProperty.SetValue(dlssOptions, Enum.Parse(dlssQualityProperty.PropertyType, DlssModes[pick - 1]));
@@ -990,8 +1093,16 @@ public static class FrontRoomsQuality
     // The size DLSS draws for the game camera now (its quality mode's, from the driver); the screen's own until it answers.
     static Vector2Int DlssDrawn(Vector2Int screen)
     {
-        if (!dlssReady) return screen;
-        try { var size = dlssUpscaler.GetResolutionInfo(screen, dlssOptions).qualityModeResolution; return size.x > 0 && size.y > 0 ? size : screen; }
+#if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
+        if (dlssReady && srMetalFX) return FrontRoomsMetalFX.Drawn(screen);
+#endif
+        if (!dlssReady || dlssQualityResolution == null) return screen;
+        try
+        {
+            var info = dlssResolutionInfo.Invoke(dlssUpscaler, new object[] { screen, dlssOptions });
+            var size = (Vector2Int)dlssQualityResolution.GetValue(info);
+            return size.x > 0 && size.y > 0 ? size : screen;
+        }
         catch (Exception) { return screen; }
     }
 #else

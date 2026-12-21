@@ -20,7 +20,7 @@ using UnityEngine.Rendering;
 ///                    foot locking and two-bone leg IK, so no stance foot slides;
 ///   5. lens          FrontRoomsRelayLens (state only, never distance) into a per-material property block and a
 ///                    shadowless spot (1.0 m in Walk, none on WebGL; 3 m in Run; none while breaking a door);
-///   6. contacts      Step at each foot plant (the boot's ball), CeilingBrush at the step's peak while pinned
+///   6. contacts      Step for every boot that lands, 0.05 s before it does (12-20), CeilingBrush at the step's peak while pinned
 ///                    (>= 0.5 s apart), Squeeze from real collider contact (fallback: the old threshold rule).
 ///   V6 window step   (C12, only while the run's sashPry flag is on: FrontRoomsRelayRig feeds SetWindowStep) the hunter's
 ///                    0.6 s frame step over a broken or pried window: the door keys through the opening on the true distance
@@ -113,6 +113,13 @@ public sealed class FrontRoomsRelayBody : MonoBehaviour
     readonly Vector3[] footTarget = new Vector3[2];
     readonly float[] lastFootPhase = { 0f, .5f };
     readonly bool[] landed = new bool[2];
+    // Step (Red 12-20 12:3x, via 声音设计: the steps did not match the boots): every boot that visibly lands raises one, StepLeadSeconds
+    // before it does, so the sound (about 50 ms behind the call: FMOD's output buffer) arrives with the boot.
+    public const float StepLeadSeconds = .05f;
+    readonly bool[] stepDue = new bool[2], stepEarly = new bool[2], rescuing = new bool[2];
+    readonly Vector3[] stepAt = new Vector3[2];
+    bool settleArmed;
+    void StepDue(int i, Vector3 at) { stepDue[i] = true; stepAt[i] = at; }
     bool gaitLocked;
     float brushCooldown;
     bool brushArmed;
@@ -2018,7 +2025,10 @@ public sealed class FrontRoomsRelayBody : MonoBehaviour
             var yaw = transform.eulerAngles.y;
             if (plantT[i] < 1f)
             {
+                var was = plantT[i];
                 plantT[i] = Mathf.Min(1f, plantT[i] + dt / PlantStepSeconds);
+                var due = 1f - StepLeadSeconds / PlantStepSeconds;   // a step on the spot as it turns: heard as it comes down
+                if (plantW > .5f && was < due && plantT[i] >= due) StepDue(i, neutralWorld);
                 var t = plantT[i];
                 p = Vector3.Lerp(plantFrom[i], neutralWorld, Ease(t)) + Vector3.up * (PlantStepLift * modelScale * Mathf.Sin(t * Mathf.PI));
                 if (t >= 1f) plantYaw[i] = yaw;
@@ -3124,9 +3134,12 @@ public sealed class FrontRoomsRelayBody : MonoBehaviour
                 lockWorld[1] = transform.TransformPoint(nR);
                 stance[0] = stance[1] = true;
             }
-            var rate = speed / Mathf.Max(2f * stepLen, .2f);
-            phase = Mathf.Repeat(phase + rate * dt, 1f);
+            phase = Mathf.Repeat(phase + speed / Mathf.Max(2f * stepLen, .2f) * dt, 1f);
         }
+        var rate = walking ? speed / Mathf.Max(2f * stepLen, .2f) : 0f;
+        // as it stops, the feet come home while the gait fades: one step for each boot that still has a way to go
+        var settleNow = !walking && settleArmed && gaitLocked && gaitW <= StepLeadSeconds / .3f;
+        if (walking) settleArmed = true;
         for (var i = 0; i < 2; i++)
         {
             var neutralWorld = transform.TransformPoint(i == 0 ? nL : nR);
@@ -3144,17 +3157,23 @@ public sealed class FrontRoomsRelayBody : MonoBehaviour
                     stance[i] = true;
                     lockWorld[i] = landing;
                     landed[i] = true;
+                    if (walking && !stepEarly[i]) StepDue(i, landing);   // (a frame longer than the lead: on the landing itself)
+                    stepEarly[i] = false;
                 }
                 else if (!inStance && stance[i])
                 {
                     stance[i] = false;
                     swingFrom[i] = lockWorld[i];
+                    stepEarly[i] = false;
+                    rescuing[i] = false;   // lifted before it was home: its own landing is the step
                 }
+                if (!stance[i] && !stepEarly[i] && walking && 1f - p <= rate * StepLeadSeconds) { stepEarly[i] = true; StepDue(i, landing); }
                 if (stance[i])
                 {
-                    // a rescue step if the body turned or stopped far from the locked foot
+                    // a rescue step if the body turned or stopped far from the locked foot: heard as the boot comes down again
                     var off = lockWorld[i] - neutralWorld; off.y = 0f;
-                    if (off.magnitude > beta * stepLen + .35f) lockWorld[i] = Vector3.MoveTowards(lockWorld[i], neutralWorld, dt * 2.5f);
+                    if (off.magnitude > beta * stepLen + .35f) { lockWorld[i] = Vector3.MoveTowards(lockWorld[i], neutralWorld, dt * 2.5f); rescuing[i] = true; }
+                    else if (rescuing[i]) { rescuing[i] = false; StepDue(i, lockWorld[i]); }
                     pos = lockWorld[i];
                 }
                 else
@@ -3164,6 +3183,7 @@ public sealed class FrontRoomsRelayBody : MonoBehaviour
                     pos = Vector3.Lerp(swingFrom[i], landing, s) + Vector3.up * (lift * Mathf.Sin(t * Mathf.PI) * modelScale);
                 }
                 if (gaitW < 1f) pos = Vector3.Lerp(neutralWorld, pos, gaitW);
+                if (settleNow) { var home = pos - neutralWorld; home.y = 0f; if (home.magnitude > .06f) StepDue(i, neutralWorld); }
                 if (!walking && gaitW <= 0f) gaitLocked = false;
             }
 #if FRONTROOMS_RELAY_V2
@@ -3174,6 +3194,7 @@ public sealed class FrontRoomsRelayBody : MonoBehaviour
             footTarget[i] = transform.InverseTransformPoint(pos);
             lastFootPhase[i] = p;
         }
+        if (settleNow) settleArmed = false;
         SolveLeg(bThighL, bShinL, bFootL, bToeL, footTarget[0]);
         SolveLeg(bThighR, bShinR, bFootR, bToeR, footTarget[1]);
     }
@@ -3239,12 +3260,11 @@ public sealed class FrontRoomsRelayBody : MonoBehaviour
     // ------------------------------------------------------------------ contacts
     void Contacts(float dt, bool moving, float d, bool playing, FrontRoomsRelayRig.MotionState state)
     {
-        // Step: at each foot plant, the planted boot's ball
-        if (onStep != null && moving && dt > 0f)
-        {
-            if (landed[0]) onStep(0, transform.TransformPoint(LocatorModel(locBallL)));
-            if (landed[1]) onStep(1, transform.TransformPoint(LocatorModel(locBallR)));
-        }
+        // Step: every boot that lands (the gait's, a step on the spot as it turns, a rescue, the feet home as it stops), StepLeadSeconds
+        // before it does, where it lands
+        if (onStep != null && dt > 0f)
+            for (var i = 0; i < 2; i++)
+                if (stepDue[i]) { stepDue[i] = false; onStep(i, stepAt[i]); }
         // CeilingBrush: at the step's peak (mid-swing) while pinned and moving, >= 0.5 s apart
         brushCooldown -= dt;
         var midSwing = false;

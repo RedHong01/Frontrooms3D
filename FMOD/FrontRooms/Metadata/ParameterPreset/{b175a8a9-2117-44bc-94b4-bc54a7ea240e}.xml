@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="ParameterPreset" id="{b175a8a9-2117-44bc-94b4-bc54a7ea240e}">
+		<property name="name">
+			<value>Progress</value>
+		</property>
+		<relationship name="folder">
+			<destination>{ec392971-797d-45c0-a935-5395b25ee4d3}</destination>
+		</relationship>
+		<relationship name="parameter">
+			<destination>{cc8ff243-d308-4328-9418-dbc8113ea51d}</destination>
+		</relationship>
+	</object>
+	<object class="GameParameter" id="{cc8ff243-d308-4328-9418-dbc8113ea51d}" />
+</objects>

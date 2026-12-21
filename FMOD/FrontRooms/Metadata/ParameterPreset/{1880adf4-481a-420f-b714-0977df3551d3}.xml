@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="ParameterPreset" id="{1880adf4-481a-420f-b714-0977df3551d3}">
+		<property name="name">
+			<value>ChaseCue</value>
+		</property>
+		<relationship name="folder">
+			<destination>{ec392971-797d-45c0-a935-5395b25ee4d3}</destination>
+		</relationship>
+		<relationship name="parameter">
+			<destination>{b26cddb1-816e-4da1-9f16-373437a24f77}</destination>
+		</relationship>
+	</object>
+	<object class="GameParameter" id="{b26cddb1-816e-4da1-9f16-373437a24f77}">
+		<property name="parameterType">
+			<value>2</value>
+		</property>
+		<property name="maximum">
+			<value>2</value>
+		</property>
+		<property name="enumerationLabels">
+			<value>Full</value>
+			<value>Short</value>
+		</property>
+	</object>
+</objects>

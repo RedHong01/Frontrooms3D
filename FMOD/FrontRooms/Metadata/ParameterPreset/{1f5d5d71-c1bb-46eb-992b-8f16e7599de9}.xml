@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="ParameterPreset" id="{1f5d5d71-c1bb-46eb-992b-8f16e7599de9}">
+		<property name="name">
+			<value>Tension</value>
+		</property>
+		<relationship name="folder">
+			<destination>{ec392971-797d-45c0-a935-5395b25ee4d3}</destination>
+		</relationship>
+		<relationship name="parameter">
+			<destination>{024ac33f-449c-4f6f-a028-b5d09eeddd44}</destination>
+		</relationship>
+	</object>
+	<object class="GameParameter" id="{024ac33f-449c-4f6f-a028-b5d09eeddd44}">
+		<property name="isGlobal">
+			<value>true</value>
+		</property>
+	</object>
+</objects>

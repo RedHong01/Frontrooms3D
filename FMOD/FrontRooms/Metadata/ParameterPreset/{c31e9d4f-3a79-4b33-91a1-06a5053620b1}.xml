@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="ParameterPreset" id="{c31e9d4f-3a79-4b33-91a1-06a5053620b1}">
+		<property name="name">
+			<value>Still</value>
+		</property>
+		<relationship name="folder">
+			<destination>{ec392971-797d-45c0-a935-5395b25ee4d3}</destination>
+		</relationship>
+		<relationship name="parameter">
+			<destination>{d79ac022-fd8e-4e11-bfb5-79e1434c4c2e}</destination>
+		</relationship>
+	</object>
+	<object class="GameParameter" id="{d79ac022-fd8e-4e11-bfb5-79e1434c4c2e}" />
+</objects>

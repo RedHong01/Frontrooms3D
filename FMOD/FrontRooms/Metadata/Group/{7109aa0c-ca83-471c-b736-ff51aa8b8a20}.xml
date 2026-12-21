@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="MixerGroup" id="{7109aa0c-ca83-471c-b736-ff51aa8b8a20}">
+		<property name="volume">
+			<value>-3</value>
+		</property>
+		<property name="name">
+			<value>Music</value>
+		</property>
+		<relationship name="masters">
+			<destination>{a60756b7-d1d1-4669-a5fc-d1ccb5168dad}</destination>
+		</relationship>
+		<relationship name="effectChain">
+			<destination>{daca6a6f-05b5-4c15-a53c-70232ff02b1c}</destination>
+		</relationship>
+		<relationship name="panner">
+			<destination>{6378d5fb-307e-40af-9640-0dcd16db7ce9}</destination>
+		</relationship>
+		<relationship name="output">
+			<destination>{13ea28f2-9128-40de-821a-caea961381f5}</destination>
+		</relationship>
+	</object>
+	<object class="MixerBusEffectChain" id="{daca6a6f-05b5-4c15-a53c-70232ff02b1c}">
+		<relationship name="effects">
+			<destination>{adb2993f-09be-4630-9121-690bb5412e5f}</destination>
+		</relationship>
+	</object>
+	<object class="MixerBusPanner" id="{6378d5fb-307e-40af-9640-0dcd16db7ce9}" />
+	<object class="MixerBusFader" id="{adb2993f-09be-4630-9121-690bb5412e5f}" />
+</objects>

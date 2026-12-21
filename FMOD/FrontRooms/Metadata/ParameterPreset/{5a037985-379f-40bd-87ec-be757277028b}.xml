@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="ParameterPreset" id="{5a037985-379f-40bd-87ec-be757277028b}">
+		<property name="name">
+			<value>VentTake</value>
+		</property>
+		<relationship name="folder">
+			<destination>{ec392971-797d-45c0-a935-5395b25ee4d3}</destination>
+		</relationship>
+		<relationship name="parameter">
+			<destination>{76911561-b58a-4eb9-bffd-fd6a85fcd8f9}</destination>
+		</relationship>
+	</object>
+	<object class="GameParameter" id="{76911561-b58a-4eb9-bffd-fd6a85fcd8f9}">
+		<property name="parameterType">
+			<value>2</value>
+		</property>
+		<property name="maximum">
+			<value>3</value>
+		</property>
+		<property name="enumerationLabels">
+			<value>A</value>
+			<value>B</value>
+			<value>C</value>
+		</property>
+	</object>
+</objects>

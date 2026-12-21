@@ -311,6 +311,8 @@ The verified sound audit (`Work/FrontRoomsSoundWork/warn_sound/audit_verified.js
 
 ## The lamps step back, the air comes forward (code 2026-12-20.42)
 
+- **Set by Red in the ambience tuning console, 2026-12-20 17:1x (code 2026-12-20.43, which also numbers the 3D spreading chat's 16:31 changes):** after 16:3x 「灯闪烁的声音应该还是比较响亮的，但是电流声应该稍微再低一点点。」 and 16:4x 「风声也降低一些，然后不用在录制了，而是给我做参调台。」, Red tuned by ear and said 「调好了，写进游戏」. HUM_DB -27, VENT_DB -7, HANDLER_DB -16; the flicker (FixtureEvent, the Fixture voices at -34, BallastStarve, Groan) unchanged. The console is Red's private artifact e8baab7f-a381-4274-a5cb-43bd49a972e8 (source FrontRoomsSoundWork/amb_console).
+
 Red, 2026-12-20: 「目前在游戏里灯光的噪声有一点太重了，有点影响听力，我希望你能够适当的调低一些，这样玩家可以听到比如说通风管道等其他环境声（没有的话就下载）然后compose」.
 
 The lamps (all cuts at track or event level; the Hum bus stays at 0 dB, so FixtureEvent and BallastStarve keep their level as warning cues):

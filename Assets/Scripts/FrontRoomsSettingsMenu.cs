@@ -179,8 +179,9 @@ public static class FrontRoomsSettingsMenu
     static readonly string[] DesktopRateNames = { "VSYNC", "30", "60", "120", "MAX" };
     // With the VSYNC row (desktop players and the Editor; WebGL keeps the names above): the first segment follows the screen's refresh.
     static readonly string[] DesktopSyncedRateNames = { "DISPLAY", "30", "60", "120", "MAX" };
-    // SUPER RESOLUTION: NVIDIA DLSS's modes after OFF (FrontRoomsQuality.SuperResolution 0-4).
+    // SUPER RESOLUTION: NVIDIA DLSS's modes after OFF on Windows, Apple MetalFX's on a Mac (FrontRoomsQuality.SuperResolution 0-4).
     static readonly string[] SuperResolutionNames = { "OFF", "DLAA", "QUALITY", "BALANCED", "PERFORMANCE" };
+    static readonly string[] MetalFXNames = { "OFF", "NATIVE", "QUALITY", "BALANCED", "PERFORMANCE" };
 
     // What each choice means, under its own segment or stop (SETTINGS_MOTION.md, 平面视觉's mock, facts from FrontRoomsQuality).
     // Drafts until 叙事设计 signs them; a note that does not fit its segment is shortened here, never cut with "…".
@@ -331,14 +332,17 @@ public static class FrontRoomsSettingsMenu
         list.Add(f);
 
         list.Add(Header(Tab.Graphics, "DETAIL"));
-        // SUPER RESOLUTION first, where NVIDIA DLSS runs (a Windows player on an RTX card; Red 2026-12-20 15:28): while a mode is on,
-        // DLSS sets the drawn size and smooths the edges, so the resolution rows, UPSCALING and ANTI-ALIASING step aside. Its one
-        // note is the pixels DLSS draws, under the current mode (digits, untranslated, as RESOLUTION's).
+        // SUPER RESOLUTION first, where a temporal upscaler runs: NVIDIA DLSS in a Windows player on an RTX card (Red 2026-12-20
+        // 15:28), Apple MetalFX on a Mac (16:42 「mac上则是metal的上采样」). While a mode is on it sets the drawn size and smooths the
+        // edges, so the resolution rows, UPSCALING and ANTI-ALIASING step aside. Its one note is the pixels drawn, under the current
+        // mode (digits, untranslated, as RESOLUTION's).
         if (FrontRoomsQuality.SuperResolutionAvailable)
         {
+            var metal = FrontRoomsQuality.SuperResolutionIsMetalFX;
             var sr = Get(Key.SuperResolution, Kind.Segments, "SUPER RESOLUTION",
-                "NVIDIA DLSS draws fewer pixels and rebuilds the full picture from the last frames: smoother, almost as sharp. DLAA keeps every pixel and only smooths the edges. OFF draws at RENDER RESOLUTION.",
-                SuperResolutionNames, cost: 3, visual: true);
+                metal ? "Apple MetalFX draws fewer pixels and rebuilds the full picture from the last frames: smoother, almost as sharp. NATIVE keeps every pixel and only smooths the edges. OFF draws at RENDER RESOLUTION."
+                      : "NVIDIA DLSS draws fewer pixels and rebuilds the full picture from the last frames: smoother, almost as sharp. DLAA keeps every pixel and only smooths the edges. OFF draws at RENDER RESOLUTION.",
+                metal ? MetalFXNames : SuperResolutionNames, cost: 3, visual: true);
             sr.Index = FrontRoomsQuality.SuperResolution; sr.DefaultIndex = 0;
             sr.Notes = FrontRoomsQuality.SuperResolutionPixelNotes;
             list.Add(sr);

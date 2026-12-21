@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="ParameterPreset" id="{f8254c22-b44b-47fb-a17d-555bab4b6ff0}">
+		<property name="name">
+			<value>Swing</value>
+		</property>
+		<relationship name="folder">
+			<destination>{ec392971-797d-45c0-a935-5395b25ee4d3}</destination>
+		</relationship>
+		<relationship name="parameter">
+			<destination>{5208097e-301a-4935-83c8-1e9dde8b70e2}</destination>
+		</relationship>
+	</object>
+	<object class="GameParameter" id="{5208097e-301a-4935-83c8-1e9dde8b70e2}">
+		<property name="parameterType">
+			<value>2</value>
+		</property>
+		<property name="maximum">
+			<value>2</value>
+		</property>
+		<property name="enumerationLabels">
+			<value>Quick</value>
+			<value>Slow</value>
+		</property>
+	</object>
+</objects>

@@ -907,3 +907,5 @@ ON waits for the screen, so the picture never tears. OFF sends each frame out as
 MAY TEAR	티어링 가능	UNSIGNED (设置菜单与画质预设 12-20, Red: 超分辨率+垂直同步): AI draft; VSYNC OFF's note
 NO TEARING	티어링 없음	UNSIGNED (设置菜单与画质预设 12-20, Red: 超分辨率+垂直同步): AI draft; VSYNC ON's note
 DISPLAY matches the screen's refresh. A number caps the frame rate; MAX draws as fast as it can while VSYNC is off.	화면은 디스플레이 주사율을 따릅니다. 숫자는 프레임 레이트를 제한합니다. 수직 동기화가 꺼져 있으면 최대는 가능한 한 빠르게 그립니다.	UNSIGNED (设置菜单与画质预设 12-20, Red: 超分辨率+垂直同步): AI draft
+# Settings (设置菜单与画质预设 2026-12-20 17:xx, Red 16:42 「mac上则是metal的上采样」 and 「Build MetalFX now」): SUPER RESOLUTION on a Mac; drafts, unsigned
+Apple MetalFX draws fewer pixels and rebuilds the full picture from the last frames: smoother, almost as sharp. NATIVE keeps every pixel and only smooths the edges. OFF draws at RENDER RESOLUTION.	Apple MetalFX는 픽셀을 적게 그리고 직전 프레임들로 전체 화면을 다시 만듭니다. 더 부드럽고 거의 같은 만큼 선명합니다. 네이티브는 모든 픽셀을 유지하고 가장자리만 부드럽게 합니다. 끔은 렌더 해상도로 그립니다.	UNSIGNED (设置菜单与画质预设 12-20, Red: 「mac上则是metal的上采样」): AI draft, the DLSS row's words with Apple MetalFX and NATIVE
