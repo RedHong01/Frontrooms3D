@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="ParameterPreset" id="{4f7e34fe-3940-4390-a229-acf4eedce231}">
+		<property name="name">
+			<value>Age</value>
+		</property>
+		<relationship name="folder">
+			<destination>{ec392971-797d-45c0-a935-5395b25ee4d3}</destination>
+		</relationship>
+		<relationship name="parameter">
+			<destination>{da32fba2-998d-41ea-ae20-98e5b2af61e3}</destination>
+		</relationship>
+	</object>
+	<object class="GameParameter" id="{da32fba2-998d-41ea-ae20-98e5b2af61e3}" />
+</objects>

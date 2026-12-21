@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="ParameterPreset" id="{8d8da5eb-2451-41ed-9fd5-4b336413656a}">
+		<property name="name">
+			<value>Dampness</value>
+		</property>
+		<relationship name="folder">
+			<destination>{ec392971-797d-45c0-a935-5395b25ee4d3}</destination>
+		</relationship>
+		<relationship name="parameter">
+			<destination>{286f1826-2d98-4d2c-a484-c9cd3c43990f}</destination>
+		</relationship>
+	</object>
+	<object class="GameParameter" id="{286f1826-2d98-4d2c-a484-c9cd3c43990f}">
+		<property name="initialValue">
+			<value>0.40000000596046448</value>
+		</property>
+	</object>
+</objects>

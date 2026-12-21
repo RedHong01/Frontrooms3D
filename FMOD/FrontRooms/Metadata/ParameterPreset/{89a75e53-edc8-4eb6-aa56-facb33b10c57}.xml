@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="ParameterPreset" id="{89a75e53-edc8-4eb6-aa56-facb33b10c57}">
+		<property name="name">
+			<value>Openness</value>
+		</property>
+		<relationship name="folder">
+			<destination>{ec392971-797d-45c0-a935-5395b25ee4d3}</destination>
+		</relationship>
+		<relationship name="parameter">
+			<destination>{db3d43ef-3894-40ba-901a-f55e50c7167f}</destination>
+		</relationship>
+	</object>
+	<object class="GameParameter" id="{db3d43ef-3894-40ba-901a-f55e50c7167f}" />
+</objects>

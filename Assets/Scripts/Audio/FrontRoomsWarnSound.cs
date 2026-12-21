@@ -55,6 +55,7 @@ namespace FrontRooms.Audio
         readonly bool[] slotUsed = new bool[Slots];
         readonly float[] lastX = new float[Slots * 5];
         readonly bool[] lastOk = new bool[Slots * 5];
+        readonly float[] lastT = new float[Slots];
         readonly float[] X = new float[4];
 
         // the far loop, one a direction (world quarters round the player)
@@ -62,7 +63,14 @@ namespace FrontRooms.Audio
         readonly float[] farAmount = new float[Quads], farWeight = new float[Quads], farMuffle = new float[Quads], farQuiet = new float[Quads];
         readonly Vector3[] farAt = new Vector3[Quads], farSum = new Vector3[Quads];
         readonly float[] farMuffleSum = new float[Quads], farQ = new float[Quads], farQr = new float[Quads], farQ2 = new float[Quads], farWant = new float[Quads];
-        float farScanAt;
+        float[] bWeight = new float[Quads], bMuffle = new float[Quads], bQ = new float[Quads], bQr = new float[Quads], bQ2 = new float[Quads], bLoss = new float[Quads];
+        Vector3[] bSum = new Vector3[Quads];
+        readonly float[] farLoss = new float[Quads];
+        int farPhase;
+        bool farFresh;
+        const int Slices = 6;                                // the far squares are read a sixth a frame: the whole round every six frames, no spike
+        readonly float[] rowEnds = new float[6];             // rows still sounding: at most 6 (4 on a phone), whatever the rate
+        readonly System.Collections.Generic.Dictionary<GridCoord, bool> seenCells = new System.Collections.Generic.Dictionary<GridCoord, bool>();
         static FrontRoomsMapHunter hunter;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -105,8 +113,9 @@ namespace FrontRooms.Audio
                 return;
             }
             if (look != lastLook) { Forget(); lastLook = look; }
-            if (dt <= 0f) { HoldScreen(true); return; }   // paused, or a close-up holding the world: nothing turns, the glass holds
+            if (dt <= 0f) { HoldScreen(true); PauseFar(true); return; }   // paused, or a close-up holding the world: nothing turns, the glass holds, the far loops wait
             HoldScreen(false);
+            PauseFar(false);
             var hand = FrontRoomsHandheld.Active;
             tokens = Mathf.Min(hand ? BurstHand : BurstDesk, tokens + (hand ? RateHand : RateDesk) * dt);
             if (!director.InSafeZone) Walls(look, map, ears, hand, dt);
@@ -132,13 +141,13 @@ namespace FrontRooms.Audio
             {
                 ways.Build(map, root);
                 waysMap = map; waysRoot = root; waysRevision = map.PassageRevision; waysAt = clock;
+                seenCells.Clear();
             }
             var nearWithin = hand ? NearHand : NearDesk;
             // a fast turn (Red's numbers of 12-20: 1 s a square, 16 m/s) puts its patches close together: two places a near square then, not four
             var corners = tune.squareSeconds < 1.4f ? 2 : 4;
-            // the far loops are read ten times a second, all the squares; the patches every frame, the near ones only
-            var farFrame = clock >= farScanAt;
-            if (farFrame) { farScanAt = clock + .1f; for (var q = 0; q < Quads; q++) { farWeight[q] = 0f; farSum[q] = Vector3.zero; farMuffleSum[q] = 0f; farQ[q] = farQr[q] = farQ2[q] = 0f; } }
+            // the far loops read every square once in six frames (one row in six a frame); the patches every frame, the near ones only
+            if (farPhase == 0) for (var q = 0; q < Quads; q++) { bWeight[q] = bMuffle[q] = bQ[q] = bQr[q] = bQ2[q] = bLoss[q] = 0f; bSum[q] = Vector3.zero; }
             var horizon = hunter != null && hunter.WarnStage >= 1 ? OutOfSight : OutQuiet;
             var edgeScan = clock >= edgesAt;
             if (edgeScan) { edgesAt = clock + .5f; edges = 0; }
@@ -150,7 +159,8 @@ namespace FrontRooms.Audio
                     if (float.IsInfinity(d)) continue;
                     var cost = ways.OpeningCostTo(c);
                     var walk = d - cost;
-                    if (walk > InSight || walk > PatchWithin && !farFrame) continue;
+                    var mine = (y + Ring) % Slices == farPhase;
+                    if (walk > InSight || walk > PatchWithin && !mine) continue;
                     var s = ((c.x % Side) + Side) % Side + (((c.y % Side) + Side) % Side) * Side;
                     if (!slotUsed[s] || slotCell[s] != c)
                     {
@@ -160,7 +170,7 @@ namespace FrontRooms.Audio
                     }
                     var middle = map.CellCenter(c);
                     var xm = reach - look.NumberAt(middle);
-                    var moved = lastOk[s * 5] ? Mathf.Abs(xm - lastX[s * 5]) / dt : 0f;
+                    var moved = lastOk[s * 5] ? Mathf.Abs(xm - lastX[s * 5]) / Mathf.Max(dt, clock - lastT[s]) : 0f;
                     if (walk <= nearWithin)
                     {
                         for (var k = 0; k < 4; k++)
@@ -176,27 +186,41 @@ namespace FrontRooms.Audio
                         Cross(map, look, c, s * 5, xm, middle, Vector2.zero, walk, cost, walk <= PatchWithin);
                         for (var k = 1; k < 5; k++) lastOk[s * 5 + k] = false;     // its quarters are read again when it comes near
                     }
+                    lastT[s] = clock;
                     // the far loop: every square that is turning out there, by its direction
-                    if (farFrame && walk >= FarFrom && moved > .5f && xm > -5f && xm < 5f)
+                    if (mine && walk >= FarFrom && moved > .5f && xm > -5f && xm < 5f)
                     {
-                        var heard = Heard(map, c, middle, walk, cost, feet, out var muffle);
-                        var seen = cost <= 0f && walk <= Flat(middle, feet) * 1.35f + 2f;
+                        // truth: in sight (a real line of sight on the grid) as far as it is seen; else only along the way one walks, within the steps' horizon
+                        var seen = cost <= 0f && SeesCell(map, feet, c);
                         if (seen || walk <= horizon)
                         {
-                            // how much of it there is (its turn, the doors), and how near: the near ones lead the place and the level, many only thicken it
-                            var w0 = Mathf.Exp(-xm * xm / 9f) * (1f - .75f * Mathf.Clamp01(muffle)) * (seen ? Mathf.Clamp01((InSight - walk) / 8f) : Mathf.Clamp01((horizon - walk) / (horizon * .2f)));
+                            var heard = Heard(map, c, middle, walk, cost, feet, out var muffle, out var doors);
+                            // how much of it there is (its turn, the fade at the edge of hearing), and how near: the near ones lead the place and the level, many only
+                            // thicken it; the doors cost level apart (DoorLoss), distance only dulls (Occlusion on the loop is its low-pass)
+                            var w0 = Mathf.Exp(-xm * xm / 9f) * (seen ? Mathf.Clamp01((InSight - walk) / 8f) : Mathf.Clamp01((horizon - walk) / (horizon * .2f)));
                             var r = Mathf.Max(walk, 1.5f);
                             var w = w0 / (r * r);
                             var q = Quarter4(heard - feet);
-                            farWeight[q] += w;
-                            farSum[q] += heard * w;
-                            farMuffleSum[q] += muffle * w;
-                            farQ[q] += w0; farQr[q] += w; farQ2[q] += w0 * w0;
+                            bWeight[q] += w;
+                            bSum[q] += heard * w;
+                            bMuffle[q] += muffle * w;
+                            bLoss[q] += w * DoorLoss(seen ? 0f : doors);
+                            bQ[q] += w0; bQr[q] += w; bQ2[q] += w0 * w0;
                             activeAt = clock;
                         }
                     }
                     if (edgeScan && walk <= EdgeWithin && xm >= W + 2f) FindEdges(map, look, c, middle, reach, walk, cost, feet);
                 }
+            if (farPhase == Slices - 1)
+            {
+                // a whole round read: it becomes what the loops follow
+                for (var q = 0; q < Quads; q++)
+                {
+                    farWeight[q] = bWeight[q]; farSum[q] = bSum[q]; farMuffleSum[q] = bMuffle[q]; farQ[q] = bQ[q]; farQr[q] = bQr[q]; farQ2[q] = bQ2[q]; farLoss[q] = bLoss[q];
+                }
+                farFresh = true;
+            }
+            farPhase = (farPhase + 1) % Slices;
             Far(dt);
             Edge(feet);
         }
@@ -223,11 +247,15 @@ namespace FrontRooms.Audio
             // the nearest first when patches come faster than the budget
             var need = walk < 4f ? 1f : 2.5f;
             if (tokens < need) return;
+            var cap = FrontRoomsHandheld.Active ? 4 : rowEnds.Length; var free = -1;
+            for (var i = 0; i < cap; i++) if (rowEnds[i] <= clock) { free = i; break; }
+            if (free < 0) return;                         // as many rows as one can tell apart already sound (more fuse into one group: Murch, Returnal)
+            rowEnds[free] = clock + .62f;                 // the longest take
             tokens -= 1f;
             var ears = director.Ears;
             var place = Surface(map, c, at, quarter);
-            var heard = Heard(map, c, place, walk, cost, ears.position, out var muffle);
-            FrontRoomsFmod.OneShot(SoundIds.TurnPatch, heard, SoundIds.Param.TurnStep, step, SoundIds.Param.Occlusion, muffle,
+            var heard = Heard(map, c, place, walk, cost, ears.position, out var muffle, out var doors);
+            FrontRoomsFmod.OneShot(SoundIds.TurnPatch, heard, SoundIds.Param.TurnStep, step, SoundIds.Param.Occlusion, doors,
                 volumeDb: back ? -3f : 0f);
             if (walk < 7f && clock >= captionAt)
             {
@@ -259,21 +287,22 @@ namespace FrontRooms.Audio
 
         // Heard by the way one walks to it: in the open, where it is; round a corner or behind a door, from the opening its way comes in by, at
         // that walking distance (as the Relay's steps), duller for each door and with distance.
-        Vector3 Heard(FrontRoomsMapWorld map, GridCoord c, Vector3 place, float walk, float cost, Vector3 feet, out float muffle)
+        // muffle: the doors and distance together (the far loops' low-pass); doors: the doors and the corner alone (the level, as TURN_OCCLUSION_DB has it)
+        Vector3 Heard(FrontRoomsMapWorld map, GridCoord c, Vector3 place, float walk, float cost, Vector3 feet, out float muffle, out float doors)
         {
-            var direct = Flat(place, feet);
-            muffle = Mathf.Max(MuffleOf(cost), .55f * Mathf.Clamp01((walk - 2f) / 16f));
-            if (cost <= 0f && walk <= direct * 1.35f + 2f) return place;
+            doors = MuffleOf(cost);
+            muffle = Mathf.Max(doors, .55f * Mathf.Clamp01((walk - 2f) / 16f));
+            if (cost <= 0f && SeesCell(map, feet, c)) return place;
             var q = c;
-            for (var n = 0; n < 12; n++)
+            for (var n = 0; n < 24; n++)
             {
                 var dq = ways.DistanceTo(q);
-                var cq = map.CellCenter(q);
-                if (ways.OpeningCostTo(q) <= 0f && dq <= Flat(cq, feet) * 1.35f + 2f) break;
+                if (ways.OpeningCostTo(q) <= 0f && SeesCell(map, feet, q)) break;
                 var best = q;
                 for (var k = 0; k < 4; k++)
                 {
                     var m = new GridCoord(q.x + DX[k], q.y + DY[k]);
+                    if (!Walkable(map, q, m)) continue;          // the way back to the opening never crosses a wall
                     var dm = ways.DistanceTo(m);
                     if (dm < dq - .01f) { dq = dm; best = m; }
                 }
@@ -286,7 +315,49 @@ namespace FrontRooms.Audio
             var heard = feet + way.normalized * Mathf.Max(walk, 1.5f);
             heard.y = place.y;
             muffle = Mathf.Max(muffle, .3f);
+            doors = Mathf.Max(doors, .3f);
             return heard;
+        }
+
+        // a real line of sight on the grid, from the player's feet to a square's middle: walls, windows and shut doors stop it (cached until the ways are rebuilt)
+        bool SeesCell(FrontRoomsMapWorld map, Vector3 feet, GridCoord to)
+        {
+            if (seenCells.TryGetValue(to, out var known)) return known;
+            var target = map.CellCenter(to);
+            var steps = Mathf.Max(2, Mathf.CeilToInt(Flat(feet, target) / .5f));
+            var c = map.CellOf(feet);
+            var ok = true;
+            for (var i = 1; i <= steps && ok; i++)
+            {
+                var b = map.CellOf(Vector3.Lerp(feet, target, (float)i / steps));
+                if (b == c) continue;
+                if (Mathf.Abs(b.x - c.x) + Mathf.Abs(b.y - c.y) == 1) ok = !Blocks(map, c, b);
+                else
+                {
+                    var m1 = new GridCoord(b.x, c.y); var m2 = new GridCoord(c.x, b.y);
+                    ok = !(Blocks(map, c, m1) || Blocks(map, m1, b)) || !(Blocks(map, c, m2) || Blocks(map, m2, b));
+                }
+                c = b;
+            }
+            seenCells[to] = ok;
+            return ok;
+        }
+
+        static bool Blocks(FrontRoomsMapWorld map, GridCoord a, GridCoord b)
+        {
+            if (!map.IsBuilt(b)) return true;
+            var e = map.EffectiveEdge(a, b);
+            if (e == EdgeKind.Wall || e == EdgeKind.Window) return true;
+            if (e != EdgeKind.Door) return false;
+            var d = map.DoorBetween(a, b);
+            return d != null && !d.open && !d.broken;
+        }
+
+        static bool Walkable(FrontRoomsMapWorld map, GridCoord a, GridCoord b)
+        {
+            if (!map.IsBuilt(b)) return false;
+            var e = map.EffectiveEdge(a, b);
+            return e != EdgeKind.Wall && e != EdgeKind.Window;
         }
 
         static float MuffleOf(float cost)
@@ -298,6 +369,16 @@ namespace FrontRooms.Audio
             return Mathf.Min(.85f, .55f + .3f * (cost - 9f) / 9f);
         }
 
+        // the doors' cost to a flip, as Relay/TurnPatch's own curve (fmod_frontrooms.py TURN_OCCLUSION_DB): an open doorway 6 dB, a shut office door 20, two 34
+        static readonly float[] LossAt = { 0f, .3f, .55f, .85f, 1f }, LossDb = { 0f, -6f, -20f, -34f, -40f };
+        static float DoorLoss(float muffle)
+        {
+            muffle = Mathf.Clamp01(muffle);
+            for (var i = 1; i < LossAt.Length; i++)
+                if (muffle <= LossAt[i]) return Mathf.Pow(10f, Mathf.Lerp(LossDb[i - 1], LossDb[i], (muffle - LossAt[i - 1]) / (LossAt[i] - LossAt[i - 1])) / 20f);
+            return Mathf.Pow(10f, LossDb[LossDb.Length - 1] / 20f);
+        }
+
         static float Flat(Vector3 a, Vector3 b) { a.y = 0f; b.y = 0f; return Vector3.Distance(a, b); }
 
         static int Quarter4(Vector3 v) => Mathf.Abs(v.x) >= Mathf.Abs(v.z) ? (v.x >= 0f ? 0 : 1) : (v.z >= 0f ? 2 : 3);
@@ -307,15 +388,16 @@ namespace FrontRooms.Audio
             for (var q = 0; q < Quads; q++)
             {
                 // the level follows the front's nearest part, not the sum of its squares: a real rise from far to near (about -5 dB a doubling of distance)
-                if (farScanAt - clock > .09f)
+                if (farFresh)
                 {
-                    var near = farQr[q] > 1e-6f ? Mathf.Sqrt(farQ[q] / farQr[q]) : 99f;
-                    var many = farQ2[q] > 1e-9f ? Mathf.Clamp(Mathf.Pow(farQ[q] * farQ[q] / farQ2[q] / 3f, .15f), .85f, 1.25f) : 1f;
-                    farWant[q] = farQ[q] > 1e-4f ? Mathf.Clamp01(Mathf.Pow(3f / Mathf.Max(near, 2f), .85f) * many * Mathf.Sqrt(Mathf.Min(1f, farQ[q]))) : 0f;
+                    var near = farQr[q] > 0f ? Mathf.Sqrt(farQ[q] / farQr[q]) : 99f;
+                    var many = farQ2[q] > 0f ? Mathf.Clamp(Mathf.Pow(farQ[q] * farQ[q] / farQ2[q] / 3f, .15f), .85f, 1.25f) : 1f;
+                    var doorsAvg = farQr[q] > 0f ? farLoss[q] / farQr[q] : 1f;          // the near-weighted doors' cost: a shut office door 20 dB, as the rows
+                    farWant[q] = farQ[q] > 1e-4f ? Mathf.Clamp01(Mathf.Pow(3f / Mathf.Max(near, 2f), .85f) * many * Mathf.Sqrt(Mathf.Min(1f, farQ[q])) * doorsAvg) : 0f;
                 }
                 var want = farWant[q];
                 farAmount[q] = Mathf.MoveTowards(farAmount[q], want, dt * (want > farAmount[q] ? 1.5f : .8f));
-                if (farWeight[q] > 1e-4f)
+                if (farWeight[q] > 0f)                    // any weight gives a true place: a loop never starts where the last one was
                 {
                     var at = farSum[q] / farWeight[q];
                     farAt[q] = far[q].isValid() ? Vector3.Lerp(farAt[q], at, 1f - Mathf.Exp(-dt / .25f)) : at;
@@ -338,11 +420,28 @@ namespace FrontRooms.Audio
                 far[q].setParameterByName(SoundIds.Param.Occlusion, farMuffle[q]);
                 FrontRoomsFmod.Move(far[q], farAt[q]);
             }
+            farFresh = false;
+        }
+
+        // the game paused or a close-up holding the world: the far loops hold where they are (声音设计's ask, 12-20)
+        bool farPaused;
+        void PauseFar(bool hold)
+        {
+            if (hold == farPaused) return;
+            farPaused = hold;
+            for (var q = 0; q < Quads; q++) if (far[q].isValid()) far[q].setPaused(hold);
         }
 
         void StopFar(bool now)
         {
-            for (var q = 0; q < Quads; q++) { FrontRoomsFmod.Stop(ref far[q], now); farAmount[q] = 0f; }
+            var hard = now || farPaused;
+            for (var q = 0; q < Quads; q++)
+            {
+                if (farPaused && far[q].isValid()) far[q].setPaused(false);
+                FrontRoomsFmod.Stop(ref far[q], hard);
+                farAmount[q] = 0f;
+            }
+            farPaused = false;
         }
 
         // a resting square beside one that is its real self through an opening: the edge lies in that opening
@@ -357,7 +456,7 @@ namespace FrontRooms.Audio
                 var other = map.CellCenter(n);
                 if (reach - look.NumberAt(other) > 0f) continue;
                 var at = (middle + other) * .5f;
-                var heard = Heard(map, c, at, walk, cost, feet, out var muffle);
+                var heard = Heard(map, c, at, walk, cost, feet, out _, out var muffle);
                 var slot = edges < Edges ? edges++ : -1;
                 if (slot < 0)
                 {

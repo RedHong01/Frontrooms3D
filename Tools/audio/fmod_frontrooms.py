@@ -635,6 +635,9 @@ WARN_DB = dict(patch=-15.0, far=-22.0, edge=-15.0, glass=-7.0, static=-15.5, hum
 # on the glass (0..1 each step) and the height of the row now turning (0 bottom, low and dull .. 1 top, high and bright).
 TURN_DB = [[0, -80], [0.02, -34], [0.05, -26], [0.1, -20], [0.2, -14], [0.35, -9.1], [0.5, -6], [0.7, -3.1], [1, 0]]
 TURN_HEIGHT_PITCH = [[0, -8], [1, 5]]
+# The spreading's doors (NRC Canada, 1990s office walls: a door as operated, with its undercut, takes about 20 dB, nearly flat; two doors about 34;
+# an open doorway or a corner about 6; concrete walls pass nothing above 250 Hz, so the flips are never heard through one). W/spread3d/research/walls_1990.md
+TURN_OCCLUSION_DB = [[0, 0], [.3, -6], [.55, -20], [.85, -34], [1, -40]]
 TURN_HP = 1000      # Hz, 24 dB (甲 层层: 520 let the far steps lose their 6 dB, measured in spread3d): the flips stay out of the Relay's steps (150-600 Hz keeps 6 dB or more for the steps)
 TURN_HEIGHT_CUTOFF = [[0.0, 1100], [0.0833, 1346], [0.1667, 1648], [0.25, 2017], [0.3333, 2469], [0.4167, 3023], [0.5, 3700], [0.5833, 4502], [0.6667, 5477], [0.75, 6663], [0.8333, 8107], [0.9167, 9863], [1, 12000]]
 # The aged screen (FrontRoomsWarnLook.AgeClock / AgeSeconds): the room heard through an old set's small speaker as the picture's rows age,
@@ -1230,18 +1233,19 @@ SPEC = {
              tracks=[dict(name="Drag", sounds=[dict(files=lib("Relay/rly_pull_drag"), randPitch=.5, volume=GAP_DB["drag"])]),
                      dict(name="Knee", sounds=[dict(files=lib("Chair/chair_bump_steel"), cond=[["Spot", "Desk"]], start=.35, randPitch=.6, volume=GAP_DB["knee"])])]),
         # ---------------------------------------------------------- the black and white round the Relay (FrontRoomsWarnSound)
-        dict(path="Relay/TurnPatch", spatial=True, min=1.5, max=28.0, extent=50, bus="Relay", bank="SFX", params=["TurnStep", "Occlusion"], occlusion=True, highpass=TURN_HP,
-             masterAuto=[dict(prop="volume", param="Occlusion", points=OCCLUSION_DB)],
+        dict(path="Relay/TurnPatch", spatial=True, min=1.5, max=28.0, extent=50, bus="Relay", bank="SFX", params=["TurnStep", "Occlusion"], occlusion=True, highpass=TURN_HP, maxInstances=8,
+             masterAuto=[dict(prop="volume", param="Occlusion", points=TURN_OCCLUSION_DB)],
              note="About a square metre of wall, floor or ceiling taking one step of its turn to black and white (or back), half a second of small "
                   "relays and cards, where it happens. Many at once as the front runs over the squares near the player.",
              tracks=[dict(name=n, sounds=[dict(files=lib("Relay/rly_turn_" + n.lower()), cond=[["TurnStep", n]], randPitch=.6, randVol=1.5,
                                                volume=WARN_DB["patch"])]) for n in ("Paper", "Colour", "Contact", "Still")]),
-        dict(path="Relay/TurnFar", spatial=True, min=1.5, max=60.0, rolloff=4, extent=90, bus="Relay", bank="SFX", params=["Amount", "Occlusion"], highpass=TURN_HP,
+        dict(path="Relay/TurnFar", spatial=True, min=1.5, max=60.0, rolloff=4, extent=90, bus="Relay", bank="SFX", params=["Amount", "Occlusion"], highpass=TURN_HP, priority=PRIORITY["Low"],
              occlusion=True, ahdsr=[300, 900], note="The black and white running over the squares farther off: one dull, roomy loop per direction it "
                   "comes from; Amount is the game's level for it (the walking distance, the doors).",
              masterAuto=[dict(prop="volume", param="Amount", points=TURN_DB)],
              tracks=[dict(name="Far", sounds=[dict(files=[rec("Relay/rly_turn_far_loop.wav")], loop=True, volume=WARN_DB["far"])])]),
-        dict(path="Relay/TurnEdge", spatial=True, min=2.5, max=11.0, extent=40, bus="Relay", bank="SFX", params=["Occlusion"], occlusion=True, highpass=TURN_HP,
+        dict(path="Relay/TurnEdge", spatial=True, min=2.5, max=11.0, extent=40, bus="Relay", bank="SFX", params=["Occlusion"], occlusion=True, highpass=TURN_HP, maxInstances=2,
+             masterAuto=[dict(prop="volume", param="Occlusion", points=TURN_OCCLUSION_DB)],
              note="The resting edge in a doorway stays alive: now and then a pixel or two goes over.",
              tracks=[dict(name="Edge", sounds=[dict(files=lib("Relay/rly_turn_edge"), randPitch=1, randVol=3, volume=WARN_DB["edge"])])]),
         # ---------------------------------------------------------- hiding (交互设计's hide events; 教程设计 12-18; A + B)
