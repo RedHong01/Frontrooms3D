@@ -21,7 +21,7 @@ public static class FrontRoomsMetalFX
 
     [DllImport(Plugin)] static extern int FRMetalFX_Status();
     [DllImport(Plugin)] static extern void FRMetalFX_ScaleRange(out float minScale, out float maxScale);
-    [DllImport(Plugin)] static extern IntPtr FRMetalFX_GetRenderEventFunc();
+    [DllImport(Plugin)] static extern IntPtr FRMetalFX_GetTextureRenderEventFunc();
     [DllImport(Plugin)] static extern long FRMetalFX_Stat(int id);
     [DllImport(Plugin)] static extern int FRMetalFX_CopyLastError(byte[] buffer, int length);
 
@@ -54,7 +54,7 @@ public static class FrontRoomsMetalFX
             {
                 var status = FRMetalFX_Status();
                 FRMetalFX_ScaleRange(out minScale, out maxScale);
-                eventFunc = FRMetalFX_GetRenderEventFunc();
+                eventFunc = FRMetalFX_GetTextureRenderEventFunc();
                 ready = (status & 3) == 3 && eventFunc != IntPtr.Zero && SystemInfo.graphicsDeviceType == GraphicsDeviceType.Metal;
                 if (!ready) why = (status & 1) == 0 ? "the plugin got no Metal interface from Unity" : (status & 2) == 0 ? "this GPU has no MetalFX temporal scaler" : "Unity does not draw with Metal";
             }
@@ -116,14 +116,26 @@ public static class FrontRoomsMetalFX
         var mv = motion != null ? motion.rt : null;
         var o = output != null ? output.rt : null;
         if (c == null || dp == null || mv == null || o == null || eventFunc == IntPtr.Zero) return;
+
+        // Pass Metal textures directly. A RenderGraph color attachment's RenderBuffer is not a safe
+        // source of an Objective-C texture pointer in the standalone Metal renderer.
+        var colorTexture = c.GetNativeTexturePtr();
+        var depthTexture = dp.graphicsFormat == GraphicsFormat.None ? dp.GetNativeDepthBufferPtr() : dp.GetNativeTexturePtr();
+        var motionTexture = mv.GetNativeTexturePtr();
+        var outputTexture = o.GetNativeTexturePtr();
+        if (colorTexture == IntPtr.Zero || depthTexture == IntPtr.Zero || motionTexture == IntPtr.Zero || outputTexture == IntPtr.Zero)
+        {
+            Blitter.BlitCameraTexture(cmd, color, output, 0f, true);
+            return;
+        }
+
         if (frames == IntPtr.Zero) frames = Marshal.AllocHGlobal(FrameSize * FrameSlots);
         var slot = frames + FrameSize * nextSlot;
         nextSlot = (nextSlot + 1) % FrameSlots;
-        Marshal.WriteIntPtr(slot, 0, c.colorBuffer.GetNativeRenderBufferPtr());
-        // URP's depth is a depth-only target (its depth buffer), or a colour copy of it (R32): take whichever holds the depth.
-        Marshal.WriteIntPtr(slot, 8, dp.graphicsFormat == GraphicsFormat.None ? dp.depthBuffer.GetNativeRenderBufferPtr() : dp.colorBuffer.GetNativeRenderBufferPtr());
-        Marshal.WriteIntPtr(slot, 16, mv.colorBuffer.GetNativeRenderBufferPtr());
-        Marshal.WriteIntPtr(slot, 24, o.colorBuffer.GetNativeRenderBufferPtr());
+        Marshal.WriteIntPtr(slot, 0, colorTexture);
+        Marshal.WriteIntPtr(slot, 8, depthTexture);
+        Marshal.WriteIntPtr(slot, 16, motionTexture);
+        Marshal.WriteIntPtr(slot, 24, outputTexture);
         Marshal.WriteInt32(slot, 32, d.contextId);
         Marshal.WriteInt32(slot, 36, d.contentWidth);
         Marshal.WriteInt32(slot, 40, d.contentHeight);

@@ -474,6 +474,7 @@ public static class FrontRoomsShaderPrecompile
         var now = EditorApplication.timeSinceStartup;
         if (!pumpInPlay && importAfterPlay.Count > 0) ImportChangedSets();
         if (!BackgroundEnabled) return;
+        if (pumpInPlay && FrontRoomsHeadphonesCard.BlocksStartupWork) return;
         if (pumpInPlay) EnsurePlayScan();
         else if (scanAt >= 0.0 && now >= scanAt) Rescan();
         if (pending.Count == 0 && inFlight.Count == 0) return;

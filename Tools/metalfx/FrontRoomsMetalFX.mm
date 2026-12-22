@@ -2,9 +2,9 @@
 // Red 2026-12-20: "DLSS只有在windows上才有，mac上则是metal的上采样。" and "Build MetalFX now").
 //
 // The C# side (Assets/Scripts/FrontRoomsMetalFX.cs) is a custom upscaler of URP 17.6's upscaler framework. Each frame it
-// records one plugin event with a Frame (below): the RenderBuffers of URP's colour, depth and motion vectors at the drawn
+// records one plugin event with a Frame (below): Metal textures for URP's colour, depth and motion vectors at the drawn
 // size, an output colour at the screen's size, the jitter and the motion-vector scale. On Unity's render thread this file
-// resolves the buffers to MTLTextures (IUnityGraphicsMetal), keeps one MTLFXTemporalScaler per camera context (made again
+// keeps one MTLFXTemporalScaler per camera context (made again
 // when a size or a pixel format changes) and encodes it.
 //
 // Unity's command buffer: Unity's EndCurrentCommandEncoder ends only a render encoder and Unity ends its blit and compute
@@ -37,7 +37,7 @@ namespace
 // One frame's work. Must match FrontRoomsMetalFX.Frame* offsets in C# (64-bit only; 72 bytes).
 struct Frame
 {
-    void* color;          // 0  RenderBuffer.GetNativeRenderBufferPtr() of URP's colour at the drawn size
+    void* color;          // 0  Metal texture for URP's colour at the drawn size
     void* depth;          // 8  ... of the depth that goes with it
     void* motion;         // 16 ... of the motion vectors (RG16F, current minus previous, in UV units)
     void* output;         // 24 ... of the output colour at the screen's size
@@ -106,10 +106,10 @@ bool DeviceSupported()
 void Encode(const Frame* f) API_AVAILABLE(macos(13.0))
 {
     if (!s_Metal || !f) { g_Stats[StatSkipped].fetch_add(1); return; }
-    id<MTLTexture> color = s_Metal->TextureFromRenderBuffer((UnityRenderBuffer)f->color);
-    id<MTLTexture> depth = s_Metal->TextureFromRenderBuffer((UnityRenderBuffer)f->depth);
-    id<MTLTexture> motion = s_Metal->TextureFromRenderBuffer((UnityRenderBuffer)f->motion);
-    id<MTLTexture> output = s_Metal->TextureFromRenderBuffer((UnityRenderBuffer)f->output);
+    id<MTLTexture> color = (__bridge id<MTLTexture>)f->color;
+    id<MTLTexture> depth = (__bridge id<MTLTexture>)f->depth;
+    id<MTLTexture> motion = (__bridge id<MTLTexture>)f->motion;
+    id<MTLTexture> output = (__bridge id<MTLTexture>)f->output;
     if (!color || !depth || !motion || !output)
     {
         char text[160];
@@ -291,7 +291,7 @@ UNITY_INTERFACE_EXPORT void UNITY_INTERFACE_API FRMetalFX_ScaleRange(float* minS
     if (maxScale) *maxScale = hi;
 }
 
-UNITY_INTERFACE_EXPORT UnityRenderingEventAndData UNITY_INTERFACE_API FRMetalFX_GetRenderEventFunc() { return OnRenderEvent; }
+UNITY_INTERFACE_EXPORT UnityRenderingEventAndData UNITY_INTERFACE_API FRMetalFX_GetTextureRenderEventFunc() { return OnRenderEvent; }
 
 UNITY_INTERFACE_EXPORT int64_t UNITY_INTERFACE_API FRMetalFX_Stat(int id)
 {

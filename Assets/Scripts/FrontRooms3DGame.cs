@@ -769,6 +769,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         var roomAt = Time.realtimeSinceStartup;
         startupCurtainTarget = 0f;
         if (startupCurtain != null) yield return new WaitForSecondsRealtime(StartupCurtainSeconds + .05f);
+        while (FrontRoomsHeadphonesCard.BlocksStartupWork) yield return null;
         var watch = System.Diagnostics.Stopwatch.StartNew();
         FrontRoomsMapWorld.Prewarm();
         var prewarm = watch.ElapsedMilliseconds;
@@ -880,9 +881,9 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
         if (roomStream == null || cam == null) return;
         // The title prompt shows once the title runs, its slot is built and (players) the shader warm-up is done (FrontRooms3DGame.Prebuild.cs).
         UpdatePromptReady();
-        if (!startupReady)
+        if (!startupReady || FrontRoomsHeadphonesCard.BlocksStartupWork)
         {
-            // Cold start on a handheld: the room and the logo hold until everything is loaded.
+            // Hold the room and logo until the startup work or headphones card finishes.
             titleLogoAlpha = 1f;
             UpdateLogoMotion();
             return;
@@ -1025,7 +1026,7 @@ public sealed partial class FrontRooms3DGame : MonoBehaviour
 
     void RequestTitleStart()
     {
-        if (mapPlay || roomStream == null || cam == null) return;
+        if (mapPlay || roomStream == null || cam == null || FrontRoomsHeadphonesCard.BlocksStartupWork) return;
         // The prompt's own gate (FrontRooms3DGame.Prebuild.cs): the title runs and no slot is being built behind it; the Editor may start early.
         if (!TitlePromptReady && !StartBeforeReady()) return;
         FrontRoomsMobileInteractionEvents.MenuConfirmed();

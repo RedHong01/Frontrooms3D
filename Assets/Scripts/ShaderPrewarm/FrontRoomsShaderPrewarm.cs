@@ -12,7 +12,7 @@ using Debug = UnityEngine.Debug;
 /// Shader prewarm at boot (line shader_prewarm; Red 2026-11-12: every build loads its shaders at the start, so a door
 /// never hitches because a shader was not ready). A modern GPU API builds a pipeline (shader variant + vertex layout,
 /// render targets, blend and depth state) the first time a draw needs it; done mid-frame, that is the hitch. This class
-/// builds them all before the first scene loads:
+/// warms them at startup, after the headphones card when it is enabled:
 ///   1. Resources/ShaderPrewarm/[Platform]_[API].graphicsstate (a Unity 6 GraphicsStateCollection traced from real play,
 ///      e.g. OSX_Metal) is loaded and warmed with WarmUp on worker threads (asynchronous), so the title shows while the
 ///      pipelines are built.
@@ -106,6 +106,7 @@ public static class FrontRoomsShaderPrewarm
         }
     }
 
+    static bool deferredStart;
     static GraphicsStateCollection collection;
     static GraphicsStateCollection extra;
     static bool warmedMain;
@@ -151,7 +152,16 @@ public static class FrontRoomsShaderPrewarm
             Done = true;
             return;
         }
-        CollectionName = NameFor(Application.platform, device);
+        // The card is created AfterSceneLoad. LateUpdate sees whether the startup scene actually showed it.
+        deferredStart = FrontRoomsHeadphonesCard.EnabledForLaunch;
+        if (!deferredStart) StartWarmUp();
+        FrontRoomsShaderPrewarmRunner.Ensure();
+#endif
+    }
+
+    static void StartWarmUp()
+    {
+        CollectionName = NameFor(Application.platform, SystemInfo.graphicsDeviceType);
         collection = Resources.Load<GraphicsStateCollection>(ResourcesFolder + "/" + CollectionName);
         HasCollection = collection != null && collection.totalGraphicsStateCount > 0;
         // A whole trace of the run, warm-up or not (the Editor merges it; Append keeps each variant and state once).
@@ -190,12 +200,11 @@ public static class FrontRoomsShaderPrewarm
             Done = true;
             Debug.Log("[FrontRooms] SHADERS - " + Report + (Tracing ? " - tracing this run" : ""));
         }
-        FrontRoomsShaderPrewarmRunner.Ensure();
-#endif
     }
 
     static void ResetState()
     {
+        deferredStart = false;
         CollectionName = "";
         HasCollection = Warming = Done = Tracing = false;
         StateCount = VariantCount = MissCount = missesSummarised = 0;
@@ -253,6 +262,14 @@ public static class FrontRoomsShaderPrewarm
     /// <summary>Each frame (FrontRoomsShaderPrewarmRunner.LateUpdate): the warm-up's end, then the draw-time miss watch.</summary>
     internal static void Tick()
     {
+        if (deferredStart)
+        {
+            if (FrontRoomsHeadphonesCard.BlocksStartupWork) return;
+            deferredStart = false;
+            StartWarmUp();
+            return;
+        }
+
         // Editor: the shipped set finished compiling during this Play (behind a loading curtain): warm it now.
         if (!Warming && !warmedMain && HasCollection && EditorMayWarm != null && EditorMayWarm()) BeginLateWarmUp();
         if (Warming)

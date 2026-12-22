@@ -285,6 +285,8 @@ public sealed partial class FrontRooms3DGame : IFrontRoomsShaderCurtain
         // The title shows from here: the loader's main-thread share back to 4 ms a frame (BelowNormal) for what still loads.
         if (loadingPriorityHeld) Application.backgroundLoadingPriority = ThreadPriority.BelowNormal;
         if (startupCurtain != null) yield return new WaitForSecondsRealtime(StartupCurtainSeconds + .05f);
+        // Let the headphones animation finish before the slot's asset loads and shader warm pass.
+        while (FrontRoomsHeadphonesCard.BlocksStartupWork && !mapPlay) yield return null;
         if (mapPlay) yield break;
         // The rest, behind the title, which holds still until it is ready.
         if (prewarmHere)

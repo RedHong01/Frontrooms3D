@@ -32,26 +32,41 @@ public sealed class FrontRoomsHeadphonesCard : MonoBehaviour
     static readonly Color Accent = new Color32(244, 223, 59, 255);
 
     static bool shown;
+    static FrontRoomsHeadphonesCard active;
+
+    // Includes the handoff from the startup curtain and the card's final fade.
+    public static bool BlocksStartupWork => active != null && active.isActiveAndEnabled;
+
+    internal static bool EnabledForLaunch
+    {
+        get
+        {
+            if (Application.isBatchMode) return false;
+            var force = false;
+            foreach (var arg in System.Environment.GetCommandLineArgs())
+            {
+                if (arg == "-noHeadphonesCard") return false;
+                if (arg == "-headphonesCard") force = true;
+            }
+            return !Application.isEditor || force;
+        }
+    }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() { shown = false; }
+    static void ResetStatics()
+    {
+        shown = false;
+        active = null;
+    }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
     {
-        if (shown || Application.isBatchMode) return;
-        var force = false;
-        foreach (var a in System.Environment.GetCommandLineArgs())
-        {
-            if (a == "-noHeadphonesCard") return;
-            if (a == "-headphonesCard") force = true;
-        }
-        if (Application.isEditor && !force) return;
-        if (SceneManager.GetActiveScene().name != "FrontRooms3D") return;
+        if (shown || !EnabledForLaunch || SceneManager.GetActiveScene().name != "FrontRooms3D") return;
         shown = true;
         var go = new GameObject("FrontRoomsHeadphonesCard");
         DontDestroyOnLoad(go);
-        go.AddComponent<FrontRoomsHeadphonesCard>();
+        active = go.AddComponent<FrontRoomsHeadphonesCard>();
     }
 
     CanvasGroup group, content;
@@ -313,6 +328,8 @@ public sealed class FrontRoomsHeadphonesCard : MonoBehaviour
             group.alpha = a;
             yield return null;
         }
+        group.alpha = 0f;
+        yield return null;
         Destroy(gameObject);
     }
 
@@ -326,7 +343,8 @@ public sealed class FrontRoomsHeadphonesCard : MonoBehaviour
                 FrontRoomsFmod.OneShot2D(SoundIds.FarDoorSlam);
                 return;
             }
-            var cam = Camera.main;
+            var game = FindAnyObjectByType<FrontRooms3DGame>();
+            var cam = game != null ? game.GetComponentInChildren<Camera>(true) : Camera.main;
             if (cam == null) return;
             float side = i < 2 ? -1f : 1f;
             var at = cam.transform.position + cam.transform.right * (2.5f * side);
