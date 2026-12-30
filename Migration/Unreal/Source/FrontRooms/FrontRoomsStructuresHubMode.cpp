@@ -15,6 +15,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "FrontRoomsLampLensMaterial.h"
+#include "FrontRoomsPhotometry.h"
 #include "FrontRoomsProceduralLighting.h"
 #include "FrontRoomsStructuresGalleryTravel.h"
 #include "FrontRoomsStructuresHubSigns.h"
@@ -120,17 +121,6 @@ namespace
     }
 }
 
-AFrontRoomsStructuresHubWalker::AFrontRoomsStructuresHubWalker()
-{
-    auto& Post=FrontRoomsCamera->PostProcessSettings;
-    Post.bOverride_AutoExposureMethod=true;
-    Post.AutoExposureMethod=AEM_Manual;
-    Post.bOverride_AutoExposureApplyPhysicalCameraExposure=true;
-    Post.AutoExposureApplyPhysicalCameraExposure=false;
-    Post.bOverride_AutoExposureBias=true;
-    Post.AutoExposureBias=.15f;
-}
-
 void AFrontRoomsStructuresHubWalker::UsePad()
 {
     if(auto* Mode=GetWorld()->GetAuthGameMode<AFrontRoomsStructuresHubMode>())Mode->Use(*this);
@@ -231,7 +221,7 @@ bool AFrontRoomsStructuresHubMode::Build()
         Lamp.SetRelativeLocation(At-FVector(0,0,Source::EmitterDrop*100.f));
         Lamp.SetRelativeRotation(FVector::DownVector.Rotation());
         Lamp.SetIntensityUnits(ELightUnits::Candelas);
-        Lamp.SetIntensity(5.f*2.984f);
+        Lamp.SetIntensity(5.f*FrontRoomsPhotometry::CandelaPerUnityIntensity);
         Lamp.SetLightColor(FrontRoomsLampLens::LinearPropertyBlockEmission(FLinearColor(1.f,.96f,.88f)),false);
         Lamp.SetAttenuationRadius(1000.f);
         Lamp.SetInnerConeAngle(48.f);

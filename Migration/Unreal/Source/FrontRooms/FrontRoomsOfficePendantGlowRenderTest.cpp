@@ -2,6 +2,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
+#include "FrontRoomsLampLensMaterial.h"
 #include "FrontRoomsProceduralLighting.h"
 #include "../../../UnrealCore/FrontRoomsMapGenerator.hpp"
 #include "../../../UnrealCore/FrontRoomsStairExitPlanner.hpp"
@@ -154,14 +155,21 @@ namespace
             const FLinearColor Full = Pixels[AtFull][0] - Background;
             const FLinearColor Part = Pixels[AtPart][0] - Background;
             const FLinearColor Minimum = Pixels[AtMinimum][0] - Background;
+            // The source sets the level on a gamma color, so the light falls faster than the level.
+            const auto AtLevel = [&](float Level)
+            {
+                const FLinearColor Peak = FrontRoomsLampLens::LinearPropertyBlockEmission(Chunk.Fixtures[0].LensPeak);
+                const FLinearColor Now = FrontRoomsLampLens::LinearPropertyBlockEmission(Chunk.Fixtures[0].LensPeak * Level);
+                return FLinearColor(Full.R * Now.R / Peak.R, Full.G * Now.G / Peak.G, Full.B * Now.B / Peak.B);
+            };
             // Permit a few half-float bins around each sample, plus 2% of full output.
             const float Tolerance = 4.f / 4096.f + .02f * Magnitude(Full);
             Test.TestTrue(TEXT("The streamed Office pendant adds visible RGB with its cool authored emission"),
                 Full.B > .02f && Full.B > Full.G && Full.G > Full.R && Full.R > .01f);
-            Test.TestTrue(TEXT("Changing the lamp level drives proportional additive RGB in the same rendered pixel"),
-                Part.B > .005f && Magnitude(Part - Full * PartLevel) <= Tolerance);
+            Test.TestTrue(TEXT("Changing the lamp level drives the authored additive RGB in the same rendered pixel"),
+                Part.B > .005f && Magnitude(Part - AtLevel(PartLevel)) <= Tolerance);
             Test.TestTrue(TEXT("The off lamp keeps its authored 4% glow, visibly different from a hidden part"),
-                Minimum.B > .0005f && Magnitude(Minimum - Full * .04f) <= Tolerance);
+                Minimum.B > .0005f && Magnitude(Minimum - AtLevel(.04f)) <= Tolerance);
             for (int32 Index = AtMinimum; Index <= AtFull; ++Index)
                 Test.TestTrue(TEXT("The adjacent opaque ceiling outside the authored quad keeps its base color"),
                     Magnitude(Pixels[Index][1] - Pixels[NoGlow][1]) <= 2.f / 4096.f);
@@ -247,7 +255,7 @@ bool FFrontRoomsOfficePendantGlowRender::RunTest(const FString& Parameters)
         TestTrue(TEXT("The station keeps the Office pendant assembly and its driven emissive lens"),
             WarmFixture.ModelKind == EModelKind::Pendant && WarmFixture.bHasDrivenLensMaterial);
         TestTrue(TEXT("The station emitter uses Level 0 color and base power"),
-            WarmFixture.Color.Equals(FLinearColor(1.f, .96f, .88f), .0001f) &&
+            WarmFixture.Color.Equals(FrontRoomsLampLens::LinearPropertyBlockEmission(FLinearColor(1.f, .96f, .88f)), .0001f) &&
             FMath::IsNearlyEqual(Fixture.Lumens, WarmFixture.Lumens * 1.2f, .001f));
         TestTrue(TEXT("The station lens uses Level 0 warm emission on the same pendant"),
             WarmFixture.LensPeak.Equals(FLinearColor(1.4f, 2.1f / 2.2f * 1.4f, 1.8f / 2.2f * 1.4f), .0001f) &&

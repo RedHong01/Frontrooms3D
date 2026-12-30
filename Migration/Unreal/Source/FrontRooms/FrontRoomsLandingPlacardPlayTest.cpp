@@ -157,8 +157,13 @@ namespace
                 return;
             }
 
-            // The B1 grade uses histogram exposure and a flat bias. Compare its GPU feedback to middle gray.
+            // The zone looks fix the exposure, so only the light can still move. A meter that is left on has to reach middle gray first.
             const auto& Post = View.FinalPostProcessSettings;
+            if (Post.AutoExposureMethod == AEM_Manual)
+            {
+                StableSeconds += Family.Time.GetDeltaWorldTimeSeconds();
+                return;
+            }
             const float Reference = .18f * FMath::Exp2(Post.AutoExposureBias);
             MeterErrorEV = FMath::Log2(MeterExposure * MeterLuminance / Reference);
             if (Post.AutoExposureMethod != AEM_Histogram || FMath::Abs(MeterErrorEV) > .25f)

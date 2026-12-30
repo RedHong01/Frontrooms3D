@@ -1,3 +1,4 @@
+#include "FrontRoomsPhotometry.h"
 #include "FrontRoomsRunStudy.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -96,7 +97,7 @@ namespace
                     if (Alarm.Current()!=Phase::Tripped || Clock<.24f) return false;
                     const auto* First=Mode->GetLightLeavesStripLight(0);
                     const float Red=Leaves::Smooth(Clock/.5f);
-                    const float Expected=1925.f*(1.f-Red)+1225.f*Red;
+                    const float Expected=First ? FrontRoomsPhotometry::SpotLumens(5.5f*(1.f-Red)+3.5f*Red,First->OuterConeAngle) : 0.f;
                     if (!Test.TestTrue(TEXT("Local F selects the source .5 s red/white envelope on the actual entrance spotlight"),
                         bLocal && State->Waiting() && First && First->GetVisibleFlag() &&
                         FMath::IsNearlyEqual(First->Intensity,Expected,.05f))) return true;

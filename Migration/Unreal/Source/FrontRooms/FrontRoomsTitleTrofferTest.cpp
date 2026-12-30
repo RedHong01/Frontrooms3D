@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
 #include "FrontRoomsLampSpecialMaterials.h"
+#include "FrontRoomsPhotometry.h"
 #include "Camera/CameraComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -85,7 +86,7 @@ bool FFrontRoomsTitleTrofferFixtureTest::RunTest(const FString&)
         Ballast.Tick(0.f);
         const auto Expected = MeasureTitleLampOutput(Ballast, Room.Art.SlotIntensity, true);
         const FLinearColor ExpectedEmission = Tint * FMath::Lerp(.02f, 1.8f, Expected.lensLevel);
-        const float ExpectedIntensity = Expected.directEnabled ? Expected.directIntensity * (1750.f / 5.2f) : 0.f;
+        const float ExpectedIntensity = Expected.directEnabled ? Expected.directIntensity * FrontRoomsPhotometry::CandelaPerUnityIntensity : 0.f;
         FLinearColor Emission;
         TestTrue(FString::Printf(TEXT("Opening troffer %d binds its authored lens at the scheduled emission"), Channel),
             LensDrive && LensDrive->GetVectorParameterValue(FMaterialParameterInfo(TEXT("TitleLensEmission")), Emission) &&

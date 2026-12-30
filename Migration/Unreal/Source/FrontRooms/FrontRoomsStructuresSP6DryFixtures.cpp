@@ -1,6 +1,7 @@
 #include "FrontRoomsStructuresSP6DryFixtures.h"
 
 #include "FrontRoomsDoorLeakMaterial.h"
+#include "FrontRoomsPhotometry.h"
 #include "FrontRoomsStructuresSP6DomeBFixtures.h"
 #include "FrontRoomsLampLensMaterial.h"
 #include "Components/PointLightComponent.h"
@@ -26,7 +27,7 @@ namespace
 {
     constexpr TCHAR GlobePath[]=TEXT("/Game/FrontRooms/UnityImported/Materials/M_SP6_C9GlobeGlass.M_SP6_C9GlobeGlass");
     const FName GlowParameter(FrontRoomsDoorLeakMaterial::ColorParameter);
-    constexpr float CandelaPerSource=2.984f; // The shared calibrated native Structures spotlight conversion.
+    constexpr float CandelaPerSource=FrontRoomsPhotometry::CandelaPerUnityIntensity;
     FVector Axes(Original::Vec P) { return FVector(P.z,P.x,P.y); }
     FLinearColor Color(Original::Vec P) { return FLinearColor(P.x,P.y,P.z); }
 }

@@ -1,5 +1,6 @@
 #include "FrontRoomsStructuresSP1Scene.h"
 
+#include "FrontRoomsPhotometry.h"
 #include "FrontRoomsStructuresSP1WallBoxes.h"
 
 #include "FrontRoomsStructuresSP3Flight.hpp"
@@ -41,7 +42,7 @@ namespace FrontRoomsStructuresSP1
         using namespace UE::Geometry;
         using Source::Vec3;
         namespace Night = frontrooms::migration::sp1_night;
-        constexpr float CandelaPerUnityIntensity = 2.984f;
+        using FrontRoomsPhotometry::CandelaPerUnityIntensity;
         const FName HallLightTag(TEXT("SP1NightHallEmitter"));
         namespace GuardStations = frontrooms::migration::sp1_guard_stations;
         constexpr Vec3 Up{0.f, 1.f, 0.f};

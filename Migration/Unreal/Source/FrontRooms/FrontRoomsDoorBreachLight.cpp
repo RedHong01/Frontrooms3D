@@ -1,4 +1,5 @@
 #include "FrontRoomsDoorBreachLight.h"
+#include "FrontRoomsPhotometry.h"
 
 #include "Components/SpotLightComponent.h"
 #include "GameFramework/Actor.h"
@@ -26,11 +27,7 @@ namespace FrontRoomsDoorBreachLight
 
     float FullBreachCandela()
     {
-        // Match the on-axis intensity of the map fixture calibrated at Unity 5 and UE 1750 lm.
-        // The fixture's 81 degree UE cone is already half-angle. The breach's 75 Unity degrees are full aperture.
-        static const float ReferenceCandela = 1750.f * ULocalLightComponent::GetUnitsConversionFactor(
-            ELightUnits::Lumens, ELightUnits::Candelas, FMath::Cos(FMath::DegreesToRadians(81.f)));
-        return ReferenceCandela * (6.f / 5.f);
+        return 6.f * FrontRoomsPhotometry::CandelaPerUnityIntensity;
     }
 
     FTransform LocalTransform(float BurstSign)

@@ -1,4 +1,6 @@
 #include "FrontRoomsProceduralLighting.h"
+#include "FrontRoomsPhotometry.h"
+#include "FrontRoomsTracedLight.h"
 #include "FrontRoomsWallRows.h"
 #include "../../../UnrealCore/FrontRoomsWarningLampHold.hpp"
 #include "FrontRoomsEnvironmentAudio.h"
@@ -12,9 +14,11 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
+#include "Components/RectLightComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Engine/CollisionProfile.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/TextureLightProfile.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/PlayerController.h"
@@ -35,14 +39,16 @@ namespace FrontRoomsProceduralLighting
         constexpr double CellSize = MapConstants::CellSizeMeters * CentimetersPerMeter;
         constexpr double LensNorthOffset = 30.0;
         constexpr double LightDrop = 6.0;
-        constexpr double LightRadius = 1600.0;
         constexpr double FadeLength = 300.0;
 
-        // Unity's spot intensity is in legacy units. This is a provisional
-        // physical-unit exposure baseline for the Win64 procedural preview.
-        constexpr float BaseLumens = 1750.f;
         constexpr float SpotInnerDegrees = 48.f;
         constexpr float SpotOuterDegrees = 81.f;
+        constexpr float TrofferUnityIntensity = 5.f;
+        const float BaseLumens = FrontRoomsPhotometry::SpotLumens(TrofferUnityIntensity, SpotOuterDegrees);
+
+        const float TracedLumensShare = FrontRoomsPhotometry::RectLumens(TrofferUnityIntensity) / BaseLumens;
+        constexpr double PaintedReach = 1600.0;
+        constexpr double TracedReach = 3200.0;
         constexpr int32 MaxActiveLights = FrontRoomsWallRows::PrimaryLampCapacity;
         constexpr int32 MaxForcedExitShadows = 6;
         constexpr double ForcedExitShadowRadius = 1000.0;
@@ -100,10 +106,51 @@ namespace FrontRoomsProceduralLighting
             }
         }
 
+        /** The source lets the painted ambient carry the rooms beyond 16 m. Traced rooms are lit by their own lamps instead. */
+        double LampReach() { return FrontRoomsTracedLight::IsLive() ? TracedReach : PaintedReach; }
+
+        /** The spot's cone for a rect light, whose own cosine falloff is divided out. */
+        UTextureLightProfile* LampBeam()
+        {
+            static TWeakObjectPtr<UTextureLightProfile> Shared;
+            if (UTextureLightProfile* Ready = Shared.Get()) return Ready;
+
+            constexpr int32 Samples = 256;
+            TArray<FFloat16> Beam;
+            const float Inner = FMath::Cos(FMath::DegreesToRadians(SpotInnerDegrees));
+            const float Outer = FMath::Cos(FMath::DegreesToRadians(SpotOuterDegrees));
+            for (int32 Index = 0; Index < Samples; ++Index)
+            {
+                const float Cosine = FMath::Cos((Index + .5f) / Samples * UE_PI);
+                const float Cone = FMath::Square(FMath::Clamp((Cosine - Outer) / (Inner - Outer), 0.f, 1.f));
+                Beam.Add(Cone > 0.f ? Cone / Cosine : 0.f);
+            }
+
+            auto* Data = new FTexturePlatformData;
+            Data->SizeX = Samples;
+            Data->SizeY = 1;
+            Data->SetNumSlices(1);
+            Data->PixelFormat = PF_R16F;
+            auto* Mip = new FTexture2DMipMap(Samples, 1, 1);
+            Data->Mips.Add(Mip);
+            Mip->BulkData.Lock(LOCK_READ_WRITE);
+            FMemory::Memcpy(Mip->BulkData.Realloc(Beam.NumBytes()), Beam.GetData(), Beam.NumBytes());
+            Mip->BulkData.Unlock();
+
+            auto* Profile = NewObject<UTextureLightProfile>(GetTransientPackage(), NAME_None, RF_Transient);
+            Profile->SetPlatformData(Data);
+            Profile->SRGB = false;
+            Profile->NeverStream = true;
+            Profile->TextureMultiplier = 1.f;
+            Profile->UpdateResource();
+            Shared = Profile;
+            return Profile;
+        }
+
         void MatchLightFunction(USpotLightComponent& Target, const USpotLightComponent& Source)
         {
             if (Target.LightFunctionMaterial != Source.LightFunctionMaterial)
-                Target.SetLightFunctionMaterial(Source.LightFunctionMaterial.Get());
+                FrontRoomsTracedLight::SetLightFunction(Target, Source.LightFunctionMaterial.Get());
             Target.SetLightFunctionFadeDistance(Source.LightFunctionFadeDistance);
             Target.SetLightFunctionDisabledBrightness(Source.DisabledBrightness);
         }
@@ -124,8 +171,38 @@ namespace FrontRoomsProceduralLighting
             Light->SetLightColor(Fixture.Color);
             Light->SetIntensity(Intensity);
             Light->SetCastShadows(bShadow);
+            Light->SetIndirectLightingIntensity(0.f); // The painted ambient stands in for the bounce.
             Light->SetVolumetricScatteringIntensity(0.f);
             if (Optics) MatchLightFunction(*Light, *Optics);
+            Light->RegisterComponent();
+            return Light;
+        }
+
+        URectLightComponent* CreateArea(AActor& Owner, USceneComponent& Root, const FFixture& Fixture)
+        {
+            const auto* Lens = Fixture.Lens.Get();
+            const UStaticMesh* Mesh = Lens ? Lens->GetStaticMesh() : nullptr;
+            FTransform Instance;
+            if (!Mesh || !Lens->GetInstanceTransform(Fixture.LensInstance, Instance, true)) return nullptr;
+            const FBox Box = Mesh->GetBounds().GetBox().TransformBy(Instance.GetRelativeTransform(Root.GetComponentTransform()));
+            const FVector Extent = Box.GetExtent();
+            auto* Light = NewObject<URectLightComponent>(&Owner, NAME_None, RF_Transient);
+            Owner.AddInstanceComponent(Light);
+            Light->SetupAttachment(&Root);
+            Light->SetMobility(EComponentMobility::Movable);
+            Light->SetRelativeLocation(FVector(Box.GetCenter().X, Box.GetCenter().Y, Box.Min.Z - 1.));
+            Light->SetRelativeRotation(FRotator(-90.0, 0.0, 0.0));
+            Light->SetIntensityUnits(ELightUnits::Lumens);
+            Light->SetSourceWidth(2.f * Extent.Y);
+            Light->SetSourceHeight(2.f * Extent.X);
+            Light->SetBarnDoorAngle(88.f);
+            Light->SetBarnDoorLength(0.f);
+            Light->SetIESTexture(LampBeam());
+            Light->SetAttenuationRadius(Fixture.Range);
+            Light->SetLightColor(Fixture.Color);
+            Light->SetIntensity(0.f);
+            Light->SetCastShadows(true);
+            Light->SetVolumetricScatteringIntensity(0.f);
             Light->RegisterComponent();
             return Light;
         }
@@ -176,7 +253,7 @@ namespace FrontRoomsProceduralLighting
         void UpdateLens(FFixture& Fixture, bool bExact)
         {
             const float Factor = FMath::Max(.04f, Fixture.Level());
-            const FLinearColor Emission = Fixture.LensPeak * Factor;
+            const FLinearColor Emission = FrontRoomsLampLens::LinearPropertyBlockEmission(Fixture.LensPeak * Factor);
             const auto Drive = [&](UInstancedStaticMeshComponent* Part, int32 Index,
                 float& LastFactor, FLinearColor Color)
             {
@@ -399,6 +476,7 @@ namespace FrontRoomsProceduralLighting
             double DistanceSquared;
         };
         const FVector Focus = Root.GetComponentTransform().InverseTransformPosition(FocusWorld);
+        const double Reach = LampReach();
         TArray<FCandidate, TInlineAllocator<128>> Candidates;
         for (FChunk* Chunk : Chunks)
         for (FFixture& Fixture : Chunk->Fixtures)
@@ -407,7 +485,7 @@ namespace FrontRoomsProceduralLighting
             Fixture.bDustSelected = false;
             DustShafts += Fixture.Dust.IsValid() ? 1 : 0;
             const double DistanceSquared = FVector::DistSquaredXY(Focus, Fixture.RelativeLightLocation);
-            if (DistanceSquared < LightRadius * LightRadius)
+            if (DistanceSquared < Reach * Reach)
             {
                 Candidates.Add({&Fixture, DistanceSquared});
             }
@@ -419,6 +497,7 @@ namespace FrontRoomsProceduralLighting
             return A.Fixture->Cell.Y < B.Fixture->Cell.Y;
         });
         const int32 Selected = FMath::Min(MaxActiveLights, Candidates.Num());
+        const bool bTraced = FrontRoomsTracedLight::IsLive();
         for (int32 I = 0; I < Selected; ++I) Candidates[I].Fixture->bSelected = true;
 
         for (FChunk* Chunk : Chunks)
@@ -428,6 +507,8 @@ namespace FrontRoomsProceduralLighting
             {
                 RemoveComponent(Owner, Fixture.Light.Get());
                 RemoveComponent(Owner, Fixture.SoftFill.Get());
+                RemoveComponent(Owner, Fixture.Area.Get());
+                Fixture.Area.Reset();
                 Fixture.Light.Reset();
                 Fixture.SoftFill.Reset();
                 Fixture.LogicalPower.Reset();
@@ -439,17 +520,17 @@ namespace FrontRoomsProceduralLighting
             const FCandidate& Candidate = Candidates[I];
             FFixture& Fixture = *Candidate.Fixture;
             const double Distance = FMath::Sqrt(Candidate.DistanceSquared);
-            const float Fade = static_cast<float>(FMath::Clamp((LightRadius - Distance) / FadeLength, 0.0, 1.0));
+            const float Fade = static_cast<float>(FMath::Clamp((Reach - Distance) / FadeLength, 0.0, 1.0));
             Fixture.DistanceFade = Fade;
             const float Intensity = Fixture.Level() > .01f ? Fixture.Lumens * Fixture.Level() * Fade : 0.f;
             if (USpotLightComponent* Light = Fixture.Light.Get())
             {
-                if (!Fixture.SoftFill.IsValid()) Light->SetIntensity(Intensity);
+                if (!Fixture.SoftFill.IsValid() && !Fixture.Area.IsValid()) Light->SetIntensity(Intensity);
                 *Fixture.LogicalPower = Intensity;
             }
             else
             {
-                Fixture.Light = CreateLight(Owner, Root, Fixture, false, Intensity);
+                Fixture.Light = CreateLight(Owner, Root, Fixture, false, bTraced ? 0.f : Intensity);
                 Fixture.LogicalPower = MakeShared<float>(Intensity);
             }
             if (FApp::CanEverRender())
@@ -530,13 +611,14 @@ namespace FrontRoomsProceduralLighting
         TArray<Sample, TInlineAllocator<512>> Samples;
         TArray<FCandidate, TInlineAllocator<MaxActiveLights>> Active;
         const FVector Focus = Root.GetComponentTransform().InverseTransformPosition(FocusWorld);
+        const double Reach = LampReach();
         for (FChunk* Chunk : Chunks)
         for (FFixture& Fixture : Chunk->Fixtures)
         {
             if (Fixture.ShadowId == 0) Fixture.ShadowId = Direct.NextFixtureId++;
             const double DistanceSquared = FVector::DistSquaredXY(Focus, Fixture.RelativeLightLocation);
             const double Distance = FMath::Sqrt(DistanceSquared);
-            Fixture.DistanceFade = static_cast<float>(FMath::Clamp((LightRadius - Distance) / FadeLength, 0., 1.));
+            Fixture.DistanceFade = static_cast<float>(FMath::Clamp((Reach - Distance) / FadeLength, 0., 1.));
             const bool bLit = Fixture.DistanceFade > 0.f && Fixture.Level() > .01f;
             Samples.Add({Fixture.ShadowId, {Fixture.Cell.X, Fixture.Cell.Y},
                 static_cast<float>(Distance / CentimetersPerMeter), bLit, true, Fixture.bForcedShadow});
@@ -548,6 +630,7 @@ namespace FrontRoomsProceduralLighting
         const bool bVolume = Air.GetReport().Effective == EQuality::High;
         if (bVolume) Active.Sort(ByDistance);
         int32 VolumeLights = 0;
+        const bool bTraced = FrontRoomsTracedLight::IsLive();
         for (const FCandidate& Candidate : Active)
         {
             FFixture& Fixture = *Candidate.Fixture;
@@ -555,6 +638,21 @@ namespace FrontRoomsProceduralLighting
             const float Level = Fixture.Level();
             const float Power = Level > .01f ? Fixture.Lumens * Fixture.DistanceFade * Level : 0.f;
             *Fixture.LogicalPower = Power;
+
+            // A traced lamp has its own shadows at any distance. Its spot stays dark as the handle for the air and the lamp state.
+            if (bTraced && !Fixture.Area.IsValid()) Fixture.Area = CreateArea(Owner, Root, Fixture);
+            if (!bTraced) RemoveComponent(Owner, Fixture.Area.Get());
+            else if (auto* Area = Fixture.Area.Get())
+            {
+                RemoveComponent(Owner, Fixture.SoftFill.Get());
+                const bool bScatter = bVolume && Power > 0.f && VolumeLights < MaxVolumetricLights && Air.Contains(Fixture.Cell);
+                Light.SetIntensity(0.f);
+                Area->SetIntensity(Power * TracedLumensShare);
+                Area->SetCastVolumetricShadow(bScatter);
+                Area->SetVolumetricScatteringIntensity(bScatter ? 1.f : 0.f);
+                VolumeLights += bScatter ? 1 : 0;
+                continue;
+            }
 
             const auto* Selection = Direct.Shadows.Find(Fixture.ShadowId);
             const bool bCasts = Power > 0.f && Selection && Selection->castsShadow;
@@ -649,13 +747,14 @@ namespace FrontRoomsProceduralLighting
         const FTransform Map = Root.GetComponentTransform();
         const FVector Focus = Map.InverseTransformPosition(FocusWorld);
         const FVector Heading = Map.TransformVectorNoScale(FVector::DownVector);
+        const double Reach = LampReach();
         const float CosInner = FMath::Cos(FMath::DegreesToRadians(SpotInnerDegrees));
         const float CosOuter = FMath::Cos(FMath::DegreesToRadians(SpotOuterDegrees));
         for (const auto& Fixture : Chunk.Fixtures)
         {
             if (Fixture.Level() <= .01f || Fixture.Range <= 0.f || Fixture.Lumens <= 0.f) continue;
             const double Horizontal = FVector::DistSquaredXY(Focus, Fixture.RelativeLightLocation);
-            if (Horizontal >= FMath::Square(LightRadius)) continue;
+            if (Horizontal >= Reach * Reach) continue;
             const auto* Lens = Fixture.Lens.Get();
             const UStaticMesh* Mesh = Lens ? Lens->GetStaticMesh() : nullptr;
             FTransform Instance;
@@ -663,7 +762,7 @@ namespace FrontRoomsProceduralLighting
             const FVector Extent = Mesh->GetBounds().GetBox().TransformBy(Instance.GetRelativeTransform(Map)).GetExtent();
             if (Extent.X <= 0. || Extent.Y <= 0.) continue;
             const FVector At = Map.TransformPosition(Fixture.RelativeLightLocation);
-            const float Fade = static_cast<float>(FMath::Clamp((LightRadius - FMath::Sqrt(Horizontal)) / FadeLength, 0., 1.));
+            const float Fade = static_cast<float>(FMath::Clamp((Reach - FMath::Sqrt(Horizontal)) / FadeLength, 0., 1.));
             Out.Add({Fixture.Cell, At, Heading, FVector2D(Extent.Y, Extent.X), Fixture.Color,
                 FVector::DistSquared(FocusWorld, At), Fixture.Lumens * Fixture.Level() * Fade, Fixture.Range, CosInner, CosOuter});
         }
@@ -687,7 +786,9 @@ namespace FrontRoomsProceduralLighting
             {
                 ++Result.CheckedLights;
                 const auto* SoftFill = Fixture.SoftFill.Get();
-                const float Power = Light->Intensity + (SoftFill ? SoftFill->Intensity : 0.f);
+                const auto* Area = Fixture.Area.Get();
+                const float Power = Light->Intensity + (SoftFill ? SoftFill->Intensity : 0.f) +
+                    (Area ? Area->Intensity / TracedLumensShare : 0.f);
                 Result.DirectIntensitySum += Power;
                 const float Expected = Fixture.Level() > .01f ? Fixture.Lumens * Fixture.DistanceFade * Fixture.Level() : 0.f;
                 if (!FMath::IsNearlyEqual(Power, Expected, .001f)) ++Result.Mismatches;
@@ -702,7 +803,7 @@ namespace FrontRoomsProceduralLighting
             if (!FMath::IsNearlyEqual(Fixture.LastLensFactor, Exact, Light ? .00001f : .05001f))
                 ++Result.Mismatches;
 
-            const FLinearColor Emission = Fixture.LensPeak * Fixture.LastLensFactor;
+            const FLinearColor Emission = FrontRoomsLampLens::LinearPropertyBlockEmission(Fixture.LensPeak * Fixture.LastLensFactor);
             const int32 First = Fixture.LensInstance * FrontRoomsLampLens::ColorChannels;
             const TArray<float>& Data = Lens->PerInstanceSMCustomData;
             if (!Data.IsValidIndex(First) || !Data.IsValidIndex(First + 2) ||
@@ -721,6 +822,7 @@ namespace FrontRoomsProceduralLighting
         for (const FFixture& Fixture : Chunk.Fixtures)
         {
             RemoveComponent(Owner, Fixture.SoftFill.Get());
+            RemoveComponent(Owner, Fixture.Area.Get());
             RemoveComponent(Owner, Fixture.Light.Get());
             RemoveComponent(Owner, Fixture.Dust.Get());
         }

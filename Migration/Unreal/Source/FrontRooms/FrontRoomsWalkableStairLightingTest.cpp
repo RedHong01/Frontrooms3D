@@ -1,4 +1,5 @@
 #if WITH_DEV_AUTOMATION_TESTS
+#include "FrontRoomsPhotometry.h"
 #include "FrontRoomsWalkableStairScene.h"
 #include "FrontRoomsVestibuleScene.h"
 
@@ -119,7 +120,7 @@ bool FFrontRoomsWalkableStairLightingTest::RunTest(const FString& Parameters)
 
     Stair.SetLampLevel(.5f);
     for (const auto* Spot : Spots)
-        TestTrue(TEXT("All six spots follow the shared power level"), FMath::IsNearlyEqual(Spot->Intensity, 385.f));
+        TestTrue(TEXT("All six spots follow the shared power level"), FMath::IsNearlyEqual(Spot->Intensity, FrontRoomsPhotometry::SpotLumens(1.1f, 85.f), .001f));
     for (const auto* Cabinet : Cabinets)
     {
         FLinearColor Pilot = FLinearColor::White;

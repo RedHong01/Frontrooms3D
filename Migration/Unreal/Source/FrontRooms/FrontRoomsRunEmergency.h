@@ -1,5 +1,6 @@
 #pragma once
 
+#include "FrontRoomsPhotometry.h"
 #include "CoreMinimal.h"
 #include "../../../UnrealCore/FrontRoomsRunEmergency.hpp"
 
@@ -18,7 +19,7 @@ namespace FrontRoomsRunEmergency
     using FRoomFrame = frontrooms::migration::run_rooms::PlainRoomFrame;
 
     // Unity URP / UE DX12 neutral receiver calibration. Preserve relative output across cone widths.
-    inline constexpr float CandelaPerSourceUnit = 2.984f;
+    inline constexpr float CandelaPerSourceUnit = FrontRoomsPhotometry::CandelaPerUnityIntensity;
 
     struct FHead
     {

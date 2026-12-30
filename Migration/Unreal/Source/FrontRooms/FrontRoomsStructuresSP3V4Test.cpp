@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
+#include "FrontRoomsPhotometry.h"
 #include "FrontRoomsStructuresSP3.h"
 #include "FrontRoomsStructuresSP3Lighting.h"
 #include "FrontRoomsStructuresSP3Tall.hpp"
@@ -149,7 +150,7 @@ bool FFrontRoomsSP3V4Test::RunTest(const FString& Parameters)
                 if (Light->IsVisible()) ++KeptViewLights;
                 TestTrue(TEXT("View light uses authored cone, radius and emitter direction"),
                     Light->GetForwardVector().Equals(Native(Fixture.direction),.001) &&
-                    FMath::IsNearlyEqual(Light->Intensity,1750.f*Fixture.intensity/5.f) &&
+                    FMath::IsNearlyEqual(Light->Intensity,Fixture.intensity*FrontRoomsPhotometry::CandelaPerUnityIntensity) &&
                     FMath::IsNearlyEqual(Light->AttenuationRadius,Fixture.range) &&
                     FMath::IsNearlyEqual(Light->OuterConeAngle,Fixture.outer*.5f) &&
                     FMath::IsNearlyEqual(Light->InnerConeAngle,Fixture.inner*.5f));

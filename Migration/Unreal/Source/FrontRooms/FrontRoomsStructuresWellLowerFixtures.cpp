@@ -1,4 +1,5 @@
 #include "FrontRoomsStructuresWellLowerFixtures.h"
+#include "FrontRoomsPhotometry.h"
 #include "FrontRoomsStructuresDryHidSession.h"
 
 #include "FrontRoomsDoorLeakMaterial.h"
@@ -23,8 +24,7 @@ namespace
     using Well::LampKind;
     using frontrooms::migration::ModuleLamp;
 
-    constexpr float CandelaPerSource = 2.984f; // Existing calibrated WallBox / SP3 receiver conversion.
-    constexpr float LumensPerRunUnit = 350.f; // Existing authored SP7 R-B source fixture conversion.
+    using FrontRoomsPhotometry::CandelaPerUnityIntensity;
     constexpr int32 B3Ordinal = 15, HallOrdinal = B3Ordinal + 17 + 23 + 53;
     const FName LensParameter(TEXT("TitleLensEmission"));
     const FLinearColor BoxTint(.90f,.97f,1.f), FillTint(.92f,.98f,1.f), RunTint(.93f,.97f,1.f);
@@ -341,8 +341,8 @@ bool FState::Build(AActor& Owner,USceneComponent& DistrictRoot,int32 FirstShadow
         auto& Light=*Attach.template operator()<USpotLightComponent>(At,Aim.Rotation().Quaternion());
         Lamp.Light=&Light;
         Light.SetUseInverseSquaredFalloff(true);
-        Light.SetIntensityUnits(bStrip?ELightUnits::Lumens:ELightUnits::Candelas);
-        Lamp.Peak=Lamp.Source.unityIntensity*(bStrip?LumensPerRunUnit:CandelaPerSource);
+        Light.SetIntensityUnits(ELightUnits::Candelas);
+        Lamp.Peak=Lamp.Source.unityIntensity*CandelaPerUnityIntensity;
         Light.SetAttenuationRadius(Lamp.Source.range*100.f);
         Light.SetOuterConeAngle(Outer*.5f);
         Light.SetInnerConeAngle(Inner*.5f);

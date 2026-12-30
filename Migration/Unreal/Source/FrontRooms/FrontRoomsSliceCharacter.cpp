@@ -1,5 +1,6 @@
 #include "FrontRoomsSliceCharacter.h"
 
+#include "FrontRoomsGrade.h"
 #include "FrontRoomsSliceGameMode.h"
 #include "FrontRoomsPlayerRunMeter.h"
 #include "FrontRoomsPlayerAudio.h"
@@ -28,19 +29,9 @@ AFrontRoomsSliceCharacter::AFrontRoomsSliceCharacter(const FObjectInitializer& O
     FrontRoomsCamera->SetRelativeLocation(FVector(0.0f, 0.0f, 64.0f));
     FrontRoomsCamera->bUsePawnControlRotation = true;
 
-    // Unity FrontRoomsPost.asset: ACES, +0.15 EV exposure, warm/green
-    // white balance, and the deliberately soft low-saturation film grade.
-    FPostProcessSettings& Post = FrontRoomsCamera->PostProcessSettings;
-    Post.bOverride_AutoExposureBias = true;
-    Post.AutoExposureBias = 0.15f;
-    Post.bOverride_WhiteTemp = true;
-    Post.WhiteTemp = 6500.0f;
-    Post.bOverride_WhiteTint = true;
-    Post.WhiteTint = -0.07f;
-    Post.bOverride_ColorSaturation = true;
-    Post.ColorSaturation = FVector4(0.92f, 0.92f, 0.92f, 1.0f);
-    Post.bOverride_ColorContrast = true;
-    Post.ColorContrast = FVector4(0.94f, 0.94f, 0.94f, 1.0f);
+    BaseLook = CreateDefaultSubobject<UFrontRoomsGradeVolume>(TEXT("BaseLook"));
+    BaseLook->SetupAttachment(GetCapsuleComponent());
+    BaseLook->SetLook(FrontRoomsGrade::EZone::Level0);
 }
 
 void AFrontRoomsSliceCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)

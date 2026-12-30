@@ -110,7 +110,7 @@ float depthAlongRay = SceneDepthCm * tSurface / max(PixelDepthCm, .001);
 float tFar = min(min(min(hi.x, hi.y), hi.z), depthAlongRay);
 if (tFar <= tNear) return float3(0, 0, 0);
 
-float2 screenPixel = Parameters.SvPosition.xy;
+float2 screenPixel = Parameters.SvPosition.xy + View.TemporalAAParams.x * float2(32.665, 11.815);
 float jitter = frac(52.9829189 * frac(dot(screenPixel, float2(.06711056, .00583715))));
 float stepM = (tFar - tNear) / 8.0;
 float t = tNear + jitter * stepM;

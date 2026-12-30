@@ -12,7 +12,8 @@ namespace frontrooms::migration::air
     inline constexpr double MaxPath = 40.;
     inline constexpr double Forward = .6, Back = -.15, ForwardShare = .85;
     inline constexpr double AnalyticLampScale = 2. * Pi;
-    inline constexpr double UnityUnitPerLumen = 5. / 1750.;
+    // The map lamp's 81 degree cone at FrontRoomsPhotometry's 2.984 candela per Unity unit.
+    inline constexpr double UnityUnitPerLumen = 1. / (2.984 * 2. * Pi * (1. - .15643446504023087));
     inline constexpr std::array<double, 3> Ambient{.0643100068, .0540783554, .0274384823};
 
     inline double RayEnd(double SurfaceDistance)

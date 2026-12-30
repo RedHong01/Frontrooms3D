@@ -2,6 +2,7 @@
 #include "FrontRoomsStructuresGalleryTravel.h"
 
 #include "../../../UnrealCore/FrontRoomsStructuresSP4Controls.hpp"
+#include "FrontRoomsGrade.h"
 #include "FrontRoomsProceduralLighting.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -32,13 +33,8 @@ AFrontRoomsSP4Walker::AFrontRoomsSP4Walker()
         FMath::Tan(FMath::DegreesToRadians(Source::VerticalFieldOfView*.5f))*Aspect));
     FrontRoomsCamera->SetAspectRatio(Aspect);
     FrontRoomsCamera->SetFieldOfView(Horizontal);
-    auto& Post=FrontRoomsCamera->PostProcessSettings;
-    Post.bOverride_AutoExposureMethod=true;
-    Post.AutoExposureMethod=AEM_Manual;
-    Post.bOverride_AutoExposureApplyPhysicalCameraExposure=true;
-    Post.AutoExposureApplyPhysicalCameraExposure=false;
-    Post.bOverride_AutoExposureBias=true;
-    Post.AutoExposureBias=0.f; // The Office volume's source in-bounds exposure.
+    // The source puts the whole scene inside its Office volume.
+    BaseLook->SetLook(FrontRoomsGrade::EZone::Office);
 }
 
 void AFrontRoomsSP4Walker::CalcCamera(float DeltaSeconds,FMinimalViewInfo& View)

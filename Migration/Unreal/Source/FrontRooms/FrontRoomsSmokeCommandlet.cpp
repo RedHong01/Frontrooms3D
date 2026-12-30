@@ -2,6 +2,7 @@
 
 #include "FrontRoomsSliceGameMode.h"
 #include "FrontRoomsSliceCharacter.h"
+#include "FrontRoomsGrade.h"
 #include "FrontRoomsRuntimeMap.h"
 #include "Camera/CameraComponent.h"
 #include "../../../UnrealCore/FrontRoomsMapHash.hpp"
@@ -305,7 +306,7 @@ bool CheckHDRConfiguration(FString& Error)
     if (!GConfig->GetInt(RendererSection, TEXT("r.AllowHDR"), AllowHDR, GEngineIni) || AllowHDR != 1 ||
         !GConfig->GetBool(RendererSection, TEXT("r.DefaultFeature.AutoExposure.ExtendDefaultLuminanceRange"), ExtendLuminance, GEngineIni) || !ExtendLuminance ||
         !GConfig->GetFloat(RendererSection, TEXT("r.DefaultFeature.AutoExposure.Bias"), ExposureBias, GEngineIni) || !FMath::IsNearlyZero(ExposureBias) ||
-        !GConfig->GetInt(RendererSection, TEXT("r.HDR.Aces.Version"), AcesVersion, GEngineIni) || AcesVersion != 1 ||
+        !GConfig->GetInt(RendererSection, TEXT("r.HDR.Aces.Version"), AcesVersion, GEngineIni) || AcesVersion != 2 ||
         !GConfig->GetFloat(RendererSection, TEXT("r.HDR.Aces.SceneColorMultiplier"), SceneColorMultiplier, GEngineIni) || !FMath::IsNearlyEqual(SceneColorMultiplier, 1.0f) ||
         !GConfig->GetFloat(RendererSection, TEXT("r.HDR.UI.Luminance"), UILuminance, GEngineIni) || !FMath::IsNearlyEqual(UILuminance, 300.0f) ||
         !GConfig->GetFloat(RendererSection, TEXT("r.HDR.UI.Level"), UILevel, GEngineIni) || !FMath::IsNearlyEqual(UILevel, 1.0f) ||
@@ -334,13 +335,13 @@ bool CheckHDRConfiguration(FString& Error)
     float HDRPaperWhiteNits = 0.0f;
     float HDRUILuminanceNits = 0.0f;
     bool HDRUILuminanceSeparate = true;
-    if (!UserSettingsDefaults.GetBool(UserSettingsSection, TEXT("bUseHDRDisplayOutput"), UseHDRDisplayOutput) || !UseHDRDisplayOutput ||
+    if (!UserSettingsDefaults.GetBool(UserSettingsSection, TEXT("bUseHDRDisplayOutput"), UseHDRDisplayOutput) || UseHDRDisplayOutput ||
         !UserSettingsDefaults.GetInt(UserSettingsSection, TEXT("HDRDisplayOutputNits"), HDRDisplayOutputNits) || HDRDisplayOutputNits != DisplayPeakNits ||
         !UserSettingsDefaults.GetFloat(UserSettingsSection, TEXT("HDRPaperWhiteNits"), HDRPaperWhiteNits) || !FMath::IsNearlyEqual(HDRPaperWhiteNits, static_cast<float>(PaperWhiteNits)) ||
         !UserSettingsDefaults.GetFloat(UserSettingsSection, TEXT("HDRUILuminanceNits"), HDRUILuminanceNits) || !FMath::IsNearlyEqual(HDRUILuminanceNits, static_cast<float>(PaperWhiteNits)) ||
         !UserSettingsDefaults.GetBool(UserSettingsSection, TEXT("bIsHDRUILuminanceSeparate"), HDRUILuminanceSeparate) || HDRUILuminanceSeparate)
     {
-        Error = FString::Printf(TEXT("DefaultGameUserSettings.ini must request HDR at %d nits"), DisplayPeakNits);
+        Error = FString::Printf(TEXT("DefaultGameUserSettings.ini must leave HDR to the player, calibrated for %d nits"), DisplayPeakNits);
         return false;
     }
 
@@ -360,17 +361,23 @@ bool CheckMovement(FString& Error)
         return false;
     }
 
-    if (Character->FrontRoomsCamera == nullptr)
+    if (Character->FrontRoomsCamera == nullptr || Character->BaseLook == nullptr)
     {
-        Error = TEXT("movement slice camera was not created");
+        Error = TEXT("movement slice camera or its base look was not created");
         return false;
     }
-    const FPostProcessSettings& Post = Character->FrontRoomsCamera->PostProcessSettings;
+    // A camera's own settings win over every volume, so the looks of the zones only work while the camera sets none.
+    if (Character->FrontRoomsCamera->PostProcessSettings.bOverride_AutoExposureBias)
+    {
+        Error = TEXT("the player camera overrides the looks of the zones");
+        return false;
+    }
+    const FPostProcessSettings& Post = Character->BaseLook->GetSettings();
     if (!Post.bOverride_AutoExposureBias || !FMath::IsNearlyEqual(Post.AutoExposureBias, 0.15f) ||
-        !Post.bOverride_WhiteTemp || !FMath::IsNearlyEqual(Post.WhiteTemp, 6500.0f) ||
-        !Post.bOverride_WhiteTint || !FMath::IsNearlyEqual(Post.WhiteTint, -0.07f) ||
-        !Post.bOverride_ColorSaturation || !Post.ColorSaturation.Equals(FVector4(0.92f, 0.92f, 0.92f, 1.0f), KINDA_SMALL_NUMBER) ||
-        !Post.bOverride_ColorContrast || !Post.ColorContrast.Equals(FVector4(0.94f, 0.94f, 0.94f, 1.0f), KINDA_SMALL_NUMBER))
+        !Post.bOverride_WhiteTemp || !FMath::IsNearlyEqual(Post.WhiteTemp, 7033.0f, 1.0f) ||
+        !Post.bOverride_WhiteTint || !FMath::IsNearlyEqual(Post.WhiteTint, -0.0585f, 0.001f) ||
+        !Post.bOverride_ColorSaturation || !FMath::IsNearlyEqual(Post.ColorSaturation.W, 0.92f, 0.001f) ||
+        !Post.bOverride_ColorContrast || !FMath::IsNearlyEqual(Post.ColorContrast.W, 0.94f, 0.001f))
     {
         Error = TEXT("camera HDR color grade does not match the Unity FrontRooms baseline");
         return false;

@@ -1,6 +1,8 @@
 #include "FrontRoomsRunStudyEmergency.h"
+#include "FrontRoomsTracedLight.h"
 
 #include "FrontRoomsLampLensMaterial.h"
+#include "FrontRoomsPhotometry.h"
 #include "FrontRoomsSurfaceBinding.h"
 #include "../../../UnrealCore/FrontRoomsRunStudyLamps.hpp"
 #include "../../../UnrealCore/FrontRoomsRunEndFarShoreAlarm.hpp"
@@ -94,14 +96,6 @@ namespace FrontRoomsRunStudyEmergency
             return Index == INDEX_NONE ? nullptr : Mesh.CreateDynamicMaterialInstance(Index, &Material);
         }
 
-        float CandelaPerSourceIntensity()
-        {
-            // Common project reference is 350 lm per Unity intensity in an 81 degree half cone.
-            // Match peak candela so the different authored goal cone widths keep the source ratio.
-            static const float Scale = 350.f * ULocalLightComponent::GetUnitsConversionFactor(
-                ELightUnits::Lumens, ELightUnits::Candelas, FMath::Cos(FMath::DegreesToRadians(81.f)));
-            return Scale;
-        }
     }
 
     bool FState::Build(AActor& Owner, USceneComponent& RunRoot, USceneComponent& MovingHead)
@@ -165,7 +159,7 @@ namespace FrontRoomsRunStudyEmergency
                 Light->SetVisibility(false);
                 if (!Unit.carried)
                 {
-                    Light->SetLightFunctionMaterial(CookieMaterial);
+                    FrontRoomsTracedLight::SetLightFunction(*Light, CookieMaterial);
                     Light->SetLightFunctionDisabledBrightness(1.f);
                 }
                 Light->RegisterComponent();
@@ -217,7 +211,7 @@ namespace FrontRoomsRunStudyEmergency
                 {
                     const float Intensity = Head.SourceIntensity * Level;
                     const bool bOn = Intensity > .0005f;
-                    Light->SetIntensity(Intensity * CandelaPerSourceIntensity());
+                    Light->SetIntensity(Intensity * FrontRoomsPhotometry::CandelaPerUnityIntensity);
                     Light->SetVisibility(bOn);
                     if (!bCarried && bOn && Eye.IsSet())
                         CandidateShadows.Add({Light, FVector::DistSquared(Light->GetComponentLocation(), Eye.GetValue())});

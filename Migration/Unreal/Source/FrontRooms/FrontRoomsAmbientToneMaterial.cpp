@@ -32,6 +32,7 @@ namespace
     const FName RunAmbient(TEXT("RunAmbient"));
     const FName MapGrid(TEXT("MapGrid"));
     const FName MapAxes(TEXT("MapAxes"));
+    const FName AmbientShare(TEXT("AmbientShare"));
     const FName RoomCells(TEXT("RoomCells"));
     const FName ProbeConstant(TEXT("ProbeConstant"));
     const FName ProbeVertical(TEXT("ProbeVertical"));
@@ -101,6 +102,11 @@ void FrontRoomsAmbientToneMaterial::UpdateMap(UMaterialInstanceDynamic& Material
     Material.SetTextureParameterValue(RoomCells, Cells);
     Material.SetVectorParameterValue(MapAxes, FLinearColor(WorldCmToCellX.X, WorldCmToCellX.Y,
         WorldCmToCellY.X, WorldCmToCellY.Y));
+}
+
+void FrontRoomsAmbientToneMaterial::UpdateShare(UMaterialInstanceDynamic& Material, float Dark, float Lit)
+{
+    Material.SetVectorParameterValue(AmbientShare, FLinearColor(Dark, Lit, 0.f, 0.f));
 }
 
 void FrontRoomsAmbientToneMaterial::UpdateRun(UMaterialInstanceDynamic& Material, FLinearColor Weights)
@@ -174,7 +180,9 @@ float2 cell = floor(float2(dot(offset, MapAxes.xy), dot(offset, MapAxes.zw)));
 if (any(cell < 0.0) || any(cell >= MapGrid.zw)) return SceneColor.rgb;
 float4 room = RoomCells.Load(int3((int2)cell, 0));
 if (room.a <= 0.5) return SceneColor.rgb;
-roomTone = room.rgb;
+// Alpha is one plus the room's lamp fill, and rgb already carries the source's 0.3 to 1 over that fill.
+float fill = saturate(room.a - 1.0);
+roomTone = room.rgb * lerp(AmbientShare.x, AmbientShare.y, fill) / lerp(0.3, 1.0, fill);
 )FR");
 
     constexpr TCHAR AmbientShader[] = TEXT(R"FR(
@@ -271,6 +279,7 @@ return SceneColor.rgb + ambientDiffuse;
         {
             Parameter(*Material, *Node, MapGrid, FLinearColor::Transparent, 1070);
             Parameter(*Material, *Node, MapAxes, FLinearColor::Transparent, 1200);
+            Parameter(*Material, *Node, AmbientShare, FLinearColor(.3f, 1.f, 0.f, 0.f), 1980);
             auto* Cells = Add<UMaterialExpressionTextureObjectParameter>(*Material, -520, 1330);
             Cells->ParameterName = RoomCells;
             Cells->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));

@@ -68,16 +68,6 @@ namespace
     }
 }
 
-AFrontRoomsSP3Walker::AFrontRoomsSP3Walker()
-{
-    auto& Post = FrontRoomsCamera->PostProcessSettings;
-    // Source URP has a fixed +0.15 EV base. The Tall preset changes the reflection box.
-    Post.bOverride_AutoExposureMethod = true;
-    Post.AutoExposureMethod = AEM_Manual;
-    Post.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
-    Post.AutoExposureApplyPhysicalCameraExposure = false;
-}
-
 bool AFrontRoomsSP3Walker::SetRelayBody(bool bEnabled)
 {
     auto& Body = *GetCapsuleComponent();

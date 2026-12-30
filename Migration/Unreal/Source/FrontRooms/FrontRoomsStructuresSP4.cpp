@@ -1,4 +1,5 @@
 #include "FrontRoomsStructuresSP4.h"
+#include "FrontRoomsPhotometry.h"
 #include "FrontRoomsStructuresSP4BladeField.h"
 #include "FrontRoomsStructuresSP4LaylightArt.h"
 #include "FrontRoomsStructuresSP4LaylightLighting.h"
@@ -37,7 +38,7 @@ namespace FrontRoomsStructuresSP4
 
     namespace
     {
-        constexpr float CandelaPerUnityIntensity = 2.984f; // Existing native Structures photometry calibration.
+        using FrontRoomsPhotometry::CandelaPerUnityIntensity;
         constexpr TCHAR MaterialRoot[] = TEXT("/Game/FrontRooms/UnityImported/Materials/");
         constexpr TCHAR KitRoot[] = TEXT("/Game/FrontRooms/UnityImported/Props/");
         enum EFinish : int32 { Wall, Carpet, Ceiling, Slab, Nosing, Painted, Glass, Putty, Stainless, Trim, Rubber, Aluminium, Lens, FinishCount };

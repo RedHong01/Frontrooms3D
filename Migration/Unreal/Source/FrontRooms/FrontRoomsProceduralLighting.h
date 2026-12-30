@@ -7,6 +7,7 @@
 
 class AActor;
 class UInstancedStaticMeshComponent;
+class URectLightComponent;
 class USceneComponent;
 class USpotLightComponent;
 class UStaticMeshComponent;
@@ -44,6 +45,7 @@ namespace FrontRoomsProceduralLighting
         bool bSelected = false;
         TWeakObjectPtr<USpotLightComponent> Light;
         TWeakObjectPtr<USpotLightComponent> SoftFill;
+        TWeakObjectPtr<URectLightComponent> Area;
         TSharedPtr<float> LogicalPower;
         uint64 ShadowId = 0;
         bool bForcedShadow = false;

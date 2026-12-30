@@ -1,6 +1,8 @@
 #include "FrontRoomsPhoneText.h"
 
+#include "HAL/PlatformMisc.h"
 #include "Internationalization/Text.h"
+#include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/Crc.h"
@@ -62,6 +64,21 @@ namespace FrontRoomsPhoneText
         return FTextInspector::GetTextId(Prompt) == Id;
     }
 
+    FString FromDevice(FStringView Tag)
+    {
+        const int32 Cut = Tag.Find(TEXTVIEW("-"));
+        const FStringView Primary = Cut == INDEX_NONE ? Tag : Tag.Left(Cut);
+        if (Primary == TEXTVIEW("zh"))
+        {
+            for (const FStringView Mark : {TEXTVIEW("-Hant"), TEXTVIEW("-TW"), TEXTVIEW("-HK"), TEXTVIEW("-MO")})
+                if (Tag.Contains(Mark)) return TEXT("zh-Hant");
+            return TEXT("zh-Hans");
+        }
+        if (Primary == TEXTVIEW("pt")) return TEXT("pt-BR");
+        const TCHAR* Known = KnownLanguage(Primary);
+        return Known ? Known : TEXT("en");
+    }
+
     FString Language()
     {
         // Command-line selection is immutable while the saved settings can change during play.
@@ -86,7 +103,9 @@ namespace FrontRoomsPhoneText
         FString Configured;
         if (GConfig) GConfig->GetString(TEXT("FrontRooms"), TEXT("Language"), Configured, GGameUserSettingsIni);
         if (const TCHAR* Selected = KnownLanguage(Configured)) return Selected;
-        return TEXT("en");
+        // Until the player picks, the game follows the device at each launch. Unattended runs do not follow the machine.
+        static const FString Device = FApp::IsUnattended() ? FString(TEXT("en")) : FromDevice(FPlatformMisc::GetDefaultLanguage());
+        return Device;
     }
 
     FString Translate(FStringView English, FStringView Language)

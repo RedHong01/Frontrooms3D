@@ -1,4 +1,5 @@
 #include "FrontRoomsPoolFixtureScene.h"
+#include "FrontRoomsPhotometry.h"
 #include "FrontRoomsRuntimeMesh.h"
 
 #include "FrontRoomsLampLensMaterial.h"
@@ -451,8 +452,6 @@ namespace FrontRoomsPoolFixtureScene
         const float Dt = FMath::Max(0.f, DeltaSeconds);
         Clock += Dt;
         const bool bReduceFlashing = FrontRoomsProceduralLighting::GetReduceFlashing();
-        static const float CandelaPerUnityIntensity = (1750.f / 5.f) * ULocalLightComponent::GetUnitsConversionFactor(
-            ELightUnits::Lumens, ELightUnits::Candelas, FMath::Cos(FMath::DegreesToRadians(81.f)));
 
         struct FCandidate
         {
@@ -472,7 +471,7 @@ namespace FrontRoomsPoolFixtureScene
             const float Distance = Listener ? static_cast<float>(FVector::Dist2D(World, Listener.GetValue())) : 0.f;
             const float Fade = FMath::Clamp((LightRadius - Distance) / LightFade, 0.f, 1.f);
             const bool bLit = Fade > 0.f && Level > .01f;
-            Fixture.Intensity = bLit ? CandelaPerUnityIntensity * Placement.Power * Level * Fade : 0.f;
+            Fixture.Intensity = bLit ? FrontRoomsPhotometry::CandelaPerUnityIntensity * Placement.Power * Level * Fade : 0.f;
             if (Listener && bLit) Fixture.LastLitAt = Clock;
             if (Listener && Placement.bCanShadow && Distance < ShadowRadius && Clock - Fixture.LastLitAt < ShadowKeep)
             {

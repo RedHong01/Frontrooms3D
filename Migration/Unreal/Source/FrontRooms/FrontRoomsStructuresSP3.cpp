@@ -1,4 +1,5 @@
 #include "FrontRoomsStructuresSP3.h"
+#include "FrontRoomsPhotometry.h"
 #include "FrontRoomsStructuresSP3Field.hpp"
 #include "FrontRoomsStructuresSP3Flight.hpp"
 #include "FrontRoomsStructuresSP3Computer.hpp"
@@ -59,7 +60,7 @@ namespace
     constexpr double RailRadius = 2.11;
     constexpr double PipeRadius = 1.67;
     // Neutral receiver calibration shared with the native WallBox lobes on DX12.
-    constexpr float CandelaPerUnityIntensity = 2.984f;
+    using FrontRoomsPhotometry::CandelaPerUnityIntensity;
     constexpr TCHAR MeshRoot[] = TEXT("/Game/FrontRooms/UnityImported/Props/");
     constexpr TCHAR MaterialRoot[] = TEXT("/Game/FrontRooms/UnityImported/Materials/");
 

@@ -18,7 +18,6 @@ class AFrontRoomsStructuresHubWalker : public AFrontRoomsStructuresWalker
     GENERATED_BODY()
 
 public:
-    AFrontRoomsStructuresHubWalker();
     bool SetRelayBody(bool bEnabled);
 protected:
     void SetupPlayerInputComponent(UInputComponent* Input) override;

@@ -1,4 +1,5 @@
 #include "FrontRoomsRunFarShorePresentation.h"
+#include "FrontRoomsTracedLight.h"
 
 #include "Components/LocalLightComponent.h"
 #include "Components/PostProcessComponent.h"
@@ -7,6 +8,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "FrontRoomsLampLensMaterial.h"
+#include "FrontRoomsPhotometry.h"
 #include "FrontRoomsSurfaceBinding.h"
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInterface.h"
@@ -83,12 +85,6 @@ namespace FrontRoomsRunFarShore
             Part.RegisterComponent();
         }
 
-        float CandelaPerSourceUnit()
-        {
-            return 350.f * ULocalLightComponent::GetUnitsConversionFactor(ELightUnits::Lumens,ELightUnits::Candelas,
-                FMath::Cos(FMath::DegreesToRadians(81.f)));
-        }
-
         USpotLightComponent& MakeSpot(AActor& Owner,USceneComponent& Parent,const TCHAR* Name,
             const Source::Spot& Values,FVector At,UMaterialInterface* Cookie,
             TArray<TWeakObjectPtr<USceneComponent>>& Owned)
@@ -109,7 +105,7 @@ namespace FrontRoomsRunFarShore
             Spot.SetVisibility(false);
             if (Cookie)
             {
-                Spot.SetLightFunctionMaterial(Cookie);
+                FrontRoomsTracedLight::SetLightFunction(Spot, Cookie);
                 Spot.SetLightFunctionDisabledBrightness(1.f);
             }
             Spot.RegisterComponent();
@@ -225,7 +221,7 @@ namespace FrontRoomsRunFarShore
 
     void FPresentation::Drive(const Source::Cycle& Cycle)
     {
-        const float Candela=CandelaPerSourceUnit();
+        constexpr float Candela=FrontRoomsPhotometry::CandelaPerUnityIntensity;
         for (int32 K=0;K<Source::LampCount;++K)
         {
             const bool bWithin=K<Cycle.WorkLampCount();

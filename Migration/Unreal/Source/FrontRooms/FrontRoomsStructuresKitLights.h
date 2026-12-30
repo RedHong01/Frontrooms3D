@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "FrontRoomsPhotometry.h"
 #include "FrontRoomsStructuresSP3Lighting.h"
 #include "../../../UnrealCore/FrontRoomsStructuresKitLights.hpp"
 
@@ -11,7 +12,7 @@ class UWorld;
 namespace FrontRoomsStructuresKitLights
 {
     namespace Source=frontrooms::migration::kit_lights;
-    constexpr float CandelaPerUnityIntensity=2.984f;
+    using FrontRoomsPhotometry::CandelaPerUnityIntensity;
 
     struct FSlot
     {

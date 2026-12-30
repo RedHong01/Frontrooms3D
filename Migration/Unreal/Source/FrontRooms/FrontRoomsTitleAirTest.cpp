@@ -1,4 +1,5 @@
 #include "FrontRoomsCampaign.h"
+#include "FrontRoomsPhotometry.h"
 
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
@@ -48,7 +49,7 @@ bool FFrontRoomsTitleAirTest::RunTest(const FString&)
     if (!TestNotNull(TEXT("Live spot reads its actual attached lens bounds"), Source)) return false;
     TestTrue(TEXT("Lens aperture and direct intensity remain physical"),
         Source->Spot.IsValid() && Source->LensHalfCm.X < Source->LensHalfCm.Y &&
-        Source->UnityIntensity > 0.f && FMath::IsNearlyEqual(Source->Spot->Intensity, Source->UnityIntensity * (1750.f / 5.2f), .001f));
+        Source->UnityIntensity > 0.f && FMath::IsNearlyEqual(Source->Spot->Intensity, Source->UnityIntensity * FrontRoomsPhotometry::CandelaPerUnityIntensity, .001f));
 
     auto Disabled = State.Frame()->Gate;
     Disabled.gate = false;

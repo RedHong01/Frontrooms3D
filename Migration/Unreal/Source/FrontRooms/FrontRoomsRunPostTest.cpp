@@ -51,13 +51,21 @@ bool FFrontRoomsRunPostTest::RunTest(const FString&)
 
     const auto Stock = Sample({900., 400., 160.});
     const auto Full = Sample({900., 0., 160.});
-    TestTrue(TEXT("Only the in-room grade uses source saturation/contrast, bloom, exposure and vignetting"),
-        FMath::IsNearlyEqual(Full.ColorSaturation.W, .9, 1.e-6) &&
-        FMath::IsNearlyEqual(Full.ColorContrast.W, 1.12, 1.e-6) &&
-        FMath::IsNearlyEqual(Full.BloomThreshold, 1.f, 1.e-6f) &&
-        FMath::IsNearlyEqual(Full.BloomIntensity, .6f, 1.e-6f) &&
-        FMath::IsNearlyEqual(Full.AutoExposureBias, -.1f, 1.e-6f) &&
-        FMath::IsNearlyEqual(Full.VignetteIntensity, .32f, 1.e-6f));
+    const FrontRoomsGrade::FLook& Run = FrontRoomsGrade::Look(FrontRoomsGrade::EZone::Run);
+    TestTrue(TEXT("The room takes the source's fixed exposure, saturation and contrast"),
+        Full.AutoExposureMethod == AEM_Manual && FMath::IsNearlyEqual(Full.AutoExposureBias, -.1f, 1.e-6f) &&
+        FMath::IsNearlyEqual(Full.ColorSaturation.W, .9, 1.e-6) && FMath::IsNearlyEqual(Full.ColorContrast.W, 1.12, 1.e-6));
+    TestTrue(TEXT("It takes the whole look: bloom and vignette too"),
+        FMath::IsNearlyEqual(Full.BloomThreshold, Run.BloomThreshold, 1.e-6f) &&
+        FMath::IsNearlyEqual(Full.BloomIntensity, Run.BloomIntensity, 1.e-6f) &&
+        FMath::IsNearlyEqual(Full.VignetteIntensity, Run.Vignette, 1.e-6f));
+    for (int32 Zone = 0; Zone < int32(FrontRoomsGrade::EZone::Count); ++Zone)
+    {
+        FPostProcessSettings Settings;
+        FrontRoomsGrade::Write(Settings, FrontRoomsGrade::Look(FrontRoomsGrade::EZone(Zone)));
+        TestTrue(TEXT("No zone lets the exposure adapt"),
+            Settings.bOverride_AutoExposureMethod && Settings.AutoExposureMethod == AEM_Manual);
+    }
 
     struct FProbe { const TCHAR* Label; FVector Point; double SourceWeight; };
     const FProbe Probes[] = {
@@ -74,8 +82,8 @@ bool FFrontRoomsRunPostTest::RunTest(const FString&)
     for (const auto& Probe : Probes)
     {
         const auto Actual = Sample(Probe.Point);
-        const float Bias = FMath::Lerp(Stock.AutoExposureBias, -.1f, float(Probe.SourceWeight));
-        const float Vignette = FMath::Lerp(Stock.VignetteIntensity, .32f, float(Probe.SourceWeight));
+        const float Bias = FMath::Lerp(Stock.AutoExposureBias, Run.Exposure, float(Probe.SourceWeight));
+        const float Vignette = FMath::Lerp(Stock.VignetteIntensity, Run.Vignette, float(Probe.SourceWeight));
         TestTrue(Probe.Label, FMath::IsNearlyEqual(Actual.AutoExposureBias, Bias, 1.e-6f) &&
             FMath::IsNearlyEqual(Actual.VignetteIntensity, Vignette, 1.e-6f));
     }

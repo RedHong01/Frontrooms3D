@@ -1,4 +1,5 @@
 #include "FrontRoomsStationTvLightMaterial.h"
+#include "FrontRoomsTracedLight.h"
 
 #include "Components/SpotLightComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -32,7 +33,7 @@ void FrontRoomsStationTvLightMaterial::Bind(USpotLightComponent& Light)
     const FVector Forward = Light.GetForwardVector();
     Instance->SetVectorParameterValue(LampAt, FLinearColor(P.X, P.Y, P.Z));
     Instance->SetVectorParameterValue(LampForward, FLinearColor(Forward.X, Forward.Y, Forward.Z));
-    Light.SetLightFunctionMaterial(Instance);
+    FrontRoomsTracedLight::SetLightFunction(Light, Instance);
     Light.SetLightFunctionFadeDistance(9000.f);
     Light.SetLightFunctionDisabledBrightness(1.f);
 }

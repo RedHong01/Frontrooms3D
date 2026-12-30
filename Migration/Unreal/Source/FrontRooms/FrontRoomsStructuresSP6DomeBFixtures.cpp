@@ -2,6 +2,7 @@
 
 #include "FrontRoomsDoorLeakMaterial.h"
 #include "FrontRoomsLampLensMaterial.h"
+#include "FrontRoomsPhotometry.h"
 #include "FrontRoomsStructuresSP6DryFixtures.h"
 #include "FrontRoomsStructuresSP6PoolFixtures.h"
 #include "Components/PointLightComponent.h"
@@ -17,7 +18,7 @@ namespace FrontRoomsStructuresSP6DomeBFixtures
 {
 namespace
 {
-    constexpr float CandelaPerSource=2.984f;
+    constexpr float CandelaPerSource=FrontRoomsPhotometry::CandelaPerUnityIntensity;
     const FName GlowParameter(FrontRoomsDoorLeakMaterial::ColorParameter);
     FVector Axes(Source::Vec3 P) { return FVector(P.z,P.x,P.y); }
     FLinearColor Color(Source::Vec3 P) { return FLinearColor(P.x,P.y,P.z); }

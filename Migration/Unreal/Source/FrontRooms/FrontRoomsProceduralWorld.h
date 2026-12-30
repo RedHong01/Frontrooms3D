@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "FrontRoomsChunkRoomMarkers.h"
+#include "FrontRoomsGrade.h"
 #include "FrontRoomsWallRows.h"
 #include "FrontRoomsProceduralLighting.h"
 #include "FrontRoomsProceduralWallFixtures.h"
@@ -102,6 +103,9 @@ struct FFrontRoomsProceduralChunkShell
 
     UPROPERTY(Transient)
     TArray<TObjectPtr<UPrimitiveComponent>> OfficeTransitionParts;
+
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UFrontRoomsGradeVolume>> OfficeGrades;
 
     TSharedPtr<const frontrooms::migration::ChunkSnapshot> Snapshot;
     int32 AuthoredRooms = 0;
@@ -604,6 +608,7 @@ public:
     bool CanPressUseWithTouch() const;
     void SendUseTouch(bool bPressed);
     void AddTouchLook(FVector2D Degrees);
+    void TurnWithStick();
     bool TryTouchWorld(FVector2D Viewport, FVector2D ScreenPoints);
     FFrontRoomsTouchUsePresentation QueryTouchHudUse() const;
     void NotifyDoorLocked(FVector LockPoint, bool bRattle);

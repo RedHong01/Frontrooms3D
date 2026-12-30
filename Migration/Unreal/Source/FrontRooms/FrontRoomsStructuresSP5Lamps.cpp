@@ -2,6 +2,7 @@
 
 #include "FrontRoomsDoorLeakMaterial.h"
 #include "FrontRoomsLampLensMaterial.h"
+#include "FrontRoomsPhotometry.h"
 #include "FrontRoomsRunArtMaterials.h"
 #include "FrontRoomsSurfaceBinding.h"
 #include "Components/SpotLightComponent.h"
@@ -149,17 +150,6 @@ namespace FrontRoomsStructuresSP5
             return Draw.CreateDynamicMaterialInstance(Index,&Finish);
         }
 
-        float Strength(Source::Lamp Authored)
-        {
-            // Reuse the verified SP7 fixture calibration. Its strip spots are
-            // 350 lm per source unit; the shared 81-degree peak reference is
-            // also used by SP7's narrow flood so cones keep their source ratios.
-            const bool bStrip=Authored.circuit==Circuit::CorridorStrip || Authored.circuit==Circuit::DockStrip;
-            if (bStrip) return 350.f*Authored.intensity;
-            static const float Reference=350.f*ULocalLightComponent::GetUnitsConversionFactor(
-                ELightUnits::Lumens,ELightUnits::Candelas,FMath::Cos(FMath::DegreesToRadians(81.f)));
-            return Reference*Authored.intensity;
-        }
     }
 
     bool FLamps::Build(AActor& Owner,USceneComponent& Root,int32 FirstShadowOrdinal)
@@ -235,8 +225,8 @@ namespace FrontRoomsStructuresSP5
             Spot.SetInnerConeAngle(Authored.inner*.5f);
             Spot.SetOuterConeAngle(Authored.outer*.5f);
             Spot.SetAttenuationRadius(Authored.range*100.f);
-            Spot.SetIntensityUnits(bStrip?ELightUnits::Lumens:ELightUnits::Candelas);
-            Entry.PeakIntensity=Strength(Authored);
+            Spot.SetIntensityUnits(ELightUnits::Candelas);
+            Entry.PeakIntensity=FrontRoomsPhotometry::CandelaPerUnityIntensity*Authored.intensity;
             Spot.SetLightColor(TypedDrive(Authored.tint),false);
             Spot.SetCastShadows(false);
             Spot.SetVisibility(false);

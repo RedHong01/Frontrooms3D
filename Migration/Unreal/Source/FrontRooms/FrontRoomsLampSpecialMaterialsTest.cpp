@@ -1,3 +1,4 @@
+#include "FrontRoomsLampLensMaterial.h"
 #include "FrontRoomsLampSpecialMaterials.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -100,7 +101,8 @@ bool FFrontRoomsLampSpecialMaterialsTest::RunTest(const FString& Parameters)
     ON_SCOPE_EXIT { Air.Reset(*Owner); };
     const auto LampPosition = Pendant->RelativeLightLocation;
     RefreshNearLights(*Owner, *Root, LampPosition, MakeArrayView(Chunks), Air);
-    const auto AuthoredDrive = RelativeGlowDrive(EPart::PendantGlow, Pendant->LensPeak * .50f);
+    const auto AuthoredDrive = RelativeGlowDrive(EPart::PendantGlow,
+        FrontRoomsLampLens::LinearPropertyBlockEmission(Pendant->LensPeak * .50f));
     const int32 Start = Pendant->GlowInstance * 3;
     const auto& Channels = Glow->PerInstanceSMCustomData;
     TestTrue(TEXT("The Office glow follows the absolute RGB that drives the lens"),

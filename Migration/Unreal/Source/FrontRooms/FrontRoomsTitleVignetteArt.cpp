@@ -177,8 +177,7 @@ namespace FrontRoomsTitleVignetteArt
             }
             if (!Light) return nullptr;
             Light->SetAttenuationRadius(Number(Source, TEXT("range")) * CmPerMetre);
-            // The base title troffer uses Unreal's Unitless scale. Preserve authored lamp ratios on that same basis.
-            Light->SetIntensityUnits(ELightUnits::Unitless);
+            Light->SetIntensityUnits(ELightUnits::Candelas);
             // The title manifest stores Unity's sRGB Light.color values.
             Light->SetLightColor(Color(Source, TEXT("color")), false);
             Light->SetCastShadows(Text(Source, TEXT("shadows")) != TEXT("None"));

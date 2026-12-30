@@ -2,6 +2,7 @@
 
 #include "FrontRoomsDoorLeakMaterial.h"
 #include "FrontRoomsLampLensMaterial.h"
+#include "FrontRoomsPhotometry.h"
 #include "Components/SceneComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -15,7 +16,7 @@ namespace FrontRoomsStructuresWellSpiralFixtures
 namespace
 {
     using frontrooms::migration::structures_well::Point;
-    constexpr float CandelaPerSource=2.984f; // The same calibrated conversion as the Well's P1-A and SP3 spots.
+    constexpr float CandelaPerSource=FrontRoomsPhotometry::CandelaPerUnityIntensity;
     const FName DiffuserTag(TEXT("SP2 laylight diffuser"));
     const FName GlowParameter(FrontRoomsDoorLeakMaterial::ColorParameter);
 

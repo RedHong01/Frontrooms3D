@@ -1,4 +1,5 @@
 #include "FrontRoomsPoolRouteWorld.h"
+#include "FrontRoomsPhotometry.h"
 #include "FrontRoomsPoolRouteGallerySession.h"
 #include "FrontRoomsStructuresGalleryTravel.h"
 #include "FrontRoomsStructuresGalleryWalkerBody.h"
@@ -1231,8 +1232,8 @@ bool AFrontRoomsPoolRouteWorld::BuildVariant(int32 Variant, FString& Error, TOpt
         Light->SetLightColor(Fixture.Color, false);
         Light->SetCastShadows(false);
         Light->SetAttenuationRadius(Fixture.Range * Metre);
-        Light->SetIntensityUnits(ELightUnits::Lumens);
-        Light->SetIntensity(Fixture.Power * (1750.f / 5.2f));
+        Light->SetIntensityUnits(ELightUnits::Candelas);
+        Light->SetIntensity(Fixture.Power * FrontRoomsPhotometry::CandelaPerUnityIntensity);
         Light->RegisterComponent();
         RouteLights.Add(Light);
     }

@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
+#include "FrontRoomsPhotometry.h"
 #include "FrontRoomsStructuresSP3.h"
 #include "Components/SceneComponent.h"
 #include "Components/SpotLightComponent.h"
@@ -119,9 +120,9 @@ bool FFrontRoomsSP3SplitLTest::RunTest(const FString& Parameters)
         const auto* Lamp=Cast<USpotLightComponent>(Component.Get());
         if (!Lamp) continue;
         const FVector Local=Lamp->GetComponentLocation()-Origin;
-        bTall|=Local.Equals(FVector(180,2550,534),.02) && FMath::IsNearlyEqual(Lamp->Intensity,2800.f) &&
+        bTall|=Local.Equals(FVector(180,2550,534),.02) && FMath::IsNearlyEqual(Lamp->Intensity,8.f*FrontRoomsPhotometry::CandelaPerUnityIntensity) &&
             FMath::IsNearlyEqual(Lamp->AttenuationRadius,1200.f);
-        bSoffit|=Local.Equals(FVector(780,2550,244),.02) && FMath::IsNearlyEqual(Lamp->Intensity,1750.f) &&
+        bSoffit|=Local.Equals(FVector(780,2550,244),.02) && FMath::IsNearlyEqual(Lamp->Intensity,5.f*FrontRoomsPhotometry::CandelaPerUnityIntensity) &&
             FMath::IsNearlyEqual(Lamp->AttenuationRadius,1000.f);
     }
     TestTrue(TEXT("Source gains, positions and distances distinguish gallery and Tall lamps"),bTall && bSoffit);

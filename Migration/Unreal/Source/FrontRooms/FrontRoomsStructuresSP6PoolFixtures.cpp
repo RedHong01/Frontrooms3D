@@ -1,4 +1,5 @@
 #include "FrontRoomsStructuresSP6PoolFixtures.h"
+#include "FrontRoomsPhotometry.h"
 #include "FrontRoomsStructuresDryHidSession.h"
 #include "../../../UnrealCore/FrontRoomsStructuresSP6CasbahLamps.hpp"
 
@@ -24,7 +25,7 @@ namespace
     namespace Special = FrontRoomsLampSpecialMaterials;
     using frontrooms::migration::ModuleLamp;
     constexpr auto GlowPart=Special::EPart::WallBoxGlow;
-    constexpr float CandelaPerSource=2.984f;
+    constexpr float CandelaPerSource=FrontRoomsPhotometry::CandelaPerUnityIntensity;
     const FName LensParameter(TEXT("TitleLensEmission"));
     const FLinearColor BoxTint(.90f,.97f,1.f), FillTint(.92f,.98f,1.f);
 

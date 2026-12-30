@@ -8,6 +8,7 @@
 class UCameraComponent;
 class UFrontRoomsPlayerRunMeter;
 class UFrontRoomsPlayerAudioComponent;
+class UFrontRoomsGradeVolume;
 
 /**
  * First playable movement slice for the migration.
@@ -35,9 +36,12 @@ public:
     UPROPERTY(BlueprintReadOnly, Category = "FrontRooms|Movement")
     FVector2D LastMoveInput = FVector2D::ZeroVector;
 
-    /** First-person camera carrying the Unity HDR/color-grade baseline. */
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "FrontRooms|Camera")
     TObjectPtr<UCameraComponent> FrontRoomsCamera;
+
+    /** The look wherever no zone sets its own. A volume, because a camera's own settings would override every zone. */
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "FrontRooms|Camera")
+    TObjectPtr<UFrontRoomsGradeVolume> BaseLook;
 
     UFUNCTION(BlueprintCallable, Category = "FrontRooms|Movement")
     virtual void MoveForward(float Value);

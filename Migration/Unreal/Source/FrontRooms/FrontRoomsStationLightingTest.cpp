@@ -1,9 +1,11 @@
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
+#include "FrontRoomsPhotometry.h"
 #include "FrontRoomsProceduralWorld.h"
 #include "FrontRoomsStationEnvironment.h"
 #include "FrontRoomsStationTv.h"
 #include "FrontRoomsSurfaceReadbackTest.h"
+#include "FrontRoomsTracedLight.h"
 #include "../../../UnrealCore/FrontRoomsStartGroup.hpp"
 
 #include "Camera/PlayerCameraManager.h"
@@ -80,12 +82,13 @@ namespace
             {
                 ReleaseEntrance(Runtime);
                 Test.TestTrue(TEXT("The actual entrance reached its sealed state"), Runtime.IsEntranceSealed());
-                const float Full = ActiveLumens(Runtime, Steady);
-                const float Dimmed = ActiveLumens(Runtime, Dim);
-                Test.AddInfo(FString::Printf(TEXT("Station source cell after entrance release %.2f lm, adjacent dim %.2f lm."),
+                const float Lamp = FrontRoomsPhotometry::SpotLumens(5.f, 81.f);
+                const float Full = ActiveLumens(Runtime, Steady) / Lamp;
+                const float Dimmed = ActiveLumens(Runtime, Dim) / Lamp;
+                Test.AddInfo(FString::Printf(TEXT("Station source cell after entrance release %.3f of a lamp, adjacent dim %.3f."),
                     Full, Dimmed));
                 Test.TestTrue(TEXT("The changed source fixture is steady and the adjoining source fixture remains dim"),
-                    Full >= 1660.f && Full <= 1760.f && Dimmed >= 670.f && Dimmed <= 800.f);
+                    Full >= .95f && Full <= 1.01f && Dimmed >= .38f && Dimmed <= .46f);
             }
 
             TInlineComponentArray<USpotLightComponent*> Lights(&Runtime);
@@ -120,6 +123,7 @@ namespace
         }
 
     private:
+        const FrontRoomsTracedLight::FPaintedForTest Painted; // It reads and isolates the lamps' spots.
         FAutomationTestBase& Test;
         UWorld& World;
         AFrontRoomsProceduralWorld& Runtime;
@@ -138,6 +142,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrontRoomsStationSourceLighting, "FrontRooms.S
 bool FFrontRoomsStationSourceLighting::RunTest(const FString&)
 {
     using namespace frontrooms::migration;
+    const FrontRoomsTracedLight::FPaintedForTest Painted;
     FFrontRoomsStationEnvironmentData Data;
     FString Error;
     if (!TestTrue(TEXT("Load the shipped upper station data"),

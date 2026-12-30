@@ -1,5 +1,6 @@
 #include "FrontRoomsPoolValanceScene.h"
 
+#include "FrontRoomsPhotometry.h"
 #include "FrontRoomsPoolRoutePlan.h"
 #include "FrontRoomsProceduralLighting.h"
 #include "Components/SceneComponent.h"
@@ -218,10 +219,8 @@ namespace FrontRoomsPoolValanceScene
             const float Fade = Listener.IsSet() ? FMath::Clamp(
                 (LightRadius - static_cast<float>(FVector::Dist2D(Light->GetComponentLocation(), Listener.GetValue()))) / 300.f,
                 0.f, 1.f) : 1.f;
-            static const float CandelaPerUnityIntensity = (1750.f / 5.f) * ULocalLightComponent::GetUnitsConversionFactor(
-                ELightUnits::Lumens, ELightUnits::Candelas, FMath::Cos(FMath::DegreesToRadians(81.f)));
             const bool bOn = Fade > 0.f && Level > .01f;
-            Light->SetIntensity(bOn ? CandelaPerUnityIntensity * SourcePower * Level * Fade : 0.f);
+            Light->SetIntensity(bOn ? FrontRoomsPhotometry::CandelaPerUnityIntensity * SourcePower * Level * Fade : 0.f);
             Light->SetVisibility(bOn);
         }
     }

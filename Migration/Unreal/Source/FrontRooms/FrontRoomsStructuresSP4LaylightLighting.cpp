@@ -3,6 +3,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "FrontRoomsLampLensMaterial.h"
+#include "FrontRoomsPhotometry.h"
 #include "FrontRoomsStructuresSP4LaylightArt.h"
 #include "FrontRoomsSurfaceBinding.h"
 #include "GameFramework/Actor.h"
@@ -14,7 +15,7 @@ namespace FrontRoomsStructuresSP4LaylightLighting
 
     namespace
     {
-        constexpr float PeakCandela=Original::SourceIntensity*2.984f; // Same calibration as SP4's existing spot fixtures.
+        constexpr float PeakCandela=Original::SourceIntensity*FrontRoomsPhotometry::CandelaPerUnityIntensity;
 
         FVector ToCentimetres(Original::Position P)
         {

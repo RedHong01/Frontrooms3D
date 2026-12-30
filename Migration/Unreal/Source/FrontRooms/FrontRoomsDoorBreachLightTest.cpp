@@ -1,4 +1,5 @@
 #include "FrontRoomsDoorBreachLight.h"
+#include "FrontRoomsPhotometry.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -27,7 +28,7 @@ bool FFrontRoomsDoorBreachLightTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Far room lamp scales the whole envelope"), Evaluate(3, .40f, .80f), .20f, .00001f);
     TestEqual(TEXT("A dead far room contributes zero even at flare peak"), Evaluate(3, 0.f, .20f), 0.f);
     TestFalse(TEXT("The original light stays off at its visibility threshold"), IsActive(.001f));
-    TestEqual(TEXT("Peak matches the calibrated center candela"), FullBreachCandela(), 396.20559f, .001f);
+    TestEqual(TEXT("Peak matches the calibrated center candela"), FullBreachCandela(), 6.f * FrontRoomsPhotometry::CandelaPerUnityIntensity, .001f);
 
     for (const float Side : {-1.f, 1.f})
     {
@@ -62,7 +63,7 @@ bool FFrontRoomsDoorBreachLightTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("The component starts with no light"), Light->IsVisible());
     Apply(*Light, Evaluate(3, .5f, .1f));
     TestTrue(TEXT("Native light applies the far-room scale at the peak"),
-        Light->IsVisible() && FMath::IsNearlyEqual(Light->Intensity, 198.1028f, .001f));
+        Light->IsVisible() && FMath::IsNearlyEqual(Light->Intensity, 3.f * FrontRoomsPhotometry::CandelaPerUnityIntensity, .001f));
     Apply(*Light, Evaluate(3, 0.f, .1f));
     TestTrue(TEXT("When the far-room source goes dark so does the component"),
         !Light->IsVisible() && Light->Intensity == 0.f);

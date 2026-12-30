@@ -212,6 +212,7 @@ bool AFrontRoomsTitleCamera::DrawWarmupSlot(bool bDoorOnly)
         Capture->bCaptureEveryFrame = false;
         Capture->bCaptureOnMovement = false;
         Capture->bAlwaysPersistRenderingState = true;
+        Capture->bUseRayTracingIfEnabled = true; // Without it every map lamp would draw its own shadow maps here.
         Capture->FOVAngle = Camera->FieldOfView;
         Capture->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR;
         Capture->TextureTarget = NewObject<UTextureRenderTarget2D>(Capture, NAME_None, RF_Transient);

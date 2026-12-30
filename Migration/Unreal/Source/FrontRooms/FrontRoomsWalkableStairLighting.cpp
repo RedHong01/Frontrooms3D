@@ -1,4 +1,5 @@
 #include "FrontRoomsWalkableStairLighting.h"
+#include "FrontRoomsPhotometry.h"
 
 #include "Components/DynamicMeshComponent.h"
 #include "Components/SpotLightComponent.h"
@@ -26,7 +27,7 @@ namespace
 {
     using Stair = frontrooms::migration::WalkableStairGeometry;
 
-    constexpr float SpotLumens = 770.f; // The map's native 1750 lm / Unity 5.0 intensity scale, applied to 2.2.
+    constexpr float SourceIntensity = 2.2f;
     constexpr float SpotRangeCm = 560.f;
     constexpr TCHAR WrapKit[] = TEXT("Kit_WrapFixture_4ft");
     constexpr TCHAR WrapSlot[] = TEXT("Run_WrapLens");
@@ -259,7 +260,7 @@ void FFrontRoomsWalkableStairLighting::SetLevel(float Level) const
     for (const auto& Entry : Spots)
         if (auto* Spot = Entry.Get())
         {
-            Spot->SetIntensity(SpotLumens * Level);
+            Spot->SetIntensity(FrontRoomsPhotometry::SpotLumens(SourceIntensity * Level, Spot->OuterConeAngle));
             Spot->SetVisibility(Level > .001f);
         }
     for (const auto& Entry : Emitters)

@@ -1,4 +1,5 @@
 #include "FrontRoomsTitleLightMaterial.h"
+#include "FrontRoomsTracedLight.h"
 #include "FrontRoomsAmbientToneMaterial.h"
 #include "../../../UnrealCore/FrontRoomsTitleLightGate.hpp"
 
@@ -38,7 +39,7 @@ UMaterialInterface* FrontRoomsTitleLightMaterial::Load()
 void FrontRoomsTitleLightMaterial::Bind(ULightComponent& Light, UMaterialInterface* Source)
 {
     if (!Source) return;
-    Light.SetLightFunctionMaterial(UMaterialInstanceDynamic::Create(Source, &Light));
+    FrontRoomsTracedLight::SetLightFunction(Light, UMaterialInstanceDynamic::Create(Source, &Light));
     Light.SetLightFunctionFadeDistance(30000.f);
     Light.SetLightFunctionDisabledBrightness(1.f);
 }
@@ -145,11 +146,11 @@ gate.farDoors = StreamFarDoors;
 float3 p = LWCToFloat(WorldCm).yzx * 0.01;
 #if PIXELSHADER
     // The light-function pass does not expose the receiving mesh normal. Reconstruct
-    // its geometric normal from the depth surface and face it toward this view.
-    float3 view = LWCToFloat(CameraCm).yzx * 0.01;
-    float3 normal = cross(ddx(p), ddy(p));
-    float inverseLength = rsqrt(max(dot(normal, normal), 1e-12));
-    p += normal * (dot(normal, view - p) >= 0.0 ? 0.05 : -0.05) * inverseLength;
+    // its geometric normal from the depth surface and face it toward the lamp.
+    float3 local = LWCToFloat(LWCSubtract(LWCWorldCm, LWCCameraCm)).yzx * 0.01;
+    float3 normal = cross(ddx(local), ddy(local));
+    float inverseLength = rsqrt(max(dot(normal, normal), 1e-20));
+    p += normal * (dot(normal, StreamLamp - p) >= 0.0 ? 0.05 : -0.05) * inverseLength;
 #endif
 
 float3 light = StreamLamp;

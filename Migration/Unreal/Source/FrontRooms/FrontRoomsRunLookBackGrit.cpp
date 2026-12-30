@@ -4,6 +4,7 @@
 #include "Components/SpotLightComponent.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
+#include "FrontRoomsPhotometry.h"
 #include "HAL/PlatformTime.h"
 #include "RHIGlobals.h"
 #include "TextureResource.h"
@@ -28,7 +29,7 @@ namespace
         }
     }
 
-    void AppendFixture(Native::FFrame& Frame,const ULocalLightComponent* Light,bool bEmergency)
+    void AppendFixture(Native::FFrame& Frame,const ULocalLightComponent* Light)
     {
         if (!Light || !Light->GetVisibleFlag() || Light->Intensity<=0.f || Light->AttenuationRadius<=0.f ||
             Frame.Lights.Num()>=Native::MaxSceneLights) return;
@@ -48,11 +49,10 @@ namespace
             Offset=-Outer*Scale;
         }
 
-        // Reverse the exact native calibration used by the Study fixtures. The source shader's
-        // URP VisibleLight finalColor uses its original linear RGB multiplied by Unity intensity.
-        static const float CdPerSource=350.f*ULocalLightComponent::GetUnitsConversionFactor(
-            ELightUnits::Lumens,ELightUnits::Candelas,FMath::Cos(FMath::DegreesToRadians(81.f)));
-        const float Power=Light->Intensity/(bEmergency ? CdPerSource : 350.f);
+        // The source shader's URP VisibleLight finalColor is the light's linear RGB times its Unity intensity.
+        const float CosOuter=Spot ? FMath::Cos(FMath::DegreesToRadians(Spot->OuterConeAngle)) : -1.f;
+        const float Power=Light->Intensity*ULocalLightComponent::GetUnitsConversionFactor(Light->IntensityUnits,ELightUnits::Candelas,CosOuter)
+            /FrontRoomsPhotometry::CandelaPerUnityIntensity;
         const FLinearColor Hue=Light->GetLightColor()*Power;
         Frame.Lights.Add({Position,1.f/(Range*Range),Forward,Scale,FVector3f(Hue.R,Hue.G,Hue.B),Offset});
     }
@@ -161,8 +161,8 @@ void FFrontRoomsRunLookBackGrit::Submit(float Clock,float HeadLine,const FTransf
         Frame.FogDepthProjection=FVector2f(Source::NearMetres,Source::FarMetres/(Source::FarMetres-Source::NearMetres));
         Frame.FogExp2Scale=Source::FogExp2Scale;
         Frame.SourceFarMetres=Source::FarMetres;
-        for (const auto* Light : Emergency) AppendFixture(Frame,Light,true);
-        for (const auto* Light : Wrap) AppendFixture(Frame,Light,false);
+        for (const auto* Light : Emergency) AppendFixture(Frame,Light);
+        for (const auto* Light : Wrap) AppendFixture(Frame,Light);
     }
     View.Publish(MoveTemp(Frame));
 }

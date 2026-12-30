@@ -1,4 +1,5 @@
 #include "FrontRoomsRelayBody.h"
+#include "FrontRoomsPhotometry.h"
 
 #include "Components/SpotLightComponent.h"
 #include "Dom/JsonObject.h"
@@ -563,8 +564,7 @@ bool UFrontRoomsRelayBodyComponent::UpdateLens(const FFrontRoomsRelayLensInput& 
             LensSpot->SetLightColor(FLinearColor::FromSRGBColor(FColor(255, 237, 204)));
             LensSpot->RegisterComponent();
         }
-        // Full output is 1.6 / 5 of the procedural troffer's 1750 lumen reference.
-        constexpr float FullSpotLumens = 560.f;
+        const float FullSpotLumens = FrontRoomsPhotometry::SpotLumens(1.6f, LensSpot->OuterConeAngle);
         LensSpot->SetWorldLocationAndRotation(Position + Direction * 3.f, Direction.Rotation());
         LensSpot->SetAttenuationRadius(Lens.LightRangeMetres() * 100.f);
         LensSpot->SetIntensity(FullSpotLumens * Lens.LightLevel());

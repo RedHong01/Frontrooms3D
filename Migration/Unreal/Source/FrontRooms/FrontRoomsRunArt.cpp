@@ -1,6 +1,7 @@
 #include "FrontRoomsRunArt.h"
 #include "FrontRoomsAlarmZoneCardArt.h"
 #include "FrontRoomsPhoneText.h"
+#include "FrontRoomsPhotometry.h"
 
 #include "Components/SceneComponent.h"
 #include "Components/SpotLightComponent.h"
@@ -23,8 +24,6 @@ namespace FrontRoomsRunArt
     namespace
     {
         constexpr float Centimetres = 100.f;
-        // Same Unity-to-Unreal photometric conversion used by the native SP7 rig.
-        constexpr float LumensPerSourceUnit = 350.f;
 
         FVector CentimetresOf(Run::AlarmPoint P) { return FVector(P.z, P.x, P.y) * Centimetres; }
 
@@ -193,7 +192,7 @@ namespace FrontRoomsRunArt
             Spot->SetOuterConeAngle(86.f);
             Spot->SetIntensityUnits(ELightUnits::Lumens);
             Spot->SetCastShadows(true);
-            Spot->SetIntensity(LumensPerSourceUnit * 5.5f);
+            Spot->SetIntensity(FrontRoomsPhotometry::SpotLumens(5.5f, Spot->OuterConeAngle));
             Spot->RegisterComponent();
             const FHalo Halo = HaloMesh ? AttachHalo(Owner,Parent,*HaloMesh,*HaloMaterial,At,Facing,Parts) : FHalo{};
             Strips.Add({Spot, WhiteTube->CreateDynamicMaterialInstance(0, WhiteMaterial),
@@ -252,7 +251,7 @@ namespace FrontRoomsRunArt
                 const float W = 5.5f * Drive.white, R = 3.5f * Drive.red, Sum = W + R;
                 const float Cull = Viewer ? Run::RunStripCull(Layout, Local, Layout.StripZ(I)) : 1.f;
                 Strip.Light->SetVisibility((Drive.white > .0005f || Drive.red > .0005f) && Cull > 0.f);
-                Strip.Light->SetIntensity(LumensPerSourceUnit * Sum * Cull);
+                Strip.Light->SetIntensity(FrontRoomsPhotometry::SpotLumens(Sum * Cull, Strip.Light->OuterConeAngle));
                 if (Sum > .0005f)
                 {
                     const FLinearColor LinearSource = WhiteLight * W + RedLight * R;

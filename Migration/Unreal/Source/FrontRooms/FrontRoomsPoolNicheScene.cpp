@@ -1,5 +1,6 @@
 #include "FrontRoomsPoolNicheScene.h"
 
+#include "FrontRoomsPhotometry.h"
 #include "FrontRoomsPoolRoutePlan.h"
 #include "FrontRoomsProceduralLighting.h"
 #include "Components/SceneComponent.h"
@@ -43,13 +44,6 @@ namespace FrontRoomsPoolNicheScene
             return FLinearColor(GammaToLinear(Color.R) * FMath::Exp(-.29f * Path) * Gain,
                 GammaToLinear(Color.G) * FMath::Exp(-.048f * Path) * Gain,
                 GammaToLinear(Color.B) * FMath::Exp(-.006f * Path) * Gain);
-        }
-
-        float CandelaPerUnityIntensity()
-        {
-            static const float Scale = (1750.f / 5.f) * ULocalLightComponent::GetUnitsConversionFactor(
-                ELightUnits::Lumens, ELightUnits::Candelas, FMath::Cos(FMath::DegreesToRadians(81.f)));
-            return Scale;
         }
 
         struct FParts
@@ -254,7 +248,7 @@ namespace FrontRoomsPoolNicheScene
             if (Light)
             {
                 Light->SetVisibility(bLit);
-                Light->SetIntensity(CandelaPerUnityIntensity() * Placement.Power * Live);
+                Light->SetIntensity(FrontRoomsPhotometry::CandelaPerUnityIntensity * Placement.Power * Live);
             }
             Fixture.ThrownRadiance = Placement.Thrown * Live;
         }

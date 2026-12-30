@@ -1,4 +1,5 @@
 #include "FrontRoomsRunStudy.h"
+#include "FrontRoomsPhotometry.h"
 #include "FrontRoomsStructuresGalleryWalkerBody.h"
 #include "FrontRoomsStructuresGalleryTravel.h"
 
@@ -376,7 +377,7 @@ bool AFrontRoomsRunStudyMode::BuildStudy(bool bPhoneStrips,bool bLookBack,bool b
         Spot->SetInnerConeAngle(62.f);
         Spot->SetOuterConeAngle(86.f);
         Spot->SetIntensityUnits(ELightUnits::Lumens);
-        Spot->SetIntensity(350.f * 5.5f * (bHall ? 1.6f : 1.f));
+        Spot->SetIntensity(FrontRoomsPhotometry::SpotLumens(5.5f * (bHall ? 1.6f : 1.f), Spot->OuterConeAngle));
         Spot->SetLightColor(FLinearColor(.7874f, .8900f, 1.f));
         if (bDreamRun) DreamOptics.Attach(Root,*Spot,At,bHall?EDreamFixture::Hall:EDreamFixture::Corridor);
         Spot->RegisterComponent();
@@ -540,12 +541,12 @@ void AFrontRoomsRunStudyMode::UpdateShortRoom(float DeltaSeconds,bool bReduceFla
     if (DreamRun.IsReady()) DreamOptics.SetShortRoom(bVisible?ShortRoomLevel:0.f);
     if (auto* Spot=ShortRoomSpot.Get())
     {
-        Spot->SetIntensity(350.f*5.5f*ShortRoomLevel);
+        Spot->SetIntensity(FrontRoomsPhotometry::SpotLumens(5.5f*ShortRoomLevel,Spot->OuterConeAngle));
         if (Spot->GetVisibleFlag()!=bOn) Spot->SetVisibility(bOn);
     }
     if (auto* Fill=ShortRoomFill.Get())
     {
-        Fill->SetIntensity(350.f*.9f*ShortRoomLevel);
+        Fill->SetIntensity(FrontRoomsPhotometry::PointLumens(.9f*ShortRoomLevel));
         if (Fill->GetVisibleFlag()!=bOn) Fill->SetVisibility(bOn);
     }
 }
@@ -728,7 +729,7 @@ void AFrontRoomsRunStudyMode::Tick(float DeltaSeconds)
             Strip.Light->SetVisibility(Sum>.0005f);
             if (Sum>.0005f)
             {
-                Strip.Light->SetIntensity(350.f*Sum);
+                Strip.Light->SetIntensity(FrontRoomsPhotometry::SpotLumens(Sum,Strip.Light->OuterConeAngle));
                 static const FLinearColor SourceWhite=LinearPropertyBlockEmission(FLinearColor(.90f,.95f,1.f));
                 Strip.Light->SetLightColor((SourceWhite*W+FLinearColor(1.f,0.f,.004f)*R)/Sum);
             }
@@ -749,7 +750,7 @@ void AFrontRoomsRunStudyMode::Tick(float DeltaSeconds)
         const float Sum = A + B;
         Strip.Light->SetVisibility(Sum > .001f);
         if (Sum <= .001f) continue;
-        Strip.Light->SetIntensity(350.f * Sum);
+        Strip.Light->SetIntensity(FrontRoomsPhotometry::SpotLumens(Sum, Strip.Light->OuterConeAngle));
         Strip.Light->SetLightColor((White * A + Alarm * B) / Sum);
     }
     if (bDream && Eye.IsSet()) DreamOptics.UpdateShadows(DeltaSeconds,Eye.GetValue());

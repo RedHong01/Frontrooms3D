@@ -1,5 +1,6 @@
 #include "FrontRoomsProceduralAir.h"
 #include "FrontRoomsProceduralLighting.h"
+#include "FrontRoomsTracedLight.h"
 #include "FrontRoomsWallRows.h"
 #include "../../../UnrealCore/FrontRoomsMapGenerator.hpp"
 #include "Misc/ScopeExit.h"
@@ -92,6 +93,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrontRoomsStreamedAirTest, "FrontRooms.Air.Str
 bool FFrontRoomsStreamedAirTest::RunTest(const FString& Parameters)
 {
     using namespace FrontRoomsProceduralAir;
+    const FrontRoomsTracedLight::FPaintedForTest Painted; // The shadow budget is the spots' own.
     UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
     if (!TestNotNull(TEXT("World for streamed fog"), World)) return false;
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);

@@ -1,6 +1,7 @@
 #include "FrontRoomsStationTv.h"
 #include "FrontRoomsCaptions.h"
 #include "FrontRoomsEnvironmentAudio.h"
+#include "FrontRoomsPhotometry.h"
 #include "FrontRoomsStationTvLightMaterial.h"
 #include "../../../UnrealCore/FrontRoomsStationBeacon.hpp"
 
@@ -35,7 +36,6 @@ namespace
     constexpr double LampRange = 900.;
     constexpr double LampGate = 2400.;
     constexpr double PictureGate = 1800.;
-    constexpr float FixtureLumensPerTrackUnit = 125.f;
     const FVector3f SetWhite(.86f, .91f, 1.f);
 
     FVector SourceTvSoundPosition(const UStaticMeshComponent& Set)
@@ -124,7 +124,8 @@ void UFrontRoomsStationTvComponent::CreatePicture(UStaticMeshComponent& Televisi
     Picture->SetupAttachment(&Television);
     Picture->SetStaticMesh(ScreenPlane);
     Picture->SetMobility(EComponentMobility::Movable);
-    const FQuat Basis = FRotationMatrix::MakeFromXY(FVector::RightVector, FVector::UpVector).ToQuat();
+    // The plane's U grows along its X and V along its Y: seen from the front, that is toward the viewer's right and down.
+    const FQuat Basis = FRotationMatrix::MakeFromXY(FVector::LeftVector, FVector::DownVector).ToQuat();
     Picture->SetRelativeTransform(FTransform(Basis, ScreenSocket - FVector::ForwardVector * 1.9, FVector(.41, .31, 1.)));
     Picture->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
     Picture->SetCanEverAffectNavigation(false);
@@ -185,7 +186,7 @@ TOptional<FrontRoomsStationTvInspection::FView> UFrontRoomsStationTvComponent::F
 
     const FVector Scale = Picture->GetComponentScale().GetAbs();
     const FFace Face{Picture->GetComponentLocation(),
-        FRotationMatrix::MakeFromXZ(Picture->GetUpVector(), Picture->GetRightVector()).ToQuat(),
+        FRotationMatrix::MakeFromXZ(Picture->GetUpVector(), -Picture->GetRightVector()).ToQuat(),
         FVector2D(Scale.X * 100., Scale.Y * 100.)};
     const FTransform Eye = Camera.GetComponentTransform();
     const FVector ViewDirection = Direction.GetSafeNormal();
@@ -284,7 +285,7 @@ void UFrontRoomsStationTvComponent::AdvanceLight(float Seconds, float LoopSecond
         bLightOff = true;
         Intensity = 0.f;
     }
-    Lamp->SetIntensity(Intensity * FixtureLumensPerTrackUnit);
+    Lamp->SetIntensity(FrontRoomsPhotometry::SpotLumens(Intensity, Lamp->OuterConeAngle));
     Lamp->SetLightColor(Colour);
     Lamp->SetVisibility(!bLightOff && (bWarmSlot || bNear) && Intensity > .001f);
 }

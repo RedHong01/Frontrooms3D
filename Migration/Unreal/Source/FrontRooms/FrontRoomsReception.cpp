@@ -11,6 +11,7 @@
 #include "FrontRoomsTitleControlsLegend.h"
 #include "FrontRoomsTouchDisplay.h"
 #include "FrontRoomsTouchHud.h"
+#include "FrontRoomsWorldPrompt.h"
 #include "FrontRoomsProceduralWorld.h"
 
 #include "Components/DynamicMeshComponent.h"
@@ -659,25 +660,20 @@ int32 UFrontRoomsReceptionWidget::NativePaint(const FPaintArgs& Args, const FGeo
             const auto Hint = Gate->GetReceptionLockHint();
             if (!bTouchPrompt)
             {
-                if (FrontRoomsPhoneText::IsTakeChargerPrompt(Prompt))
+                const auto* Player = GetOwningPlayer();
+                const auto Device = PromptInputDevice(Player);
+                const FString Language = FrontRoomsPhoneText::Language();
+                const FString Line = FrontRoomsWorldPrompt::Display(Prompt.ToString(),
+                    FrontRoomsTitleControlsLegend::GetUseKey(Device, Player), FrontRoomsTitleControlsLegend::GetBackKey(Device, Player),
+                    Device != FrontRoomsTitleControlsLegend::EInputDevice::KeyboardMouse, Language);
+                const FSlateFontInfo DefaultFont = Font;
+                if (Language != TEXT("en"))
                 {
-                    const FString Language = FrontRoomsPhoneText::Language();
-                    const FString Words = FrontRoomsPhoneText::Translate(TEXTVIEW("TAKE CHARGER"), Language);
-                    const FString Key = FrontRoomsTitleControlsLegend::GetUseKey(PromptInputDevice(GetOwningPlayer()), GetOwningPlayer());
-                    const FSlateFontInfo DefaultFont = Font;
-                    if (Language != TEXT("en"))
-                    {
-                        Font = FrontRoomsLocalizedControlFont(Language, 20.f);
-                        Font.Size *= .75f;
-                    }
-                    DrawText(FText::FromString(Key.IsEmpty() ? Words : Key + TEXT("  ·  ") + Words),
-                        Size.Y * 0.60, Hint.IsEmpty());
-                    Font = DefaultFont;
+                    Font = FrontRoomsLocalizedControlFont(Language, 20.f);
+                    Font.Size *= .75f;
                 }
-                else
-                {
-                    DrawText(Prompt, Size.Y * 0.60, Hint.IsEmpty());
-                }
+                DrawText(FText::FromString(Line), Size.Y * 0.60, Hint.IsEmpty());
+                Font = DefaultFont;
             }
             if (!Hint.IsEmpty()) DrawText(Hint, Size.Y * 0.60 + 22.0, false);
         }

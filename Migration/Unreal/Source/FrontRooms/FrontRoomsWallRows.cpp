@@ -1,6 +1,7 @@
 #include "FrontRoomsWallRows.h"
 #include "../../../UnrealCore/FrontRoomsDesktopAirRows.hpp"
 #include "FrontRoomsAmbientToneMaterial.h"
+#include "FrontRoomsTracedLight.h"
 #include "FrontRoomsRunD9.h"
 #include "../../../UnrealCore/FrontRoomsMapRoomTone.hpp"
 
@@ -9,6 +10,7 @@
 #include "Components/SceneComponent.h"
 #include "Engine/Texture2D.h"
 #include "GameFramework/Actor.h"
+#include "HAL/IConsoleManager.h"
 #include "HAL/PlatformProcess.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/App.h"
@@ -33,6 +35,11 @@ namespace FrontRoomsWallRows
 {
     namespace
     {
+        TAutoConsoleVariable<float> CVarDarkShare(TEXT("FrontRooms.Ambient.DarkShare"), .3f,
+            TEXT("Painted ambient kept by a room with its lamps out."));
+        TAutoConsoleVariable<float> CVarLitShare(TEXT("FrontRooms.Ambient.LitShare"), .1f,
+            TEXT("Painted ambient kept by a lit room while Lumen bounces its light."));
+
         float ReadLampPower(const ULightComponent* Light, const TSharedPtr<const float>& LogicalPower)
         {
             if (!Light || !Light->IsVisible()) return 0.f;
@@ -155,7 +162,7 @@ namespace FrontRoomsWallRows
             FLinearColor Color() const
             {
                 const auto RGB = frontrooms::migration::MapRoomToneAmbient(Fill, static_cast<frontrooms::migration::ZoneTheme>(Theme));
-                return FLinearColor(RGB[0], RGB[1], RGB[2], 1.f);
+                return FLinearColor(RGB[0], RGB[1], RGB[2], 1.f + FMath::Clamp(Fill, 0.f, 1.f));
             }
         };
 
@@ -167,8 +174,22 @@ namespace FrontRoomsWallRows
         TStrongObjectPtr<UTexture2D> Texture;
         bool bNeedsUpload = false;
 
+        // Lumen's bounce replaces most of the painted ambient in a lit room. Rooms with their lamps out keep it all.
+        void ShareAmbient()
+        {
+            const FVector2f Next(CVarDarkShare.GetValueOnGameThread(),
+                FrontRoomsTracedLight::IsLive() ? CVarLitShare.GetValueOnGameThread() : 1.f);
+            auto* Material = Blendable.Get();
+            if (!Material || Next == Share) return;
+            FrontRoomsAmbientToneMaterial::UpdateShare(*Material, Next.X, Next.Y);
+            Share = Next;
+        }
+
+        FVector2f Share = FVector2f(-1.f);
+
         void Update(bool bChangedCells)
         {
+            ShareAmbient();
             using namespace frontrooms::migration;
             for (auto& Entry : Cells) Entry.Value.Sum = 0.f;
             for (const FProbeLamp& Lamp : Lamps)
@@ -251,6 +272,8 @@ namespace FrontRoomsWallRows
                 Post->RegisterComponent();
                 Blendable = Material;
                 Volume = Post;
+                Share = FVector2f(-1.f);
+                ShareAmbient();
             }
             if (auto* Material = Blendable.Get())
             {
@@ -523,7 +546,7 @@ namespace FrontRoomsWallRows
                 if (!Material || Material->Parent != Parent)
                 {
                     Material = UMaterialInstanceDynamic::Create(Parent, Light);
-                    Light->SetLightFunctionMaterial(Material);
+                    FrontRoomsTracedLight::SetLightFunction(*Light, Material);
                     Light->SetLightFunctionFadeDistance(30000.f);
                     Light->SetLightFunctionDisabledBrightness(1.f);
                 }
@@ -593,14 +616,12 @@ namespace FrontRoomsWallRows
     {
         constexpr TCHAR Shader[] = TEXT(R"FR(
 float3 p = LWCToFloat(WorldCm).yzx * .01;
-float3 fromCamera = p - LWCToFloat(CameraCm).yzx * .01;
-float3 surface = cross(ddx(p), ddy(p));
+// Only faces that look at the lamp can be lit, so its side is the outside. The view-relative position keeps the derivative exact.
+float3 local = LWCToFloat(LWCSubtract(LWCWorldCm, LWCCameraCm)).yzx * .01;
+float3 surface = cross(ddx(local), ddy(local));
 float norm2 = dot(surface, surface);
-if (norm2 > 1e-10)
-{
-    surface *= rsqrt(norm2);
-    p += surface * (dot(surface, fromCamera) <= 0.0 ? .05 : -.05);
-}
+if (norm2 > 1e-20)
+    p += surface * (rsqrt(norm2) * (dot(surface, FixtureLamp.xyz - p) >= 0.0 ? .05 : -.05));
 float3 delta = p - FixtureLamp.xyz;
 float rad = length(delta.xz);
 if (rad < .0001) return 1.0;

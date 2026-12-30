@@ -2,6 +2,7 @@
 
 #include "FrontRoomsLampLensMaterial.h"
 #include "FrontRoomsLampSpecialMaterials.h"
+#include "FrontRoomsPhotometry.h"
 #include "../../../UnrealCore/FrontRoomsMapGenerator.hpp"
 #include "Components/LocalLightComponent.h"
 #include "Components/SceneComponent.h"
@@ -34,7 +35,7 @@ namespace FrontRoomsPoolWallBoxScene
         }
 
         // Measured on the same neutral receiver in Unity URP and UE DX12. One fit preserves both 7:3 source lobes.
-        constexpr float CandelaPerUnityIntensity = 2.984f;
+        using FrontRoomsPhotometry::CandelaPerUnityIntensity;
 
         UStaticMesh* LoadMesh(const TCHAR* Name)
         {

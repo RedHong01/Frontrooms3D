@@ -1,4 +1,5 @@
 #include "FrontRoomsRunEmergency.h"
+#include "FrontRoomsTracedLight.h"
 
 #include "Components/SceneComponent.h"
 #include "Components/SpotLightComponent.h"
@@ -165,7 +166,7 @@ namespace FrontRoomsRunEmergency
                 Light.SetVisibility(false);
                 Light.SetCastShadows(true);
                 Light.SetIndirectLightingIntensity(0.f);
-                Light.SetLightFunctionMaterial(Head.Source.goal ? GoalCookie : Cookie);
+                FrontRoomsTracedLight::SetLightFunction(Light, Head.Source.goal ? GoalCookie : Cookie);
                 Light.SetLightFunctionDisabledBrightness(1.f);
                 Light.RegisterComponent();
             }

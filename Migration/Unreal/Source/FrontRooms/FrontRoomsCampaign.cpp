@@ -2,6 +2,8 @@
 #include "FrontRoomsDesktopKeyboardProfile.h"
 #include "FrontRoomsDesktopPadBinding.h"
 #include "FrontRoomsMobileHapticsSubsystem.h"
+#include "FrontRoomsGrade.h"
+#include "FrontRoomsPhotometry.h"
 #include "FrontRoomsTouchDisplay.h"
 #include "FrontRoomsPhoneCjkFace.h"
 #include "FrontRoomsPhoneText.h"
@@ -50,39 +52,38 @@ namespace
     constexpr double RoomLengthCm = TitleStream::Length * M;
     constexpr double ReturnWidth = (Width - FFrontRoomsOpeningEntrance::Width) * 0.5;
     constexpr double ReturnCenter = FFrontRoomsOpeningEntrance::Width * 0.5 + ReturnWidth * 0.5;
-    constexpr float TitleLightScale = 1750.f / 5.2f;
+    constexpr float TitleLightScale = FrontRoomsPhotometry::CandelaPerUnityIntensity;
     constexpr float TitleTrofferPeak = 1.8f;
     const FLinearColor TitleTrofferColor(1.f, .96f, .88f);
 
     using FTitleSlots = std::array<frontrooms::migration::TitleRoom, TitleStream::RoomCount>;
 
-    constexpr float TitleBaseEV = .15f;
-
-    float TitleExposureEV(const FTitleSlots& Slots, float EyeMetres)
+    FrontRoomsGrade::FLook TitleLook(const FTitleSlots& Slots, float EyeMetres)
     {
         using frontrooms::migration::TitleFamily;
-        float Exposure = TitleBaseEV;
+        using FrontRoomsGrade::EZone;
+        auto Look = FrontRoomsGrade::Look(EZone::Level0);
         for (const auto& Slot : Slots)
         {
             // The original title volumes are inset 15 cm at both ends, with a
             // one metre squared-distance blend. Run owns both slots' volume.
             float Length = TitleStream::Length;
-            float RoomEV;
+            EZone Zone;
             switch (Slot.family)
             {
-            case TitleFamily::Office: RoomEV = 0.f; break;
-            case TitleFamily::Run: Length *= 2.f; RoomEV = -.1f; break;
-            case TitleFamily::Dock: RoomEV = -.1f; break;
-            case TitleFamily::Pool: RoomEV = .55f; break;
-            case TitleFamily::DarkPool: RoomEV = .4f; break;
+            case TitleFamily::Office: Zone = EZone::Office; break;
+            case TitleFamily::Run: Length *= 2.f; Zone = EZone::Run; break;
+            case TitleFamily::Dock: Zone = EZone::Run; break;
+            case TitleFamily::Pool: Zone = EZone::PoolLevel; break;
+            case TitleFamily::DarkPool: Zone = EZone::PoolDark; break;
             default: continue;
             }
             const float Outside = FMath::Max3(0.f, Slot.start + .15f - EyeMetres,
                 EyeMetres - (Slot.start + Length - .15f));
-            const float Weight = FMath::Clamp(1.f - FMath::Square(Outside), 0.f, 1.f);
-            Exposure = FMath::Lerp(Exposure, RoomEV, Weight);
+            const float Weight = 1.f - FMath::Square(Outside);
+            if (Weight > 0.f) Look = FrontRoomsGrade::Mix(Look, FrontRoomsGrade::Look(Zone), Weight);
         }
-        return Exposure;
+        return Look;
     }
 
     const frontrooms::migration::TitleRoom* FindSlot(const FTitleSlots& Slots, int32 Sequence)
@@ -194,13 +195,7 @@ AFrontRoomsTitleCamera::AFrontRoomsTitleCamera()
     Camera->SetupAttachment(GetRootComponent());
     Camera->SetFieldOfView(108.5f); // Unity's 76-degree vertical field of view at 16:9.
     Camera->SetRelativeLocation(FVector(0, CenterEast, EyeHeight));
-    auto& Post = Camera->PostProcessSettings;
-    Post.bOverride_AutoExposureMethod = true;
-    Post.AutoExposureMethod = AEM_Manual;
-    Post.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
-    Post.AutoExposureApplyPhysicalCameraExposure = false;
-    Post.bOverride_AutoExposureBias = true;
-    Post.AutoExposureBias = TitleBaseEV;
+    FrontRoomsGrade::Write(Camera->PostProcessSettings, FrontRoomsGrade::Look(FrontRoomsGrade::EZone::Level0));
 }
 
 bool AFrontRoomsTitleCamera::InitializeStream()
@@ -359,6 +354,7 @@ bool AFrontRoomsTitleCamera::MakeRoom(FRoom& Room, int32 InitialSequence)
         Light->SetLightColor(TitleTrofferColor, false);
         Light->SetCastShadows(!GateMaterial || (Column == 0 && Stream.Programme() == frontrooms::migration::TitleProgramme::Today));
         Light->SetIndirectLightingIntensity(0.f);
+        Light->SetIntensityUnits(ELightUnits::Candelas);
         FrontRoomsTitleLightMaterial::Bind(*Light, GateMaterial);
         Light->SetIntensity(0);
         Light->RegisterComponent();
@@ -458,8 +454,6 @@ void AFrontRoomsTitleCamera::SelectProgramme()
         return;
     }
 
-    // The title art catalog owns the room finishes. Door families use the existing walnut kit until zone kits are mapped.
-    Options.builtDoors = 0;
     FParse::Value(FCommandLine::Get(), TEXT("TitleDriftSeed="), Options.driftSeed);
     const int32 LaunchTick = static_cast<int32>(FPlatformTime::Cycles64() & 0x7fffffff);
     Stream.ConfigureProgramme(Options, Vignettes->BuiltFamilies(), LaunchTick);
@@ -909,7 +903,7 @@ void AFrontRoomsTitleCamera::Tick(float DeltaSeconds)
     if (!Stream.InPlay())
     {
         Camera->SetRelativeLocation(FVector(Stream.Camera() * M, CenterEast, EyeHeight));
-        Camera->PostProcessSettings.AutoExposureBias = TitleExposureEV(Stream.Rooms(), Stream.Camera());
+        FrontRoomsGrade::Write(Camera->PostProcessSettings, TitleLook(Stream.Rooms(), Stream.Camera()));
     }
     else if (auto* World = Runtime.Get())
     {

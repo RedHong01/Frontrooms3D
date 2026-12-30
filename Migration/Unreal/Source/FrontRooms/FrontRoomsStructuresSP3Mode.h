@@ -11,7 +11,6 @@ class AFrontRoomsSP3Walker : public AFrontRoomsStructuresWalker
     GENERATED_BODY()
 
 public:
-    AFrontRoomsSP3Walker();
     bool SetRelayBody(bool bEnabled);
 
 protected:

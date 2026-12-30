@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "FrontRoomsPhotometry.h"
 #include "FrontRoomsRunStudy.h"
 #include "FrontRoomsRecedingRun.h"
 #include "FrontRoomsProceduralLighting.h"
@@ -75,7 +76,7 @@ namespace
                         Mechanism->GetLightLeavesRailCount()==59 && Mechanism->GetLightLeavesFinalLine()==(bShort?36.f:42.f) &&
                         State->PickIndex()==0 && State->Line()==27.f && Mechanism->GetLightLeavesOpen()==9 &&
                         Mode->IsLightLeavesBlindVisible() && !Mode->CanUseStudyGoal() && !Mechanism->GetMotion() &&
-                        FMath::IsNearlyEqual(First->Intensity,1925.f,.01f) && First->GetVisibleFlag() && !Future->GetVisibleFlag())) return true;
+                        FMath::IsNearlyEqual(First->Intensity,FrontRoomsPhotometry::SpotLumens(5.5f,First->OuterConeAngle),.01f) && First->GetVisibleFlag() && !Future->GetVisibleFlag())) return true;
                     if (CachedAlong()<.99) return false;
                     Place(1000.,180.);
                     if (!Test.TestTrue(TEXT("Crossing and reversing happen before the view cache is updated"),
@@ -90,7 +91,7 @@ namespace
                     const bool bReduce=FrontRoomsProceduralLighting::GetReduceFlashing();
                     const float Red=bReduce ? Leaves::Smooth(Clock/.5f) :
                         (Clock<.35f ? 0.f : .35f+.65f*Leaves::Smooth((Clock-.35f)/.4f));
-                    const float ExpectedIntensity=bReduce ? 1925.f*(1.f-Red)+1225.f*Red : 1225.f*Red;
+                    const float ExpectedIntensity=FrontRoomsPhotometry::SpotLumens(bReduce ? 5.5f*(1.f-Red)+3.5f*Red : 3.5f*Red,First->OuterConeAngle);
                     Test.AddInfo(FString::Printf(TEXT("SP7 waiting clock %.6f, cached view axis %.6f, phase %d, reduce %d, line %.6f, shown %d, open %d, first %.6f expected %.6f, reserve visible %d"),
                         Clock,CachedAlong(),static_cast<int32>(Alarm.Current()),bReduce,State->Line(),
                         Mechanism->GetLightLeavesShown(),Mechanism->GetLightLeavesOpen(),First->Intensity,
@@ -102,7 +103,7 @@ namespace
                         Mechanism->GetLightLeavesShown()==9 && Mechanism->GetLightLeavesOpen()==9 && !Future->GetVisibleFlag());
                     const bool bLamp=Test.TestTrue(TEXT("Entrance spotlight follows the current phase and flashing preference"),
                         FMath::IsNearlyEqual(First->Intensity,ExpectedIntensity,.05f) &&
-                        First->GetVisibleFlag()==(ExpectedIntensity>350.f*.0005f));
+                        First->GetVisibleFlag()==(ExpectedIntensity>FrontRoomsPhotometry::SpotLumens(.0005f,First->OuterConeAngle)));
                     if (!(bWaiting && bCells && bLamp)) return true;
                     Press(EKeys::N);
                     Player->SetControlRotation(FRotator::ZeroRotator);

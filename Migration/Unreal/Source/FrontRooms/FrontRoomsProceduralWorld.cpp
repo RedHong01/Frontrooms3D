@@ -93,6 +93,29 @@ namespace
     const FIntPoint West(-1, 0);
     const FIntPoint South(0, -1);
 
+    // Covers the set cells of a square chunk with rectangles, widest run first.
+    TArray<FIntRect> MergeCells(TBitArray<> Set, int32 Side)
+    {
+        TArray<FIntRect> Areas;
+        for (int32 Y = 0; Y < Side; ++Y)
+            for (int32 X = 0; X < Side; ++X)
+            {
+                int32 East = X;
+                while (East < Side && Set[Y * Side + East]) ++East;
+                if (East == X) continue;
+                const auto RowIsSet = [&](int32 Row)
+                {
+                    for (int32 At = X; At < East; ++At) if (!Set[Row * Side + At]) return false;
+                    return true;
+                };
+                int32 North = Y;
+                while (North < Side && RowIsSet(North)) Set.SetRange(North++ * Side + X, East - X, false);
+                Areas.Emplace(X, Y, East, North);
+                X = East - 1;
+            }
+        return Areas;
+    }
+
     FVector CellPoint(double East, double North, double Up = 0.0)
     {
         // Same Unity (z, x, y) to UE (X, Y, Z) basis as the scene importer.
@@ -1013,6 +1036,24 @@ bool AFrontRoomsProceduralWorld::BuildChunk(FIntPoint Coord, MapGenerator& Gener
             });
     }
 
+    // Office cells carry the Office grade. The rooms kept from the title and the stairwell keep their own look.
+    TBitArray<> Graded(false, Cells * Cells);
+    for (int32 Index = 0; Index < Graded.Num(); ++Index)
+    {
+        const GridCoord Cell{Origin.x + Index % Cells, Origin.y + Index / Cells};
+        const bool bByStart = FixtureStart.w > 0 && Cell.x >= FixtureStart.x - 1 && Cell.x <= FixtureStart.x + FixtureStart.w &&
+            Cell.y >= FixtureStart.y - 1 && Cell.y <= FixtureStart.y + FixtureStart.h;
+        Graded[Index] = !bByStart && !InStairArea(Cell) && Generator.ZoneOf(Cell).theme == ZoneTheme::Office;
+    }
+    for (const FIntRect& Area : MergeCells(MoveTemp(Graded), Cells))
+    {
+        constexpr double HalfHeight = 145., Blend = 250.;
+        const FVector Half(Area.Height() * CellSize * .5, Area.Width() * CellSize * .5, HalfHeight);
+        const FVector Corner = CellPoint(Origin.x + Area.Min.X, Origin.y + Area.Min.Y);
+        Chunk.OfficeGrades.Add(UFrontRoomsGradeVolume::Attach(*this, *SceneRoot, TEXT("OfficeGrade"),
+            FrontRoomsGrade::EZone::Office, FTransform(Corner + Half), Half, Blend, 1.f));
+    }
+
     ChunkGenerationTiers.FindOrAdd(Coord, GenerationTier);
     Chunk.Snapshot = MakeShared<ChunkSnapshot>(MoveTemp(Data));
     RecordLostChunk(Coord, Chunk.Snapshot.Get());
@@ -1052,6 +1093,7 @@ void AFrontRoomsProceduralWorld::RemoveChunk(FIntPoint Coord)
         RemoveInstanceComponent(Part);
         Part->DestroyComponent();
     }
+    for (UFrontRoomsGradeVolume* Grade : Chunk.OfficeGrades) UFrontRoomsGradeVolume::Remove(Grade);
     if (Chunk.OfficeTerminal) Chunk.OfficeTerminal->Detach();
     Chunk.RoomMarkers.Destroy(*this);
     FrontRoomsProceduralLighting::DestroyChunk(*this, Chunk.Lighting);
@@ -1803,6 +1845,7 @@ void AFrontRoomsProceduralPreviewCharacter::Tick(float DeltaSeconds)
         Phone->UpdateSprintInput(bRawSprint, bWinded, false);
         return;
     }
+    TurnWithStick();
     if (ActiveVault)
     {
         if (Tv) Tv->AbortWatch();
@@ -1884,7 +1927,7 @@ void AFrontRoomsProceduralPreviewCharacter::Tick(float DeltaSeconds)
             Prompt = NSLOCTEXT("FrontRoomsOfficeTerminal", "ReadScreen", "E  ·  READ SCREEN");
         if (Prompt.IsEmpty() && bActiveInteraction &&
             (Runtime->AimLandingPrint(Eye, Forward, this) || Runtime->AimLostSheet(Eye, Forward)))
-            Prompt = FText::FromString(TEXT("E  ·  READ EVACUATION PLAN"));
+            Prompt = FText::FromString(TEXT("E  ·  READ PLAN"));
         const bool bEligibleTv = Tv && Player && bActiveInteraction && !AimingWindow.IsValid() && !bRelayThreat;
         if (Tv && !bEligibleTv) Tv->ResetWatchAim();
         if (bWatchingTv)

@@ -25,8 +25,10 @@ static const float CellMeters = 3.;
 static const int MaxLampSlots = 96;
 static const int Steps = 16;
 
+// Moves with the temporal anti-aliasing sample, which then averages it. The index stays 0 without one.
 float PixelJitter(float2 pixel)
 {
+    pixel += View.TemporalAAParams.x * float2(32.665, 11.815);
     return frac(52.9829189 * frac(dot(pixel, float2(.06711056, .00583715))));
 }
 

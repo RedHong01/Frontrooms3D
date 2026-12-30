@@ -26,6 +26,7 @@
 #include "Camera/CameraComponent.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
+#include "GameFramework/PlayerInput.h"
 #include "GameTime.h"
 #include "InputKeyEventArgs.h"
 #include "Misc/App.h"
@@ -1427,6 +1428,17 @@ void AFrontRoomsProceduralPreviewCharacter::SendUseTouch(bool bPressed)
         }
     }
     DispatchPreviewUse(false);
+}
+
+void AFrontRoomsProceduralPreviewCharacter::TurnWithStick()
+{
+    const auto* Player = Cast<APlayerController>(GetController());
+    const UPlayerInput* Input = Player ? Player->PlayerInput.Get() : nullptr;
+    if (!Input) return;
+    // The original's stick: a round dead zone, then a squared response, 160 degrees a second across and 110 up and down.
+    const FVector2D Tilt(Input->GetRawKeyValue(EKeys::Gamepad_RightX), Input->GetRawKeyValue(EKeys::Gamepad_RightY));
+    const double Reach = FMath::Clamp((Tilt.Size() - .125) / (.925 - .125), 0., 1.);
+    if (Reach > 0.) AddTouchLook(Tilt.GetSafeNormal() * FVector2D(160., 110.) * (Reach * Reach * FApp::GetDeltaTime()));
 }
 
 void AFrontRoomsProceduralPreviewCharacter::AddTouchLook(FVector2D Degrees)

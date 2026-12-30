@@ -3,6 +3,7 @@
 #include "../../../UnrealCore/FrontRoomsStructuresWellUpperDetails.hpp"
 #include "FrontRoomsLampLensMaterial.h"
 #include "FrontRoomsLampSpecialMaterials.h"
+#include "FrontRoomsPhotometry.h"
 #include "FrontRoomsSurfaceBinding.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SpotLightComponent.h"
@@ -21,7 +22,7 @@ namespace FrontRoomsStructuresWellUpperFixtures
         namespace Well=frontrooms::migration::structures_well;
         namespace Upper=Well::upper;
         namespace Special=FrontRoomsLampSpecialMaterials;
-        constexpr float CandelaPerUnityIntensity=2.984f;
+        using FrontRoomsPhotometry::CandelaPerUnityIntensity;
         constexpr float SharedTrofferLensScale=1.8f/2.2f;
 
         FVector Cm(Well::Point P) { return FVector(P.north,P.east,P.up)*100.; }

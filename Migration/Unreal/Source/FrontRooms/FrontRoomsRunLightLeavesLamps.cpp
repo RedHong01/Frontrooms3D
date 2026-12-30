@@ -1,3 +1,4 @@
+#include "FrontRoomsPhotometry.h"
 #include "FrontRoomsRunStudy.h"
 
 #include "Components/SpotLightComponent.h"
@@ -284,7 +285,7 @@ void AFrontRoomsRunStudyMode::RenderLightLeaves(float DeltaSeconds,bool bReduce)
         Lamp.Red->SetVisibility(bShown);
         const float White=WhitePower*Drive.white,Red=RedPower*Drive.red,Sum=White+Red;
         Lamp.Light->SetVisibility(bShown && Sum>.0005f);
-        Lamp.Light->SetIntensity(350.f*Sum);
+        Lamp.Light->SetIntensity(FrontRoomsPhotometry::SpotLumens(Sum,Lamp.Light->OuterConeAngle));
         if (Sum>.0005f) Lamp.Light->SetLightColor((Color(Drive.whiteColor)*White+Color(Drive.redColor)*Red)/Sum);
         const auto& Lenses=LightLeavesLenses[Cell];
         const auto WhiteGlow=Color(Drive.lensColor)*Drive.lens;
