@@ -101,3 +101,6 @@ Tools/githooks/** text eol=lf
 # Windows command scripts need CRLF (none are tracked yet)
 *.bat text eol=crlf
 *.cmd text eol=crlf
+
+# Never touched as text.
+*.webp binary
