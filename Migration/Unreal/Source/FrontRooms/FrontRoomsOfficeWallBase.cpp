@@ -249,6 +249,7 @@ namespace FrontRoomsOfficeWallBase
         const double Length = Offset.Size();
         if (Length < .002) return;
         const FVector Direction = Offset / Length;
+        Runs.Add({Start * 100., End * 100., Outward, StartEnd == EEnd::Convex, FinishEnd == EEnd::Convex});
         const FVector Up = FVector::UpVector;
         static const FProfile Desktop = MakeProfile(false);
         static const FProfile Reduced = MakeProfile(true);

@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
 #include "FrontRoomsOfficeWallBase.h"
+#include "FrontRoomsShellDetailTest.h"
 #include "FrontRoomsOfficePortal.h"
 #include "FrontRoomsProceduralWorld.h"
 #include "FrontRoomsSurfaceReadbackTest.h"
@@ -267,6 +268,7 @@ bool FFrontRoomsOfficeWallBaseTest::RunTest(const FString&)
         AddInfo(TEXT("Use -OfficeWallBaseOracle=<original Unity FrameKit capture> to run the source differential."));
         return true;
     }
+    const FFrontRoomsScopedShellDetail Plain(false);    // Unity's one strip, whose runs the lengths of FrontRoomsWallBasePieces follow
     FString JsonText;
     TSharedPtr<FJsonObject> Oracle;
     if (!TestTrue(TEXT("Load the captured Unity cove geometry"), FFileHelper::LoadFileToString(JsonText, *OraclePath)

@@ -9,6 +9,8 @@
 #include "FrontRoomsLampLensMaterial.h"
 #include "FrontRoomsLampSpecialMaterials.h"
 #include "FrontRoomsFixtureDust.h"
+#include "FrontRoomsShellMeshAsset.h"
+#include "FrontRoomsVariation.h"
 
 #include "../../../UnrealCore/FrontRoomsMapGenerator.hpp"
 #include "../../../UnrealCore/FrontRoomsStairExitPlanner.hpp"
@@ -410,6 +412,19 @@ namespace FrontRoomsProceduralLighting
                     auto& GlowBatch = MeshBatches.FindOrAdd(PendantGlow);
                     GlowBatch.Transforms.Emplace(Rotation, Mount);
                     GlowBatch.GlowFixtures.Add(Output.Fixtures.Num() - 1);
+                }
+                if (!bAtExit && FrontRoomsShellMeshAsset::IsDetailed())
+                {
+                    // Hung by hand on two cables: none is quite square or level, but for the one that makes room for the EXIT sign. Its
+                    // canopies go up into the tiles, never down out of them, and its light stays where it was.
+                    const auto Slip = [&](uint32 Question)
+                    {
+                        return FrontRoomsVariation::Slip(Generator.Seed(), Fixture.Cell, FrontRoomsVariation::EKind::Pendant, 0, Question);
+                    };
+                    constexpr double CableCm = 90.;
+                    const double Tilt = .25 * Slip(0);
+                    Rotation = Rotation * FRotator(Tilt, .9 * Slip(1), .7 * Slip(2)).Quaternion();
+                    Mount.Z += CableCm * FMath::Sin(FMath::DegreesToRadians(FMath::Abs(Tilt)));
                 }
             }
             else if (Square.IsComplete() && Zone.height != ZoneHeight::Tall)

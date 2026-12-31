@@ -67,6 +67,15 @@ namespace FrontRoomsRenovation
         /** True at a renovated crossing: the cell's floor and ceiling are then drawn from Slabs and only collide as whole boxes. */
         bool AddCell(GridCoord P, float CeilingMetres);
 
+        /**
+         * Whether a new finish lies on this wall, or on a wall right beside this lattice point. An edge of a chunk that nobody has met
+         * yet settles how hard that chunk will be, so these ask for no edge that AddWall and FrontRoomsWallCorners do not ask for too.
+         */
+        bool CoversWall(GridCoord A, bool bNorth) const;
+        bool CoversPost(GridCoord Post) const;
+        /** Where the floor along the walls so far has lost its carpet, in Unreal centimetres from the chunk's corner. */
+        const TArray<FBox2D>& BareFloor() const;
+
         /** Unit cubes of the crossing cells' floors and ceilings in Unreal space, relative to the chunk. */
         const TArray<FTransform>& Slabs(ESlab Kind) const;
 

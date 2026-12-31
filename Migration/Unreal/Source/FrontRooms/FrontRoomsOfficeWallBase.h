@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "../../../UnrealCore/FrontRoomsMapData.hpp"
+#include "FrontRoomsWallBasePieces.h"
 
 class AActor;
 class UDynamicMeshComponent;
@@ -47,6 +48,8 @@ namespace FrontRoomsOfficeWallBase
         void AddCorner(GridCoord Point, const FTopology& Topology, bool bHasFreePost = false);
         UDynamicMeshComponent* CreateComponent(AActor& Owner, USceneComponent& ChunkRoot,
             UMaterialInterface* Surface = nullptr) const;
+        /** The same stretches for FrontRoomsWallBasePieces. */
+        TConstArrayView<FrontRoomsWallBasePieces::FRun> GetRuns() const { return Runs; }
 
     private:
         enum class EEnd : uint8 { Flat, Convex, Cap };
@@ -70,6 +73,7 @@ namespace FrontRoomsOfficeWallBase
         GridCoord ChunkOrigin;
         bool bReduced;
         TArray<FVertex> Vertices;
+        TArray<FrontRoomsWallBasePieces::FRun> Runs;
         TArray<FIntVector> Triangles;
     };
 }

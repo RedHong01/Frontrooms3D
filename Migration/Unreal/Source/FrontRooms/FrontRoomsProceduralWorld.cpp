@@ -31,6 +31,12 @@
 #include "FrontRoomsOfficePortal.h"
 #include "FrontRoomsRenovation.h"
 #include "FrontRoomsShellRelief.h"
+#include "FrontRoomsWallEdges.h"
+#include "FrontRoomsCeilingCells.h"
+#include "FrontRoomsCarpetTuck.h"
+#include "FrontRoomsDoorUse.h"
+#include "FrontRoomsShellMeshAsset.h"
+#include "FrontRoomsVariation.h"
 #include "Components/DynamicMeshComponent.h"
 #include "Components/BoxComponent.h"
 #include "FrontRoomsOfficeTerminal.h"
@@ -563,7 +569,14 @@ bool AFrontRoomsProceduralWorld::RefreshStream(FVector WorldLocation, int32 Chun
         StationWallSurface = FindSurface(TEXT("Station_Wall"));
         StationFloorSurface = FindSurface(TEXT("Station_Floor"));
         StationCeilingSurface = FindSurface(TEXT("Station_Ceiling"));
-        if (bUseAuthoredModules) FrontRoomsRenovation::LoadArt();
+        if (bUseAuthoredModules)
+        {
+            FrontRoomsRenovation::LoadArt();
+            FrontRoomsWallEdges::LoadArt();
+            FrontRoomsWallBasePieces::LoadArt();
+            FrontRoomsCeilingCells::LoadArt();
+            FrontRoomsCarpetTuck::LoadArt();
+        }
         bResolvedShellSurfaces = true;
     }
 
@@ -810,6 +823,10 @@ FFrontRoomsStreamWork AFrontRoomsProceduralWorld::BuildChunkInSteps(FFrontRoomsS
     const FrontRoomsOfficeWallBase::FTopology Topology{EdgeAt, ThemeAt, SpecialAt};
     const bool bOfficeBase = bLoadedAuthoredModules && bTransitionKit;
     FrontRoomsOfficeWallBase::FBuilder WallBase(Origin, FParse::Param(FCommandLine::Get(), TEXT("transitionReduced")));
+    // The lobby has no skirting. Its walls are walked in the same way, with the two themes changed over, for the carpet's edge.
+    const auto OtherTheme = [&](GridCoord Cell) { return ThemeAt(Cell) == ZoneTheme::Level0 ? ZoneTheme::Office : ZoneTheme::Level0; };
+    const FrontRoomsOfficeWallBase::FTopology CarpetTopology{EdgeAt, OtherTheme, SpecialAt};
+    FrontRoomsOfficeWallBase::FBuilder CarpetEdge(Origin);
     FrontRoomsOfficePortal::FBuilder Portal(Origin);
     const auto CeilingMetres = [&](GridCoord Cell) { return float(Ceiling(HeightAt(Cell)) * .01); };
     const auto ArchOpening = [&](GridCoord A, bool bNorth)
@@ -834,6 +851,15 @@ FFrontRoomsStreamWork AFrontRoomsProceduralWorld::BuildChunkInSteps(FFrontRoomsS
     const auto CeilingCm = [&](GridCoord Cell) { return Ceiling(HeightAt(Cell)); };
     const FrontRoomsWallCorners::FTopology CornerTopology{EdgeAt, PaperAt, CeilingCm, SpecialAt, int32(EShellSkin::Office)};
     FrontRoomsShellRelief::FBuilder Relief;
+    // What the detail asks the map has to stay within what the plain shell asks: EdgeAt settles the difficulty of a chunk it meets first.
+    const bool bShellDetail = bLoadedAuthoredModules && FrontRoomsShellMeshAsset::IsDetailed();
+    FrontRoomsWallEdges::FBuilder WallEdges(LoadedSeed, EdgeAt);
+    // Where the worn edges take the place of a box, it stays for collision and what is drawn keeps out of the edge.
+    FSurfaceBatches EdgeBacking;
+    TArray<FTransform> EdgeCollision;
+    TArray<FrontRoomsWallBasePieces::FRun> ColumnBases;
+    const bool bCeilingTiles = bLoadedAuthoredModules && FrontRoomsCeilingCells::IsEnabled() && FrontRoomsCeilingCells::Load(0);
+    TArray<FTransform> CeilingCells[UE_ARRAY_COUNT(FrontRoomsCeilingCells::Surfaces)][FrontRoomsCeilingCells::Variants], CeilingCollision;
     const auto AddEdge = [&](FSurfaceBatches& Batches, GridCoord A, bool bNorth, const FVector& At, EdgeKind Kind,
                              FrontRoomsWallRows::FCell* RowCell = nullptr)
     {
@@ -887,6 +913,13 @@ FFrontRoomsStreamWork AFrontRoomsProceduralWorld::BuildChunkInSteps(FFrontRoomsS
             BuildThemedEdge(CasedArchBacking, LoadedSeed, A, bNorth, At, Kind, Height, SkinA, SkinB, bEntry,
                 bHasArch ? &Span : nullptr, FrontRoomsOfficePortal::FBuilder::CasedArchBackingInsetCm);
         }
+        else if (Kind == EdgeKind::Arch && bCanonical && !bRenovated && OpeningSpan.to > 0.f && bShellDetail &&
+            !(bTransition && Renovation.CoversWall(A, bNorth)) && WallEdges.AddArch(A, At, bNorth, OpeningSpan.from * 100., OpeningSpan.to * 100., OpeningSpan.top * 100., PaperAt(A), PaperAt(B)))
+        {
+            BuildEdge(EdgeCollision, LoadedSeed, A, bNorth, At, Kind, Height, DoorWidth, DoorTop, bHasArch ? &Span : nullptr);
+            BuildThemedEdge(EdgeBacking, LoadedSeed, A, bNorth, At, Kind, Height, SkinA, SkinB, bEntry,
+                bHasArch ? &Span : nullptr, FrontRoomsWallEdgeMesh::NotchCm);
+        }
         else
             BuildThemedEdge(Batches, LoadedSeed, A, bNorth, At, Kind, Height, SkinA, SkinB, bEntry,
                 bHasArch ? &Span : nullptr, 0., DoorHead);
@@ -898,6 +931,10 @@ FFrontRoomsStreamWork AFrontRoomsProceduralWorld::BuildChunkInSteps(FFrontRoomsS
             {
                 WallBase.AddEdge(A, bNorth, Kind, (OpeningSpan.from + OpeningSpan.to) * .5f,
                     OpeningSpan.to - OpeningSpan.from, bRenovated, Topology);
+                const auto IsDry = [&](GridCoord Room) { return ThemeAt(Room) == ZoneTheme::Level0 || ThemeAt(Room) == ZoneTheme::Office; };
+                if (bShellDetail && IsDry(A) && IsDry(B))
+                    CarpetEdge.AddEdge(A, bNorth, Kind, (OpeningSpan.from + OpeningSpan.to) * .5f,
+                        OpeningSpan.to - OpeningSpan.from, bRenovated, CarpetTopology);
                 Renovation.AddWall({A, bNorth, Kind, {OpeningSpan.from, OpeningSpan.to}, OpeningSpan.top, OpeningSpan.bottom, float(Height * .01)});
             }
             frontrooms::wallfixture::AppendFaces(Chunk.WallDevices.Faces,Data,Generator,A,bNorth,Kind,OpeningSpan,
@@ -986,8 +1023,15 @@ FFrontRoomsStreamWork AFrontRoomsProceduralWorld::BuildChunkInSteps(FFrontRoomsS
             const bool bCrossing = bOfficeBase && Renovation.AddCell(Cell, float(Height * .01));
             Box(bCrossing ? CrossingCollision : Floors.ForSkin(Skin),
                 CellPoint(X + 0.5, Y + 0.5, -FloorThickness * 0.5), FVector(CellSize, CellSize, FloorThickness));
-            Box(bCrossing ? CrossingCollision : Ceilings.ForSkin(Skin),
+            const bool bTiles = bCeilingTiles && !bCrossing && int32(Skin) < UE_ARRAY_COUNT(FrontRoomsCeilingCells::Surfaces);
+            Box(bCrossing ? CrossingCollision : bTiles ? CeilingCollision : Ceilings.ForSkin(Skin),
                 CellPoint(X + 0.5, Y + 0.5, Height + CeilingThickness * 0.5), FVector(CellSize, CellSize, CeilingThickness));
+            if (bTiles)
+            {
+                int32 Variant;
+                const FTransform Pose = FrontRoomsCeilingCells::Place(LoadedSeed, {Cell.x, Cell.y}, CellPoint(X + .5, Y + .5, Height), Variant);
+                CeilingCells[int32(Skin)][Variant].Add(Pose);
+            }
             if (bCrossing) CrossingCeilings.Add(CrossingCollision.Last());
         }
         AddEdge(Walls, Cell, false, CellPoint(X + 1, Y), Data.east[Index], RowCell);
@@ -1002,18 +1046,36 @@ FFrontRoomsStreamWork AFrontRoomsProceduralWorld::BuildChunkInSteps(FFrontRoomsS
         if (!bSolidColumn)
         {
             const auto Posts = FrontRoomsWallCorners::Close(Cell, CornerTopology);
-            for (const auto& Post : Posts)
-                Box(WallCorners.ForSkin(EShellSkin(Post.Paper)), CellPoint(X, Y) + Post.Centre, Post.Size);
+            // Where a new finish lies on the walls, it was cut to the plain boxes.
+            if (!bShellDetail || Posts.IsEmpty() || (bOfficeBase && Renovation.CoversPost(Cell)) || !WallEdges.AddPost(Cell, CellPoint(X, Y), Posts))
+                for (const auto& Post : Posts)
+                    Box(WallCorners.ForSkin(EShellSkin(Post.Paper)), CellPoint(X, Y) + Post.Centre, Post.Size);
             Relief.AddCorner(CellPoint(X, Y), Posts);
         }
         if (bSolidColumn)
         {
             const uint8 Style = Data.pillarStyle[Vertex];
             const double Width = (Style & ChunkSnapshot::ColumnLarge) ? LargeColumn : SmallColumn;
-            Box(Walls.ForSkin(Skin), CellPoint(X, Y, Height * 0.5), FVector(Width, Width, Height));
+            const FVector Middle = CellPoint(X, Y, Height * .5);
+            if (bShellDetail && WallEdges.AddColumn(Cell, CellPoint(X, Y), Width, Height, int32(Skin)))
+            {
+                constexpr double Notches = 2. * FrontRoomsWallEdgeMesh::NotchCm;
+                Box(EdgeCollision, Middle, FVector(Width, Width, Height));
+                Box(EdgeBacking.ForSkin(Skin), Middle, FVector(Width, Width - Notches, Height));
+                Box(EdgeBacking.ForSkin(Skin), Middle, FVector(Width - Notches, Width, Height));
+            }
+            else Box(Walls.ForSkin(Skin), Middle, FVector(Width, Width, Height));
             Relief.AddColumn(CellPoint(X, Y), Width, Height, int32(Skin));
             if (bLoadedAuthoredModules)
+            {
                 Box(ColumnCoves, CellPoint(X,Y,5.), FVector(Width+1.2,Width+1.2,10.));
+                const FVector Foot = CellPoint(X, Y);
+                for (const FVector& Out : {FVector::ForwardVector, FVector::RightVector, FVector::BackwardVector, FVector::LeftVector})
+                {
+                    const FVector Side = FVector::CrossProduct(FVector::UpVector, Out);
+                    ColumnBases.Add({Foot + (Out - Side) * (Width * .5), Foot + (Out + Side) * (Width * .5), Out, true, true});
+                }
+            }
             if (Generator.ZoneOf(Cell).theme == ZoneTheme::Office)
             {
                 const double Span = CellSize*2. - Width;
@@ -1065,6 +1127,7 @@ FFrontRoomsStreamWork AFrontRoomsProceduralWorld::BuildChunkInSteps(FFrontRoomsS
     if (!CasedArchCollision.IsEmpty())
         AddBatches(CasedArchBacking, WallSurface, OfficeWallSurface, StationWallSurface, TEXT("Run_Wall"), nullptr, false);
     AddBatches(WallCorners, WallSurface, OfficeWallSurface, StationWallSurface, TEXT("Run_Wall"), nullptr, false, TEXT("FrontRooms.WallCorner"));
+    AddBatches(EdgeBacking, WallSurface, OfficeWallSurface, StationWallSurface, TEXT("Run_Wall"), nullptr, false, TEXT("FrontRooms.WallEdge.Backing"));
     // The floor and ceiling of a renovated crossing are drawn in pieces and collide as whole boxes.
     using FrontRoomsRenovation::ESlab;
     for (const ESlab Slab : {ESlab::Carpet, ESlab::Bare, ESlab::Ceiling, ESlab::NewCeiling})
@@ -1095,10 +1158,34 @@ FFrontRoomsStreamWork AFrontRoomsProceduralWorld::BuildChunkInSteps(FFrontRoomsS
         if (Part.Perimeter) Part.Perimeter->Add(Component);
         co_await Clock.Pause(Steps);
     }
+    for (int32 Index = 0; Index < WallEdges.Num(); ++Index)
+    {
+        if (auto* Part = WallEdges.Create(Index, *this, *SceneRoot, Offset, [this](int32 Finish)
+            { return ResolveWallpaper(FrontRoomsSurfaceBinding::PrepareForDraw(FindSurface(FrontRoomsWallEdges::Surfaces[Finish]))); }))
+            Chunk.Components.Add(Part);
+        co_await Clock.Pause(Steps);
+    }
+    for (int32 Finish = 0; Finish < UE_ARRAY_COUNT(CeilingCells); ++Finish)
+        for (int32 Variant = 0; Variant < FrontRoomsCeilingCells::Variants; ++Variant)
+        {
+            const TArray<FTransform>& Cells3m = CeilingCells[Finish][Variant];
+            if (Cells3m.IsEmpty()) continue;
+            if (auto* Part = AddShellPart(Offset, Cells3m, nullptr, false))
+            {
+                Part->SetStaticMesh(FrontRoomsCeilingCells::Load(Variant));
+                Part->SetMaterial(0, FrontRoomsSurfaceBinding::PrepareForDraw(FindSurface(FrontRoomsCeilingCells::Surfaces[Finish])));
+                Part->SetMaterial(1, FrontRoomsSurfaceBinding::PrepareForDraw(FindSurface(TEXT("Plenum_Dark"))));
+                if (Finish == int32(EShellSkin::Station)) Part->SetLightingChannels(true, false, true);
+                Part->ComponentTags.Add(TEXT("FrontRooms.CeilingTiles"));
+                Chunk.Components.Add(Part);
+            }
+            co_await Clock.Pause(Steps);
+        }
     // Boxes that only collide, where what is drawn has another shape.
     struct FHidden { const TArray<FTransform>& Boxes; const TCHAR* Tag; };
     const FHidden HiddenBoxes[] = {{CasedArchCollision, TEXT("FrontRooms.OfficeArch.Collision")},
-        {CrossingCollision, TEXT("FrontRooms.Renovation.Collision")}};
+        {CrossingCollision, TEXT("FrontRooms.Renovation.Collision")}, {EdgeCollision, TEXT("FrontRooms.WallEdge.Collision")},
+        {CeilingCollision, TEXT("FrontRooms.CeilingTiles.Collision")}};
     for (const FHidden& Hidden : HiddenBoxes)
     {
         if (Hidden.Boxes.IsEmpty()) continue;
@@ -1127,11 +1214,29 @@ FFrontRoomsStreamWork AFrontRoomsProceduralWorld::BuildChunkInSteps(FFrontRoomsS
     Steps.Next("BuildTrim");
     if (bOfficeBase)
     {
-        if (auto* Base = WallBase.CreateComponent(*this, *SceneRoot, ColumnCoveSurface))
+        TArray<TObjectPtr<UPrimitiveComponent>> Lengths;
+        ColumnBases.Append(WallBase.GetRuns());
+        ColumnBases.Append(WallEdges.Ends(int32(EShellSkin::Office)));
+        if (FrontRoomsWallBasePieces::Place(ColumnBases, LoadedSeed, *this, *SceneRoot, Offset,
+            FrontRoomsSurfaceBinding::PrepareForDraw(FindSurface(TEXT("Cove_Base_Strip"))), Lengths))
+        {
+            Chunk.OfficeTransitionParts.Append(Lengths);
+            ColumnCoves.Reset();
+        }
+        else if (auto* Base = WallBase.CreateComponent(*this, *SceneRoot, ColumnCoveSurface))
         {
             Base->SetRelativeLocation(Offset);
             Chunk.OfficeTransitionParts.Add(Base);
         }
+        co_await Clock.Pause(Steps);
+        TArray<FrontRoomsCarpetTuck::FRun> CarpetRuns(CarpetEdge.GetRuns());
+        CarpetRuns.Append(WallEdges.Ends(int32(EShellSkin::Lobby)));
+        FrontRoomsCarpetTuck::Cut(CarpetRuns, Renovation.BareFloor());
+        Lengths.Reset();
+        FrontRoomsCarpetTuck::Place(CarpetRuns, LoadedSeed, *this, *SceneRoot, Offset,
+            FrontRoomsSurfaceBinding::PrepareForDraw(FindSurface(TEXT("L0_Carpet_Snap"))),
+            FrontRoomsSurfaceBinding::PrepareForDraw(FindSurface(TEXT("Plenum_Dark"))), Lengths);
+        Chunk.OfficeTransitionParts.Append(Lengths);
         co_await Clock.Pause(Steps);
         for (auto* Part : Portal.CreateComponents(*this, *SceneRoot, Offset, OfficeWallSurface))
             Chunk.OfficeTransitionParts.Add(Part);
@@ -1773,6 +1878,8 @@ AFrontRoomsStreamedDoor* AFrontRoomsProceduralWorld::SpawnDoor(const FFrontRooms
         Door->InitializeDoor(Key, DoorSurface, Reloaded, Finish, OpeningTop, ReceptionFace);
     }
     else Door->InitializeDoor(Key, DoorSurface, Initial, Finish, OpeningTop, ReceptionFace);
+    if (FrontRoomsShellMeshAsset::IsDetailed() && !bReceptionDoor && !Door->IsRunGoal())
+        FrontRoomsDoorUse::Dress(*Door, FrontRoomsVariation::Unit(LoadedSeed, Key.Cell, FrontRoomsVariation::EKind::DoorFrame, int32(Key.bNorth)));
     if (bCurrentExit && bUseExitSequence && !Door->UseExitAppearance(Opening->ExitEnvironment))
         UE_LOG(LogTemp, Warning, TEXT("FrontRooms EXIT could not resolve its authored door art."));
 

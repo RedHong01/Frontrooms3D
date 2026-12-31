@@ -6,6 +6,9 @@
 #include "FrontRoomsRelayRuntime.h"
 #include "FrontRoomsProceduralStreaming.h"
 #include "FrontRoomsStreamTimers.h"
+#include "FrontRoomsDoorUse.h"
+#include "FrontRoomsShellMeshAsset.h"
+#include "FrontRoomsVariation.h"
 
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -142,6 +145,8 @@ AFrontRoomsStreamedWindow* AFrontRoomsProceduralWorld::SpawnWindow(const FFrontR
         bRoomIsB, bOffice, bSashPry, bFoiled);
     if (Opening && Opening->IsSealedPane(Key)) Window->Seal();
     if (bLoadedRunRooms && bFoiled) Window->Tags.AddUnique(TEXT("FrontRooms.FoiledWindow"));
+    if (FrontRoomsShellMeshAsset::IsDetailed())
+        FrontRoomsDoorUse::DressWindow(*Window, FrontRoomsVariation::Unit(LoadedSeed, Key.Cell, FrontRoomsVariation::EKind::DoorFrame, 2 + int32(Key.bNorth)));
     Window->AttachToActor(this, FAttachmentTransformRules::KeepWorldTransform);
     return Window;
 }

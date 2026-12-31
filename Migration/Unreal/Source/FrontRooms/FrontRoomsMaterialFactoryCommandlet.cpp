@@ -40,14 +40,21 @@
 #include "FrontRoomsRunEmergencyOptics.h"
 #include "FrontRoomsStationTvLightMaterial.h"
 #include "FrontRoomsFixtureDust.h"
+#include "FrontRoomsCarpetTuck.h"
+#include "FrontRoomsCeilingCells.h"
+#include "FrontRoomsWallBasePieces.h"
+#include "FrontRoomsWallEdgeMesh.h"
 #include "FrontRoomsWallRows.h"
 #include "FrontRoomsWalkableStairLighting.h"
 #include "FrontRoomsWarnLookAssets.h"
 
+#include "AssetRegistry/AssetRegistryModule.h"
 #include "Dom/JsonObject.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
 #include "Engine/TextureDefines.h"
 #include "HAL/FileManager.h"
+#include "ImageUtils.h"
 #include "Misc/EngineVersion.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
@@ -113,6 +120,65 @@ namespace FrontRoomsMaterialFactoryPrivate
         return false;
 #endif
     }
+
+#if WITH_EDITOR
+    /** Gives models that were imported again the finished surfaces their slots are named after. The full run does it for all models. */
+    bool BindSlots(const TArray<FString>& Kits)
+    {
+        IAssetRegistry& Registry = FAssetRegistryModule::GetRegistry();
+        int32 Bound = 0, Missing = 0;
+        for (const FString& Kit : Kits)
+        {
+            const FString Folder = TEXT("/Game/FrontRooms/UnityImported/Props/") + Kit;
+            Registry.ScanPathsSynchronous({Folder}, true);
+            TArray<FAssetData> Assets;
+            Registry.GetAssetsByPath(*Folder, Assets, true);
+            for (const FAssetData& Asset : Assets)
+            {
+                auto* Mesh = Cast<UStaticMesh>(Asset.GetAsset());
+                if (!Mesh) continue;
+                Mesh->Modify();
+                for (FStaticMaterial& Slot : Mesh->GetStaticMaterials())
+                {
+                    const FString Name = TEXT("M_") + (Slot.ImportedMaterialSlotName.IsNone() ? Slot.MaterialSlotName : Slot.ImportedMaterialSlotName).ToString();
+                    auto* Surface = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/FrontRooms/UnityImported/Materials/%s.%s"), *Name, *Name));
+                    if (Surface) Slot.MaterialInterface = Surface;
+                    ++(Surface ? Bound : Missing);
+                }
+                Mesh->PostEditChange();
+                Mesh->MarkPackageDirty();
+                FSavePackageArgs Args;
+                Args.TopLevelFlags = RF_Public | RF_Standalone;
+                const FString File = FPackageName::LongPackageNameToFilename(Mesh->GetOutermost()->GetName(), FPackageName::GetAssetPackageExtension());
+                if (!UPackage::SavePackage(Mesh->GetOutermost(), Mesh, *File, Args)) ++Missing;
+            }
+        }
+        UE_LOG(LogTemp, Display, TEXT("Bound %d slots of %d models, %d missing."), Bound, Kits.Num(), Missing);
+        return Bound > 0 && Missing == 0;
+    }
+
+    /** New pixels for textures that are imported already, by file name. Their settings stay. */
+    bool ReplacePixels(const FString& Folder)
+    {
+        TArray<FString> Files;
+        IFileManager::Get().FindFiles(Files, *(Folder / TEXT("*.png")), true, false);
+        int32 Done = 0;
+        for (const FString& File : Files)
+        {
+            const FString Name = FPaths::GetBaseFilename(File);
+            auto* Texture = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/FrontRooms/UnityImported/Textures/%s.%s"), *Name, *Name));
+            FImage Image;
+            if (!Texture || !FImageUtils::LoadImage(*(Folder / File), Image)) { UE_LOG(LogTemp, Error, TEXT("Texture %s was not replaced."), *Name); continue; }
+            Texture->PreEditChange(nullptr);
+            Texture->Source.Init(Image);
+            Texture->PostEditChange();
+            Texture->MarkPackageDirty();
+            Done += SaveTexture(Texture);
+        }
+        UE_LOG(LogTemp, Display, TEXT("Replaced the pixels of %d of %d textures."), Done, Files.Num());
+        return Done == Files.Num() && Done > 0;
+    }
+#endif
 
     bool ReadString(const TSharedPtr<FJsonObject>& Object, const TCHAR* Field, FString& Out)
     {
@@ -658,6 +724,30 @@ int32 UFrontRoomsMaterialFactoryCommandlet::Main(const FString& Params)
         const bool bSaved = FrontRoomsTitleLightMaterial::Generate();
         UE_LOG(LogTemp, Display, TEXT("FrontRooms title light function saved: %s."), bSaved ? TEXT("yes") : TEXT("no"));
         return bSaved ? 0 : 3;
+    }
+#endif
+#if WITH_EDITOR
+    if (FString Names; FParse::Value(*Params, TEXT("BindSlots="), Names, false))
+    {
+        TArray<FString> Kits;
+        Names.ParseIntoArray(Kits, TEXT(","));
+        return FrontRoomsMaterialFactoryPrivate::BindSlots(Kits) ? 0 : 3;
+    }
+    if (FString Folder; FParse::Value(*Params, TEXT("ReplacePixels="), Folder))
+    {
+        if (!FrontRoomsMaterialFactoryPrivate::ReplacePixels(Folder)) return 3;
+        if (!Params.Contains(TEXT("Profiles=")) && !FParse::Param(*Params, TEXT("WallEdgesOnly"))) return 0;
+    }
+    if (FParse::Param(*Params, TEXT("WallEdgesOnly")))
+    {
+        FString Parts(TEXT("paint,paper,skirting,ceiling,carpet"));     // or some of them
+        FParse::Value(*Params, TEXT("ShellParts="), Parts, false);
+        TArray<FrontRoomsWallEdgeMesh::EFinish> Finishes;
+        if (Parts.Contains(TEXT("paint"))) Finishes.Add(FrontRoomsWallEdgeMesh::EFinish::Paint);
+        if (Parts.Contains(TEXT("paper"))) Finishes.Add(FrontRoomsWallEdgeMesh::EFinish::Paper);
+        if (!FrontRoomsWallEdgeMesh::Bake(Finishes) || (Parts.Contains(TEXT("skirting")) && !FrontRoomsWallBasePieces::Bake()) ||
+            (Parts.Contains(TEXT("ceiling")) && !FrontRoomsCeilingCells::Bake()) || (Parts.Contains(TEXT("carpet")) && !FrontRoomsCarpetTuck::Bake())) return 3;
+        if (!Params.Contains(TEXT("Profiles="))) return 0;      // their finishes may follow in the same run
     }
 #endif
     FString ManifestPath;

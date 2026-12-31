@@ -1,6 +1,7 @@
 #include "FrontRoomsProceduralWorld.h"
 #if WITH_DEV_AUTOMATION_TESTS
 #include "FrontRoomsModuleCatalog.h"
+#include "FrontRoomsShellDetailTest.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/DynamicMeshComponent.h"
 #include "UDynamicMesh.h"
@@ -16,6 +17,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrontRoomsColumnTrimTest,"FrontRooms.Structure
 bool FFrontRoomsColumnTrimTest::RunTest(const FString&)
 {
     using namespace frontrooms::migration;
+    const FFrontRoomsScopedShellDetail Plain(false);    // the boxes and the strip that the detail stands on
     FString Error;
     FFrontRoomsModuleCatalog Catalog;
     if (!FFrontRoomsModuleCatalog::Load(FFrontRoomsModuleCatalog::DefaultPath(),Catalog,Error)) { AddError(Error); return false; }

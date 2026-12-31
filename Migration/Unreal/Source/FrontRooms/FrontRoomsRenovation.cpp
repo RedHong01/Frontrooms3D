@@ -435,6 +435,7 @@ namespace FrontRoomsRenovation
         TArray<FTransform> Slabs[int32(ESlab::Count)];
         TArray<FTool> Tools;
         TArray<FArea> Taken;  // floor with something on it
+        TArray<FBox2D> Uncarpeted;  // for BareFloor
 
         /** One mesh part on its way to a component. */
         struct FJob
@@ -561,7 +562,8 @@ namespace FrontRoomsRenovation
 
         // ---------- which drop is in which state ----------
 
-        FFace Describe(GridCoord A, GridCoord B, bool bNorth, bool bSideB) const
+        /** Only: just what one end of the wall can tell, -1 or 1. The stage of the drop at that end depends on nothing else. */
+        FFace Describe(GridCoord A, GridCoord B, bool bNorth, bool bSideB, int32 Only = 0) const
         {
             FFace Face;
             Face.Room = bSideB ? B : A;
@@ -584,6 +586,7 @@ namespace FrontRoomsRenovation
 
             for (const int32 Way : {-1, 1})
             {
+                if (Only && Way != Only) continue;
                 const GridCoord Beside = Next(Face.Room, Way), Behind = Next(Face.Other, Way);
                 const EdgeKind Across = EdgeOf(Face.Room, Beside);
                 const bool bRunsOn = EdgeOf(Next(A, Way), Next(B, Way)) != EdgeKind::Open;
@@ -613,6 +616,7 @@ namespace FrontRoomsRenovation
             // An opening in the next edge of the same run.
             for (const int32 Way : {-1, 1})
             {
+                if (Only && Way != Only) continue;
                 const GridCoord Beside = Next(Face.Room, Way);
                 if (!IsLevel0(Beside) || !IsOffice(Next(Face.Other, Way)) || !Passable(EdgeOf(Face.Room, Beside))) continue;
                 const GridCoord An = Next(A, Way), Bn = Next(B, Way);
@@ -1392,14 +1396,9 @@ namespace FrontRoomsRenovation
             Slabs[int32(Kind)].Emplace(FQuat::Identity, FVector(Axes(Centre)) * 100., FVector(Axes(Size)));
         }
 
-        bool DressCell(GridCoord P, float Ceiling)
+        /** Where the carpet is cut back at each of the crossings, in metres from the cell's corner. */
+        TArray<FArea, TInlineAllocator<4>> BareStrips(GridCoord P, TConstArrayView<FCrossing> Crossings) const
         {
-            const auto Crossings = CrossingsOf(P);
-            if (Crossings.IsEmpty()) return false;
-            const FVec Local = Corner(P);
-            FParts& Into = At(P);
-            FDice Dice(Hash(MapSeed, P.x, P.y, 1117));
-
             TArray<FArea, TInlineAllocator<4>> Bare;
             for (const FCrossing& X : Crossings)
             {
@@ -1419,6 +1418,39 @@ namespace FrontRoomsRenovation
                 const float D0 = X.Side == 0 || X.Side == 2 ? 0.f : Cell - StripDepth;
                 Bare.Add(bAlongX ? FArea{A0, D0, A1, D0 + StripDepth, 1} : FArea{D0, A0, D0 + StripDepth, A1, 1});
             }
+            return Bare;
+        }
+
+        void NoteBare(GridCoord P, const FArea& Strip)
+        {
+            const FVec Local = Corner(P);
+            Uncarpeted.Emplace(FVector2D(Local.Z + Strip.Z0, Local.X + Strip.X0) * 100., FVector2D(Local.Z + Strip.Z1, Local.X + Strip.X1) * 100.);
+        }
+
+        /** The far side of a wall on the rim belongs to the next chunk, which lays its floor without telling this one. */
+        void NoteBareBeyond(const FEdge& E, const FFace& Face)
+        {
+            if (!Face.bLevel0 || MapGenerator::ChunkOf(Face.Room) == Map.Chunk.coord) return;
+            for (const int32 Way : {-1, 1})
+            {
+                const GridCoord Beside{Face.Room.x + (E.bNorth ? Way : 0), Face.Room.y + (E.bNorth ? 0 : Way)};
+                if (!IsOffice(Beside) || Map.Topology.Special(Beside) || EdgeOf(Face.Room, Beside) != EdgeKind::Open ||
+                    !Renovated(Face.Room, Beside)) continue;
+                const float From = Way < 0 ? 0.f : Cell - StripDepth, Reach = .3f;     // as far as anything that lies along the wall
+                NoteBare(Face.Room, E.bNorth ? FArea{From, 0.f, From + StripDepth, Reach, 1} : FArea{0.f, From, Reach, From + StripDepth, 1});
+            }
+        }
+
+        bool DressCell(GridCoord P, float Ceiling)
+        {
+            const auto Crossings = CrossingsOf(P);
+            if (Crossings.IsEmpty()) return false;
+            const FVec Local = Corner(P);
+            FParts& Into = At(P);
+            FDice Dice(Hash(MapSeed, P.x, P.y, 1117));
+
+            const auto Bare = BareStrips(P, Crossings);
+            for (const FArea& Strip : Bare) NoteBare(P, Strip);
             const TArray<FArea> Floor = Paint({0.f, 0.f, Cell, Cell, 0}, Bare);
             for (const FArea& A : Floor)
             {
@@ -1746,12 +1778,36 @@ namespace FrontRoomsRenovation
         for (const bool bSideB : {false, true})
         {
             const FFace Face = W.Describe(A, B, Wall.bNorth, bSideB);
+            W.NoteBareBeyond(Edge, Face);
             W.DressFoot(Edge, Face, bSideB);
             W.DressWall(Edge, Face, bSideB);
         }
     }
 
     bool FBuilder::AddCell(GridCoord P, float CeilingMetres) { return Work->DressCell(P, CeilingMetres); }
+
+    const TArray<FBox2D>& FBuilder::BareFloor() const { return Work->Uncarpeted; }
+
+    bool FBuilder::CoversWall(GridCoord A, bool bNorth) const
+    {
+        const GridCoord B{A.x + (bNorth ? 0 : 1), A.y + (bNorth ? 1 : 0)};
+        if (Work->Map.Topology.Special(A) || Work->Map.Topology.Special(B)) return false;     // as AddWall
+        return Work->Describe(A, B, bNorth, false).bBand || Work->Describe(A, B, bNorth, true).bBand;
+    }
+
+    bool FBuilder::CoversPost(GridCoord Post) const
+    {
+        // The four walls that meet there, each with the drop at that end of its two faces.
+        for (const bool bNorth : {false, true})
+            for (const int32 Back : {0, 1})
+            {
+                const GridCoord B{Post.x - (bNorth ? Back : 0), Post.y - (bNorth ? 0 : Back)}, A{B.x - (bNorth ? 0 : 1), B.y - (bNorth ? 1 : 0)};
+                if (Work->EdgeOf(A, B) == EdgeKind::Open) continue;
+                for (const bool bSideB : {false, true})
+                    if (Work->Describe(A, B, bNorth, bSideB, Back ? 1 : -1).At(Back ? 3 : 0) != EStage::Paper) return true;
+            }
+        return false;
+    }
 
     const TArray<FTransform>& FBuilder::Slabs(ESlab Kind) const { return Work->Slabs[int32(Kind)]; }
 

@@ -7,6 +7,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "FrontRoomsProceduralWorld.h"
+#include "FrontRoomsShellDetailTest.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
@@ -98,6 +99,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrontRoomsWallCornersWorldTest, "FrontRooms.St
 
 bool FFrontRoomsWallCornersWorldTest::RunTest(const FString&)
 {
+    // The plain boxes. FrontRooms.Structures.ShellDetail.Parts looks for the same holes with the worn edges.
+    const FFrontRoomsScopedShellDetail Plain(false);
     UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
     if (!TestNotNull(TEXT("World for the walls"), World)) return false;
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);

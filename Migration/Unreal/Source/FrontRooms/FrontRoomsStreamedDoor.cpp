@@ -12,6 +12,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshSocket.h"
 #include "Engine/World.h"
+#include "FrontRoomsDoorUse.h"
 #include "FrontRoomsDoorBreachLight.h"
 #include "FrontRoomsDoorLeakMaterial.h"
 #include "FrontRoomsExitChain.h"
@@ -899,6 +900,7 @@ void AFrontRoomsStreamedDoor::ApplyRelayDamage(bool bRestoring)
         DoorDebris.Start(*GetRootComponent(), MotifIndex, FFrontRoomsDoorDebris::ThrowVariant(Bits, DebrisFamily),
             BurstDirection, LeafMesh.Get(), bRestoring, DebrisFamily);
     }
+    FrontRoomsDoorUse::Spread(*FrameMesh);
 }
 
 void AFrontRoomsStreamedDoor::UpdateDoorLeak(float DeltaSeconds)

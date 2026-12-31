@@ -65,6 +65,8 @@ UStaticMesh* FrontRoomsSurfaceBinding::PrepareMeshForDraw(UStaticMesh* Mesh)
 #include "FrontRoomsDrySurfaceDetailShader.h"
 #include "FrontRoomsLampLensMaterial.h"
 #include "FrontRoomsSquareLensMaterial.h"
+#include "FrontRoomsWallEdgeShader.h"
+#include "FrontRoomsDoorUse.h"
 #include "FrontRoomsPoolTileMaterial.h"
 #include "FrontRoomsLampSpecialMaterials.h"
 #include "AssetRegistry/ARFilter.h"
@@ -186,6 +188,8 @@ namespace
         }
     };
 
+    constexpr TCHAR StationRail[] = TEXT("Station_CrashRail");
+
     struct FLeafWearSettings
     {
         FTextureInput Map;
@@ -231,6 +235,10 @@ namespace
         bool bFarShoreProjection = false;
         bool bFarShoreDrive = false;
         bool bPlanarSnap = false;
+        bool bWallEdge = false;
+        bool bWallBaseStrip = false;
+        bool bCeilingTiles = false;
+        FrontRoomsDoorUse::EFinish DoorUse = FrontRoomsDoorUse::EFinish::None;
         UTexture2DArray* PrintFrames = nullptr;
         UTexture2DArray* CueFrames = nullptr;
         FLinearColor BaseColor = FLinearColor::White;
@@ -659,6 +667,10 @@ namespace
         if (Profile.PoolTile.bEnabled) Serialized += TEXT("Authored pool ceramic DishDeep and moulded trim version 1\n");
         if (Profile.LeafWear.bEnabled) Serialized += TEXT("Authored door leaf wear version 1\n");
         if (Profile.Damage.bEnabled) Serialized += TEXT("Authored door damage onset version 1\n");
+        if (Profile.Name == StationRail) Serialized += FString(FrontRoomsWallEdgeShader::Noise) + FrontRoomsWallEdgeShader::Rail;
+        Profile.DoorUse = Profile.bPackedCavity ? FrontRoomsDoorUse::FinishOf(Profile.Name) : FrontRoomsDoorUse::EFinish::None;
+        if (Profile.DoorUse != FrontRoomsDoorUse::EFinish::None)
+            Serialized += FString(FrontRoomsWallEdgeShader::Noise) + FrontRoomsDoorUse::Code() + FrontRoomsDoorUse::Grain;
         if (ReceptionDamageIndex(Profile.Name)!=INDEX_NONE) Serialized += TEXT("RG7 A8 linear bronze primer version 1\n");
         if (Profile.bLampField) Serialized += TEXT("Exit sign two mains lamps and battery transmission version 2\n");
         if (Profile.bPlacardLens) Serialized += TEXT("Non-glare placard lens premultiplied transmission version 1\n");
@@ -789,6 +801,20 @@ namespace
         Input.Input.Connect(Output, Source);
     }
 
+    /** FrontRoomsCeilingCells keeps in the second UV how clean a tile is: 1 like the surface, 0 yellowed, a little above 1 new. */
+    constexpr TCHAR TileTone[] = TEXT("return Color * lerp(float3(0.76, 0.71, 0.60), float3(1.03, 1.03, 1.03), Lot.x);");
+
+    /** The number that FrontRoomsDoorUse::Dress gave the part, 0 on everything that is not a door of the map. */
+    UMaterialExpression* DoorUse(UMaterial& Material, int32 X, int32 Y)
+    {
+        auto* Use = Node<UMaterialExpressionScalarParameter>(Material, X, Y);
+        Use->ParameterName = FrontRoomsDoorUse::Parameter;
+        Use->DefaultValue = 0.f;
+        Use->bUseCustomPrimitiveData = true;
+        Use->PrimitiveDataIndex = FrontRoomsDoorUse::DataSlot;
+        return Use;
+    }
+
     UMaterialExpressionCustom* BuildSurfaceUv(UMaterial& Material, const FProfileInputs& Profile,
         UMaterialExpression* PlanarSnap)
     {
@@ -811,6 +837,7 @@ namespace
         Output(TEXT("WorldNormal"), CMOT_Float3);
         Output(TEXT("HeightMetres"), CMOT_Float1);
         if (Profile.DryDetail.IsEnabled()) Output(TEXT("DetailMetres"), CMOT_Float2);
+        if (Profile.bWallEdge) Output(TEXT("FaceNormal"), CMOT_Float3);
         ConnectCustom(*Uv, TEXT("WorldCm"), World);
         ConnectCustom(*Uv, TEXT("NormalWS"), Normal);
         ConnectCustom(*Uv, TEXT("MeshUV"), Node<UMaterialExpressionTextureCoordinate>(Material, -2500, -1020));
@@ -866,7 +893,13 @@ float2 metres = UseMeshUV > 0.5 ? float2(MeshUV.x, 1.0 - MeshUV.y) : WearMetres;
             Uv->Code.ReplaceInline(TEXT("LWCToFloat(WorldCm).yzx * 0.01;"),
                 TEXT("LWCToFloat(WorldCm).yzx * 0.01 + LivingSourceSite;"));
         }
+        if (Profile.DoorUse == FrontRoomsDoorUse::EFinish::Wood && Profile.Name != TEXT("Door_Frame"))
+        {
+            ConnectCustom(*Uv, TEXT("DoorUse"), DoorUse(Material, -2500, -350));
+            Uv->Code += FrontRoomsDoorUse::Grain;
+        }
         if (Profile.DryDetail.IsEnabled()) Uv->Code += TEXT("DetailMetres = metres;\n");
+        if (Profile.bWallEdge) Uv->Code += TEXT("FaceNormal = face.zxy;\n");
         if (Profile.Name == TEXT("Prop_KeyTagNo"))
             Uv->Code += TEXT("float2 uv = metres / max(TileSize.xy, 0.001) * KeyTagST.xy + KeyTagST.zw;\n");
         else
@@ -899,6 +932,31 @@ float2 metres = UseMeshUV > 0.5 ? float2(MeshUV.x, 1.0 - MeshUV.y) : WearMetres;
         ConnectCustom(*WorldNormal, TEXT("GreenSign"), Constant(Material, bFlippedGreen ? -1.f : 1.f, -350, 790));
         WorldNormal->Code = TEXT("return normalize(Tangent * Normal.x + Bitangent * Normal.y * GreenSign + Geometric * Normal.z);");
         return WorldNormal;
+    }
+
+    /** The output of BuildSurfaceUv with the wall's own normal, which does not turn with the round of an edge. */
+    int32 FaceNormalPin(const FProfileInputs& Profile) { return !Profile.bWallEdge ? 4 : Profile.DryDetail.IsEnabled() ? 7 : 6; }
+
+    /** Where the piece of an edge stands and how it is turned. */
+    void ConnectWallEdge(UMaterial& Material, UMaterialExpressionCustom& Custom, const TCHAR* Pivot, bool bAxes, int32 X, int32 Y)
+    {
+        auto* Origin = Node<UMaterialExpressionTransformPosition>(Material, X, Y);
+        Origin->TransformSourceType = TRANSFORMPOSSOURCE_Instance;
+        Origin->TransformType = TRANSFORMPOSSOURCE_World;
+        Origin->Input.Connect(0, Constant(Material, FLinearColor::Black, X - 250, Y));
+        ConnectCustom(Custom, Pivot, Origin);
+        auto* Aux = Node<UMaterialExpressionTextureCoordinate>(Material, X, Y + 90);
+        Aux->CoordinateIndex = 1;
+        ConnectCustom(Custom, TEXT("EdgeAux"), Aux);
+        if (!bAxes) return;
+        for (const auto& [Name, Axis] : {TPair<const TCHAR*, FVector3f>(TEXT("EdgeX"), FVector3f::XAxisVector), {TEXT("EdgeY"), FVector3f::YAxisVector}})
+        {
+            auto* Own = Node<UMaterialExpressionTransform>(Material, X, Y += 180);
+            Own->TransformSourceType = TRANSFORMSOURCE_Instance;
+            Own->TransformType = TRANSFORM_World;
+            Own->Input.Connect(0, Constant(Material, FLinearColor(Axis), X - 250, Y));
+            ConnectCustom(Custom, Name, Own);
+        }
     }
 
     /** Outputs of BuildPrintedUvs that say where on its sheet a pixel lies. */
@@ -1013,6 +1071,27 @@ SheetEdge = float4(frac(across) < 0.5 ? seamDistance : -seamDistance, max((abs(P
 WallIndex = (float)wall;
 return paperUv - float2(0, paper.Hash(sheet * 769u + wall * 65537u + 2u));
 )");
+        if (Profile.bWallEdge)
+        {
+            ConnectWallEdge(Material, *Coordinates, TEXT("EdgePivot"), true, -2500, 1700);
+            const auto Turn = [Coordinates](const TCHAR* From, const FString& To)
+            {
+                verify(Coordinates->Code.ReplaceInline(From, *To) == 1);
+            };
+            Turn(TEXT("float2 uv = metres / max(Tile.xy, 0.001) * PaperScale + PaperOffset;"), FString(FrontRoomsWallEdgeShader::PaperTurn) +
+                TEXT("float2 uv = metres / max(Tile.xy, 0.001) * PaperScale + PaperOffset;"));
+            Turn(TEXT("bool xAxis = abs(n.x) >= abs(n.z);"), TEXT("bool xAxis = abs(hung.x) >= abs(hung.z);"));
+            Turn(TEXT("(xAxis ? n.x : n.z) >= 0.0"), TEXT("(xAxis ? hung.x : hung.z) >= 0.0"));
+            Turn(TEXT("int plane = (int)round(dot(p, n) * 4.0);"), TEXT("int plane = (int)round(dot(at, hung) * 4.0);"));
+            Turn(TEXT("WallPosition = p;"), TEXT("WallPosition = at;"));
+            Turn(TEXT("WallNormal = n;"), TEXT("WallNormal = hung;"));
+            // The seam itself must not blur the paper beside it.
+            Turn(TEXT("PaperDX = ddx(paperUv);"), TEXT("float2 flatUv = ownMetres / max(Tile.xy, 0.001) * PaperScale;\nPaperDX = ddx(float2(flatUv.x, -flatUv.y));"));
+            Turn(TEXT("PaperDY = ddy(paperUv);"), TEXT("PaperDY = ddy(float2(flatUv.x, -flatUv.y));"));
+            Turn(TEXT("InkDX = ddx(inkUv);"), TEXT("InkDX = PaperDX * InkScale;"));
+            Turn(TEXT("InkDY = ddy(inkUv);"), TEXT("InkDY = PaperDY * InkScale;"));
+            Turn(TEXT("WallIndex = (float)wall;"), TEXT("if (abs(turnSeam) < seamDistance) SheetEdge = float4(turnSeam, SheetEdge.y, stripTone, 211.0);\nWallIndex = (float)wall;"));
+        }
         Coordinates->RebuildOutputs();
         return Coordinates;
     }
@@ -1148,7 +1227,7 @@ return (pigment * coefficients.x + tobacco * coefficients.y + coefficients.z) * 
         ConnectCustom(*Graph, TEXT("SourceColor"), &Base);
         ConnectCustom(*Graph, TEXT("SourceSmoothness"), &Smoothness, SmoothnessPin);
         ConnectCustom(*Graph, TEXT("WearMetres"), &SurfaceUv, 1);
-        ConnectCustom(*Graph, TEXT("GeometricNormal"), &SurfaceUv, 4);
+        ConnectCustom(*Graph, TEXT("GeometricNormal"), &SurfaceUv, FaceNormalPin(Profile));
         ConnectCustom(*Graph, TEXT("HeightUnityMetres"), &SurfaceUv, 5);
 
         // The graph's Constant helper is RGB only. Retain all four scalar values with native Constant4Vector.
@@ -1572,6 +1651,83 @@ return Color * max(tone, 0.0);
         return Graph;
     }
 
+    /** What use did to the outside edge of a wall: thinner spray over the bead, chips, the film of hands, worn paper. */
+    UMaterialExpressionCustom* BuildWallEdge(UMaterial& Material, const FProfileInputs& Profile, UMaterialExpression& Color,
+        UMaterialExpression& Smoothness, int32 SmoothnessPin, UMaterialExpression& Normal, int32 NormalPin,
+        UMaterialExpression* Cavity, int32 CavityPin, UMaterialExpressionCustom& SurfaceUv)
+    {
+        auto* Graph = Node<UMaterialExpressionCustom>(Material, 760, -120);
+        Graph->Description = TEXT("FrontRooms worn wall edge");
+        Graph->OutputType = CMOT_Float3;
+        const auto Output = [Graph](const TCHAR* Name, ECustomMaterialOutputType Type)
+        {
+            FCustomOutput& Pin = Graph->AdditionalOutputs.AddDefaulted_GetRef();
+            Pin.OutputName = Name;
+            Pin.OutputType = Type;
+        };
+        Output(TEXT("EdgeSmoothness"), CMOT_Float1);
+        Output(TEXT("EdgeNormal"), CMOT_Float3);
+        Output(TEXT("EdgeCavity"), CMOT_Float1);
+        ConnectCustom(*Graph, TEXT("Color"), &Color);
+        ConnectCustom(*Graph, TEXT("Smoothness"), &Smoothness, SmoothnessPin);
+        ConnectCustom(*Graph, TEXT("Bump"), &Normal, NormalPin);
+        ConnectCustom(*Graph, TEXT("Cavity"), Cavity ? Cavity : Constant(Material, 1.f, 500, 40), CavityPin);
+        ConnectCustom(*Graph, TEXT("EdgeUV"), Node<UMaterialExpressionTextureCoordinate>(Material, 500, 140));
+        ConnectCustom(*Graph, TEXT("Metres"), &SurfaceUv, 1);
+        ConnectCustom(*Graph, TEXT("Height"), &SurfaceUv, 5);
+        ConnectCustom(*Graph, TEXT("FaceNormal"), &SurfaceUv, FaceNormalPin(Profile));
+        auto* World = Node<UMaterialExpressionWorldPosition>(Material, 500, 240);
+        World->WorldPositionShaderOffset = WPT_ExcludeAllShaderOffsets;
+        ConnectCustom(*Graph, TEXT("PointCm"), World);
+        ConnectCustom(*Graph, TEXT("CameraCm"), Node<UMaterialExpressionCameraPositionWS>(Material, 500, 330));
+        ConnectWallEdge(Material, *Graph, TEXT("PivotCm"), false, 500, 420);
+        auto* Wear = Node<UMaterialExpressionScalarParameter>(Material, 500, 620);
+        Wear->ParameterName = FrontRoomsWallEdgeShader::WearParameter;
+        Wear->DefaultValue = 1.f;
+        Wear->bUseCustomPrimitiveData = true;
+        Wear->PrimitiveDataIndex = FrontRoomsWallEdgeShader::WearSlot(Profile.bPrintedPaper);
+        ConnectCustom(*Graph, TEXT("Wear"), Wear);
+        ConnectCustom(*Graph, TEXT("Paper"), Constant(Material, Profile.bPrintedPaper ? 1.f : 0.f, 500, 700));
+        const bool bFlipGreen = Profile.Normal.Texture && Profile.Normal.Texture->bFlipGreenChannel;
+        ConnectCustom(*Graph, TEXT("GreenSign"), Constant(Material, bFlipGreen ? -1.f : 1.f, 500, 780));
+        Graph->Code = FString(FrontRoomsWallEdgeShader::Noise) + FrontRoomsWallEdgeShader::Wear;
+        Graph->RebuildOutputs();
+        return Graph;
+    }
+
+    /** The marks of hands, shoes and carts on the doors of the map. */
+    UMaterialExpressionCustom* BuildDoorUse(UMaterial& Material, const FProfileInputs& Profile, UMaterialExpression& Color,
+        UMaterialExpression& Smoothness, int32 SmoothnessPin, UMaterialExpression* Cavity, int32 CavityPin, UMaterialExpressionCustom& SurfaceUv)
+    {
+        auto* Graph = Node<UMaterialExpressionCustom>(Material, 420, -260);
+        Graph->Description = TEXT("FrontRooms door in use");
+        Graph->OutputType = CMOT_Float3;
+        for (const TCHAR* Name : {TEXT("UseSmoothness"), TEXT("UseCavity")})
+        {
+            FCustomOutput& Pin = Graph->AdditionalOutputs.AddDefaulted_GetRef();
+            Pin.OutputName = Name;
+            Pin.OutputType = CMOT_Float1;
+        }
+        ConnectCustom(*Graph, TEXT("Color"), &Color);
+        ConnectCustom(*Graph, TEXT("Smoothness"), &Smoothness, SmoothnessPin);
+        ConnectCustom(*Graph, TEXT("Cavity"), Cavity ? Cavity : Constant(Material, 1.f, 160, 40), CavityPin);
+        ConnectCustom(*Graph, TEXT("FaceNormal"), &SurfaceUv, 4);
+        auto* World = Node<UMaterialExpressionWorldPosition>(Material, -140, 140);
+        World->WorldPositionShaderOffset = WPT_ExcludeAllShaderOffsets;
+        ConnectCustom(*Graph, TEXT("PointCm"), World);
+        ConnectCustom(*Graph, TEXT("CameraCm"), Node<UMaterialExpressionCameraPositionWS>(Material, 160, 230));
+        auto* Local = Node<UMaterialExpressionTransformPosition>(Material, 160, 320);
+        Local->TransformSourceType = TRANSFORMPOSSOURCE_World;
+        Local->TransformType = TRANSFORMPOSSOURCE_Local;
+        Local->Input.Connect(0, World);
+        ConnectCustom(*Graph, TEXT("LocalCm"), Local);
+        ConnectCustom(*Graph, TEXT("Use"), DoorUse(Material, 160, 410));
+        ConnectCustom(*Graph, TEXT("Finish"), Constant(Material, float(Profile.DoorUse), 160, 500));
+        Graph->Code = FString(FrontRoomsWallEdgeShader::Noise) + FrontRoomsDoorUse::Code();
+        Graph->RebuildOutputs();
+        return Graph;
+    }
+
     /** The soft rim of cloth at a grazing view. The source adds it to the diffuse of every light, so it goes into the colour. */
     UMaterialExpression* BuildClothSheen(UMaterial& Material, float Amount, UMaterialExpression& Base)
     {
@@ -1727,6 +1883,46 @@ return lerp(SourceColor * (1.0 - 0.35 * wear.r), ChipColor, wear.a);
         return Graph;
     }
 
+    /** The skirting in lengths. Its relief is in the mesh, so that it needs no maps. */
+    void BuildWallBaseStrip(UMaterial& Material, const FProfileInputs& Profile)
+    {
+        auto* Graph = Node<UMaterialExpressionCustom>(Material, -300, 0);
+        Graph->Description = TEXT("FrontRooms skirting lengths");
+        Graph->OutputType = CMOT_Float3;
+        for (const TCHAR* Name : {TEXT("StripSmoothness"), TEXT("StripCavity")})
+        {
+            FCustomOutput& Pin = Graph->AdditionalOutputs.AddDefaulted_GetRef();
+            Pin.OutputName = Name;
+            Pin.OutputType = CMOT_Float1;
+        }
+        ConnectCustom(*Graph, TEXT("Color"), Constant(Material, Profile.BaseColor, -700, -200));
+        ConnectCustom(*Graph, TEXT("Smoothness"), Constant(Material, Profile.Smoothness, -700, -100));
+        ConnectCustom(*Graph, TEXT("StripUV"), Node<UMaterialExpressionTextureCoordinate>(Material, -700, 0));
+        auto* Aux = Node<UMaterialExpressionTextureCoordinate>(Material, -700, 100);
+        Aux->CoordinateIndex = 1;
+        ConnectCustom(*Graph, TEXT("StripAux"), Aux);
+        auto* Origin = Node<UMaterialExpressionTransformPosition>(Material, -700, 200);
+        Origin->TransformSourceType = TRANSFORMPOSSOURCE_Instance;
+        Origin->TransformType = TRANSFORMPOSSOURCE_World;
+        Origin->Input.Connect(0, Constant(Material, FLinearColor::Black, -950, 200));
+        ConnectCustom(*Graph, TEXT("PivotCm"), Origin);
+        auto* Wear = Node<UMaterialExpressionScalarParameter>(Material, -700, 320);
+        Wear->ParameterName = FrontRoomsWallEdgeShader::WearParameter;
+        Wear->DefaultValue = 1.f;
+        ConnectCustom(*Graph, TEXT("Wear"), Wear);
+        Graph->Code = FString(FrontRoomsWallEdgeShader::Noise) + FrontRoomsWallEdgeShader::Strip;
+        Graph->RebuildOutputs();
+        auto* Clamp = Node<UMaterialExpressionSaturate>(Material, 0, 100);
+        Clamp->Input.Connect(1, Graph);
+        auto* Roughness = Node<UMaterialExpressionOneMinus>(Material, 150, 100);
+        Roughness->Input.Connect(0, Clamp);
+        UMaterialEditorOnlyData* Data = Material.GetEditorOnlyData();
+        Data->BaseColor.Connect(0, Graph);
+        Data->Roughness.Connect(0, Roughness);
+        Data->AmbientOcclusion.Connect(2, Graph);
+        Material.bTangentSpaceNormal = true;
+    }
+
     void BuildGraph(UMaterial& Material, const FProfileInputs& Profile)
     {
         Material.PreEditChange(nullptr);
@@ -1767,6 +1963,13 @@ return lerp(SourceColor * (1.0 - 0.35 * wear.r), ChipColor, wear.a);
                     [&](const TCHAR* Property, float Default) { return Number(Scalars, Property, Default); },
                     [&](const TCHAR* Property, FLinearColor Default) { return Color(Colors, Property, Default); }, Pane);
             }
+            Material.PostEditChange();
+            Material.MarkPackageDirty();
+            return;
+        }
+        if (Profile.bWallBaseStrip)
+        {
+            BuildWallBaseStrip(Material, Profile);
             Material.PostEditChange();
             Material.MarkPackageDirty();
             return;
@@ -1913,12 +2116,28 @@ return lerp(SourceColor * (1.0 - 0.35 * wear.r), ChipColor, wear.a);
                 NormalOutput = 2;
                 CavityOutput = 3;
             }
+            if (Profile.bWallEdge)
+            {
+                auto* Edge = BuildWallEdge(Material, Profile, *FinalColor, *FinalSmoothness, SmoothnessOutput, *Normal, NormalOutput,
+                    Cavity, CavityOutput, *SurfaceUv);
+                FinalColor = FinalSmoothness = Normal = Cavity = Edge;
+                SmoothnessOutput = 1;
+                NormalOutput = 2;
+                CavityOutput = 3;
+            }
             if (bProjectNormal)
             {
                 const bool bFlipGreen = Profile.Normal.Texture && Profile.Normal.Texture->bFlipGreenChannel;
                 Normal = ProjectSurfaceNormal(Material, *Normal, *SurfaceUv, bFlipGreen, NormalOutput);
                 NormalOutput = 0;
             }
+        }
+        if (Profile.DoorUse != FrontRoomsDoorUse::EFinish::None && SurfaceUv)
+        {
+            auto* Used = BuildDoorUse(Material, Profile, *FinalColor, *FinalSmoothness, SmoothnessOutput, Cavity, CavityOutput, *SurfaceUv);
+            FinalColor = FinalSmoothness = Cavity = Used;
+            SmoothnessOutput = 1;
+            CavityOutput = 2;
         }
         if (Macro && Profile.DryDetail.IsFabric())
         {
@@ -1933,6 +2152,41 @@ return lerp(SourceColor * (1.0 - 0.35 * wear.r), ChipColor, wear.a);
             NormalOutput = 2;
             CavityOutput = 3;
             Material.bTangentSpaceNormal = false;
+        }
+        if (Profile.Name == StationRail && SurfaceUv)
+        {
+            auto* Rail = Node<UMaterialExpressionCustom>(Material, 420, -260);
+            Rail->Description = TEXT("FrontRooms rail in use");
+            Rail->OutputType = CMOT_Float3;
+            FCustomOutput& Pin = Rail->AdditionalOutputs.AddDefaulted_GetRef();
+            Pin.OutputName = TEXT("RailSmoothness");
+            Pin.OutputType = CMOT_Float1;
+            ConnectCustom(*Rail, TEXT("Color"), FinalColor);
+            ConnectCustom(*Rail, TEXT("Smoothness"), FinalSmoothness, SmoothnessOutput);
+            ConnectCustom(*Rail, TEXT("Metres"), SurfaceUv, 1);
+            ConnectCustom(*Rail, TEXT("Height"), SurfaceUv, 5);
+            ConnectCustom(*Rail, TEXT("FaceNormal"), SurfaceUv, 4);
+            auto* World = Node<UMaterialExpressionWorldPosition>(Material, 160, 140);
+            World->WorldPositionShaderOffset = WPT_ExcludeAllShaderOffsets;
+            ConnectCustom(*Rail, TEXT("PointCm"), World);
+            ConnectCustom(*Rail, TEXT("CameraCm"), Node<UMaterialExpressionCameraPositionWS>(Material, 160, 230));
+            Rail->Code = FString(FrontRoomsWallEdgeShader::Noise) + FrontRoomsWallEdgeShader::Rail;
+            Rail->RebuildOutputs();
+            FinalColor = FinalSmoothness = Rail;
+            SmoothnessOutput = 1;
+        }
+        if (Profile.bCeilingTiles)
+        {
+            auto* Tone = Node<UMaterialExpressionCustom>(Material, 420, -260);
+            Tone->Description = TEXT("FrontRooms ceiling tile's own tone");
+            Tone->OutputType = CMOT_Float3;
+            ConnectCustom(*Tone, TEXT("Color"), FinalColor);
+            auto* Lot = Node<UMaterialExpressionTextureCoordinate>(Material, 160, -160);
+            Lot->CoordinateIndex = 1;
+            ConnectCustom(*Tone, TEXT("Lot"), Lot);
+            Tone->Code = TileTone;
+            Tone->RebuildOutputs();
+            FinalColor = Tone;
         }
         Data->BaseColor.Connect(0, FinalColor);
         if (Normal) Data->Normal.Connect(NormalOutput, Normal);
@@ -2035,6 +2289,27 @@ return lerp(SourceColor * (1.0 - 0.35 * wear.r), ChipColor, wear.a);
 
         Material.PostEditChange();
         Material.MarkPackageDirty();
+    }
+
+    /**
+     * The same finish on the pieces that need more: _Edge for FrontRoomsWallEdges, _Strip for FrontRoomsWallBasePieces. _Snap only keeps
+     * the pattern in its place on things that lean a little, like the tiles of FrontRoomsCeilingCells.
+     */
+    void MakeShellPiece(FProfileInputs& Profile, const FString& Name)
+    {
+        Profile.bWallBaseStrip = Name.EndsWith(TEXT("_Strip"));
+        Profile.bWallEdge = Name.EndsWith(TEXT("_Edge"));
+        Profile.bPlanarSnap = !Profile.bWallBaseStrip;
+        Profile.bCeilingTiles = Name.EndsWith(TEXT("Ceiling_Snap"));
+        Profile.Identity += TEXT("#") + Name.RightChop(Profile.Name.Len() + 1);
+        Profile.Name = Name;
+        const FString Text = Profile.Fingerprint + (Profile.bWallBaseStrip ? FString(FrontRoomsWallEdgeShader::Noise) + FrontRoomsWallEdgeShader::Strip :
+            Profile.bWallEdge ? FString(FrontRoomsWallEdgeShader::Noise) + FrontRoomsWallEdgeShader::PaperTurn + FrontRoomsWallEdgeShader::Wear + TEXT("Wear of the part") :
+            FString(TEXT("Snap")) + (Profile.bCeilingTiles ? TileTone : TEXT("")));
+        FTCHARToUTF8 Utf8(*Text);
+        uint8 Digest[FSHA1::DigestSize];
+        FSHA1::HashBuffer(Utf8.Get(), Utf8.Length(), Digest);
+        Profile.Fingerprint = BytesToHex(Digest, UE_ARRAY_COUNT(Digest));
     }
 
     UMaterial* CreateMaterial(const FProfileInputs& Profile, bool& bChanged, FString& Error,
@@ -2271,16 +2546,14 @@ bool GenerateNamed(const TArray<TSharedPtr<FJsonValue>>& Profiles, const TArray<
 {
     TSet<FString> Missing(Names);
     int32 Changed = 0;
-    for (const auto& Value : Profiles)
+    const auto Bake = [&](const TSharedPtr<FJsonObject>& Object, const FString& Name)
     {
-        const TSharedPtr<FJsonObject>* Object = nullptr;
-        FString Name;
-        if (!Value || !Value->TryGetObject(Object) || !Object || !Object->IsValid() ||
-            !(*Object)->TryGetStringField(TEXT("name"), Name) || Missing.Remove(Name) == 0) continue;
         FProfileInputs Profile;
         FString Error;
         bool bChanged = false;
-        auto* Material = ReadInputs(Object->ToSharedRef(), Profile, Error) ? CreateMaterial(Profile, bChanged, Error) : nullptr;
+        bool bRead = ReadInputs(Object.ToSharedRef(), Profile, Error);
+        if (bRead && Name != Profile.Name) MakeShellPiece(Profile, Name);
+        auto* Material = bRead ? CreateMaterial(Profile, bChanged, Error) : nullptr;
         if (!Material)
         {
             UE_LOG(LogTemp, Error, TEXT("Surface %s was not baked: %s"), *Name, *Error);
@@ -2288,6 +2561,16 @@ bool GenerateNamed(const TArray<TSharedPtr<FJsonValue>>& Profiles, const TArray<
         }
         Changed += bChanged;
         Out.Add(Material);
+        return true;
+    };
+    for (const auto& Value : Profiles)
+    {
+        const TSharedPtr<FJsonObject>* Object = nullptr;
+        FString Name;
+        if (!Value || !Value->TryGetObject(Object) || !Object || !Object->IsValid() ||
+            !(*Object)->TryGetStringField(TEXT("name"), Name)) continue;
+        for (const FString& Wanted : {Name, Name + TEXT("_Edge"), Name + TEXT("_Strip"), Name + TEXT("_Snap")})
+            if (Missing.Remove(Wanted) != 0 && !Bake(*Object, Wanted)) return false;
     }
     if (!Missing.IsEmpty()) UE_LOG(LogTemp, Error, TEXT("The material manifest has no profile named %s."), *FString::Join(Missing, TEXT(", ")));
     UE_LOG(LogTemp, Display, TEXT("Baked %d of %d named surfaces, %d of them changed."), Out.Num(), Names.Num(), Changed);

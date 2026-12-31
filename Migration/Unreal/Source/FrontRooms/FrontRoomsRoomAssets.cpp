@@ -64,7 +64,10 @@ namespace
         TEXT("Office_Wall_Fresh"), TEXT("Office_Wall_CutIn"), TEXT("Wall_Primer"), TEXT("Wall_Stripped"), TEXT("Wall_Compound"),
         TEXT("Slab_Adhesive"), TEXT("Paper_Backing"), TEXT("Paper_Scrap"), TEXT("Paper_Peel"), TEXT("Office_Ceiling_New"),
         TEXT("L0_CeilingTile_Loose"), TEXT("Office_CarpetTile_Loose"), TEXT("Plenum_Dark"), TEXT("Chalk_Blue"),
-        TEXT("Painted_Metal"), TEXT("Prop_Aluminium"), TEXT("Prop_PlasticGrey"), TEXT("Prop_TapeBeige")
+        TEXT("Painted_Metal"), TEXT("Prop_Aluminium"), TEXT("Prop_PlasticGrey"), TEXT("Prop_TapeBeige"),
+        // the shell's worn edges, skirting, ceiling tiles and carpet edge
+        TEXT("L0_Wallpaper_Edge"), TEXT("Office_Wall_Edge"), TEXT("Station_Wall_Edge"), TEXT("Run_Wall_Edge"), TEXT("Cove_Base_Strip"),
+        TEXT("L0_Ceiling_Snap"), TEXT("Office_Ceiling_Snap"), TEXT("L0_Carpet_Snap")
     };
     const TCHAR* const OtherAssets[] = {
         // The lamps. Every chunk asks for each kit whole, and nothing else holds the parts that no loaded room hangs.
