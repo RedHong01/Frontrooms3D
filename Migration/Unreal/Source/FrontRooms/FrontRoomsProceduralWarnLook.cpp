@@ -493,6 +493,8 @@ bool UFrontRoomsWarnLookSubsystem::Warm(const AFrontRoomsProceduralWorld* Map)
 void UFrontRoomsWarnLookSubsystem::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    // The frame in which the game is paused still comes by here, but the world gives no record any more. The last one stands until it goes on.
+    if (GetWorld()->IsPaused()) return;
     Clock = FMath::Fmod(Clock + DeltaSeconds, 600.f);
     MarkAgain -= DeltaSeconds;
     AFrontRoomsProceduralWorld* Map = FindMap();

@@ -13,6 +13,7 @@
 #include "FrontRoomsRunRecords.h"
 #include "FrontRoomsStreamedDoor.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
 #include "GameFramework/WorldSettings.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/AutomationTest.h"
@@ -381,6 +382,13 @@ bool FFrontRoomsWarnLookOfAWorldTest::RunTest(const FString&)
     if (!TestTrue(TEXT("A second call brings it back"), Call())) return false;
     for (int32 Count = 0; Count < 60; ++Count) Tick();
     TestTrue(TEXT("The place turns again"), Look->Squares() > 10 && Picture->IsShown());
+    auto* Settings = Floor.World->GetWorldSettings();
+    Settings->SetPauserPlayerState(Floor.World->SpawnActor<APlayerState>());
+    for (int32 Count = 0; Count < 3; ++Count) Tick();
+    TestTrue(TEXT("While the game is paused the last picture stands"), Floor.World->IsPaused() && Picture->IsShown());
+    Settings->SetPauserPlayerState(nullptr);
+    Tick();
+    TestTrue(TEXT("And goes on after it"), !Floor.World->IsPaused() && Picture->IsShown());
     if (auto* Switch = IConsoleManager::Get().FindConsoleVariable(TEXT("FrontRooms.WarnLook")))
     {
         // An earlier test may have set it from the console, over which code has no say.
