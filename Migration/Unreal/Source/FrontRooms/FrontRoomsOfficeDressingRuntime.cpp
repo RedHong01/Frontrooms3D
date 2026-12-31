@@ -1,5 +1,6 @@
 #include "FrontRoomsOfficeDressingRuntime.h"
 #include "FrontRoomsOfficeKitLod.h"
+#include "FrontRoomsStreamTimers.h"
 #include "FrontRoomsSurfaceBinding.h"
 #include "../../../UnrealCore/FrontRoomsOfficeRecords.hpp"
 
@@ -7,10 +8,13 @@
 #include "Dom/JsonObject.h"
 #include "Engine/CollisionProfile.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/World.h"
 #include "FrontRoomsPhoneOutletBinding.h"
 #include "GameFramework/Actor.h"
+#include "HAL/FileManager.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
+#include "Misc/PackageName.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "PhysicsEngine/BodySetup.h"
@@ -33,6 +37,19 @@ namespace
 
     // Both names come from the existing import: a single-node FBX keeps its kit name
     // and a multi-LOD FBX imports the unmodified LOD0 mesh under the kit folder.
+    TStaticArray<FString, 2> KitPaths(FName Kit)
+    {
+        const FString Name = Kit.ToString();
+        FString Node = Name;
+        if (Kit == FName(TEXT("Kit_StackChair_Stack6_Charcoal")) || Kit == FName(TEXT("Kit_StackChair_Stack6_Teal")))
+            Node = TEXT("Kit_StackChair_Stack6");
+        const FString Assets[] = {Name + TEXT("_") + Node + TEXT("_LOD0"), Name};
+        TStaticArray<FString, 2> Paths;
+        for (int32 Index = 0; Index < Paths.Num(); ++Index)
+            Paths[Index] = FString::Printf(TEXT("/Game/FrontRooms/UnityImported/Props/%s/%s.%s"), *Name, *Assets[Index], *Assets[Index]);
+        return Paths;
+    }
+
     UStaticMesh* FindKit(FName Kit)
     {
         static TMap<FName, FKit> Cached;
@@ -44,14 +61,8 @@ namespace
             Entry.Mesh = Mesh;
             return Mesh;
         }
-        const FString Name = Kit.ToString();
-        const FString Folder = FString::Printf(TEXT("/Game/FrontRooms/UnityImported/Props/%s/"), *Name);
-        FString Node = Name;
-        if (Kit == FName(TEXT("Kit_StackChair_Stack6_Charcoal")) || Kit == FName(TEXT("Kit_StackChair_Stack6_Teal")))
-            Node = TEXT("Kit_StackChair_Stack6");
-        for (const FString& Asset : {Name + TEXT("_") + Node + TEXT("_LOD0"), Name})
+        for (const FString& Path : KitPaths(Kit))
         {
-            const FString Path = Folder + Asset + TEXT(".") + Asset;
             if (UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet))
             {
                 Entry.Path = Path;
@@ -62,14 +73,36 @@ namespace
         return nullptr;
     }
 
-    TSharedPtr<FJsonObject> ReadSidecar(const TCHAR* Name)
+    // Kit data is read from disk once per map: a new map also sees content that was imported again meanwhile.
+    struct FOfficeData
     {
+        TWeakObjectPtr<const UWorld> World;
+        TMap<FName, TSharedPtr<FJsonObject>> Sidecars;
+        TOptional<OfficeRoomKits> Profile;
+        TOptional<OfficeRecordsKits> Records;
+    };
+
+    FOfficeData& OfficeData(const UWorld* World)
+    {
+        static FOfficeData Data;
+        if (Data.World.Get() != World || !World)
+        {
+            Data = {};
+            Data.World = World;
+        }
+        return Data;
+    }
+
+    TSharedPtr<FJsonObject> ReadSidecar(FOfficeData& Office, FName Name)
+    {
+        if (const auto* Known = Office.Sidecars.Find(Name)) return *Known;
+        FR_STREAM_TIMER(OfficeReadData);
         FString Json;
-        const FString Path = FPaths::ProjectContentDir() / TEXT("FrontRooms/RuntimeData/Office") / (FString(Name) + TEXT(".json"));
+        const FString Path = FPaths::ProjectContentDir() / TEXT("FrontRooms/RuntimeData/Office") / (Name.ToString() + TEXT(".json"));
         TSharedPtr<FJsonObject> Object;
         if (FFileHelper::LoadFileToString(Json, *Path))
             FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), Object);
-        return Object;
+        return Office.Sidecars.Add(Name, Object);
     }
 
     TOptional<FVector> Position(const FJsonObject& Object, const TCHAR* Key, int32 Dimension = 3)
@@ -109,10 +142,10 @@ namespace
         return Min && Max ? TOptional<FVector>(*Max - *Min) : TOptional<FVector>();
     }
 
-    std::optional<OfficeWallKit> ReadWallUnit(const TCHAR* Name)
+    std::optional<OfficeWallKit> ReadWallUnit(FOfficeData& Office, FName Name)
     {
-        if (!FindKit(FName(Name))) return {};
-        const auto Data = ReadSidecar(Name);
+        if (!FindKit(Name)) return {};
+        const auto Data = ReadSidecar(Office, Name);
         if (!Data) return {};
         const auto Min = Position(*Data, TEXT("boundsMin"));
         const auto Max = Position(*Data, TEXT("boundsMax"));
@@ -125,32 +158,35 @@ namespace
             static_cast<float>(Max->X - Min->X)};
     }
 
-    OfficeRoomKits LoadProfile()
+    const OfficeRoomKits& LoadProfile(FOfficeData& Office)
     {
-        OfficeRoomKits Profile;
-        const auto Desk = ReadSidecar(TEXT("Kit_OfficeDesk"));
+        if (Office.Profile) return *Office.Profile;
+        OfficeRoomKits& Profile = Office.Profile.Emplace();
+        const auto Desk = ReadSidecar(Office, TEXT("Kit_OfficeDesk"));
         if (const auto Size = KitSize(Desk))
         {
             Profile.deskWidth = static_cast<float>(Size->X);
             Profile.stations.deskDepth = static_cast<float>(Size->Z);
         }
         Profile.stations.deskTop = TopSupport(Desk).Get(.74f);
-        Profile.stations.pcTop = TopSupport(ReadSidecar(TEXT("Kit_PCDesktop"))).Get(.13f);
-        if (const auto Panel = KitSize(ReadSidecar(TEXT("Kit_CubiclePanelShort"))))
+        Profile.stations.pcTop = TopSupport(ReadSidecar(Office, TEXT("Kit_PCDesktop"))).Get(.13f);
+        if (const auto Panel = KitSize(ReadSidecar(Office, TEXT("Kit_CubiclePanelShort"))))
             Profile.stations.endPanelWidth = static_cast<float>(Panel->X);
         Profile.stations.hasPC = FindKit(TEXT("Kit_PCDesktop")) != nullptr;
         Profile.stations.hasNavyChair = FindKit(TEXT("Kit_TaskChair_Navy")) != nullptr;
         Profile.stations.hasArmedChair = FindKit(TEXT("Kit_TaskChair_Armed")) != nullptr;
         Profile.stations.hasPoweredSpine = FindKit(TEXT("Kit_CubiclePanel_Powered")) != nullptr;
         Profile.hasTallSpine = FindKit(TEXT("Kit_CubiclePanelTall")) != nullptr;
-        Profile.wallUnits = {ReadWallUnit(TEXT("Kit_InteriorWindow")), ReadWallUnit(TEXT("Kit_VendingMachine")),
-            ReadWallUnit(TEXT("Kit_WaterCooler")), ReadWallUnit(TEXT("Kit_Copier")), ReadWallUnit(TEXT("Kit_FilingCabinet"))};
+        Profile.wallUnits = {ReadWallUnit(Office, TEXT("Kit_InteriorWindow")), ReadWallUnit(Office, TEXT("Kit_VendingMachine")),
+            ReadWallUnit(Office, TEXT("Kit_WaterCooler")), ReadWallUnit(Office, TEXT("Kit_Copier")),
+            ReadWallUnit(Office, TEXT("Kit_FilingCabinet"))};
         return Profile;
     }
 
-    OfficeRecordsKits ReadRecords()
+    const OfficeRecordsKits& ReadRecords(FOfficeData& Office)
     {
-        OfficeRecordsKits Records;
+        if (Office.Records) return *Office.Records;
+        OfficeRecordsKits& Records = Office.Records.Emplace();
         for (size_t Index = 0; Index < OfficeRecordKitNames.size(); ++Index)
         {
             const std::string_view Name = OfficeRecordKitNames[Index];
@@ -158,7 +194,7 @@ namespace
             const FString Kit(Converted.Length(), Converted.Get());
             OfficeRecordKit& Info = Records.kits[Index];
             Info.available = FindKit(FName(*Kit)) != nullptr;
-            const auto Data = ReadSidecar(*Kit);
+            const auto Data = ReadSidecar(Office, FName(*Kit));
             if (!Data) continue;
             const auto Min = Position(*Data, TEXT("boundsMin"));
             const auto Max = Position(*Data, TEXT("boundsMax"));
@@ -189,12 +225,12 @@ namespace
         return FName(Converted.Length(), Converted.Get());
     }
 
-    bool HasTerminalKits()
+    bool HasTerminalKits(FOfficeData& Office)
     {
         const UStaticMesh* Crt = FindKit(TEXT("Kit_CRTMonitor"));
         return Crt && Crt->FindSocket(TEXT("screen")) && FindKit(TEXT("Kit_OfficeDesk")) &&
             FindKit(TEXT("Kit_PCDesktop")) && FindKit(TEXT("Kit_Keyboard")) && FindKit(TEXT("Kit_Mouse")) &&
-            TopSupport(ReadSidecar(TEXT("Kit_OfficeDesk"))) && TopSupport(ReadSidecar(TEXT("Kit_PCDesktop")));
+            TopSupport(ReadSidecar(Office, TEXT("Kit_OfficeDesk"))) && TopSupport(ReadSidecar(Office, TEXT("Kit_PCDesktop")));
     }
 
     std::vector<OfficeTerminalBox> KitColliders(FName Kit)
@@ -226,7 +262,6 @@ namespace
             return nullptr;
         }
         auto* Component = NewObject<UStaticMeshComponent>(&Owner, NAME_None, RF_Transient);
-        Owner.AddInstanceComponent(Component);
         Component->SetupAttachment(&Root);
         Component->SetMobility(EComponentMobility::Movable);
         Component->SetRelativeTransform(Pose);
@@ -242,9 +277,26 @@ namespace
         Components.Add(Component);
         RegisterFrontRoomsPhoneOutlet(Owner.FindComponentByClass<UFrontRoomsPlayerPhoneComponent>(), Kit, *Component);
         if (auto* Lod = Owner.GetWorld()->GetSubsystem<UFrontRoomsOfficeKitLodSubsystem>())
-            if (const auto Authored = ReadSidecar(*Kit.ToString())) Lod->Track(*Component, *Authored, Components);
+            if (const auto Authored = ReadSidecar(OfficeData(Owner.GetWorld()), Kit)) Lod->Track(*Component, *Authored, Components);
         return Component;
     }
+}
+
+TArray<FSoftObjectPath> GetFrontRoomsOfficeKits()
+{
+    TArray<FString> Sidecars;
+    IFileManager::Get().FindFiles(Sidecars, *(FPaths::ProjectContentDir() / TEXT("FrontRooms/RuntimeData/Office/*.json")), true, false);
+    TArray<FSoftObjectPath> Kits;
+    for (const FString& Sidecar : Sidecars)
+    {
+        for (const FString& Path : KitPaths(FName(FPaths::GetBaseFilename(Sidecar))))
+        {
+            if (!FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(Path))) continue;
+            Kits.Emplace(Path);
+            break;
+        }
+    }
+    return Kits;
 }
 
 FFrontRoomsOfficeTerminalGeometry AddFrontRoomsOfficeDressing(AActor& Owner, USceneComponent& Root, const FVector& ChunkOffset,
@@ -253,12 +305,25 @@ FFrontRoomsOfficeTerminalGeometry AddFrontRoomsOfficeDressing(AActor& Owner, USc
     TArray<FFrontRoomsOfficeFixtureEvent>* FixtureEvents)
 {
     FFrontRoomsOfficeTerminalGeometry Geometry;
-    if (Room.kind != RoomFillKind::Office) return Geometry;
-    const OfficeRoomKits Kits = LoadProfile();
+    const FFrontRoomsStreamClock Whole;
+    auto Work = AddFrontRoomsOfficeDressingInSteps(Geometry, Owner, Root, ChunkOffset, Room, Components, TerminalRoom, FixtureEvents, Whole);
+    while (!Work.Advance()) {}
+    return Geometry;
+}
+
+FFrontRoomsStreamWork AddFrontRoomsOfficeDressingInSteps(FFrontRoomsOfficeTerminalGeometry& Geometry, AActor& Owner,
+    USceneComponent& Root, FVector ChunkOffset, const frontrooms::migration::RoomFurnishingPlan& Room,
+    TArray<TObjectPtr<UStaticMeshComponent>>& Components, const frontrooms::migration::OfficeTerminalRoom* TerminalRoom,
+    TArray<FFrontRoomsOfficeFixtureEvent>* FixtureEvents, const FFrontRoomsStreamClock& Clock)
+{
+    if (Room.kind != RoomFillKind::Office) co_return;
+    FFrontRoomsStreamSteps Steps("OfficePlan");
+    const OfficeRoomKits Kits = LoadProfile(OfficeData(Owner.GetWorld()));
     const bool bRecords = !FParse::Param(FCommandLine::Get(), TEXT("officeRecordsOff"));
-    const OfficeRoomLayout Layout = bRecords ? PlanOfficeRoomWithRecords(Room, Kits, ReadRecords()) : PlanOfficeRoom(Room, Kits);
+    const OfficeRoomLayout Layout = bRecords ? PlanOfficeRoomWithRecords(Room, Kits, ReadRecords(OfficeData(Owner.GetWorld())))
+        : PlanOfficeRoom(Room, Kits);
     std::optional<OfficeTerminalSetup> Setup;
-    if (TerminalRoom && HasTerminalKits())
+    if (TerminalRoom && HasTerminalKits(OfficeData(Owner.GetWorld())))
     {
         TMap<FName, std::vector<OfficeTerminalBox>> Colliders;
         Setup = PlanOfficeTerminalSetup(Layout.dressing, Room, Kits.stations, *TerminalRoom,
@@ -274,8 +339,10 @@ FFrontRoomsOfficeTerminalGeometry AddFrontRoomsOfficeDressing(AActor& Owner, USc
     TArray<TOptional<FTransform>, TInlineAllocator<64>> Poses;
     Poses.SetNum(static_cast<int32>(Plan.nodes.size()));
 
+    Steps.Next("OfficeMount");
     for (int32 Index = 0; Index < Poses.Num(); ++Index)
     {
+        co_await Clock.Pause(Steps);
         if (Setup && Setup->omitted[Index]) continue;
         const OfficeDressNode& Node = Plan.nodes[Index];
         const int32 Parent = Node.parent - Plan.firstNode;
@@ -300,7 +367,7 @@ FFrontRoomsOfficeTerminalGeometry AddFrontRoomsOfficeDressing(AActor& Owner, USc
 
         if (FixtureEvents && Node.hook == OfficeArtHook::OccludeWallOutlets)
         {
-            const auto Sidecar = ReadSidecar(*KitName(Node.name).ToString());
+            const auto Sidecar = ReadSidecar(OfficeData(Owner.GetWorld()), KitName(Node.name));
             if (Sidecar)
             {
                 const auto Min = Position(*Sidecar, TEXT("boundsMin"));
@@ -342,5 +409,4 @@ FFrontRoomsOfficeTerminalGeometry AddFrontRoomsOfficeDressing(AActor& Owner, USc
             break;
         }
     }
-    return Geometry;
 }

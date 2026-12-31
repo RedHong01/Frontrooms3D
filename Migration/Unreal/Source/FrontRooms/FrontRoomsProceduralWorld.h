@@ -47,6 +47,9 @@ class UFrontRoomsRelayRuntimeComponent;
 class UFrontRoomsLostHelpComponent;
 struct FFrontRoomsLostHelpCallbacks;
 struct FFrontRoomsReadableSheet;
+struct FFrontRoomsStreamClock;
+struct FFrontRoomsStreamedChunk;
+class FFrontRoomsStreamWork;
 struct FFrontRoomsTouchUsePresentation;
 struct FFrontRoomsLandingTranscript;
 namespace frontrooms::migration::relay
@@ -275,6 +278,12 @@ public:
     UFUNCTION(BlueprintCallable, Category = "FrontRooms|Procedural")
     bool RefreshAtWorldLocation(FVector WorldLocation);
 
+    /** Moves on from a place nearby. False when rooms next to the new place are missing; the far ones follow in Tick. */
+    bool ContinueAt(FVector WorldLocation);
+
+    /** All rooms around the last place stand, and all others are gone. */
+    bool IsStreamSettled() const;
+
     UFUNCTION(BlueprintCallable, Category = "FrontRooms|Procedural")
     bool SetMapSeed(int32 InSeed);
 
@@ -373,6 +382,7 @@ private:
     friend struct FFrontRoomsExitSmokeAccess;
     friend class FFrontRoomsRunRoomsGenerationTest;
     friend class FFrontRoomsLostReplanLiveTest;
+    friend class FFrontRoomsStreamedMapTest;
     friend class FFrontRoomsPhoneCampaignLightingTest;
     friend class FFrontRoomsPhoneRelayNoiseTest;
     UPROPERTY(VisibleAnywhere)
@@ -383,7 +393,7 @@ private:
     void ResetLostHelp();
     int32 LostChunkRevision(FIntPoint Chunk, int32 Fallback);
     frontrooms::migration::ModuleLamp RetiredLampFor(frontrooms::migration::GridCoord Cell, int32 Revision) const;
-    void RecordLostChunk(FIntPoint Chunk, const frontrooms::migration::ChunkSnapshot* Snapshot);
+    void RecordLostChunk(FIntPoint Chunk, const frontrooms::migration::ChunkSnapshot* Snapshot, bool bStands = true);
     FFrontRoomsLostHelpCallbacks LostBindings();
     frontrooms::migration::ReplanProposal PrepareLostReplan(frontrooms::migration::GridCoord Player, int32 Count, float Metres);
     bool FinishLostReplan(frontrooms::migration::ReplanProposal& Proposal, frontrooms::migration::GridCoord Player);
@@ -544,6 +554,9 @@ private:
     FIntPoint ActiveChunk = FIntPoint::ZeroValue;
     FVector LastFocus = FVector::ZeroVector;
     FVector LastLightingFocus = FVector::ZeroVector;
+    /** The way of lighting that the lamps were last made for. */
+    bool bLampsTraced = false;
+    bool bRelitInPause = false;
     FrontRoomsProceduralAir::FState Air;
     FrontRoomsProceduralLighting::FDirectState DirectLighting;
     FrontRoomsWallRows::FState WallRows;
@@ -625,16 +638,29 @@ private:
     int32 LastPhoneRevision = INDEX_NONE;
     void CrackOpeningDoor(FFrontRoomsDoorEdgeKey Edge, FVector Feet, bool bBodyMode);
     FVector PlayerWorldLocation(FVector Fallback) const;
+    struct FStreamQueue;
+    TSharedPtr<FStreamQueue> Stream;
+    FStreamQueue& StreamQueue();
+    /** The chunk stands or is on its way in. */
+    bool HoldsChunk(FIntPoint Coord) const;
     bool BuildChunk(FIntPoint Coord, frontrooms::migration::MapGenerator& Generator);
+    FFrontRoomsStreamWork BuildChunkInSteps(FFrontRoomsStreamedChunk& Into, frontrooms::migration::MapGenerator& Generator,
+        const FFrontRoomsStreamClock& Clock);
+    void JoinChunk(FFrontRoomsStreamedChunk& Built);
     UInstancedStaticMeshComponent* AddShellPart(FVector Offset, const TArray<FTransform>& Instances, UMaterialInterface* Material, bool bCollides = true);
     void RemoveChunk(FIntPoint Coord);
+    FFrontRoomsStreamWork TakeDownChunk(FFrontRoomsProceduralChunkShell& Chunk, const FFrontRoomsStreamClock& Clock);
     void ClearChunks();
+    void RefreshAround(frontrooms::migration::MapGenerator& Generator, FVector WorldLocation);
     void RefreshPerimeters();
     void RefreshWallDevices(bool bRecheckOcclusion);
     bool TransitionExcluded(frontrooms::migration::GridCoord Cell) const;
     EFrontRoomsDoorFinish DoorFinishForEdge(const FFrontRoomsDoorEdgeKey& Key, frontrooms::migration::MapGenerator* Generator) const;
     void RefreshDoors(frontrooms::migration::MapGenerator* Generator = nullptr);
+    AFrontRoomsStreamedDoor* SpawnDoor(const FFrontRoomsDoorEdgeKey& Key, frontrooms::migration::MapGenerator* Generator);
     void RefreshWindows(frontrooms::migration::MapGenerator* Generator = nullptr);
+    AFrontRoomsStreamedWindow* SpawnWindow(const FFrontRoomsDoorEdgeKey& Key, frontrooms::migration::MapGenerator& Generator);
+    bool NeedsLighting(FVector WorldLocation) const;
     void RefreshLighting(FVector WorldLocation);
     TOptional<FIntPoint> WalkableExitShadowCell() const;
     void RefreshWallRows();

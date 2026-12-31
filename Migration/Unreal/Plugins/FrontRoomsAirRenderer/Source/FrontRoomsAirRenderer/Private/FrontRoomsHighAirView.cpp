@@ -1,16 +1,20 @@
 #include "FrontRoomsHighAirView.h"
 #include "FrontRoomsAirMotesDraw.h"
+#include "FrontRoomsAirPipelines.h"
 
+#include "CommonRenderResources.h"
 #include "Engine/Texture2D.h"
 #include "Engine/VolumeTexture.h"
 #include "Engine/World.h"
 #include "GlobalShader.h"
+#include "MeshPassProcessor.h"
 #include "PixelShaderUtils.h"
 #include "PostProcess/PostProcessMaterialInputs.h"
 #include "RenderGraphBuilder.h"
 #include "RenderGraphUtils.h"
 #include "RHIStaticStates.h"
 #include "RHITextureReference.h"
+#include "SceneTexturesConfig.h"
 #include "ShaderParameterStruct.h"
 
 namespace
@@ -79,6 +83,32 @@ namespace
     {
         return Texture ? Texture->TextureReference.TextureReferenceRHI : FTextureReferenceRHIRef{};
     }
+
+    // The same states as FPixelShaderUtils::InitFullscreenPipelineState, which needs a command list.
+    void AddFullscreen(FrontRoomsAirRenderer::FPipelineList& List, const FGlobalShaderMap& Shaders, FRHIPixelShader* Pixel,
+        EPixelFormat Format)
+    {
+        FGraphicsPipelineStateInitializer Pipeline;
+        Pipeline.BlendState = TStaticBlendState<>::GetRHI();
+        Pipeline.RasterizerState = TStaticRasterizerState<>::GetRHI();
+        Pipeline.DepthStencilState = TStaticDepthStencilState<false, CF_Always>::GetRHI();
+        Pipeline.BoundShaderState.VertexDeclarationRHI = GFilterVertexDeclaration.VertexDeclarationRHI;
+        Pipeline.BoundShaderState.VertexShaderRHI = TShaderMapRef<FScreenVertexShaderVS>(&Shaders).GetVertexShader();
+        Pipeline.BoundShaderState.PixelShaderRHI = Pixel;
+        Pipeline.PrimitiveType = PT_TriangleList;
+        FGraphicsPipelineRenderTargetsInfo Targets;
+        Targets.NumSamples = 1;
+        AddRenderTargetInfo(Format, TexCreate_RenderTargetable | TexCreate_ShaderResource, Targets);
+        List.Add(Pipeline, Targets);
+    }
+}
+
+void FrontRoomsAirRenderer::ListHighAirPipelines(FPipelineList& List)
+{
+    const auto* Shaders = GetGlobalShaderMap(List.Textures.ShaderPlatform);
+    if (!Shaders || !Shaders->HasShader(&FMarchAirPS::GetStaticType(), 0) || !Shaders->HasShader(&FResolveAirPS::GetStaticType(), 0)) return;
+    AddFullscreen(List, *Shaders, TShaderMapRef<FMarchAirPS>(Shaders).GetPixelShader(), PF_FloatRGBA);
+    AddFullscreen(List, *Shaders, TShaderMapRef<FResolveAirPS>(Shaders).GetPixelShader(), List.Textures.ColorFormat);
 }
 
 namespace FrontRoomsAirRenderer

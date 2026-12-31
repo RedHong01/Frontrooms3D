@@ -15,7 +15,9 @@
 #include "FrontRoomsAmbientToneMaterial.h"
 #include "FrontRoomsEnvironmentAudio.h"
 #include "FrontRoomsLampSpecialMaterials.h"
+#include "FrontRoomsRoomAssets.h"
 #include "FrontRoomsSquareLamps.h"
+#include "FrontRoomsStreamTimers.h"
 #include "FrontRoomsTitleLightMaterial.h"
 
 #include "Camera/CameraComponent.h"
@@ -139,7 +141,6 @@ namespace
     T* AddPart(AActor& Owner, USceneComponent& Parent)
     {
         T* Part = NewObject<T>(&Owner, NAME_None, RF_Transient);
-        Owner.AddInstanceComponent(Part);
         Part->SetupAttachment(&Parent);
         Part->SetMobility(EComponentMobility::Movable);
         return Part;
@@ -205,6 +206,7 @@ AFrontRoomsTitleCamera::AFrontRoomsTitleCamera()
 bool AFrontRoomsTitleCamera::InitializeStream()
 {
     if (bInitialized) return true;
+    FR_STREAM_TIMER(InitializeTitle);
     Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
     if (!Cube) return false;
     if (FrontRoomsSquareLamps::Enabled())
@@ -221,12 +223,22 @@ bool AFrontRoomsTitleCamera::InitializeStream()
             TEXT("/Game/FrontRooms/UnityImported/Props/Troffer/Models/Troffer_L03/Troffer_L03_Housing_L1.Troffer_L03_Housing_L1"), nullptr,
             LOAD_NoWarn | LOAD_Quiet);
     }
+    FFrontRoomsStreamSteps Steps("TitleCatalogs");
     SelectProgramme();
+    if (!bCrawlBeforeHandoff)
+        if (const auto Handoff = Stream.TryHandoff()) RetryRoom = Handoff->terminal;
     FString DoorCatalogError;
-    TitleDoors = FrontRoomsTitleDoor::FCatalog::Load(DoorCatalogError);
+    TitleDoors = FrontRoomsRoomAssets::TakeTitleDoors();
+    if (!TitleDoors) TitleDoors = FrontRoomsTitleDoor::FCatalog::Load(DoorCatalogError);
     if (!TitleDoors) UE_LOG(LogTemp, Warning, TEXT("FrontRooms title doors: %s"), *DoorCatalogError);
+    Steps.Next("TitleRooms");
     for (size_t Index = 0; Index < Rooms.size(); ++Index)
-        if (!MakeRoom(Rooms[Index], Stream.Rooms()[Index].sequence)) return false;
+    {
+        const int32 Sequence = Stream.Rooms()[Index].sequence;
+        if (RetryRoom != INDEX_NONE && Sequence > RetryRoom) continue;  // behind the door that is shut for good
+        if (!MakeRoom(Rooms[Index], Sequence)) return false;
+    }
+    Steps.Next("TitleFirstUpdate");
     auto* ToneVolume = NewObject<UPostProcessComponent>(this, NAME_None, RF_Transient);
     AddInstanceComponent(ToneVolume);
     ToneVolume->SetupAttachment(GetRootComponent());
@@ -472,7 +484,8 @@ void AFrontRoomsTitleCamera::SelectProgramme()
         return;
     }
     FString Error;
-    Vignettes = FrontRoomsTitleVignetteArt::FCatalog::Load(Error);
+    Vignettes = FrontRoomsRoomAssets::TakeTitleRooms();
+    if (!Vignettes) Vignettes = FrontRoomsTitleVignetteArt::FCatalog::Load(Error);
     if (!Vignettes || (!bOverride && !Vignettes->VerifyDesktopTour(Error)))
     {
         UE_LOG(LogTemp, Warning, TEXT("%s Keeping the Today title."), *Error);
@@ -547,7 +560,8 @@ void AFrontRoomsTitleCamera::UpdateRoomDoor(FRoom& Room, const frontrooms::migra
 {
     using namespace frontrooms::migration;
     auto* Root = Room.Root.Get();
-    if (!Root || (Stream.InPlay() && Slot.sequence >= Terminal)) return;
+    // The door out of the start room is the map's own.
+    if (!Root || (Stream.InPlay() && Slot.sequence >= Terminal) || Slot.sequence == RetryRoom) return;
     const TitleDoorLook Look = Stream.DoorLook(Slot);
     const bool bSameLook = Room.DoorLook.zone == Look.zone &&
         (Look.zone != TitleDoorZone::NightPost || Room.DoorLook.side == Look.side);
@@ -675,6 +689,9 @@ void AFrontRoomsTitleCamera::UpdateRooms(float DeltaSeconds)
     const float FixtureLodBias = GetWorld()->WorldType == EWorldType::PIE ? 1.f : 2.f;
     std::array<TitleGateRoomInput, TitleStream::RoomCount> GateRooms;
     TArray<FFrontRoomsFixtureAudioSample, TInlineAllocator<24>> Fixtures;
+    // The level now stands where the rooms after the start room were. The one behind the entrance goes at once, and those
+    // behind the next door one by one in the frames after the start.
+    int32 MayHide = HandoffFrame != GFrameCounter ? 1 : 0;
     for (size_t Index = 0; Index < Slots.size(); ++Index)
     {
         const auto& Slot = Slots[Index];
@@ -688,6 +705,7 @@ void AFrontRoomsTitleCamera::UpdateRooms(float DeltaSeconds)
         GateRoom.standing = bShow;
         GateRoom.farDoor = Slot.seam ? TitleGateDoor::Seam :
             Slot.opening || Slot.doorProgress > 0.f ? TitleGateDoor::Open : TitleGateDoor::Shut;
+        if (!bShow && Slot.sequence > Terminal + 1 && Room.Root->IsVisible() && MayHide-- <= 0) continue;
         ShowRoom(Room, bShow);
         if (!bShow)
         {
@@ -705,7 +723,8 @@ void AFrontRoomsTitleCamera::UpdateRooms(float DeltaSeconds)
             Room.LampPortalGain = 1.f;
         }
         Room.Root->SetRelativeLocation(FVector(Slot.start * M, CenterEast, 0));
-        if ((bFirstArt || Slot.family != Room.Family) && !(bPlaying && Slot.sequence == Terminal)) ApplyVignette(Room, Slot);
+        if ((bFirstArt || Slot.family != Room.Family) && !(bPlaying && Slot.sequence == Terminal) && Slot.sequence != RetryRoom)
+            ApplyVignette(Room, Slot);
         GateRoom.family = Room.Family;
         GateRoom.builtVignette = !Room.Art.Parts.IsEmpty();
         Room.Art.SelectDetail(Camera->GetComponentLocation(), 76.f);
@@ -900,6 +919,7 @@ void AFrontRoomsTitleCamera::UpdateWaterRipples(float DeltaSeconds)
 
 void AFrontRoomsTitleCamera::FinishTitle(AFrontRoomsProceduralWorld& World)
 {
+    FR_STREAM_TIMER(FinishTitle);
     const auto Handoff = Stream.BeginPlay();
     if (!Handoff) return;
     LogoAtHandoff = Stream.LogoOpacity();
@@ -914,7 +934,8 @@ void AFrontRoomsTitleCamera::FinishTitle(AFrontRoomsProceduralWorld& World)
     {
         if (Stream.Rooms()[Index].sequence != Terminal) continue;
         FRoom& Room = Rooms[Index];
-        if (Stream.Rooms()[Index].family != Room.Family) ApplyVignette(Room, Stream.Rooms()[Index]);
+        if (Stream.Rooms()[Index].family != Room.Family || (Terminal == RetryRoom && Vignettes))
+            ApplyVignette(Room, Stream.Rooms()[Index]);
         Room.AuthoredDoor.Destroy();
         Room.Door.Destroy(*this);
         Room.bDoorBuilt = false;
@@ -928,6 +949,7 @@ void AFrontRoomsTitleCamera::FinishTitle(AFrontRoomsProceduralWorld& World)
             }
         }
     }
+    HandoffFrame = GFrameCounter;
     UpdateRooms(0.0f);
 }
 
@@ -1045,8 +1067,11 @@ bool AFrontRoomsCampaignMode::StartFromTitle(APlayerController& Player)
     if (bStarted || !IsValid(Title) || !Title->CanAcceptStart()) return false;
     PendingHandoff = Title->FindHandoff();
     if (!PendingHandoff) return false;
+    FR_STREAM_TIMER(StartFromTitle);
+    FFrontRoomsStreamSteps Steps("StartTakeSlot");
     Title->StopWarmupForStart();
     if (auto* Prepared = Title->TakeWarmupSlot(*PendingHandoff)) AdoptPreparedTitleWorld(*Prepared);
+    Steps.Next("StartWorld");
     if (!EnsureRuntimeWorld())
     {
         DiscardUnstartedRuntime();
@@ -1057,6 +1082,7 @@ bool AFrontRoomsCampaignMode::StartFromTitle(APlayerController& Player)
     AFrontRoomsProceduralWorld& Runtime = *GetRuntimeWorld();
     const FVector Start = Runtime.GetPreviewSpawnWorldLocation();
     const FTransform Pose(Runtime.GetActorRotation(), Start);
+    Steps.Next("StartPlayer");
     // PIE can inject a PlayerStartPIE at the editor camera. The playing camera
     // instead belongs at the precise crawl position the player just saw.
     RestartPlayerAtTransform(&Player, Pose);
@@ -1068,6 +1094,7 @@ bool AFrontRoomsCampaignMode::StartFromTitle(APlayerController& Player)
     }
     if (!Pawn->GetActorLocation().Equals(Start, 0.1))
         Pawn->SetActorLocation(Start, false, nullptr, ETeleportType::TeleportPhysics);
+    Steps.Next("StartTitleParts");
     Runtime.RefreshStationPaperDateStamp(FDateTime::Now());
     Title->FinishTitle(Runtime);
     PendingHandoff.reset();

@@ -99,7 +99,6 @@ namespace FrontRoomsTitleDoor
         T* AddPart(AActor& Owner, USceneComponent& Parent, TArray<TWeakObjectPtr<USceneComponent>>& Parts)
         {
             auto* Part = NewObject<T>(&Owner, NAME_None, RF_Transient);
-            Owner.AddInstanceComponent(Part);
             Part->SetupAttachment(&Parent);
             Part->SetMobility(EComponentMobility::Movable);
             Parts.Add(Part);

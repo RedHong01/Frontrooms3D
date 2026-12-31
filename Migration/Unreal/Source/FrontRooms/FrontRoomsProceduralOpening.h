@@ -10,7 +10,9 @@
 #include "FrontRoomsStreamedDoor.h"
 #include "FrontRoomsWalkableStairScene.h"
 #include "FrontRoomsVestibuleScene.h"
+#include "../../../UnrealCore/FrontRoomsVestibuleSeed.hpp"
 #include "../../../UnrealCore/FrontRoomsVestibuleTransition.hpp"
+#include "Tasks/Task.h"
 
 struct FFrontRoomsIncomingStair
 {
@@ -23,6 +25,35 @@ struct FFrontRoomsVestibule
 {
     frontrooms::migration::VestibuleTransition Transition;
     FFrontRoomsVestibuleScene Scene;
+};
+
+/** The EXIT and the station of a lower floor. They follow from the question alone, so any thread may look for them. */
+struct FFrontRoomsLowerFloorPlan
+{
+    struct FQuestion
+    {
+        int32 Seed = 0;
+        int32 Tier = 1;
+        int32 LiveTier = 1;
+        frontrooms::migration::CellRect StartArea;
+        frontrooms::migration::GridCoord StartDoor;
+        bool bVestibule = false;
+        bool bNoStair = false;  // the stair was wanted and could not be built
+        bool bZones = false;    // keep which zones were looked at, for the corridors
+
+        bool operator==(const FQuestion& Other) const;
+    };
+
+    FFrontRoomsLowerFloorPlan() = default;
+    /** Reads the station's file when it is not given. */
+    FFrontRoomsLowerFloorPlan(const FQuestion& Question, const FFrontRoomsModuleCatalog& Catalog,
+        TSharedPtr<const FFrontRoomsStationEnvironmentData> Station);
+
+    FQuestion Asked;
+    std::optional<frontrooms::migration::StairExitPlan> Exit;
+    TSharedPtr<const FFrontRoomsStationEnvironmentData> StationData;
+    frontrooms::migration::FloorStationResult Station;
+    frontrooms::migration::PlanningZoneVisits Visits;
 };
 
 struct FFrontRoomsOpeningState
@@ -41,11 +72,19 @@ struct FFrontRoomsOpeningState
     std::optional<frontrooms::migration::StairExitPlan> PlannedExit;
     TOptional<frontrooms::migration::GridCoord> StationBeacon;
     frontrooms::migration::StairFloorSeedPlan NextFloor;
+    // The next floor is planned while the door falls shut: its seed, then its EXIT and its station.
+    UE::Tasks::TTask<frontrooms::migration::StairFloorSeedPlan> NextStairFloor;
+    UE::Tasks::TTask<frontrooms::migration::VestibuleFloorSeedPlan> NextVestibuleFloor;
+    UE::Tasks::TTask<FFrontRoomsLowerFloorPlan> NextFloorPlan;
     frontrooms::migration::WalkableStairTransition Transition;
     FFrontRoomsWalkableStairScene Stair;
     frontrooms::migration::StartGroupPlan Plan;
     std::optional<frontrooms::migration::FloorStationPlan> FloorStation;
-    TOptional<FFrontRoomsStationEnvironmentData> LowerStationData;
+    TSharedPtr<const FFrontRoomsStationEnvironmentData> LowerStationData;
+
+    /** The EXIT door falls shut: looks for the next floor in the background, from its seed to its station. */
+    void PlanAhead(const TSharedPtr<const FFrontRoomsModuleCatalog>& Catalog, int32 Tier, int32 LiveTier, bool bZones,
+        bool bExitOnFoot);
 
     float StartLampsNorth = 0.f;
     float StartLampsSouth = 0.f;

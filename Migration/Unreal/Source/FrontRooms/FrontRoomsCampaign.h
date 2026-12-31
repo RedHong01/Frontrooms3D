@@ -199,6 +199,8 @@ private:
     TMap<TWeakObjectPtr<ULocalLightComponent>, float> RetiringLights;
     bool bInitialized = false;
     bool bCrawlBeforeHandoff = true;
+    int32 RetryRoom = INDEX_NONE;   // where a retry starts, before anybody sees the title
+    uint64 HandoffFrame = 0;
 
     UPROPERTY(VisibleAnywhere)
     TObjectPtr<UCameraComponent> Camera;

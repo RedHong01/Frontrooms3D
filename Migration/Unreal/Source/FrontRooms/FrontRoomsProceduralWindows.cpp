@@ -3,6 +3,8 @@
 #include "FrontRoomsMobileHapticsSubsystem.h"
 #include "FrontRoomsEnvironmentAudio.h"
 #include "FrontRoomsRelayRuntime.h"
+#include "FrontRoomsProceduralStreaming.h"
+#include "FrontRoomsStreamTimers.h"
 
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -54,6 +56,7 @@ TOptional<FFrontRoomsWindowVault> AFrontRoomsProceduralWorld::FindWindowVault(FV
 
 void AFrontRoomsProceduralWorld::RefreshWindows(MapGenerator* Generator)
 {
+    FR_STREAM_TIMER(RefreshWindows);
     TSet<FFrontRoomsDoorEdgeKey> Desired;
     for (const auto& Chunk : Chunks)
         for (const FFrontRoomsDoorEdgeKey& Edge : Chunk.Value.WindowEdges) Desired.Add(Edge);
@@ -75,7 +78,7 @@ void AFrontRoomsProceduralWorld::RefreshWindows(MapGenerator* Generator)
                 }
                 WindowRest.Add(It.Key(), MoveTemp(State));
             }
-            Window->Destroy();
+            StreamQueue().Discard(It.Key(), *Window);
         }
         It.RemoveCurrent();
     }
@@ -105,32 +108,41 @@ void AFrontRoomsProceduralWorld::RefreshWindows(MapGenerator* Generator)
     }
     if (!Generator || Desired.IsEmpty()) return;
 
+    for (const FFrontRoomsDoorEdgeKey& Key : Desired)
+    {
+        if (LoadedWindows.Contains(Key)) continue;
+        auto* Window = StreamQueue().TakeWindow(Key);
+        if (!Window) Window = SpawnWindow(Key, *Generator);
+        if (Window) LoadedWindows.Add(Key, Window);
+    }
+}
+
+AFrontRoomsStreamedWindow* AFrontRoomsProceduralWorld::SpawnWindow(const FFrontRoomsDoorEdgeKey& Key, MapGenerator& Generator)
+{
+    FR_STREAM_TIMER(SpawnWindow);
+    StreamQueue().MakeRoomFor(Key);
     FActorSpawnParameters Params;
     Params.Owner = this;
     Params.ObjectFlags |= RF_Transient;
     Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-    for (const FFrontRoomsDoorEdgeKey& Key : Desired)
-    {
-        if (LoadedWindows.Contains(Key)) continue;
-        const GridCoord A{Key.Cell.X, Key.Cell.Y};
-        const GridCoord B{A.x + (Key.bNorth ? 0 : 1), A.y + (Key.bNorth ? 1 : 0)};
-        const double East = (A.x + (Key.bNorth ? .5 : 1.0)) * TileCm;
-        const double North = (A.y + (Key.bNorth ? 1.0 : .5)) * TileCm;
-        const FTransform Pose(FRotator(0, Key.bNorth ? 0.0 : 90.0, 0), FVector(North, East, 0));
-        auto* Window = GetWorld()->SpawnActor<AFrontRoomsStreamedWindow>(AFrontRoomsStreamedWindow::StaticClass(),
-            Pose * GetActorTransform(), Params);
-        if (!Window) continue;
-        const bool bRoomIsB = Generator->HeightOf(A) == ZoneHeight::Tall;
-        const bool bOffice = Generator->ZoneOf(bRoomIsB ? B : A).theme == ZoneTheme::Office;
-        const auto* Saved = WindowRest.Find(Key);
-        const bool bFoiled = IsFoiledWindow(Key);
-        Window->InitializeWindow(Key, Saved ? *Saved : AFrontRoomsStreamedWindow::InitialRest(LoadedSeed, Key),
-            bRoomIsB, bOffice, bSashPry, bFoiled);
-        if (Opening && Opening->IsSealedPane(Key)) Window->Seal();
-        if (bLoadedRunRooms && bFoiled) Window->Tags.AddUnique(TEXT("FrontRooms.FoiledWindow"));
-        Window->AttachToActor(this, FAttachmentTransformRules::KeepWorldTransform);
-        LoadedWindows.Add(Key, Window);
-    }
+    const GridCoord A{Key.Cell.X, Key.Cell.Y};
+    const GridCoord B{A.x + (Key.bNorth ? 0 : 1), A.y + (Key.bNorth ? 1 : 0)};
+    const double East = (A.x + (Key.bNorth ? .5 : 1.0)) * TileCm;
+    const double North = (A.y + (Key.bNorth ? 1.0 : .5)) * TileCm;
+    const FTransform Pose(FRotator(0, Key.bNorth ? 0.0 : 90.0, 0), FVector(North, East, 0));
+    auto* Window = GetWorld()->SpawnActor<AFrontRoomsStreamedWindow>(AFrontRoomsStreamedWindow::StaticClass(),
+        Pose * GetActorTransform(), Params);
+    if (!Window) return nullptr;
+    const bool bRoomIsB = Generator.HeightOf(A) == ZoneHeight::Tall;
+    const bool bOffice = Generator.ZoneOf(bRoomIsB ? B : A).theme == ZoneTheme::Office;
+    const auto* Saved = WindowRest.Find(Key);
+    const bool bFoiled = IsFoiledWindow(Key);
+    Window->InitializeWindow(Key, Saved ? *Saved : AFrontRoomsStreamedWindow::InitialRest(LoadedSeed, Key),
+        bRoomIsB, bOffice, bSashPry, bFoiled);
+    if (Opening && Opening->IsSealedPane(Key)) Window->Seal();
+    if (bLoadedRunRooms && bFoiled) Window->Tags.AddUnique(TEXT("FrontRooms.FoiledWindow"));
+    Window->AttachToActor(this, FAttachmentTransformRules::KeepWorldTransform);
+    return Window;
 }
 
 bool AFrontRoomsProceduralPreviewCharacter::BeginWindowUse(AFrontRoomsStreamedWindow& Window, const FHitResult& Hit,

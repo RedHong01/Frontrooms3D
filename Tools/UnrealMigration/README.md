@@ -337,6 +337,45 @@ commandlet with `-RuntimeMapOnly` to verify the furniture in the historical
 `-ImportedAssetsOnly -Bridge=<asset_bridge.json>` to check each required
 static mesh and texture source in the current bridge manifest.
 
+## Pipelines of a Windows release
+
+Direct3D makes a pipeline for every combination of shaders and render states.
+The engine prepares those it can foresee while a level loads. The others are
+made when they are first drawn, and that frame waits. A release therefore
+carries a recording of them, which the title loads before it offers the start.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Tools\UnrealMigration\package_unreal_win64.ps1 -ReleaseDirectory '<folder>'
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Tools\UnrealMigration\record_unreal_pipelines.ps1 -ReleaseDirectory '<folder>'
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Tools\UnrealMigration\package_unreal_win64.ps1
+```
+
+The second script plays the first release at every quality level, with and
+without ray tracing, and writes one file to
+`Migration/Unreal/Build/Windows/PipelineCaches`. The second package picks it up.
+Record last, after all changes to shaders, materials and lighting. Older
+entries do no harm, but a changed shader is no longer covered by them.
+
+The log of a Development release holds a line with `PSOPrecacheState: Missed`
+for every pipeline that was not ready. Start it with
+`-dpcvars=r.PSOPrecache.Validation=2` to read the pass and the material of each.
+Editor builds never prepare pipelines, so only a packaged game can be judged.
+
+## Hitches
+
+`FrontRooms.StreamingRoute` plays a fixed way through the campaign: the start
+click, walking and running across chunk borders, down through the closed lobby,
+caught and retry, and down the stairs. `frames.csv` holds the time of every
+frame with its phase. `FrontRoomsStreamingRoute.cpp` lists the switches.
+Compare two builds on the same route, with nothing else on the graphics card.
+In a `-csvCategories=FrStream` profile or an Unreal Insights trace every step of
+the map building has a timer of its own. With `-FrontRoomsRouteShots
+-Deterministic -FPS=60` the route takes pictures instead, at the same moments in
+every build. The frame times of such a run mean nothing.
+
+`FrontRooms.Streaming.SteppedMap` proves that a map built a little every frame
+equals one that is built in a single call.
+
 ## Authored title doors
 
 In Unity 6000.6.3f1, use the pinned source and invoke

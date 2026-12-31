@@ -145,6 +145,8 @@ public:
                 Runtime->bFollowPlayer && !Runtime->ActorHasTag(FName(TEXT("FrontRooms.TitleWarmLamps"))) &&
                 !Runtime->GetActorLocation().Equals(ParkedOrigin, .1)))
                 return true;
+            // The far side of the window follows in steps of a few milliseconds, while the player stands in the closed strip.
+            if (!Runtime->IsStreamSettled()) return false;
             const FIntPoint LiveCentre = Runtime->GetActiveChunk();
             if (bLate && !Test.TestTrue(TEXT("The late Space recentered on its previously resident neighbouring chunk"),
                 LiveCentre == ExpectedLateCentre && LiveCentre != ParkedCentre)) return true;

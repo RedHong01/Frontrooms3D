@@ -58,6 +58,7 @@ namespace
             if (!Camera || !Player->PlayerCameraManager) return false;
             if (Stage==EStage::Find)
             {
+                if (!Map->IsStreamSettled()) return false;  // rooms from behind the title get their collision during the next frames
                 if (!Pawn->GetCharacterMovement()->IsMovingOnGround() || Player->IsMoveInputIgnored()) return false;
                 Motion=IConsoleManager::Get().FindConsoleVariable(TEXT("FrontRooms.Phone.CameraMotion"));
                 if (!Test.TestNotNull(TEXT("Real camera motion setting"),Motion) ||

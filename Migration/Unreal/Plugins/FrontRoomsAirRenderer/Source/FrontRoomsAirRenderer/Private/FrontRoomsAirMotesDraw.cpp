@@ -1,9 +1,12 @@
 #include "FrontRoomsAirMotesDraw.h"
+#include "FrontRoomsAirPipelines.h"
 
 #include "GlobalShader.h"
+#include "MeshPassProcessor.h"
 #include "PipelineStateCache.h"
 #include "RenderGraphBuilder.h"
 #include "RHIStaticStates.h"
+#include "SceneTexturesConfig.h"
 #include "SceneView.h"
 #include "ShaderParameterStruct.h"
 
@@ -59,6 +62,31 @@ namespace
 
     IMPLEMENT_GLOBAL_SHADER(FFrontRoomsAirMotesVS, "/FrontRoomsAir/FrontRoomsAirMotes.usf", "MotesVS", SF_Vertex);
     IMPLEMENT_GLOBAL_SHADER(FFrontRoomsAirMotesPS, "/FrontRoomsAir/FrontRoomsAirMotes.usf", "MotesPS", SF_Pixel);
+
+    void SetUpMotes(FGraphicsPipelineStateInitializer& Pipeline, const TShaderMapRef<FFrontRoomsAirMotesVS>& Vertex,
+        const TShaderMapRef<FFrontRoomsAirMotesPS>& Pixel)
+    {
+        Pipeline.BlendState = TStaticBlendState<CW_RGB, BO_Add, BF_One, BF_One>::GetRHI();
+        Pipeline.RasterizerState = TStaticRasterizerState<FM_Solid, CM_None>::GetRHI();
+        Pipeline.DepthStencilState = TStaticDepthStencilState<false, CF_Always>::GetRHI();
+        Pipeline.BoundShaderState.VertexDeclarationRHI = GEmptyVertexDeclaration.VertexDeclarationRHI;
+        Pipeline.BoundShaderState.VertexShaderRHI = Vertex.GetVertexShader();
+        Pipeline.BoundShaderState.PixelShaderRHI = Pixel.GetPixelShader();
+        Pipeline.PrimitiveType = PT_TriangleList;
+    }
+}
+
+void FrontRoomsAirRenderer::ListMotePipelines(FPipelineList& List)
+{
+    const auto* GlobalShaders = GetGlobalShaderMap(List.Textures.ShaderPlatform);
+    if (!GlobalShaders || !GlobalShaders->HasShader(&FFrontRoomsAirMotesVS::GetStaticType(), 0) ||
+        !GlobalShaders->HasShader(&FFrontRoomsAirMotesPS::GetStaticType(), 0)) return;
+    FGraphicsPipelineStateInitializer Pipeline;
+    SetUpMotes(Pipeline, TShaderMapRef<FFrontRoomsAirMotesVS>(GlobalShaders), TShaderMapRef<FFrontRoomsAirMotesPS>(GlobalShaders));
+    FGraphicsPipelineRenderTargetsInfo Targets;
+    Targets.NumSamples = 1;
+    AddRenderTargetInfo(List.Textures.ColorFormat, TexCreate_RenderTargetable | TexCreate_ShaderResource, Targets);
+    List.Add(Pipeline, Targets);
 }
 
 void FrontRoomsAirRenderer::AddWorldMotes(FRDGBuilder& GraphBuilder, const FSceneView& View, const FMoteDraw& Draw)
@@ -112,13 +140,7 @@ void FrontRoomsAirRenderer::AddWorldMotes(FRDGBuilder& GraphBuilder, const FScen
         {
             FGraphicsPipelineStateInitializer Pipeline;
             Commands.ApplyCachedRenderTargets(Pipeline);
-            Pipeline.BlendState = TStaticBlendState<CW_RGB, BO_Add, BF_One, BF_One>::GetRHI();
-            Pipeline.RasterizerState = TStaticRasterizerState<FM_Solid, CM_None>::GetRHI();
-            Pipeline.DepthStencilState = TStaticDepthStencilState<false, CF_Always>::GetRHI();
-            Pipeline.BoundShaderState.VertexDeclarationRHI = GEmptyVertexDeclaration.VertexDeclarationRHI;
-            Pipeline.BoundShaderState.VertexShaderRHI = Vertex.GetVertexShader();
-            Pipeline.BoundShaderState.PixelShaderRHI = Pixel.GetPixelShader();
-            Pipeline.PrimitiveType = PT_TriangleList;
+            SetUpMotes(Pipeline, Vertex, Pixel);
             SetGraphicsPipelineState(Commands, Pipeline, 0);
 
             Commands.SetViewport(Viewport.Min.X, Viewport.Min.Y, 0.f, Viewport.Max.X, Viewport.Max.Y, 1.f);

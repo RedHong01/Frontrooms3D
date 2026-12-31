@@ -89,10 +89,12 @@ namespace
         bool bOmitted = false;
     };
 
-    void AddRoomProps(AActor& Owner, USceneComponent& Root, const FFrontRoomsModuleCatalog& Catalog,
-        const ChunkSnapshot& Chunk, const CellRect& Room, const RoomModuleData& Data, const FVector& Offset,
-        TArray<TObjectPtr<UStaticMeshComponent>>& Components, TArray<RoomFurnishingRect>& PlacedFootprints)
+    FFrontRoomsStreamWork AddRoomProps(AActor& Owner, USceneComponent& Root, const FFrontRoomsModuleCatalog& Catalog,
+        const ChunkSnapshot& Chunk, const CellRect& Room, const RoomModuleData& Data, FVector Offset,
+        TArray<TObjectPtr<UStaticMeshComponent>>& Components, TArray<RoomFurnishingRect>& PlacedFootprints,
+        const FFrontRoomsStreamClock& Clock)
     {
+        FFrontRoomsStreamSteps Steps("ModuleProps");
         auto* Phone = Owner.FindComponentByClass<UFrontRoomsPlayerPhoneComponent>();
         TArray<FBox2D> Clear, Columns;
         RoomObstacles(Chunk, Room, Clear, Columns);
@@ -133,7 +135,6 @@ namespace
             UStaticMesh* Mesh = Cast<UStaticMesh>(Prop.Kit->Mesh.TryLoad());
             if (!Mesh) continue;
             UStaticMeshComponent* Component = NewObject<UStaticMeshComponent>(&Owner, NAME_None, RF_Transient);
-            Owner.AddInstanceComponent(Component);
             Component->SetupAttachment(&Root);
             Component->SetMobility(EComponentMobility::Movable);
             Component->SetRelativeLocation(Offset + FVector(RoomOrigin.Y + Authored.z, RoomOrigin.X + Authored.x, Authored.y) * 100.0);
@@ -149,16 +150,18 @@ namespace
                 PlacedFootprints.Add({static_cast<float>(Prop.Footprint.Min.X), static_cast<float>(Prop.Footprint.Min.Y),
                     static_cast<float>(Prop.Footprint.Max.X), static_cast<float>(Prop.Footprint.Max.Y)});
             RegisterFrontRoomsPhoneOutlet(Phone, FName(UTF8_TO_TCHAR(Authored.kit.c_str())), *Component);
+            co_await Clock.Pause(Steps);
         }
     }
 }
 
-void AddFrontRoomsModuleProps(AActor& Owner, USceneComponent& Root, const FFrontRoomsModuleCatalog& Catalog,
+FFrontRoomsStreamWork AddFrontRoomsModuleProps(AActor& Owner, USceneComponent& Root, const FFrontRoomsModuleCatalog& Catalog,
     const frontrooms::migration::ChunkSnapshot& Chunk, const frontrooms::migration::MapGenerator& Generator,
-    const FVector& ChunkOffset, TArray<TObjectPtr<UStaticMeshComponent>>& Components,
+    FVector ChunkOffset, TArray<TObjectPtr<UStaticMeshComponent>>& Components,
     TConstArrayView<frontrooms::migration::CellRect> ExcludedAreas,
-    TArray<TArray<frontrooms::migration::RoomFurnishingRect>>& PlacedFootprints)
+    TArray<TArray<frontrooms::migration::RoomFurnishingRect>>& PlacedFootprints, const FFrontRoomsStreamClock& Clock)
 {
+    FFrontRoomsStreamSteps Steps("ModuleRooms");
     PlacedFootprints.SetNum(static_cast<int32>(Chunk.rooms.size()));
     for (size_t RoomIndex = 0; RoomIndex < Chunk.rooms.size(); ++RoomIndex)
     {
@@ -172,7 +175,8 @@ void AddFrontRoomsModuleProps(AActor& Owner, USceneComponent& Root, const FFront
             Room.y += Origin.y;
             if (ExcludedAreas.ContainsByPredicate([&](const auto& Area) { return Room.Overlaps(Area); })) continue;
         }
-        AddRoomProps(Owner, Root, Catalog, Chunk, Chunk.rooms[RoomIndex], *Module, ChunkOffset, Components,
-            PlacedFootprints[static_cast<int32>(RoomIndex)]);
+        auto Work = AddRoomProps(Owner, Root, Catalog, Chunk, Chunk.rooms[RoomIndex], *Module, ChunkOffset, Components,
+            PlacedFootprints[static_cast<int32>(RoomIndex)], Clock);
+        while (!Work.Advance()) co_await Clock.Stop(Steps);
     }
 }

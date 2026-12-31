@@ -63,6 +63,7 @@ namespace
             if (!Camera) return true;
             if (Phase==EPhase::Find)
             {
+                if (!Map->IsStreamSettled()) return false;  // rooms from behind the title get their collision during the next frames
                 if (!Pawn->GetCharacterMovement()->IsMovingOnGround() || Player->IsMoveInputIgnored()) return false;
                 if (!FindRoomDoor(*Map,*Pawn))
                 {

@@ -68,6 +68,7 @@ namespace
             switch (Stage)
             {
             case EStage::Prepare:
+                if (!Map->IsStreamSettled()) return false;  // rooms from behind the title get their collision during the next frames
                 if (!Test.TestEqual(TEXT("Use the pinned campaign map seed"), Map->Seed, 20656951)) return true;
                 Motion->SetWithCurrentPriority(Cases[Index].Motion);
                 if (!Test.TestTrue(TEXT("Find a walkable pose whose view hits the actual key trigger slightly off its root"),

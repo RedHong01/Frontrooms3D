@@ -13,6 +13,7 @@
 #include "ConvexVolume.h"
 #include "FrontRoomsProceduralOpening.h"
 #include "FrontRoomsProceduralWayfinding.h"
+#include "FrontRoomsRoomAssets.h"
 #include "FrontRoomsRelayActor.h"
 #include "FrontRoomsRelayBody.h"
 #include "FrontRoomsRelayAudio.h"
@@ -673,6 +674,7 @@ bool AFrontRoomsProceduralWorld::TryRelayArrival(bool bRelaxed, bool bRepick, co
             return false;
         }
         Actor->AttachToActor(this, FAttachmentTransformRules::KeepWorldTransform);
+        FrontRoomsRoomAssets::LoadBrokenDoorsAhead();
     }
     if (Handoff)
     {

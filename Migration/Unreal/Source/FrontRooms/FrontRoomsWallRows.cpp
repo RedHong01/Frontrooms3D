@@ -6,6 +6,7 @@
 #include "FrontRoomsSquareLamps.h"
 #include "FrontRoomsTracedLight.h"
 #include "FrontRoomsRunD9.h"
+#include "FrontRoomsWallRowStore.h"
 #include "../../../UnrealCore/FrontRoomsMapRoomTone.hpp"
 
 #include "Components/PostProcessComponent.h"
@@ -53,7 +54,6 @@ namespace FrontRoomsWallRows
         constexpr TCHAR MaterialPath[] =
             TEXT("/Game/FrontRooms/UnityImported/Materials/M_MapFixtureWalls.M_MapFixtureWalls");
         constexpr int32 Bins = 512;
-        constexpr int32 NativeBatchRows = static_cast<int32>(frontrooms::migration::air::NativeRowsPerBake);
         constexpr int32 GridSide = 128;
         constexpr double MetresPerCm = .01;
         constexpr double Tile = 3.;
@@ -114,6 +114,41 @@ namespace FrontRoomsWallRows
             return (X & (GridSide - 1)) + (Y & (GridSide - 1)) * GridSide;
         }
 
+        // The rows change every few steps. Writing them into the texture that is there already spares a wait for the
+        // render thread and a new binding of every lamp. The new rows and what refers to them arrive in the same frame.
+        UTexture2D* WriteRows(UTexture2D* Current, int32 Capacity, int32 Used, TConstArrayView<uint8> Bytes)
+        {
+            constexpr int32 TexelBytes = 4 * sizeof(uint16);
+            constexpr int32 RowBytes = Bins * TexelBytes;
+            check(Used <= Capacity && Bytes.Num() == Capacity * RowBytes);
+            if (Current && Current->GetResource())
+            {
+                if (Used == 0) return Current;
+                auto* Data = new uint8[Used * RowBytes];
+                FMemory::Memcpy(Data, Bytes.GetData(), Used * RowBytes);
+                Current->UpdateTextureRegions(0, 1, new FUpdateTextureRegion2D(0, 0, 0, 0, Bins, Used), RowBytes, TexelBytes, Data,
+                    [](uint8* Buffer, const FUpdateTextureRegion2D* Region)
+                    {
+                        delete[] Buffer;
+                        delete Region;
+                    });
+                return Current;
+            }
+            // Passing the bytes along would create the resource twice.
+            UTexture2D* Next = UTexture2D::CreateTransient(Bins, Capacity, PF_FloatRGBA);
+            if (!Next) return nullptr;
+            FTexture2DMipMap& Mip = Next->GetPlatformData()->Mips[0];
+            FMemory::Memcpy(Mip.BulkData.Lock(LOCK_READ_WRITE), Bytes.GetData(), Bytes.Num());
+            Mip.BulkData.Unlock();
+            Next->SRGB = false;
+            Next->Filter = TF_Nearest;
+            Next->AddressX = TA_Clamp;
+            Next->AddressY = TA_Clamp;
+            Next->NeverStream = true;
+            Next->UpdateResource();
+            return Next;
+        }
+
         uint32 GetFingerprint(TConstArrayView<FCell> Cells, TConstArrayView<FLamp> Lamps, const FTransform& Transform)
         {
             uint32 Hash = GetTypeHash(Transform.GetTranslation());
@@ -138,6 +173,22 @@ namespace FrontRoomsWallRows
             return Hash;
         }
     }
+
+    struct FState::FRowStore final
+    {
+        bool Read(const FSolver& Solver, TConstArrayView<FCell> Cells, TConstArrayView<FCell> Grid, TConstArrayView<FRow> Rows,
+            float RootHeight, TArrayView<uint16> Pixels, TArrayView<float> Raw)
+        {
+            return Store.Read(Cells, Rows, RootHeight, Pixels, Raw, [&](const FRow& Row, TArrayView<uint16> Halves, TArrayView<float> Metres)
+            {
+                return (Solver.BakeWithRaw
+                    ? Solver.BakeWithRaw(Grid.GetData(), Grid.Num(), &Row, 1, Halves.GetData(), Halves.Num(), RootHeight, Metres.GetData(), Metres.Num())
+                    : Solver.Bake(Grid.GetData(), Grid.Num(), &Row, 1, Halves.GetData(), Halves.Num(), RootHeight)) == 0;
+            });
+        }
+
+        TRowStore<FRow, Bins * 4, GridSide> Store;
+    };
 
     float FLamp::ReadDirectPower() const
     {
@@ -448,10 +499,11 @@ namespace FrontRoomsWallRows
                 static_cast<float>(Local.Z), static_cast<float>(Fixture.RangeCm * MetresPerCm + 1.)}});
         }
         const float RootHeight = static_cast<float>(Transform.GetTranslation().Z * MetresPerCm);
+        if (!Baked) Baked = MakeShared<FRowStore>();
         const auto Bake = [&](std::span<const FRow> Rows, std::span<uint16> Output)
         {
-            return Solver.Bake(Grid.GetData(), Grid.Num(), Rows.data(), static_cast<int32>(Rows.size()),
-                Output.data(), static_cast<int32>(Output.size()), RootHeight) == 0;
+            return Baked->Read(Solver, Cells, Grid, MakeArrayView(Rows.data(), static_cast<int32>(Rows.size())), RootHeight,
+                MakeArrayView(Output.data(), static_cast<int32>(Output.size())), {});
         };
         const auto Pixels = BakeDesktopAirWalls<FRow>(Requests, Bake);
         if (!Pixels)
@@ -461,19 +513,13 @@ namespace FrontRoomsWallRows
             return;
         }
         const TConstArrayView<uint8> Bytes(reinterpret_cast<const uint8*>(Pixels->data()), Pixels->size() * sizeof(uint16));
-        auto* Next = UTexture2D::CreateTransient(Bins, static_cast<int32>(DesktopLampSlots), PF_FloatRGBA, NAME_None, Bytes);
+        auto* Next = WriteRows(State.Rows.Get(), static_cast<int32>(DesktopLampSlots), static_cast<int32>(DesktopLampSlots), Bytes);
         if (!Next)
         {
             State.Rows.Reset();
             State.Fingerprint.Reset();
             return;
         }
-        Next->SRGB = false;
-        Next->Filter = TF_Nearest;
-        Next->AddressX = TA_Clamp;
-        Next->AddressY = TA_Clamp;
-        Next->NeverStream = true;
-        Next->UpdateResource();
 
         State.Fingerprint = AtlasKey;
         State.Slots = MoveTemp(Slots);
@@ -540,30 +586,13 @@ namespace FrontRoomsWallRows
             Pixels.SetNumZeroed(WordsPerRow * PrimaryLampCapacity);
             if (Solver.BakeWithRaw) RawBins.SetNumUninitialized(Rows.Num() * WordsPerRow);
             const float RootHeight = static_cast<float>(Transform.GetTranslation().Z * MetresPerCm);
-            // The atlas is independent of the solver's 32-row job. Both outputs share the same
-            // offsets, and the previous texture stays live until every batch has succeeded.
-            for (int32 Start = 0; Start < Rows.Num(); Start += NativeBatchRows)
-            {
-                const int32 Count = FMath::Min(Rows.Num() - Start, NativeBatchRows);
-                const int32 Offset = Start * WordsPerRow;
-                const int32 Size = Count * WordsPerRow;
-                const int32 Result = Solver.BakeWithRaw
-                    ? Solver.BakeWithRaw(Grid.GetData(), Grid.Num(), Rows.GetData() + Start, Count,
-                        Pixels.GetData() + Offset, Size, RootHeight, RawBins.GetData() + Offset, Size)
-                    : Solver.Bake(Grid.GetData(), Grid.Num(), Rows.GetData() + Start, Count,
-                        Pixels.GetData() + Offset, Size, RootHeight);
-                if (Result != 0) return;
-            }
+            // Both outputs share the same offsets, and the rows on screen stay as they are until every row has succeeded.
+            if (!Baked) Baked = MakeShared<FRowStore>();
+            if (!Baked->Read(Solver, Cells, Grid, Rows, RootHeight, Pixels, RawBins)) return;
 
             const TConstArrayView<uint8> Bytes(reinterpret_cast<const uint8*>(Pixels.GetData()), Pixels.Num() * sizeof(uint16));
-            UTexture2D* Next = UTexture2D::CreateTransient(Bins, PrimaryLampCapacity, PF_FloatRGBA, NAME_None, Bytes);
+            UTexture2D* Next = WriteRows(Texture.Get(), PrimaryLampCapacity, Rows.Num(), Bytes);
             if (!Next) return;
-            Next->SRGB = false;
-            Next->Filter = TF_Nearest;
-            Next->AddressX = TA_Clamp;
-            Next->AddressY = TA_Clamp;
-            Next->NeverStream = true;
-            Next->UpdateResource();
 
             for (int32 Index = 0; Index < Lights.Num(); ++Index)
             {
@@ -634,6 +663,7 @@ namespace FrontRoomsWallRows
         if (RoomTone) RoomTone->RemovePresentation();
         RoomTone.Reset();
         DesktopAir.Reset();
+        Baked.Reset();
         Texture.Reset();
         Fingerprint.Reset();
         NumBound = 0;

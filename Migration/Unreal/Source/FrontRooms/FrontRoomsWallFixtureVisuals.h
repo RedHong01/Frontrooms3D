@@ -37,6 +37,8 @@ namespace FrontRoomsWallFixtureVisuals
     /** Both arrays use this chunk's UE-local centimetres. */
     void SetObstacles(FChunk& Chunk, TConstArrayView<FBox> KeepOuts, TConstArrayView<FBox> Occluders);
     bool IsOccludedBy(const FChunk& Target, int32 FixtureIndex, const FChunk& Source, bool bWallUnitOcclusion = true);
+    /** False only if no obstacle of Source reaches any fixture of Target: chunks further apart need no closer look. */
+    bool MayOcclude(const FChunk& Target, const FChunk& Source);
     FBox LocalOcclusionBounds(const FChunk& Chunk, int32 FixtureIndex);
     FBox LocalOcclusionBounds(const frontrooms::wallfixture::Fixture& Candidate,
         TConstArrayView<frontrooms::wallfixture::WallFace> Faces);

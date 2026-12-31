@@ -91,6 +91,8 @@ namespace FrontRoomsWallRows
     private:
         struct FRoomTone;
         struct FDesktopAir;
+        struct FRowStore;
+        TSharedPtr<FRowStore> Baked;
         TSharedPtr<FDesktopAir> DesktopAir;
         TStrongObjectPtr<UTexture2D> Texture;
         TSharedPtr<FRoomTone> RoomTone;

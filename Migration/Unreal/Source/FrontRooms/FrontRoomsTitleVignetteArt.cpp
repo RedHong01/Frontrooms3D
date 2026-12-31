@@ -99,7 +99,6 @@ namespace FrontRoomsTitleVignetteArt
         T* AddPart(AActor& Owner, USceneComponent& Parent, FInstance& Instance)
         {
             auto* Part = NewObject<T>(&Owner, NAME_None, RF_Transient);
-            Owner.AddInstanceComponent(Part);
             Part->SetupAttachment(&Parent);
             Part->SetMobility(EComponentMobility::Movable);
             Instance.Parts.Add(Part);

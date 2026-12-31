@@ -23,6 +23,12 @@
 #include "FrontRoomsReception.h"
 #include "FrontRoomsRelayRuntime.h"
 #include "FrontRoomsPlayerPhone.h"
+#include "FrontRoomsFurniturePileRuntime.h"
+#include "FrontRoomsOfficeDressingRuntime.h"
+#include "FrontRoomsOfficeKitLod.h"
+#include "FrontRoomsProceduralStreaming.h"
+#include "FrontRoomsRoomAssets.h"
+#include "FrontRoomsStreamTimers.h"
 #include "FrontRoomsSurfaceBinding.h"
 
 namespace
@@ -58,6 +64,57 @@ namespace
     {
         return {FIntPoint(FMath::Min(A.x, B.x), FMath::Min(A.y, B.y)), A.x == B.x};
     }
+
+    // The title has time for this. Later every room would wait for the disk whenever it places a kit for the first time.
+    void LoadKitsAhead(const FFrontRoomsModuleCatalog& Catalog)
+    {
+        TArray<FSoftObjectPath> Kits;
+        for (const auto& Prop : Catalog.PropKits) Kits.Add(Prop.Value.Mesh);
+        if (const auto* Piles = FrontRoomsFurniturePileRuntime::FCatalog::Shared()) Kits.Append(Piles->GetMeshes());
+        FFrontRoomsStationEnvironmentData Lower;
+        FString Error;
+        if (FFrontRoomsStationEnvironmentData::Load(FFrontRoomsStationEnvironmentData::LowerPath(), Lower, Error, true))
+            for (const auto& Prop : Lower.Catalog.PropKits) Kits.Add(Prop.Value.Mesh);
+        FrontRoomsRoomAssets::LoadAhead(Kits);
+        FrontRoomsRoomAssets::LoadOfficeAhead(GetFrontRoomsOfficeKits());
+        FrontRoomsRoomAssets::LoadBuildingAhead();
+    }
+}
+
+void FFrontRoomsOpeningState::PlanAhead(const TSharedPtr<const FFrontRoomsModuleCatalog>& Catalog, int32 Tier, int32 LiveTier,
+    bool bZones, bool bExitOnFoot)
+{
+    const WalkableStairExit& Exit = *Reservation.exit;
+    // As soon as the next floor has its seed, its EXIT and its station can be planned as well.
+    const auto PlanFrom = [&](auto SeedTask)
+    {
+        const FFrontRoomsLowerFloorPlan::FQuestion Question{0, Tier, LiveTier, Exit.area, Exit.NextDoor(), bVestibuleRun, false, bZones};
+        NextFloorPlan = UE::Tasks::Launch(TEXT("FrontRoomsNextFloorPlan"),
+            [Asked = Question, Catalog, Station = LowerStationData, SeedTask]() mutable
+            {
+                Asked.Seed = SeedTask.GetResult().seed;
+                return FFrontRoomsLowerFloorPlan(Asked, *Catalog, MoveTemp(Station));
+            }, UE::Tasks::Prerequisites(SeedTask));
+    };
+    // Up to 256 tries of a quarter of a millisecond. The door takes longer to fall shut.
+    if (OutgoingVestibule)
+    {
+        NextVestibuleFloor = UE::Tasks::Launch(TEXT("FrontRoomsNextFloor"),
+            [Catalog, RunSeed = Seed, Next = Floor + 1, Cell = Exit.exit, Tier, bExitOnFoot]
+            {
+                return PlanVestibuleFloorSeed(Catalog->Settings(RunSeed), Catalog->Modules, RunSeed, Next, Cell, Tier, bExitOnFoot);
+            });
+        PlanFrom(NextVestibuleFloor);
+    }
+    else
+    {
+        NextStairFloor = UE::Tasks::Launch(TEXT("FrontRoomsNextFloor"),
+            [Catalog, RunSeed = Seed, Next = Floor + 1, Cell = Exit.exit, Tier, bExitOnFoot]
+            {
+                return PlanStairFloorSeed(Catalog->Settings(RunSeed), Catalog->Modules, RunSeed, Next, Cell, Tier, bExitOnFoot);
+            });
+        PlanFrom(NextStairFloor);
+    }
 }
 
 bool AFrontRoomsProceduralWorld::EnsureModuleCatalog()
@@ -71,6 +128,7 @@ bool AFrontRoomsProceduralWorld::EnsureModuleCatalog()
         {
             Loaded->Generation.doorRooms = Rules.bDoorRooms;
             ModuleCatalog = Loaded;
+            if (bPreparingTitleSlot) LoadKitsAhead(*Loaded);
         }
         else
             UE_LOG(LogTemp, Error, TEXT("%s"), *Error);
@@ -147,7 +205,9 @@ bool AFrontRoomsProceduralWorld::ActivateTitlePrebuild(FVector Eye, float DoorNo
         North >= ActiveChunk.Y + ChunkRadius + 1. ||
         !Chunks.Contains(FIntPoint(FMath::FloorToInt32(East), FMath::FloorToInt32(North)))) return false;
 
+    FR_STREAM_TIMER(ShiftTitleWorld);
     AddActorWorldOffset(Shift, false, nullptr, ETeleportType::TeleportPhysics);
+    if (auto* Detail = GetWorld()->GetSubsystem<UFrontRoomsOfficeKitLodSubsystem>()) Detail->ForgetView();
     TitleEntrance->Eye = Eye;
     TitleEntrance->DoorNorth = DoorNorth;
     TitleEntrance->RearNorth = RearNorth;
@@ -164,6 +224,7 @@ bool AFrontRoomsProceduralWorld::PrepareOpening()
     if (Opening && (!bUseReceptionOpening || Opening->Seed != Seed)) ResetOpening();
     if (!bUseReceptionOpening || Opening) return true;
     if (!EnsureModuleCatalog()) return false;
+    FR_STREAM_TIMER(PrepareOpening);
 
     FString Error;
     FFrontRoomsStationEnvironmentData Data;
@@ -291,6 +352,7 @@ bool AFrontRoomsProceduralWorld::PrepareOpening()
 
 void AFrontRoomsProceduralWorld::ResetOpening()
 {
+    if (Stream) Stream->Clear();
     ResetBodyDoorStep();
     ResetLostHelp();
     ResetRelay(true);
@@ -371,16 +433,20 @@ bool AFrontRoomsProceduralWorld::IsEntranceSealed() const
 bool AFrontRoomsProceduralWorld::IsTitleStartAreaBuilt() const
 {
     if (!TitleEntrance || !Opening || Opening->Floor != 1 || Opening->bTitleStartAreaReturned) return false;
+    const auto Touches = [this](FIntPoint Coord)
+    {
+        return frontrooms::title_start_strip::TouchesChunk(Opening->Plan.layout.strip, {Coord.X, Coord.Y});
+    };
     for (const auto& Entry : Chunks)
-        if (frontrooms::title_start_strip::TouchesChunk(Opening->Plan.layout.strip, {Entry.Key.X, Entry.Key.Y}))
-            return true;
-    return false;
+        if (Touches(Entry.Key) && (!Stream || Stream->Stays(Entry.Key))) return true;
+    return Stream && Stream->Waiting.ContainsByPredicate([&](const auto& Chunk) { return Touches(Chunk->Coord); });
 }
 
 void AFrontRoomsProceduralWorld::ReturnTitleStartArea()
 {
     if (!TitleEntrance || !Opening || Opening->Floor != 1 || Opening->bTitleStartAreaReturned ||
         !Opening->Entrance.IsSealed() || IsTitleStartAreaBuilt()) return;
+    StreamQueue().LetGo();
     Opening->bTitleStartAreaReturned = true;
     Opening->Station.RoomTrim.ReturnToDataWall();
     Opening->Entrance.Destroy(*this);
@@ -531,38 +597,82 @@ void AFrontRoomsProceduralWorld::RefreshStationPaperDateStamp(FDateTime Clock)
     FrontRoomsStationPaperDateOverlay::Mount(Opening->Station, Dates);
 }
 
+bool FFrontRoomsLowerFloorPlan::FQuestion::operator==(const FQuestion& Other) const
+{
+    return Seed == Other.Seed && Tier == Other.Tier && LiveTier == Other.LiveTier &&
+        StartArea.x == Other.StartArea.x && StartArea.y == Other.StartArea.y &&
+        StartArea.w == Other.StartArea.w && StartArea.h == Other.StartArea.h && StartDoor == Other.StartDoor &&
+        bVestibule == Other.bVestibule && bNoStair == Other.bNoStair && bZones == Other.bZones;
+}
+
+FFrontRoomsLowerFloorPlan::FFrontRoomsLowerFloorPlan(const FQuestion& Question, const FFrontRoomsModuleCatalog& Catalog,
+    TSharedPtr<const FFrontRoomsStationEnvironmentData> Station)
+    : Asked(Question), StationData(MoveTemp(Station))
+{
+    FR_STREAM_TIMER(PlanLowerFloor);
+    if (!StationData)
+    {
+        const TSharedRef<FFrontRoomsStationEnvironmentData> Loaded = MakeShared<FFrontRoomsStationEnvironmentData>();
+        FString Error;
+        if (FFrontRoomsStationEnvironmentData::Load(FFrontRoomsStationEnvironmentData::LowerPath(), *Loaded, Error, true) &&
+            Loaded->Catalog.SourceCommit == Catalog.SourceCommit)
+            StationData = Loaded;
+        else
+            UE_LOG(LogTemp, Error, TEXT("FrontRooms lower station inputs: %s. Expected source %s."), *Error, *Catalog.SourceCommit);
+    }
+
+    MapGenerator Generator(Catalog.Settings(Asked.Seed), Catalog.Modules);
+    PlanningZoneVisits* Trace = Asked.bZones ? &Visits : nullptr;
+    if (Trace) Trace->ReadZone(Generator, Asked.StartDoor, Asked.Tier);
+    if (!Asked.bVestibule)
+        Exit = ChooseStairExit(Generator, Asked.StartArea, Asked.StartDoor, Asked.Tier, {}, nullptr, nullptr, nullptr, Trace);
+    if (Asked.bVestibule || Asked.bNoStair)
+        Exit = ChooseVestibuleExit(Generator, Asked.StartArea, Asked.StartDoor, Asked.Tier, {}, nullptr, nullptr, nullptr, Trace);
+    if (!Exit || !StationData) return;
+
+    std::optional<FloorStationTemplate> Waiting, Desk;
+    for (const RoomModuleData& Module : StationData->Catalog.Modules)
+    {
+        if (Module.theme == ZoneTheme::Office) Desk = MakeFloorStationTemplate(Module);
+        else if (Module.theme == ZoneTheme::Level0) Waiting = MakeFloorStationTemplate(Module);
+    }
+    this->Station = PlanFloorStation(Generator, Waiting ? &*Waiting : nullptr, Desk ? &*Desk : nullptr, Asked.StartArea,
+        Asked.StartDoor, *Exit, Asked.LiveTier, StationData->bFloorBands, StationData->bFloorBandStation, nullptr, nullptr, Trace);
+}
+
 void AFrontRoomsProceduralWorld::PrepareLowerFloorExit()
 {
+    FR_STREAM_TIMER(PrepareLowerExit);
     FFrontRoomsOpeningState& State = *Opening;
-    MapGenerator Generator(ModuleCatalog->Settings(State.FloorSeed), ModuleCatalog->Modules);
-    PlanningZoneVisits Visits;
-    PlanningZoneVisits* Trace = WantsRunRooms() ? &Visits : nullptr;
-    if (Trace) Trace->ReadZone(Generator, State.Reservation.startDoor, Tier);
+    FFrontRoomsLowerFloorPlan::FQuestion Asked{State.FloorSeed, Tier, GetLiveTier(), State.Reservation.startArea,
+        State.Reservation.startDoor, State.bVestibuleRun, false, WantsRunRooms()};
+    FFrontRoomsStreamSteps Steps("ReadLowerPlan");
+    FFrontRoomsLowerFloorPlan Planned;
+    auto Ahead = MoveTemp(State.NextFloorPlan);
+    if (Ahead.IsValid() && Ahead.GetResult().Asked == Asked) Planned = MoveTemp(Ahead.GetResult());
+    else Planned = FFrontRoomsLowerFloorPlan(Asked, *ModuleCatalog, State.LowerStationData);
+    State.LowerStationData = Planned.StationData;
     ON_SCOPE_EXIT
     {
-        if (Trace)
+        if (Asked.bZones)
         {
             PrepareRunRooms(false);
-            for (const auto& Visit : Visits.Ordered()) MeetRunZone(Visit.zone, Visit.tier);
+            for (const auto& Visit : Planned.Visits.Ordered()) MeetRunZone(Visit.zone, Visit.tier);
         }
     };
-    auto Plan = State.bVestibuleRun
-        ? ChooseVestibuleExit(Generator, State.Reservation.startArea, State.Reservation.startDoor, Tier,
-            {}, nullptr, nullptr, nullptr, Trace)
-        : ChooseStairExit(Generator, State.Reservation.startArea, State.Reservation.startDoor, Tier,
-            {}, nullptr, nullptr, nullptr, Trace);
+    const auto& Plan = Planned.Exit;
     if (!Plan)
     {
         UE_LOG(LogTemp, Display, TEXT("No EXIT on floor %d, seed %d."), State.Floor, State.FloorSeed);
         return;
     }
 
+    Steps.Next("BuildLowerExit");
     if (Plan->walkable && (!ShellCube || !State.Stair.Build(*this, *SceneRoot, *ShellCube,
         FTransform(LocalDoorPoint(Plan->stair.exit)) * GetActorTransform(), MapConstants::CeilingMeters(ZoneHeight::Standard), State.Floor)))
     {
-        State.bVestibuleRun = true;
-        Plan = ChooseVestibuleExit(Generator, State.Reservation.startArea, State.Reservation.startDoor, Tier,
-            {}, nullptr, nullptr, nullptr, Trace);
+        State.bVestibuleRun = Asked.bNoStair = true;
+        Planned = FFrontRoomsLowerFloorPlan(Asked, *ModuleCatalog, State.LowerStationData);
         if (!Plan) return;
     }
     const WalkableStairExit& Exit = Plan->stair;
@@ -583,29 +693,10 @@ void AFrontRoomsProceduralWorld::PrepareLowerFloorExit()
     State.PlannedExit = *Plan;
     State.Reservation.exit = Exit;
     State.ExitEdge = OpeningEdge(Exit.front, Exit.exit);
-    if (!State.LowerStationData)
+    if (const auto* StationData = State.LowerStationData.Get())
     {
-        FFrontRoomsStationEnvironmentData Loaded;
-        FString Error;
-        if (FFrontRoomsStationEnvironmentData::Load(FFrontRoomsStationEnvironmentData::LowerPath(), Loaded, Error, true) &&
-            Loaded.Catalog.SourceCommit == ModuleCatalog->SourceCommit)
-            State.LowerStationData = MoveTemp(Loaded);
-        else
-            UE_LOG(LogTemp, Error, TEXT("FrontRooms lower station inputs for floor %d: %s. Expected source %s."),
-                State.Floor, *Error, *ModuleCatalog->SourceCommit);
-    }
-
-    if (const auto* StationData = State.LowerStationData.GetPtrOrNull())
-    {
-        std::optional<FloorStationTemplate> Waiting, Desk;
-        for (const RoomModuleData& Module : StationData->Catalog.Modules)
-        {
-            if (Module.theme == ZoneTheme::Office) Desk = MakeFloorStationTemplate(Module);
-            else if (Module.theme == ZoneTheme::Level0) Waiting = MakeFloorStationTemplate(Module);
-        }
-        auto Result = PlanFloorStation(Generator, Waiting ? &*Waiting : nullptr, Desk ? &*Desk : nullptr,
-            State.Reservation.startArea, State.Reservation.startDoor, *Plan, GetLiveTier(), StationData->bFloorBands,
-            StationData->bFloorBandStation, nullptr, nullptr, Trace);
+        Steps.Next("BuildLowerStation");
+        auto& Result = Planned.Station;
         if (Result.plan && BuildFrontRoomsLowerStationEnvironment(*this, *SceneRoot, *StationData, *Result.plan, State.Station))
         {
             FrontRoomsStationPaperDateOverlay::Mount(State.Station, State.StationPaperDates);
@@ -648,6 +739,12 @@ void AFrontRoomsProceduralWorld::ChangeFloorFromStair(APawn& Player)
 {
     if (!Opening || !Opening->StairExit) return;
     FFrontRoomsOpeningState& State = *Opening;
+    if (State.NextStairFloor.IsValid())
+    {
+        FR_STREAM_TIMER(PlanNextSeed);
+        State.NextFloor = State.NextStairFloor.GetResult();
+        State.NextStairFloor = {};
+    }
     const FVector Offset = State.Stair.Rebase();
     if (State.Incoming) State.Incoming->Scene.Destroy(*this);
     if (State.IncomingVestibule) State.IncomingVestibule->Scene.Destroy(*this);
@@ -667,6 +764,7 @@ void AFrontRoomsProceduralWorld::ChangeFloorFromStair(APawn& Player)
 
 void AFrontRoomsProceduralWorld::BeginNextFloor(APawn& Player, int32 FloorSeed, int32 SeedTries, FVector Offset)
 {
+    FR_STREAM_TIMER(BeginNextFloor);
     Reception->FinishDoorKeyPickup();
     ExitInteraction->FinishStairKeyPickup();
     ResetRelay(false);
@@ -709,7 +807,7 @@ void AFrontRoomsProceduralWorld::BeginNextFloor(APawn& Player, int32 FloorSeed, 
             StartDoor, Threshold, GetActorTransform());
         Phone->AddMapMark(State.Floor, EFrontRoomsPhoneMapMark::StairDoor, StartDoor);
     }
-    RefreshAtWorldLocation(WalkableStairStreamFocus(Player.GetActorLocation()));
+    RefreshStream(WalkableStairStreamFocus(Player.GetActorLocation()), 1);
     UE_LOG(LogTemp, Display, TEXT("FrontRooms descended to floor %d (seed %d, try %d, rebase Z=%.1f cm)."),
         State.Floor, State.FloorSeed, SeedTries, Offset.Z);
 }
@@ -747,7 +845,7 @@ void AFrontRoomsProceduralWorld::UpdateWalkableStair(APawn& Player, float DeltaS
         if (Scene.FarDoorLatched()) Transition.OnFarDoorLatched();
         const auto AllReady = [&](FIntPoint Centre)
         {
-            // BuildChunk furnishes its room synchronously; the lower station is also built in BeginNextFloor.
+            // A chunk is furnished before it joins the map; the lower station is also built in BeginNextFloor.
             const int32 Radius = FMath::Clamp(ChunkRadius, 0, 3);
             if (!bHasActiveChunk || LoadedFloor != State.Floor || ActiveChunk != Centre || LoadedRadius != Radius) return false;
             for (int32 Y = -Radius; Y <= Radius; ++Y)
@@ -763,7 +861,7 @@ void AFrontRoomsProceduralWorld::UpdateWalkableStair(APawn& Player, float DeltaS
             const auto Last = MapGenerator::ChunkOf({Area.x + Area.w, Area.y + Area.h});
             for (int32 Y = First.y; Y <= Last.y; ++Y)
                 for (int32 X = First.x; X <= Last.x; ++X)
-                    if (IsChunkLoaded(FIntPoint(X, Y))) return true;
+                    if (StreamQueue().Stays(FIntPoint(X, Y))) return true;
             return false;
         };
         const StairPoint Local = Scene.ToShell(Feet);
@@ -778,6 +876,7 @@ void AFrontRoomsProceduralWorld::UpdateWalkableStair(APawn& Player, float DeltaS
         {
         case StairEvent::HoldFarDoor:
             Scene.HoldFarDoor();
+            StreamQueue().HurryFloor();
             break;
         case StairEvent::OpenFarDoor:
             Scene.OpenFarDoor();
@@ -786,6 +885,7 @@ void AFrontRoomsProceduralWorld::UpdateWalkableStair(APawn& Player, float DeltaS
             Scene.CloseFarDoor();
             break;
         case StairEvent::ReleaseStartArea:
+            StreamQueue().LetGo();
             Scene.Destroy(*this);
             Incoming.reset();
             State.Reservation.ClearStartArea();
@@ -807,8 +907,7 @@ void AFrontRoomsProceduralWorld::UpdateWalkableStair(APawn& Player, float DeltaS
         State.Stair.SealUpperExit(*this);
         Door->SealForTransition();
         State.Transition.OnSealRequested(true);
-        State.NextFloor = PlanStairFloorSeed(ModuleCatalog->Settings(State.Seed), ModuleCatalog->Modules, State.Seed,
-            State.Floor + 1, State.StairExit->exit, Tier, Rules.bExitOnFoot);
+        State.PlanAhead(ModuleCatalog, Tier, GetLiveTier(), WantsRunRooms(), Rules.bExitOnFoot);
     }
     if (Door && Door->GetDoorMotion() == EFrontRoomsDoorMotion::Rest && Door->GetDoorOpenAngle() < 0.5f)
         State.Transition.OnExitLatched();
@@ -887,8 +986,10 @@ void AFrontRoomsProceduralWorld::ChangeFloorFromVestibule(APawn& Player)
 {
     auto& State = *Opening;
     const auto Exit = *State.Reservation.exit;
-    const auto Next = PlanVestibuleFloorSeed(ModuleCatalog->Settings(State.Seed), ModuleCatalog->Modules,
-        State.Seed, State.Floor + 1, Exit.exit, Tier, Rules.bExitOnFoot);
+    FFrontRoomsStreamSteps Steps("PlanNextSeed");
+    const auto Next = State.NextVestibuleFloor.GetResult();
+    State.NextVestibuleFloor = {};
+    Steps.Stop();
     if (State.Incoming) State.Incoming->Scene.Destroy(*this);
     if (State.IncomingVestibule) State.IncomingVestibule->Scene.Destroy(*this);
     State.Incoming.reset();
@@ -927,7 +1028,8 @@ void AFrontRoomsProceduralWorld::UpdateVestibules(APawn& Player, FVector Feet, f
         State.bArrivalDoorSealed |= Phase == VestibulePhase::ExitSealed;
         State.TickStartLamps(DeltaSeconds, bInside, Phase >= VestibulePhase::ExitOpen, State.bArrivalDoorSealed);
         const bool bReady = bHasActiveChunk && LoadedFloor == State.Floor && Loaded(State.Reservation.startDoor);
-        const bool bStartBuilt = Loaded({State.Reservation.startArea.x, State.Reservation.startArea.y});
+        const auto StartChunk = MapGenerator::ChunkOf({State.Reservation.startArea.x, State.Reservation.startArea.y});
+        const bool bStartBuilt = StreamQueue().Stays(FIntPoint(StartChunk.x, StartChunk.y));
         const float Distance = FVector::Dist2D(Feet, Arrival->Scene.NorthThreshold()) * .01f;
         const StairEvent Event = Transition.TickStart(DeltaSeconds, bInside, Distance, bReady, bStartBuilt);
         Arrival->Scene.SetLampGain(Transition.ArrivalLampGain());
@@ -944,6 +1046,7 @@ void AFrontRoomsProceduralWorld::UpdateVestibules(APawn& Player, FVector Feet, f
             if (Door) Door->SealForTransition();
             break;
         case StairEvent::ReleaseStartArea:
+            StreamQueue().LetGo();
             Arrival->Scene.Destroy(*this);
             Arrival.reset();
             State.Reservation.ClearStartArea();
@@ -966,6 +1069,7 @@ void AFrontRoomsProceduralWorld::UpdateVestibules(APawn& Player, FVector Feet, f
             if (Door->IsBroken()) return;
             if (auto* Character = Cast<ACharacter>(&Player)) Character->GetCharacterMovement()->StopMovementImmediately();
             Door->SealForTransition();
+            State.PlanAhead(ModuleCatalog, Tier, GetLiveTier(), WantsRunRooms(), Rules.bExitOnFoot);
         }
 
         if (Transition.Phase() == VestibulePhase::Sealing && Door &&

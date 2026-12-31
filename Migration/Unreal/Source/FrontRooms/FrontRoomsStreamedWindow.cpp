@@ -11,6 +11,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
+#include "Misc/PackageName.h"
 #include "UObject/ConstructorHelpers.h"
 #include "UObject/Package.h"
 
@@ -153,7 +154,8 @@ void AFrontRoomsStreamedWindow::InitializeWindow(FFrontRoomsDoorEdgeKey Key, FFr
     FoilPivot->SetRelativeRotation(FRotator(0.f, RoomFace, 0.f));
     UStaticMesh* AuthoredFrame = bOffice ? SteelFrame.Get() : WoodFrame.Get();
     // Unity replaces the rubber gasket if the project has registered a putty surface.
-    UMaterialInterface* Putty = bOffice ? nullptr : LoadObject<UMaterialInterface>(nullptr,
+    static const bool bHasPutty = FPackageName::DoesPackageExist(TEXT("/Game/FrontRooms/UnityImported/Materials/M_Prop_Putty"));
+    UMaterialInterface* Putty = bOffice || !bHasPutty ? nullptr : LoadObject<UMaterialInterface>(nullptr,
         TEXT("/Game/FrontRooms/UnityImported/Materials/M_Prop_Putty.M_Prop_Putty"), nullptr, LOAD_NoWarn);
     UStaticMesh* Frame = AuthoredFrame;
     if (!Frame)

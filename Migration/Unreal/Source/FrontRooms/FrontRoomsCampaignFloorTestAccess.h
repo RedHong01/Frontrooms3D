@@ -64,7 +64,8 @@ namespace FrontRoomsCampaignFloorTestAccess
     class FFirstLowerFloor
     {
     public:
-        EProgress Update(FAutomationTestBase& Test,AFrontRoomsProceduralWorld& Map,
+        template <class TReport>
+        EProgress Update(TReport& Test,AFrontRoomsProceduralWorld& Map,
             AFrontRoomsProceduralPreviewCharacter& Pawn,APlayerController& Player,const UGameViewportClient& Client)
         {
             const auto Key=[&](EInputEvent Event)
@@ -108,6 +109,7 @@ namespace FrontRoomsCampaignFloorTestAccess
             switch (Phase)
             {
             case EPhase::FindKey:
+                if (!Map.IsStreamSettled()) return EProgress::Waiting;  // rooms from behind the title get their collision during the next frames
                 if (Exit->IsUnlocked())
                 {
                     Phase=EPhase::FindExit;

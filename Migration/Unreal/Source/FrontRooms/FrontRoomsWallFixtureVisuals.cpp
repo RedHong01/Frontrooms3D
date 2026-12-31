@@ -332,7 +332,6 @@ namespace FrontRoomsWallFixtureVisuals
             if (!Component)
             {
                 Component = NewObject<UStaticMeshComponent>(&Owner, NAME_None, RF_Transient);
-                Owner.AddInstanceComponent(Component);
                 Component->SetupAttachment(&Root);
                 Component->SetMobility(EComponentMobility::Movable);
                 Component->SetRelativeTransform(Part.Pose);
@@ -381,6 +380,8 @@ namespace FrontRoomsWallFixtureVisuals
         TArray<FPlannedFixture> Fixtures;
         TArray<FBox> KeepOuts;
         TArray<FBox> Occluders;
+        FBox FixtureReach{ForceInit};    // around all fixtures, in Root's space
+        FBox ObstacleReach{ForceInit};   // around KeepOuts and Occluders
         FCounts Counts;
     };
 
@@ -407,6 +408,7 @@ namespace FrontRoomsWallFixtureVisuals
             FixturePlan.Plate.Pose = MountPose(Source, Spec ? Spec->PlateHeight * 100. : 0., true);
             FixturePlan.AimPose = MountPose(Source, 0., false);
             FixturePlan.Volume = PlateVolume(Source, Face);
+            Data.FixtureReach += FixturePlan.Volume;
             FixturePlan.bWall = Face != nullptr;
             FixturePlan.bForeign = Face && Face->foreign;
             FixturePlan.bFloor = Source.cls == FixtureClass::Floor;
@@ -482,6 +484,9 @@ namespace FrontRoomsWallFixtureVisuals
         Chunk.Data->KeepOuts.Append(KeepOuts.GetData(), KeepOuts.Num());
         Chunk.Data->Occluders.Reset();
         Chunk.Data->Occluders.Append(Occluders.GetData(), Occluders.Num());
+        Chunk.Data->ObstacleReach = FBox(ForceInit);
+        for (const FBox& Box : KeepOuts) Chunk.Data->ObstacleReach += Box;
+        for (const FBox& Box : Occluders) Chunk.Data->ObstacleReach += Box;
     }
 
     namespace
@@ -502,6 +507,7 @@ namespace FrontRoomsWallFixtureVisuals
                 PointCm = SourceTransform.InverseTransformPosition(TargetRoot.TransformPosition(PointCm));
                 Normal = SourceTransform.InverseTransformVectorNoScale(TargetRoot.TransformVectorNoScale(Normal));
             }
+            if (!Chunk.ObstacleReach.Intersect(Volume)) return false;
             if (bTestBoxes)
                 for (const FBox& Occluder : Chunk.Occluders)
                     if (Occluder.Intersect(Volume)) return true;
@@ -518,6 +524,19 @@ namespace FrontRoomsWallFixtureVisuals
         const bool bOwnSet = Target.Data == Source.Data;
         return MeetsChunkObstacles(*Source.Data, Plan.Volume, Plan.AimPose.GetLocation(), Plan.AimPose.GetUnitAxis(EAxis::X),
             TargetRoot->GetComponentTransform(), bOwnSet, bOwnSet ? Plan.bForeign : Plan.bWall, bWallUnitOcclusion);
+    }
+
+    bool MayOcclude(const FChunk& Target, const FChunk& Source)
+    {
+        if (!Target.Data || !Source.Data) return false;
+        if (Target.Data == Source.Data) return true;
+        const auto* TargetRoot = Target.Data->Root.Get();
+        const auto* SourceRoot = Source.Data->Root.Get();
+        if (!TargetRoot || !SourceRoot || !Target.Data->FixtureReach.IsValid || !Source.Data->ObstacleReach.IsValid) return false;
+        constexpr double RoundingCm = 1.;
+        const FBox Reach = Target.Data->FixtureReach.TransformBy(TargetRoot->GetComponentTransform())
+            .TransformBy(SourceRoot->GetComponentTransform().ToInverseMatrixWithScale()).ExpandBy(RoundingCm);
+        return Source.Data->ObstacleReach.Intersect(Reach);
     }
 
     FBox LocalOcclusionBounds(const FChunk& Chunk, int32 FixtureIndex)

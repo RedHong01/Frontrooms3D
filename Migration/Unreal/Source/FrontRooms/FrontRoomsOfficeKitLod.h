@@ -34,6 +34,8 @@ public:
     void Track(UStaticMeshComponent& Source, const FJsonObject& Authored,
         TArray<TObjectPtr<UStaticMeshComponent>>& OwnedComponents);
     void UpdateForView(FVector Eye, float VerticalTanHalfFov, float LodBias, float Seconds);
+    /** The level was moved or the camera was cut: every kit takes its next detail level at once instead of fading to it. */
+    void ForgetView();
     void Tick(float DeltaSeconds) override;
     TStatId GetStatId() const override;
 
@@ -62,6 +64,7 @@ private:
     };
 
     TArray<FEntry> Entries;
+    TMap<TObjectKey<UStaticMesh>, TArray<FSoftObjectPath>> KnownLevels;   // looking for the packages is slow
     static bool Draw(FEntry& Entry, int32 DrawIndex, int32 Level, bool bFade, bool bIncoming, float Progress);
 };
 

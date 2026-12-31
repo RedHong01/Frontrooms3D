@@ -44,6 +44,14 @@ void UFrontRoomsEnvironmentAudioSubsystem::Submit(AActor& Source, TConstArrayVie
     Entry.SubmittedAt = World->GetRealTimeSeconds();
 }
 
+void UFrontRoomsEnvironmentAudioSubsystem::Keep(AActor& Source)
+{
+    UWorld* World = Source.GetWorld();
+    auto* Audio = World ? World->GetSubsystem<UFrontRoomsEnvironmentAudioSubsystem>() : nullptr;
+    if (FSource* Entry = Audio ? Audio->Sources.Find(TWeakObjectPtr<AActor>(&Source)) : nullptr)
+        Entry->SubmittedAt = World->GetRealTimeSeconds();
+}
+
 void UFrontRoomsEnvironmentAudioSubsystem::Forget(AActor& Source)
 {
     UWorld* World = Source.GetWorld();

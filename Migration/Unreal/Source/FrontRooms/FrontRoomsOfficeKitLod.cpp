@@ -48,7 +48,6 @@ namespace
     {
         auto* Owner = Source.GetOwner();
         auto* Result = NewObject<UStaticMeshComponent>(Owner, NAME_None, RF_Transient);
-        Owner->AddInstanceComponent(Result);
         Result->SetupAttachment(&Source);
         Result->SetMobility(EComponentMobility::Movable);
         Result->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
@@ -105,7 +104,8 @@ void UFrontRoomsOfficeKitLodSubsystem::Track(UStaticMeshComponent& Source, const
 {
     UStaticMesh* Mesh = Source.GetStaticMesh();
     if (!Mesh) return;
-    auto Levels = Siblings(*Mesh);
+    const auto* Known = KnownLevels.Find(Mesh);
+    auto Levels = Known ? *Known : KnownLevels.Add(Mesh, Siblings(*Mesh));
     if (Levels.Num() < 2) return;
 
     FVector Min, Max;
@@ -226,13 +226,23 @@ void UFrontRoomsOfficeKitLodSubsystem::UpdateForView(FVector Eye, float Vertical
     }
 }
 
+void UFrontRoomsOfficeKitLodSubsystem::ForgetView()
+{
+    for (FEntry& Entry : Entries)
+    {
+        Entry.Transition = {};
+        Entry.bHasView = false;
+    }
+}
+
 void UFrontRoomsOfficeKitLodSubsystem::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     if (Entries.IsEmpty()) return;
     const auto* Player = GetWorld()->GetFirstPlayerController();
     const auto* Camera = Player && Player->IsLocalController() ? Player->PlayerCameraManager.Get() : nullptr;
-    if (!Camera) return;
+    // Before its first update a camera stands at the world's origin. Levels chosen from there would all fade in the next frame.
+    if (!Camera || Camera->GetCameraCacheTime() <= 0.f) return;
     const auto& View = Camera->GetCameraCacheView();
     if (View.ProjectionMode != ECameraProjectionMode::Perspective || View.AspectRatio <= 0.f) return;
     const float VerticalTan = FMath::Tan(FMath::DegreesToRadians(View.FOV) * .5f) / View.AspectRatio;

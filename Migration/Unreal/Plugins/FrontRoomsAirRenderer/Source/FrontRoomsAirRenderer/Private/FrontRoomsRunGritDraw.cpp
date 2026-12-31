@@ -1,6 +1,8 @@
 #include "FrontRoomsRunGritDraw.h"
+#include "FrontRoomsAirPipelines.h"
 
 #include "GlobalShader.h"
+#include "MeshPassProcessor.h"
 #include "PipelineStateCache.h"
 #include "RendererInterface.h"
 #include "RenderGraphBuilder.h"
@@ -67,6 +69,33 @@ namespace
         SHADER_PARAMETER_STRUCT_INCLUDE(FFrontRoomsRunGritPS::FParameters, PS)
         RENDER_TARGET_BINDING_SLOTS()
     END_SHADER_PARAMETER_STRUCT()
+
+    void SetUpGrit(FGraphicsPipelineStateInitializer& Pipeline, const TShaderMapRef<FFrontRoomsRunGritVS>& Vertex,
+        const TShaderMapRef<FFrontRoomsRunGritPS>& Pixel)
+    {
+        Pipeline.BlendState = TStaticBlendState<CW_RGB,BO_Add,BF_SourceAlpha,BF_InverseSourceAlpha>::GetRHI();
+        Pipeline.RasterizerState = TStaticRasterizerState<FM_Solid,CM_None>::GetRHI();
+        Pipeline.DepthStencilState = TStaticDepthStencilState<false,CF_DepthNearOrEqual>::GetRHI();
+        Pipeline.BoundShaderState.VertexDeclarationRHI = GEmptyVertexDeclaration.VertexDeclarationRHI;
+        Pipeline.BoundShaderState.VertexShaderRHI = Vertex.GetVertexShader();
+        Pipeline.BoundShaderState.PixelShaderRHI = Pixel.GetPixelShader();
+        Pipeline.PrimitiveType = PT_TriangleList;
+    }
+}
+
+void FrontRoomsAirRenderer::ListRunGritPipelines(FPipelineList& List)
+{
+    const auto* GlobalShaders = GetGlobalShaderMap(List.Textures.ShaderPlatform);
+    if (!GlobalShaders || !GlobalShaders->HasShader(&FFrontRoomsRunGritVS::GetStaticType(), 0) ||
+        !GlobalShaders->HasShader(&FFrontRoomsRunGritPS::GetStaticType(), 0)) return;
+    FGraphicsPipelineStateInitializer Pipeline;
+    SetUpGrit(Pipeline, TShaderMapRef<FFrontRoomsRunGritVS>(GlobalShaders), TShaderMapRef<FFrontRoomsRunGritPS>(GlobalShaders));
+    FGraphicsPipelineRenderTargetsInfo Targets;
+    Targets.NumSamples = 1;
+    AddRenderTargetInfo(List.Textures.ColorFormat, List.Textures.ColorCreateFlags, Targets);
+    SetupDepthStencilInfo(PF_DepthStencil, List.Textures.DepthCreateFlags, ERenderTargetLoadAction::ELoad,
+        ERenderTargetLoadAction::ELoad, FExclusiveDepthStencil::DepthRead_StencilRead, Targets);
+    List.Add(Pipeline, Targets);
 }
 
 void FrontRoomsRunGrit::FRing::QueueWrite(int32 Destination, TConstArrayView<FGrain> Grains)
@@ -182,13 +211,7 @@ void FrontRoomsRunGrit::FRing::Render(FPostOpaqueRenderParameters& Stage, const 
         {
             FGraphicsPipelineStateInitializer Pipeline;
             Commands.ApplyCachedRenderTargets(Pipeline);
-            Pipeline.BlendState = TStaticBlendState<CW_RGB,BO_Add,BF_SourceAlpha,BF_InverseSourceAlpha>::GetRHI();
-            Pipeline.RasterizerState = TStaticRasterizerState<FM_Solid,CM_None>::GetRHI();
-            Pipeline.DepthStencilState = TStaticDepthStencilState<false,CF_DepthNearOrEqual>::GetRHI();
-            Pipeline.BoundShaderState.VertexDeclarationRHI = GEmptyVertexDeclaration.VertexDeclarationRHI;
-            Pipeline.BoundShaderState.VertexShaderRHI = Vertex.GetVertexShader();
-            Pipeline.BoundShaderState.PixelShaderRHI = Pixel.GetPixelShader();
-            Pipeline.PrimitiveType = PT_TriangleList;
+            SetUpGrit(Pipeline,Vertex,Pixel);
             SetGraphicsPipelineState(Commands,Pipeline,0);
             Commands.SetViewport(Rect.Min.X,Rect.Min.Y,0.f,Rect.Max.X,Rect.Max.Y,1.f);
             SetShaderParameters(Commands,Vertex,Vertex.GetVertexShader(),Pass->VS);

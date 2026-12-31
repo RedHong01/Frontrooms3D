@@ -11,6 +11,7 @@
 #include "Misc/Paths.h"
 #include "PhysicsEngine/BodySetup.h"
 #include "Serialization/JsonSerializer.h"
+#include "UObject/StrongObjectPtr.h"
 
 namespace FrontRoomsFurniturePileRuntime
 {
@@ -183,16 +184,39 @@ namespace FrontRoomsFurniturePileRuntime
         return Out;
     }
 
+    const FCatalog* FCatalog::Shared()
+    {
+        static const auto Loaded = []()
+        {
+            FString Error;
+            auto Catalog = Load(Error);
+            if (!Catalog) UE_LOG(LogTemp, Warning, TEXT("%s"), *Error);
+            return Catalog;
+        }();
+        return Loaded.Get();
+    }
+
     bool Build(AActor& Owner, USceneComponent& Root, const FCatalog& Catalog,
         const RoomFurnishingPlan& Furnishing, const FVector& ChunkOffset,
         TArray<TObjectPtr<UStaticMeshComponent>>& Components, FString& Error)
     {
+        const FFrontRoomsStreamClock Whole;
+        auto Work = BuildInSteps(Owner, Root, Catalog, Furnishing, ChunkOffset, Components, Error, Whole);
+        while (!Work.Advance()) {}
+        return Error.IsEmpty();
+    }
+
+    FFrontRoomsStreamWork BuildInSteps(AActor& Owner, USceneComponent& Root, const FCatalog& Catalog,
+        const RoomFurnishingPlan& Furnishing, FVector ChunkOffset,
+        TArray<TObjectPtr<UStaticMeshComponent>>& Components, FString& Error, const FFrontRoomsStreamClock& Clock)
+    {
         Error.Reset();
-        if (Furnishing.kind != RoomFillKind::Pile || !Furnishing.pile) return true;
+        if (Furnishing.kind != RoomFillKind::Pile || !Furnishing.pile) co_return;
+        FFrontRoomsStreamSteps Steps("PilePlan");
         const auto& Site = *Furnishing.pile;
         const auto Plan = SolveFurniturePile(Catalog.Kits, Site.radius, Furnishing.ceiling, Furnishing.seed);
         const FVector Origin = ChunkOffset + ToUnreal({Site.x, 0.f, Site.z});
-        TMap<int32, UStaticMesh*> Loaded;
+        TMap<int32, TStrongObjectPtr<UStaticMesh>> Loaded;
         for (const auto& Piece : Plan.placements)
         {
             const int32 Index = static_cast<int32>(Piece.kit);
@@ -202,28 +226,28 @@ namespace FrontRoomsFurniturePileRuntime
             if (!Mesh || (Piece.blocks && !Boxes.IsEmpty() && !ExactCollision(*Mesh, Boxes)))
             {
                 Error = FString::Printf(TEXT("Furniture pile kit %s lacks its authored mesh or box collision."), *Catalog.Meshes[Index].ToString());
-                return false;
+                co_return;
             }
-            Loaded.Add(Index, Mesh);
+            Loaded.Emplace(Index, Mesh);
         }
 
+        Steps.Next("PileMount");
         for (const auto& Piece : Plan.placements)
         {
+            co_await Clock.Pause(Steps);
             const int32 Index = static_cast<int32>(Piece.kit);
             const auto Q = Piece.rotation;
             auto* Component = NewObject<UStaticMeshComponent>(&Owner, NAME_None, RF_Transient);
-            Owner.AddInstanceComponent(Component);
             Component->SetupAttachment(&Root);
             Component->SetMobility(EComponentMobility::Movable);
             Component->SetRelativeLocation(Origin + ToUnreal(Piece.localPosition));
             Component->SetRelativeRotation(FQuat(Q.z, Q.x, Q.y, Q.w).GetNormalized());
-            Component->SetStaticMesh(Loaded.FindChecked(Index));
+            Component->SetStaticMesh(Loaded.FindChecked(Index).Get());
             Component->SetCollisionProfileName(Piece.blocks && !Catalog.Collision[Index].IsEmpty() ?
                 UCollisionProfile::BlockAllDynamic_ProfileName : UCollisionProfile::NoCollision_ProfileName);
             Component->SetCanEverAffectNavigation(false);
             Component->RegisterComponent();
             Components.Add(Component);
         }
-        return true;
     }
 }

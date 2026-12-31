@@ -19,6 +19,7 @@
 #include "FrontRoomsModuleCatalog.h"
 #include "FrontRoomsPhoneHintOverlaySubsystem.h"
 #include "FrontRoomsPlayerPhone.h"
+#include "FrontRoomsStreamTimers.h"
 #include "FrontRoomsPhonePlanText.h"
 #include "FrontRoomsProceduralLighting.h"
 #include "FrontRoomsProceduralOpening.h"
@@ -485,6 +486,7 @@ struct AFrontRoomsProceduralWorld::FRuntimeLostHelp final : LostSheetMap
             Stamp = HashCombineFast(GetTypeHash(Stamp), HashCombineFast(GetTypeHash(Item.Key), Live));
         }
         if (FieldStamp == Stamp && Goal == NewGoal) return;
+        FR_STREAM_TIMER(RefreshRoute);
         FieldStamp = Stamp;
         Goal = NewGoal;
         Field.Reset();
@@ -562,7 +564,7 @@ int32 AFrontRoomsProceduralWorld::LostChunkRevision(FIntPoint Chunk, int32 Fallb
     return FMath::Max(Fallback, Record.revision);
 }
 
-void AFrontRoomsProceduralWorld::RecordLostChunk(FIntPoint Chunk, const ChunkSnapshot* Snapshot)
+void AFrontRoomsProceduralWorld::RecordLostChunk(FIntPoint Chunk, const ChunkSnapshot* Snapshot, bool bStands)
 {
     if (!Opening || (!bLostSheet && !bLostReplan && !Opening->Station.Television.IsValid())) return;
     if (!LostState || LostState->Floor != LoadedFloor || LostState->FloorSeed != LoadedSeed)
@@ -585,7 +587,7 @@ void AFrontRoomsProceduralWorld::RecordLostChunk(FIntPoint Chunk, const ChunkSna
         Record.built = false;
         Record.droppedAt = GetWorld()->GetTimeSeconds();
     }
-    ++LostState->LayoutStamp;
+    if (bStands) ++LostState->LayoutStamp;
 }
 
 FFrontRoomsLostHelpCallbacks AFrontRoomsProceduralWorld::LostBindings()
@@ -1241,7 +1243,7 @@ bool AFrontRoomsProceduralWorld::FinishLostReplan(ReplanProposal& Proposal, Grid
     const MapGenerator Generator(ModuleCatalog->Settings(LoadedSeed), ModuleCatalog->Modules);
     const float Now = GetWorld()->GetTimeSeconds();
     std::optional<FloorStationTemplate> Waiting, Desk;
-    const auto* StationData = State.LowerStationData.GetPtrOrNull();
+    const auto* StationData = State.LowerStationData.Get();
     if (StationData)
     {
         for (const RoomModuleData& Module : StationData->Catalog.Modules)
@@ -1255,7 +1257,7 @@ bool AFrontRoomsProceduralWorld::FinishLostReplan(ReplanProposal& Proposal, Grid
     const auto Visible = [this](const PlanningChunks& Regions)
     {
         for (const auto C : Regions)
-            if (Chunks.Contains(At(C))) return true;
+            if (HoldsChunk(At(C))) return true;
         return false;
     };
     if (Visible(Proposal.oldChunks) || Visible(Proposal.newChunks)) return false;

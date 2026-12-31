@@ -844,6 +844,8 @@ namespace FrontRoomsProceduralLighting
         }
         if (Camera && AcousticRoot && AcousticRoot->GetOwner())
             UFrontRoomsEnvironmentAudioSubsystem::Submit(*AcousticRoot->GetOwner(), MakeArrayView(Fixtures));
+        // No room stands while the next floor is on its way. The lamps of the last one are heard until it is there.
+        if (Chunks.IsEmpty()) UFrontRoomsEnvironmentAudioSubsystem::Keep(Owner);
     }
 
     void AppendDesktopAirFixtures(const FChunk& Chunk, const USceneComponent& Root, FVector FocusWorld,

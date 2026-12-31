@@ -105,12 +105,13 @@ Migration/Unreal/Plugins/*/Binaries/
 Migration/Unreal/Plugins/*/Intermediate/
 Migration/UnrealGlass/bin/
 Migration/UnrealGlass/obj/
-# The authored Windows launcher icon is a build input. Other Build products stay ignored.
+# The authored Windows launcher icon and the recorded pipelines are build inputs. Other Build products stay ignored.
 !/Migration/Unreal/Build/
 /Migration/Unreal/Build/*
 !/Migration/Unreal/Build/Windows/
 /Migration/Unreal/Build/Windows/*
 !/Migration/Unreal/Build/Windows/Application.ico
+!/Migration/Unreal/Build/Windows/PipelineCaches/
 # Native UE 5.8 iOS and Android icon inputs
 !/Migration/Unreal/Build/IOS/
 /Migration/Unreal/Build/IOS/*

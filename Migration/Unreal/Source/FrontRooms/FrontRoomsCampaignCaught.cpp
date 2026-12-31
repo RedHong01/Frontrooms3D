@@ -31,6 +31,7 @@
 #include "Framework/Application/SlateApplication.h"
 #include "Rendering/SlateRenderer.h"
 #include "FrontRoomsPhoneText.h"
+#include "FrontRoomsRoomAssets.h"
 #include "FrontRoomsRunRecords.h"
 #include "Misc/Paths.h"
 #include "Styling/SlateTypes.h"
@@ -283,6 +284,7 @@ namespace
             GEngine->GameViewport->IgnoreInput())
             Player.SetInputMode(FInputModeGameOnly());
         Player.SetPause(false);
+        FrontRoomsRoomAssets::KeepForRetry();
         UGameplayStatics::OpenLevelBySoftObjectPtr(&Player,
             TSoftObjectPtr<UWorld>(CaughtRetryMap()),
             true, Options);
@@ -510,6 +512,7 @@ void AFrontRoomsCampaignMode::ShowCaught(APlayerController& Player, int32 Floor,
     if (bCaught) return;
     bCaught = true;
     CaughtAt = FPlatformTime::Seconds();
+    FrontRoomsRoomAssets::ReadTitleAhead();
     Player.SetIgnoreMoveInput(true);
     Player.SetIgnoreLookInput(true);
     Player.SetPause(true);

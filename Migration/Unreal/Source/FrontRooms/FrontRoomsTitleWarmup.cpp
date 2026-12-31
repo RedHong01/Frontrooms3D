@@ -6,6 +6,7 @@
 #include "FrontRoomsPhoneDockedPanel.h"
 #include "FrontRoomsPhoneText.h"
 #include "FrontRoomsPhoneVisitorFace.h"
+#include "FrontRoomsStreamTimers.h"
 #include "PipelineStateCache.h"
 #include "RenderCommandFence.h"
 #include "ShaderPipelineCache.h"
@@ -130,6 +131,7 @@ void AFrontRoomsTitleCamera::StopWarmupForStart()
 
 void AFrontRoomsTitleCamera::BuildWarmupSlot()
 {
+    FR_STREAM_TIMER(WarmupBuildSlot);
     constexpr double North = TitleWarmup::SlotDoorMetres * CentimetersPerMetre;
     // Unity plans all 20 canonical strip rows at prebuild; the offered rear line can move during the title.
     constexpr double Rear = North - frontrooms::migration::TitleStream::RoomCount *
@@ -156,6 +158,7 @@ void AFrontRoomsTitleCamera::BuildWarmupSlot()
 
 void AFrontRoomsTitleCamera::AdvanceWarmupSlot()
 {
+    FR_STREAM_TIMER(WarmupAdvance);
     auto* Slot = WarmSlot.Get();
     constexpr int32 OpeningChunks = 25;
     if (Slot && Slot->GetLoadedChunkCount() < OpeningChunks && !Slot->AdvanceTitlePrebuild())
@@ -192,6 +195,7 @@ void AFrontRoomsTitleCamera::ApplyCurtainAudio(float Gain)
 
 bool AFrontRoomsTitleCamera::DrawWarmupSlot(bool bDoorOnly)
 {
+    FR_STREAM_TIMER(WarmupDraw);
     auto* World = WarmSlot.Get();
     if (!World) return true;
     const bool bStaged = Warmup.UsesStagedDependencies() && NativeWarm.IsValid();

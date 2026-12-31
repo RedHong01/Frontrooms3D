@@ -21,6 +21,7 @@ class FRONTROOMS_API UFrontRoomsEnvironmentAudioSubsystem : public UTickableWorl
 
 public:
     static void Submit(AActor& Source, TConstArrayView<FFrontRoomsFixtureAudioSample> Fixtures);
+    static void Keep(AActor& Source);   // as it was submitted last
     static void Forget(AActor& Source);
     static bool SetPauseMenuMix(UWorld* World, bool bPaused);
     static bool SetReadingMix(UWorld* World, bool bReading, bool bHoldScreens);
