@@ -1,5 +1,6 @@
 #include "FrontRoomsOfficeDressingRuntime.h"
 #include "FrontRoomsOfficeKitLod.h"
+#include "FrontRoomsRollingChairs.h"
 #include "FrontRoomsStreamTimers.h"
 #include "FrontRoomsSurfaceBinding.h"
 #include "../../../UnrealCore/FrontRoomsOfficeRecords.hpp"
@@ -274,6 +275,7 @@ namespace
         Component->SetCanEverAffectNavigation(false);
         Component->ComponentTags.Add(OfficePropTag);
         Component->RegisterComponent();
+        UFrontRoomsRollingChairs::Place(*Component);
         Components.Add(Component);
         RegisterFrontRoomsPhoneOutlet(Owner.FindComponentByClass<UFrontRoomsPlayerPhoneComponent>(), Kit, *Component);
         if (auto* Lod = Owner.GetWorld()->GetSubsystem<UFrontRoomsOfficeKitLodSubsystem>())

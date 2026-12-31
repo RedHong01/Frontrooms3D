@@ -10,8 +10,11 @@ enum class LensMotion { IdleListen, Walk, Run, BreakDoor, Stagger, Search };
 
 class Lens final {
 public:
-    // In the dark the Relay makes itself its lamp glows a little more while it listens or searches, so that it is still to be seen.
-    static constexpr float Standby = .06f, DarkStandby = .15f, DarkRiseSeconds = .8f, DarkFallSeconds = 1.f;
+    static constexpr float Standby = .06f;
+    // In a dark room of its own the standby is higher, so that its one lamp still reads: far below a ceiling lamp, below a transition.
+    static constexpr float DarkStandby = .15f;
+    static constexpr float DarkRiseSeconds = .8f;
+    static constexpr float DarkFallSeconds = 1.f;
     static constexpr float WalkLevel = .25f;
     static constexpr float Full = 1.f;
     static constexpr float TransitionThreshold = .1f;
@@ -73,7 +76,8 @@ public:
         }
     }
 
-    void Tick(float dt, LensMotion next, bool reduced, bool allowWalkLight = true, bool inDark = false) {
+    // inTheDark: the lamps of the cell it stands in are out. Its own cell only, never the player's place or the warning's stage.
+    void Tick(float dt, LensMotion next, bool reduced, bool allowWalkLight = true, bool inTheDark = false) {
         dt = std::max(0.f, dt);
         clock_ += dt;
         if (!hasState_) {
@@ -85,8 +89,9 @@ public:
         }
         stateTime_ += dt;
 
-        const float change = (DarkStandby - Standby) * dt / (inDark ? DarkRiseSeconds : DarkFallSeconds);
-        standby_ = inDark ? std::min(DarkStandby, standby_ + change) : std::max(Standby, standby_ - change);
+        const float standbyTo = inTheDark ? DarkStandby : Standby;
+        const float standbyStep = (DarkStandby - Standby) * dt / (standbyTo > standby_ ? DarkRiseSeconds : DarkFallSeconds);
+        standby_ = std::abs(standbyTo - standby_) <= standbyStep ? standbyTo : standby_ + std::copysign(standbyStep, standbyTo - standby_);
         if (state_ == LensMotion::IdleListen || (state_ == LensMotion::Search && !reducedSearchSwell_)) base_ = standby_;
 
         float remaining = dt;
@@ -215,7 +220,7 @@ private:
     LensMotion state_ = LensMotion::IdleListen;
     bool hasState_ = false, reducedSearchSwell_ = false;
     float stateTime_ = 0.f, clock_ = 0.f;
-    float base_ = Standby, standby_ = Standby, approachSeconds_ = 1.f, envelope_ = Standby;
+    float base_ = Standby, approachSeconds_ = 1.f, envelope_ = Standby, standby_ = Standby;
     int searchPulses_ = 0;
     std::array<Segment, 8> queue_{};
     std::size_t queueHead_ = 0, queueCount_ = 0;

@@ -4,6 +4,7 @@
 #include "../../../UnrealCore/FrontRoomsUnlockCues.hpp"
 #include "FrontRoomsAudioBridge.h"
 #include "FrontRoomsCampaign.h"
+#include "FrontRoomsDoorHandles.h"
 #include "FrontRoomsExitInteraction.h"
 #include "FrontRoomsPhoneText.h"
 #include "FrontRoomsReadCue.h"
@@ -11,6 +12,7 @@
 #include "FrontRoomsTitleControlsLegend.h"
 #include "FrontRoomsTouchDisplay.h"
 #include "FrontRoomsTouchHud.h"
+#include "FrontRoomsUnlockShot.h"
 #include "FrontRoomsWorldPrompt.h"
 #include "FrontRoomsProceduralWorld.h"
 
@@ -124,6 +126,7 @@ void UFrontRoomsReceptionComponent::ResetReception()
     }
     bDoorKeyAnnounced = false;
     bActive = bReadGateActive = bFaceOnly = bHasPlacardPose = bHeldKey = bKeyTaken = bUnlocked = false;
+    UFrontRoomsUnlockShot::Finish(GetWorld());
     bCloseUpOpen = bTurningKey = bCrackSent = bBackLatched = false;
     GameSeconds = TurnSeconds = 0.0f;
     Read = {};
@@ -380,6 +383,7 @@ bool UFrontRoomsReceptionComponent::HandleUse(APlayerController* Player, FVector
             bHeldKey = bKeyTaken = true;
             if (auto* Exit = GetOwner()->FindComponentByClass<UFrontRoomsExitInteractionComponent>())
                 Exit->FinishStairKeyPickup();
+            UFrontRoomsUnlockShot::Remember(GetWorld(), UFrontRoomsUnlockShot::ELock::Door, KeyVisual.Get());
             const bool bPresent = KeyPickup.Begin(KeyVisual.Get(), KeyAimTarget.Get(), Player, EFrontRoomsKeyPickupKind::Reception);
             UpdateKeyVisual();
             if (!bPresent) AnnounceDoorKey();
@@ -407,6 +411,7 @@ bool UFrontRoomsReceptionComponent::HandleUse(APlayerController* Player, FVector
             TurnSeconds = 0.0f;
             bCrackSent = false;
             bTurningKey = true;
+            UFrontRoomsUnlockShot::Begin(Player, *Door, UFrontRoomsUnlockShot::ELock::Door, DoorFrame.TransformPosition(KeywayInDoor));
             SetControls(Player);
         }
     }
@@ -440,6 +445,7 @@ bool UFrontRoomsReceptionComponent::HandleBack()
         UnlockCancelPlug = bTurningCylinder ? ReceptionHardware::PlugDegrees(TurnSeconds) : 0.f;
         UnlockCancelTail = 0.f;
         bTurningKey = false;
+        UFrontRoomsUnlockShot::Finish(GetWorld());
         SetControls(ControlOwner.Get());
     }
     return true;
@@ -479,6 +485,12 @@ void UFrontRoomsReceptionComponent::TickPlayer(APlayerController* Player, FVecto
     UpdateReadCue();
 
     if (!bCloseUpOpen && !GetWorld()->IsPaused()) TickDoorKeyPickup(GameDelta);
+    if (bTurningKey && !bUnlocked && UFrontRoomsUnlockShot::IsThreatened(GetOwner()))
+    {
+        // FrontRoomsDoorShot.Tick: a threat gives the player back at once, without the wait of a cancel by hand.
+        TurnSeconds = FMath::Max(TurnSeconds, UnlockCancelAfter);
+        HandleBack();
+    }
     if (bTurningKey) TickUnlock(FMath::Max(0.0f, GameDelta));
     else if (UnlockCancelTail >= 0.f)
     {
@@ -521,14 +533,17 @@ void UFrontRoomsReceptionComponent::TickUnlock(float DeltaSeconds)
     if (auto* Door = UnlockAudioDoor.Get())
         Door->SetReceptionLockPose(bTurningCylinder ? ReceptionHardware::PlugDegrees(TurnSeconds) : 0.f,
             bUnlocked ? ReceptionHardware::BoltDraw(TurnSeconds) : 0.f);
+    UFrontRoomsUnlockShot::Advance(GetWorld(), TurnSeconds);
     if (bTurningKey && !bCrackSent && TurnSeconds + UE_KINDA_SMALL_NUMBER >= UnlockAjarStart)
     {
         bCrackSent = true;
         OnCrackDoor.Broadcast(TurningDoor, TurningFeet, bBodyDoorMode);
+        if (const auto* Door = UnlockAudioDoor.Get()) UFrontRoomsDoorHandles::Crack(*Door);
     }
     if (TurnSeconds + UE_KINDA_SMALL_NUMBER >= UnlockDuration)
     {
         bTurningKey = false;
+        UFrontRoomsUnlockShot::Finish(GetWorld());
         UnlockAudioDoor.Reset();
     }
 }

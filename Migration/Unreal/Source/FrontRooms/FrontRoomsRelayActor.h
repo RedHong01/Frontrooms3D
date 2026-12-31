@@ -24,6 +24,7 @@ public:
     void SetState(EFrontRoomsRelayRigState Next) { State = Next; }
     EFrontRoomsRelayRigState GetState() const { return State; }
     void ApplyPose(const FFrontRoomsRelayBodyInput& Pose, const FFrontRoomsRelayLensInput& Lens);
+    const UFrontRoomsRelayBodyComponent& GetBody() const { return *Body; }
 
     static constexpr float ProbeRadiusCm = 30.f;
     static constexpr float ProbeBottomCm = 40.f;

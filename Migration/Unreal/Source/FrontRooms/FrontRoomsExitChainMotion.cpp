@@ -202,6 +202,11 @@ bool UFrontRoomsExitChainMotion::IsPlaying() const
     return State && State->bPlaying;
 }
 
+const USceneComponent* UFrontRoomsExitChainMotion::GetPlug() const
+{
+    return State ? State->Plug : nullptr;
+}
+
 void UFrontRoomsExitChainMotion::BeginTurn()
 {
     if (!State || !State->bLocked || State->bPlaying) return;

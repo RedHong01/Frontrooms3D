@@ -1,4 +1,5 @@
 #include "FrontRoomsStreamedDoor.h"
+#include "FrontRoomsRollingChairs.h"
 
 #include "../../../UnrealCore/FrontRoomsDoorBody.hpp"
 #include "../../../UnrealCore/FrontRoomsPlayerMovement.hpp"
@@ -174,8 +175,12 @@ float AFrontRoomsStreamedDoor::ApplyBodyContact(
     std::optional<Body::PlanPoint> Relay;
     if (Input.RelayFeet.IsSet() && !Input.RelayFeet.GetValue().ContainsNaN())
         Relay = BodyPoint(DoorPlan(Input.RelayFeet.GetValue()));
-    const auto Leaf = Body::AdvanceSqueeze(bClosing, Angle, BodyPoint(DoorPlan(Input.Feet + Body::MoveScale * Move)),
+    auto Leaf = Body::AdvanceSqueeze(bClosing, Angle, BodyPoint(DoorPlan(Input.Feet + Body::MoveScale * Move)),
         Body::MaxStepDegrees, Relay);
+    bool bRestsOnChair = false;
+    const float Clear = UFrontRoomsRollingChairs::LimitLeaf(*this, Angle, Leaf.angle, bClosing, Input.DeltaSeconds, bRestsOnChair);
+    Leaf.latched &= FMath::IsNearlyEqual(Clear, static_cast<float>(Leaf.angle), .001f);
+    Leaf.angle = Clear;
     Angle = Leaf.angle;
     if (Angle != PreviousAngle) PoseLeaf();
     SampleDoorMotion(EFrontRoomsDoorMotion::BodyFollow, PreviousAngle, Input.DeltaSeconds);

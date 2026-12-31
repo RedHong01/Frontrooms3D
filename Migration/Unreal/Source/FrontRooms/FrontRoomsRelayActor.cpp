@@ -73,9 +73,8 @@ FFrontRoomsRelayRigFrame AFrontRoomsRelayActor::RigFrame() const
     Frame.Feet = GetActorLocation();
     Frame.BodyForward = GetActorForwardVector();
     Frame.HeadForward = Frame.BodyForward;
-    FVector LensPosition, LensDirection;
-    if (Body->GetBodyLocator(TEXT("lens"), LensPosition, LensDirection))
-        Frame.HeadForward = LensDirection;
+    FVector LensDirection;
+    if (Body->ReadLensForward(LensDirection)) Frame.HeadForward = LensDirection;
     Frame.State = State;
     return Frame;
 }

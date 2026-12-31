@@ -9,6 +9,7 @@
 #include "FrontRoomsTitleControlsLegend.h"
 #include "FrontRoomsCaughtHandheldWidget.h"
 #include "FrontRoomsCaughtFrost.h"
+#include "FrontRoomsCaughtTv.h"
 #include "FrontRoomsTitleHandheldPrompt.h"
 #include "FrontRoomsTouchDisplay.h"
 #include "UObject/StrongObjectPtr.h"
@@ -501,6 +502,34 @@ namespace
 }
 
 
+// The old television says what the card in the hand says, in the same faces.
+FFrontRoomsCaughtTvFacts FrontRoomsCaughtTvFactsOf(const FCaughtSummary& Stats, EFrontRoomsCaughtVenue Venue, const FString& Asked)
+{
+    namespace Model = frontrooms::migration::caughtHandheld;
+    using namespace FrontRoomsPhoneText;
+    const FString Locale = Asked.IsEmpty() ? Language() : Asked;
+    const auto Key = [](std::string_view Value) { return FString(int32(Value.size()), ANSI_TO_TCHAR(Value.data())); };
+    const auto Say = [&](std::string_view Value) { return Translate(Key(Value), Locale); };
+
+    FFrontRoomsCaughtTvFacts Facts;
+    Facts.Title = Say(Model::Title);
+    Facts.Subtitle = Say(Model::Subtitle);
+    Facts.Where = Format(Key(Model::LocationFormat), CaughtLocation(Venue, Stats.Floor, Locale), Locale);
+    Facts.Retry = Say(Model::Retry);
+    Facts.Numbers = {Format(Key(Model::SecondsFormat), LexToString(Stats.Seconds), Locale), LexToString(Stats.ZonesVisited),
+        LexToString(Stats.KeysTaken), LexToString(Stats.DoorsBroken)};
+    for (const std::string_view Label : Model::StatLabels) Facts.Labels.Add(Say(Label));
+
+    const FCaughtType& Type = CaughtType(Locale);
+    const TCHAR* Serif = Locale == TEXT("zh-Hans") ? TEXT("NotoSerifSC-Regular.ttf") : Locale == TEXT("zh-Hant") ? TEXT("NotoSerifTC-Regular.otf") :
+        Locale == TEXT("ja") ? TEXT("NotoSerifJP-Regular.otf") : Locale == TEXT("ko") ? TEXT("NotoSerifKR-Regular.otf") : TEXT("SourceSerif4-Variable.ttf");
+    Facts.Display = [&Type](float Pixels) { return CaughtFont(Type.Display, Pixels * PointsPerPixel * Type.DisplayScale, TEXT("Bold")); };
+    Facts.Serif = [Serif](float Pixels) { return CaughtFont(Serif, Pixels * PointsPerPixel, TEXT("Regular")); };
+    Facts.Detail = [&Type](float Pixels) { return CaughtFont(Type.Detail, Pixels * PointsPerPixel, TEXT("Normal")); };
+    Facts.Mono = [](float Pixels) { return CaughtFont(TEXT("IBMPlexMono-Regular.ttf"), Pixels * PointsPerPixel, TEXT("Normal")); };
+    return Facts;
+}
+
 void AFrontRoomsCampaignController::RetryCampaign()
 {
     if (auto* Mode = GetWorld()->GetAuthGameMode<AFrontRoomsCampaignMode>())
@@ -515,47 +544,79 @@ void AFrontRoomsCampaignMode::ShowCaught(APlayerController& Player, int32 Floor,
     FrontRoomsRoomAssets::ReadTitleAhead();
     Player.SetIgnoreMoveInput(true);
     Player.SetIgnoreLookInput(true);
-    Player.SetPause(true);
     if (auto* Audio = GetWorld()->GetSubsystem<UFrontRoomsEnvironmentAudioSubsystem>()) Audio->SetSuppressed(true);
     Player.bShowMouseCursor = true;
     Player.SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false));
-    if (!GEngine || !GEngine->GameViewport || GEngine->GameViewport->GetWorld() != GetWorld()) return;
 
     TWeakObjectPtr<APlayerController> RetryPlayer(&Player);
     const auto* WorldRuntime = GetRuntimeWorld();
     const auto Summary = WorldRuntime ? WorldRuntime->GetCaughtRunStats() : FCaughtSummary{Floor};
-    const bool bHandheld = FrontRoomsTouchDisplay::WantsTouchControls();
-    const bool bWarmCamera = IsAtTitle();
-    const auto Frost = bHandheld && !bWarmCamera && Player.IsLocalController() && Player.GetViewTarget()
-        ? FFrontRoomsCaughtFrost::Arm(*GEngine->GameViewport, *GetWorld()) : nullptr;
     const auto Learned = WorldRuntime ? WorldRuntime->GetCaughtRule() : NullOpt;
-    const auto Overlay = SNew(SFrontRoomsCaughtOverlay)
-        .Summary(Summary)
-        .Rule(Learned ? FrontRoomsRunRecords::CaughtLine(*Learned, FrontRoomsPhoneText::Language()) : FString())
-        .Player(RetryPlayer)
-        .CapturedAt(CaughtAt)
-        .Handheld(bHandheld)
-        .OpaqueWarmPass(bWarmCamera)
-        .CameraFrost(Frost)
-        .OnTryAgain(FSimpleDelegate::CreateLambda([RetryPlayer, bFixedSeed = bHasFixedSeed, Seed = PreviewSeed]
-        {
-            if (auto* Controller = RetryPlayer.Get()) OpenRetryLevel(*Controller, bFixedSeed, Seed);
-        }));
-    CaughtOverlay = Overlay;
-    GEngine->GameViewport->AddViewportWidgetContent(Overlay, 60);
-    if (const auto& Handheld = Overlay->GetHandheld())
+    const FString Rule = Learned ? FrontRoomsRunRecords::CaughtLine(*Learned, FrontRoomsPhoneText::Language()) : FString();
+    const auto Restart = FSimpleDelegate::CreateLambda([RetryPlayer, bFixedSeed = bHasFixedSeed, Seed = PreviewSeed]
     {
-        Player.bShowMouseCursor = HandheldInput(&Player) == EHandheldDevice::Keyboard;
-        Player.SetInputMode(FInputModeUIOnly().SetWidgetToFocus(Handheld).SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock));
-        if (!Handheld->HasAnyUserFocus().IsSet())
-            FSlateApplication::Get().SetKeyboardFocus(Handheld, EFocusCause::SetDirectly);
+        if (auto* Controller = RetryPlayer.Get()) OpenRetryLevel(*Controller, bFixedSeed, Seed);
+    });
+    const auto ShowCard = FSimpleDelegate::CreateWeakLambda(this, [this, RetryPlayer, Summary, Rule, Restart]
+    {
+        if (!RetryPlayer.IsValid() || !GEngine || !GEngine->GameViewport || GEngine->GameViewport->GetWorld() != GetWorld()) return;
+        APlayerController& Player = *RetryPlayer;
+        const bool bHandheld = FrontRoomsTouchDisplay::WantsTouchControls();
+        const bool bWarmCamera = IsAtTitle();
+        const auto Frost = bHandheld && !bWarmCamera && Player.IsLocalController() && Player.GetViewTarget()
+            ? FFrontRoomsCaughtFrost::Arm(*GEngine->GameViewport, *GetWorld()) : nullptr;
+        const auto Overlay = SNew(SFrontRoomsCaughtOverlay)
+            .Summary(Summary)
+            .Rule(Rule)
+            .Player(RetryPlayer)
+            .CapturedAt(CaughtAt)
+            .Handheld(bHandheld)
+            .OpaqueWarmPass(bWarmCamera)
+            .CameraFrost(Frost)
+            .OnTryAgain(Restart);
+        CaughtOverlay = Overlay;
+        GEngine->GameViewport->AddViewportWidgetContent(Overlay, 60);
+        if (const auto& Handheld = Overlay->GetHandheld())
+        {
+            Player.bShowMouseCursor = HandheldInput(&Player) == EHandheldDevice::Keyboard;
+            Player.SetInputMode(FInputModeUIOnly().SetWidgetToFocus(Handheld).SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock));
+            if (!Handheld->HasAnyUserFocus().IsSet())
+                FSlateApplication::Get().SetKeyboardFocus(Handheld, EFocusCause::SetDirectly);
+        }
+    });
+
+    // The old television takes the picture over from the game's own; it stops the world itself, once a raised phone has sunk.
+    if (auto* Television = UFrontRoomsCaughtTv::Get(GetWorld()); Television && !IsAtTitle())
+    {
+        UFrontRoomsCaughtTv::FCatch Catch;
+        const APawn* Pawn = Player.GetPawn();
+        const auto Venue = WorldRuntime && Pawn ? WorldRuntime->GetCaughtVenue(Pawn->GetActorLocation()) : EFrontRoomsCaughtVenue::FrontRooms;
+        Catch.Facts = FrontRoomsCaughtTvFactsOf(Summary, Venue);
+        Catch.Facts.Tell(Rule);
+        Catch.Key = [RetryPlayer]
+        {
+            using namespace FrontRoomsDesktopKeyboardActionBinding;
+            switch (HandheldInput(RetryPlayer.Get()))
+            {
+                case EHandheldDevice::PlayStation: return FString(TEXT("\u00D7"));
+                case EHandheldDevice::Nintendo: return FString(TEXT("B"));
+                case EHandheldDevice::Xbox: return FString(TEXT("A"));
+                default: return FString(Label(Key(RetryPlayer.Get(), EAction::EndRun)));
+            }
+        };
+        Catch.Restart = Restart;
+        Catch.Card = ShowCard;
+        if (Television->Take(Player, MoveTemp(Catch))) return;
     }
+    Player.SetPause(true);
+    ShowCard.ExecuteIfBound();
 }
 
 bool AFrontRoomsCampaignMode::TryAgain(APlayerController& Player, bool bDelayedInput)
 {
     if (!bCaught || (bDelayedInput && FPlatformTime::Seconds() - CaughtAt < .6)) return false;
-    if (CaughtOverlay) StaticCastSharedPtr<SFrontRoomsCaughtOverlay>(CaughtOverlay)->BeginRetry();
+    if (auto* Television = UFrontRoomsCaughtTv::Get(GetWorld()); Television && Television->IsOn()) Television->TryAgain();
+    else if (CaughtOverlay) StaticCastSharedPtr<SFrontRoomsCaughtOverlay>(CaughtOverlay)->BeginRetry();
     else OpenRetryLevel(Player, bHasFixedSeed, PreviewSeed);
     return true;
 }
@@ -707,11 +768,16 @@ namespace
             : Test(InTest), CameraMotion(InMotion), bHandheld(bInHandheld),
               bCameraMotionReduced(FParse::Param(FCommandLine::Get(), TEXT("FrontRoomsTestCaughtReducedMotion"))),
               bReduced(bCameraMotionReduced || FParse::Param(FCommandLine::Get(), TEXT("FrontRoomsPreviewOSReduceMotion"))),
-              bRequireFrost(bHandheld && FParse::Param(FCommandLine::Get(), TEXT("FrontRoomsTestCaughtRequireFrost"))) {}
+              bRequireFrost(bHandheld && FParse::Param(FCommandLine::Get(), TEXT("FrontRoomsTestCaughtRequireFrost")))
+        {
+            // On desktop the old television comes first; this is the paper card behind it.
+            if (Television) Television->SetWithCurrentPriority(0);
+        }
 
         ~FCaughtViewportRun() override
         {
             RemoveFrostWitnesses();
+            if (Television) Television->SetWithCurrentPriority(PreviousTelevision);
             if (bSetMotion) CameraMotion.SetWithCurrentPriority(PreviousMotion);
         }
 
@@ -970,6 +1036,8 @@ namespace
 
         FAutomationTestBase& Test;
         IConsoleVariable& CameraMotion;
+        IConsoleVariable* const Television = IConsoleManager::Get().FindConsoleVariable(TEXT("FrontRooms.Caught.Tv"));
+        const int32 PreviousTelevision = Television ? Television->GetInt() : 1;
         const bool bHandheld;
         const bool bCameraMotionReduced;
         const bool bReduced;

@@ -2,6 +2,7 @@
 
 #include "FrontRoomsCampaign.h"
 #include "FrontRoomsCampaignFloorTestAccess.h"
+#include "FrontRoomsCaughtTv.h"
 #include "FrontRoomsPhoneText.h"
 #include "FrontRoomsThreatReadout.h"
 #include "FrontRoomsViewportAudit.h"
@@ -22,9 +23,11 @@
 #include "FrontRoomsExitEnvironment.h"
 #include "FrontRoomsExitInteraction.h"
 #include "FrontRoomsPlayerPhone.h"
+#include "FrontRoomsProceduralWarnLook.h"
 #include "FrontRoomsProceduralWorld.h"
 #include "FrontRoomsReception.h"
 #include "FrontRoomsRelayActor.h"
+#include "FrontRoomsRelayTestAccess.h"
 #include "FrontRoomsStationEnvironment.h"
 #include "FrontRoomsWalkableStairScene.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -38,11 +41,6 @@
 #include "Misc/ScopeExit.h"
 #include "Widgets/Input/SCheckBox.h"
 #include "Widgets/SWindow.h"
-
-struct FFrontRoomsRelayBraceTestAccess
-{
-    static const AFrontRoomsStreamedDoor* BreakingDoor(const AFrontRoomsProceduralWorld& Map) { return Map.GetRelayBreakingDoor(); }
-};
 
 namespace
 {
@@ -491,6 +489,7 @@ namespace
         bool bDropped = false;
         bool bSaw = false;
         bool bChase = false;
+        float TubeSeen = 0.f;
         bool bStoppedAtExit = false;
         bool bBraceWalkHeld = false;
         bool bBraceBegan = false;
@@ -815,6 +814,8 @@ namespace
         {
             bSaw |= Runtime->ReadSight().bRelaySeesPlayer;
             bChase |= Runtime->ReadRigFrame().State == EFrontRoomsRelayRigState::Chase;
+            if (const auto* Look = World->GetSubsystem<UFrontRoomsWarnLookSubsystem>(); Look && !Map->IsRelayCaught())
+                TubeSeen = Look->IsShown() ? Look->LastRecord().Tube : 0.f;
         }
 
         bool CrossDoor()
@@ -850,7 +851,21 @@ namespace
             const FHitResult Lock = Aim(*World, Eye, Leaf);
             if (!Test.TestTrue(TEXT("Use the ordinary EXIT lock and turn the collected key"),
                 Lock.GetActor() == Door && Gate->HandleUse(nullptr, Eye, Lock))) return false;
+            // The original gives a turn up while the pursuer has the player (FrontRoomsDoorShot.Tick). It is made in a moment when it has not.
+            const FFrontRoomsRelayRigFrame Chasing = Runtime->ReadRigFrame();
+            FFrontRoomsRelayRigFrame Unaware = Chasing;
+            Unaware.bLockedOn = false;
+            Unaware.Spotting = 0.f;
+            if (Chasing.bLockedOn)
+            {
+                Gate->TickPlayer(nullptr, 1.55f);
+                Test.TestTrue(TEXT("Under the pursuer's eyes the key does not turn"), !Gate->IsUnlockInProgress() && !Gate->IsUnlocked());
+                Runtime->UpdateRig(Unaware);
+                if (!Test.TestTrue(TEXT("Out of its sight the lock takes the key again"), Gate->HandleUse(nullptr, Eye, Lock))) return false;
+            }
+            Runtime->UpdateRig(Unaware);
             Gate->TickPlayer(nullptr, 1.55f);
+            Runtime->UpdateRig(Chasing);
 
             const FTransform Hinge = Door->GetActorTransform();
             const double Side = Hinge.InverseTransformPosition(Front).Y > 0. ? 1. : -1.;
@@ -921,6 +936,12 @@ namespace
                 Run.Floor==1 && Run.Seconds>0 && Run.ZonesVisited>0);
             Test.TestTrue(TEXT("Caught state freezes the player and world through campaign mode"),
                 Player->IsMoveInputIgnored() && Player->IsLookInputIgnored() && Player->IsPaused());
+            if (const auto* Television = UFrontRoomsCaughtTv::Get(World); Television && Television->IsOn())
+            {
+                const float Tube = Television->ReadForTest().TubeBefore;
+                Test.TestEqual(TEXT("The television takes the picture as far as the look had bent it"), Tube, TubeSeen, .05f);
+                Test.AddInfo(FString::Printf(TEXT("The picture lay %.2f of the way on its pane at the catch"), Tube));
+            }
             if (bRealViewport) return true;
             if (!Test.TestTrue(TEXT("Real campaign retry is accepted after capture"), Mode->TryAgain(*Player, false))) return true;
             const auto* Context = GEngine->GetWorldContextFromWorld(World);

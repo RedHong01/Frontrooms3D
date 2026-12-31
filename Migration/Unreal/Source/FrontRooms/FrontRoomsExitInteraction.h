@@ -91,7 +91,7 @@ private:
     void AnnounceStairKey();
     void TickStairKeyPickup(float WorldSeconds);
     void EmitUnlockAudio(float Clock, bool bShotActive);
-    void CancelTurn(bool bFromUse);
+    void CancelTurn(bool bFromUse, bool bThreat = false);
     void FinishTurn();
     void ReleaseDoor();
     void SetControls(APlayerController* Player);

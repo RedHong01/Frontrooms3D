@@ -7,6 +7,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
+#include "GenerateMips.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/App.h"
 #include "PostProcess/PostProcessMaterialInputs.h"
@@ -112,6 +113,7 @@ namespace
 struct FFrontRoomsCaughtFrost::FRequest
 {
     TAtomic<ECapture> Status{ECapture::Pending};
+    TAtomic<int32> Frames{0};
     FTextureRHIRef Destination;
 };
 
@@ -206,11 +208,13 @@ private:
                 else
                     AddDrawTexturePass(Graph, View, Camera.Texture, Picture, Input.Min, Input.Size(),
                         FIntPoint::ZeroValue, Preview, TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp>::GetRHI());
+                if (Picture->Desc.NumMips > 1) FGenerateMips::Execute(Graph, View.GetFeatureLevel(), Picture);
                 Graph.SetTextureAccessFinal(Picture, ERHIAccess::SRVMask);
                 Graph.AddPostExecuteCallback([State = Request]
                 {
                     auto Pending = ECapture::Pending;
                     State->Status.CompareExchange(Pending, ECapture::Ready);
+                    ++State->Frames;
                 });
             }
             return Inputs.ReturnUntouchedSceneColorForPostProcessing(Graph);
@@ -261,8 +265,15 @@ TSharedPtr<FFrontRoomsCaughtFrost> FFrontRoomsCaughtFrost::ArmSettingsPreview(
     return ArmCapture(Client, World, Picture);
 }
 
+TSharedPtr<FFrontRoomsCaughtFrost> FFrontRoomsCaughtFrost::ArmLive(
+    UGameViewportClient& Client, UWorld& World, FIntPoint Picture, bool bMips)
+{
+    if (Picture.X <= 0 || Picture.Y <= 0) return nullptr;
+    return ArmCapture(Client, World, Picture, bMips);
+}
+
 TSharedPtr<FFrontRoomsCaughtFrost> FFrontRoomsCaughtFrost::ArmCapture(
-    UGameViewportClient& Client, UWorld& World, FIntPoint PreviewSize)
+    UGameViewportClient& Client, UWorld& World, FIntPoint PreviewSize, bool bMips)
 {
     check(IsInGameThread());
     FViewport* Viewport = Client.Viewport;
@@ -282,7 +293,8 @@ TSharedPtr<FFrontRoomsCaughtFrost> FFrontRoomsCaughtFrost::ArmCapture(
     Frost->Target.Reset(NewObject<UTextureRenderTarget2D>(Outer));
     Frost->Target->RenderTargetFormat = RTF_RGBA8_SRGB;
     Frost->Target->SRGB = true;
-    Frost->Target->Filter = TF_Bilinear;
+    Frost->Target->Filter = bMips ? TF_Trilinear : TF_Bilinear;
+    Frost->Target->bAutoGenerateMips = bMips;
     Frost->Target->AddressX = TA_Clamp;
     Frost->Target->AddressY = TA_Clamp;
     Frost->Target->InitCustomFormat(Extent.X, Extent.Y, PF_B8G8R8A8, false);
@@ -309,6 +321,8 @@ TSharedPtr<const FSlateBrush> FFrontRoomsCaughtFrost::BrushIfReady() const
     check(IsInGameThread());
     return Request && Request->Status.Load() == ECapture::Ready ? Brush : nullptr;
 }
+
+int32 FFrontRoomsCaughtFrost::FramesTaken() const { return Request ? Request->Frames.Load() : 0; }
 
 void FFrontRoomsCaughtFrost::Cancel()
 {

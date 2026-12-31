@@ -239,4 +239,10 @@ namespace FrontRoomsExitChain
     {
         if (auto* Motion = Door.FindComponentByClass<UFrontRoomsExitChainMotion>()) Motion->FinishTurn(bCommitted, bReset);
     }
+
+    const USceneComponent* Plug(const AActor& Door)
+    {
+        const auto* Motion = Door.FindComponentByClass<UFrontRoomsExitChainMotion>();
+        return Motion ? Motion->GetPlug() : nullptr;
+    }
 }

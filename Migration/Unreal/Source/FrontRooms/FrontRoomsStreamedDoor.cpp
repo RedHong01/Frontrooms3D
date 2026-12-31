@@ -16,6 +16,7 @@
 #include "FrontRoomsDoorLeakMaterial.h"
 #include "FrontRoomsExitChain.h"
 #include "FrontRoomsExitEnvironment.h"
+#include "FrontRoomsRollingChairs.h"
 #include "FrontRoomsSurfaceBinding.h"
 #include "FrontRoomsProceduralWorld.h"
 #include "GameFramework/Character.h"
@@ -1209,7 +1210,10 @@ void AFrontRoomsStreamedDoor::AdvanceMotion(float DeltaSeconds, TOptional<FVecto
 
     const float Allowed = BlockingFeet.IsSet() && !FMath::IsNearlyEqual(Angle, Target, 1.e-5f)
         ? LimitByBody(Target, BlockingFeet.GetValue()) : Target;
-    Angle = FMath::Clamp(Allowed, Angle - MaxAngleStep, Angle + MaxAngleStep);
+    const float Next = FMath::Clamp(Allowed, Angle - MaxAngleStep, Angle + MaxAngleStep);
+    bool bRestsOnChair = false;
+    Angle = UFrontRoomsRollingChairs::LimitLeaf(*this, Angle, Next, Motion == EFrontRoomsDoorMotion::Shut, Dt, bRestsOnChair);
+    const bool bHeldByChair = !FMath::IsNearlyEqual(Angle, Next, .001f);
     PoseLeaf();
     SampleDoorMotion(PreviousMotion, PreviousAngle, Dt);
     const bool bBlockedByPlayer = !FMath::IsNearlyEqual(Allowed, Target, 0.001f);
@@ -1220,7 +1224,15 @@ void AFrontRoomsStreamedDoor::AdvanceMotion(float DeltaSeconds, TOptional<FVecto
     if (Contact != EContact::None)
         if (auto* Map = Cast<AFrontRoomsProceduralWorld>(GetOwner()))
             Map->ReportRelayDoorBodyContact(*this, BlockingFeet.GetValue(), Contact == EContact::ThrowStopped);
-    if (bBlockedByPlayer)
+    if (bRestsOnChair)
+    {
+        // Ajar, as a squeeze leaves it, for the next press.
+        Motion = EFrontRoomsDoorMotion::Rest;
+        bBodyRest = true;
+        bSwingLocked = bTargetOpen = false;
+        return;
+    }
+    if (bBlockedByPlayer || bHeldByChair)
     {
         bSwingLocked = false;
         if (Motion == EFrontRoomsDoorMotion::Shut) Clock = ShutPhase(Angle, bFastSwing);

@@ -25,6 +25,7 @@ public:
     void FinishTurn(bool bCommitted, bool bReset);
 
     bool IsPlaying() const;
+    const USceneComponent* GetPlug() const;
 
 protected:
     void TickComponent(float Delta, ELevelTick TickType, FActorComponentTickFunction* TickFunction) override;

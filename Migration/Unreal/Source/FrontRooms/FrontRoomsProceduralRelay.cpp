@@ -1,7 +1,11 @@
 #include "FrontRoomsProceduralWorld.h"
+#include "../../../UnrealCore/FrontRoomsMapArch.hpp"
 #include "../../../UnrealCore/FrontRoomsRelayWithdraw.hpp"
 #include "FrontRoomsMobileHapticsSubsystem.h"
+#include "FrontRoomsCameraJolts.h"
 #include "FrontRoomsCaptions.h"
+#include "FrontRoomsCaughtTv.h"
+#include "FrontRoomsDoorHandles.h"
 
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -9,9 +13,11 @@
 #include "Engine/World.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
+#include "Engine/OverlapResult.h"
 #include "SceneView.h"
 #include "ConvexVolume.h"
 #include "FrontRoomsProceduralOpening.h"
+#include "FrontRoomsProceduralWarnLook.h"
 #include "FrontRoomsProceduralWayfinding.h"
 #include "FrontRoomsRoomAssets.h"
 #include "FrontRoomsRelayActor.h"
@@ -33,6 +39,7 @@
 #include "../../../UnrealCore/FrontRoomsWarningLampHold.hpp"
 #include "Algo/Reverse.h"
 #include "../../../UnrealCore/FrontRoomsRelaySweep.hpp"
+#include "../../../UnrealCore/FrontRoomsRelaySteering.hpp"
 #include "../../../UnrealCore/FrontRoomsRelayWay.hpp"
 #include "../../../UnrealCore/FrontRoomsRunRecords.hpp"
 #include "../../../UnrealCore/FrontRoomsWayCueToward.hpp"
@@ -96,6 +103,17 @@ namespace
         const auto* Door = Cast<AFrontRoomsStreamedDoor>(Hit.GetActor());
         return Door && Door->PassesPlayerVisionLite(Hit.GetComponent(), Hit.ImpactPoint);
     }
+
+    // Walls, columns, doors and glass stop the pursuer for good. The rooms' furniture is the map's own movable collision.
+    bool IsFurniture(const AActor& Map, const UPrimitiveComponent* Part)
+    {
+        return Part && Part->GetOwner() == &Map && Part->GetCollisionObjectType() == ECC_WorldDynamic;
+    }
+
+#if !UE_BUILD_SHIPPING
+    TAutoConsoleVariable<int32> CVarRelayPlainWalk(TEXT("FrontRooms.Relay.PlainWalk"), 0,
+        TEXT("1 walks the pursuer straight at every crossing, sliding along what it meets, to compare."));
+#endif
 
     bool InAreaOrRing(CellRect Area, FIntPoint Cell)
     {
@@ -197,6 +215,7 @@ struct AFrontRoomsProceduralWorld::FRuntimeRelay
     bool bFinalDoorBlow = false;
     TArray<FIntPoint> Route;
     int32 RouteIndex = 0;
+    Relay::RelaySteering Steering;
     TSet<FFrontRoomsDoorEdgeKey> OpenLicenses;
     TSet<FFrontRoomsDoorEdgeKey> BreakLicenses;
     TArray<FIntPoint> SearchSpots;
@@ -216,6 +235,26 @@ struct AFrontRoomsProceduralWorld::FRuntimeRelay
     bool bRepicking = false;
 
     int32 ReadTier() const { return FMath::Clamp(1 + (ExploredBefore + ExploredFloor.Num()) / 150, 1, 5); }
+
+    // Where a new route sets out from. On a way round furniture the body may stand in the cell beside its leg.
+    FIntPoint RouteCell(FIntPoint Body) const
+    {
+        return Point(Steering.RouteCell(Grid(Body),
+            Route.IsValidIndex(RouteIndex) ? std::optional(Grid(Route[RouteIndex])) : std::nullopt));
+    }
+
+    // What the drawn body has to respect. Nothing of it reaches the pursuer's own steering or senses.
+    FFrontRoomsRelayStage StageBody(const AFrontRoomsProceduralWorld& World, bool bFrozen) const;
+    TOptional<FIntPoint> NextCell(FIntPoint At) const;
+
+    // The walking body between two points on the floor, as wide and as tall as it is on its way.
+    FCollisionQueryParams WalkQuery() const;
+    bool Fits(const AFrontRoomsProceduralWorld& World, FVector Feet, bool bFurniture) const;
+    bool Meets(const AFrontRoomsProceduralWorld& World, FVector From, FVector To, bool bFurniture, FHitResult& Hit) const;
+    // One step to a point: straight, round the furniture, or through it if there is no way round. True on arrival.
+    // With Enter it only has to get into that cell. A last point that furniture covers is reached beside it.
+    bool Walk(AFrontRoomsProceduralWorld& World, FVector Target, float SpeedCm, float Seconds, bool bLast,
+        TOptional<FIntPoint> Enter = {});
 };
 
 bool AFrontRoomsProceduralWorld::IsRelayCaught() const
@@ -996,11 +1035,14 @@ void AFrontRoomsProceduralWorld::SetRelayRigState(EFrontRoomsRelayRigState State
     Run.Progress = Run.Actor->GetActorLocation();
     Run.Route.Reset();
     Run.RouteIndex = 0;
+    Run.Steering.Reset();
     Run.ListeningDoor.Reset();
 }
 
 void AFrontRoomsProceduralWorld::LicenseRelayArrival()
 {
+    // It is on its way: from here on a catch can come, and its screen should not have to wait for its set.
+    UFrontRoomsCaughtTv::Prepare(GetWorld());
     auto& Run = *RelayRun;
     Run.OpenLicenses.Reset();
     Run.BreakLicenses.Reset();
@@ -1079,7 +1121,7 @@ bool AFrontRoomsProceduralWorld::PlanRelaySweepLeg(FIntPoint Goal, bool bOpenLic
 {
     auto& Run = *RelayRun;
     const FTransform Transform = GetActorTransform();
-    const auto From = Grid(CellOf(Transform.InverseTransformPosition(Run.Actor->GetActorLocation())));
+    const auto From = Grid(Run.RouteCell(CellOf(Transform.InverseTransformPosition(Run.Actor->GetActorLocation()))));
     const Relay::Point Feet = ToRelay(Transform.InverseTransformPosition(Run.Player.Feet));
     const auto Map = RelayDeviceGraph();
     Relay::PathField Field(Relay::PlayerFieldCap);
@@ -1124,7 +1166,7 @@ bool AFrontRoomsProceduralWorld::PlanRelayRoute(FVector Goal, bool bUseLicenses)
 {
     auto& Run = *RelayRun;
     const FTransform Transform = GetActorTransform();
-    const FIntPoint Start = CellOf(Transform.InverseTransformPosition(Run.Actor->GetActorLocation()));
+    const FIntPoint Start = Run.RouteCell(CellOf(Transform.InverseTransformPosition(Run.Actor->GetActorLocation())));
     const FIntPoint Target = CellOf(Transform.InverseTransformPosition(Goal));
     if (Run.Sweep && Run.Actor->GetState() == EFrontRoomsRelayRigState::Wander)
         return PlanRelaySweepLeg(Target, Run.bSweepOpenLicenses, false);
@@ -1176,38 +1218,100 @@ bool AFrontRoomsProceduralWorld::PlanRelayRoute(FVector Goal, bool bUseLicenses)
     return Start == Target || !Run.Route.IsEmpty();
 }
 
-bool AFrontRoomsProceduralWorld::StepRelayToward(FVector Target, float SpeedCm, float Seconds)
+FCollisionQueryParams AFrontRoomsProceduralWorld::FRuntimeRelay::WalkQuery() const
 {
-    auto& Run = *RelayRun;
-    AFrontRoomsRelayActor& Actor = *Run.Actor;
-    const FVector Feet = Actor.GetActorLocation();
-    Target.Z = Feet.Z;
-    const double Distance = FVector::Dist2D(Target, Feet);
-    if (Distance <= 1.0) return true;
-    const FVector Direction = (Target - Feet) / Distance;
-    const double Step = FMath::Min(Distance, static_cast<double>(SpeedCm * Seconds));
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(FrontRoomsRelayWalk), false, Actor.Get());
+    if (Player.Actor.IsValid()) Query.AddIgnoredActor(Player.Actor.Get());
+    // What it already stands in does not stop it walking out.
+    Query.bFindInitialOverlaps = false;
+    return Query;
+}
+
+bool AFrontRoomsProceduralWorld::FRuntimeRelay::Fits(const AFrontRoomsProceduralWorld& World, FVector Feet, bool bFurniture) const
+{
+    const FVector Centre = Feet + FVector::UpVector * AFrontRoomsRelayActor::ProbeCenterCm;
+    const auto Body = FCollisionShape::MakeCapsule(AFrontRoomsRelayActor::ProbeRadiusCm, AFrontRoomsRelayActor::ProbeHalfCm);
+    if (bFurniture)
+        return !World.GetWorld()->OverlapBlockingTestByChannel(Centre, FQuat::Identity, ECC_Pawn, Body, WalkQuery());
+    TArray<FOverlapResult> Found;
+    World.GetWorld()->OverlapMultiByChannel(Found, Centre, FQuat::Identity, ECC_Pawn, Body, WalkQuery());
+    return !Found.ContainsByPredicate([&](const FOverlapResult& Part)
+    {
+        return Part.bBlockingHit && !IsFurniture(World, Part.GetComponent());
+    });
+}
+
+bool AFrontRoomsProceduralWorld::FRuntimeRelay::Meets(const AFrontRoomsProceduralWorld& World, FVector From, FVector To,
+    bool bFurniture, FHitResult& Hit) const
+{
     const FVector Height = FVector::UpVector * AFrontRoomsRelayActor::ProbeCenterCm;
     const auto Body = FCollisionShape::MakeCapsule(AFrontRoomsRelayActor::ProbeRadiusCm, AFrontRoomsRelayActor::ProbeHalfCm);
-    FCollisionQueryParams Query(SCENE_QUERY_STAT(FrontRoomsRelayWalk), false, &Actor);
-    if (Run.Player.Actor.IsValid()) Query.AddIgnoredActor(Run.Player.Actor.Get());
-    Query.bFindInitialOverlaps = false;
-
-    FHitResult Hit;
-    FVector Move = Direction * Step;
-    if (GetWorld()->SweepSingleByChannel(Hit, Feet + Height, Feet + Height + Move, FQuat::Identity, ECC_Pawn, Body, Query))
+    auto Query = WalkQuery();
+    while (World.GetWorld()->SweepSingleByChannel(Hit, From + Height, To + Height, FQuat::Identity, ECC_Pawn, Body, Query))
     {
-        const FVector Normal = Hit.Normal.GetSafeNormal2D();
-        const FVector Slide = FVector::VectorPlaneProject(Move, Normal);
+        if (bFurniture || !IsFurniture(World, Hit.GetComponent())) return true;
+        Query.AddIgnoredComponent(Hit.GetComponent());
+    }
+    return false;
+}
+
+bool AFrontRoomsProceduralWorld::FRuntimeRelay::Walk(AFrontRoomsProceduralWorld& World, FVector Target, float SpeedCm,
+    float Seconds, bool bLast, TOptional<FIntPoint> Enter)
+{
+    const FTransform Transform = World.GetActorTransform();
+    const FVector Feet = Actor->GetActorLocation();
+    const auto ToWorld = [&](Relay::Point At)
+    {
+        FVector Where = Transform.TransformPosition(ToLocal(At));
+        Where.Z = Feet.Z;
+        return Where;
+    };
+    const Relay::SteeringProbe Probe{
+        [&](Relay::Point At, bool bFurniture) { return Fits(World, ToWorld(At), bFurniture); },
+        [&](Relay::Point From, Relay::Point To, bool bFurniture)
+        {
+            FHitResult Hit;
+            return !Meets(World, ToWorld(From), ToWorld(To), bFurniture, Hit);
+        },
+        [&](GridCoord Cell) { return World.RelayCellLoaded(Point(Cell)) && !World.RelaySanctuary(Point(Cell)); }};
+    Relay::Point At = ToRelay(Transform.InverseTransformPosition(Feet));
+    bool bPlain = false;
+#if !UE_BUILD_SHIPPING
+    bPlain = CVarRelayPlainWalk.GetValueOnGameThread() != 0;
+#endif
+    bool bArrived = false;
+    FVector Move;
+    if (bPlain)
+    {
+        Target.Z = Feet.Z;
+        const double Distance = FVector::Dist2D(Target, Feet);
+        if (Distance <= 1.0) return true;
+        Move = (Target - Feet) * (FMath::Min(Distance, double(SpeedCm * Seconds)) / Distance);
+    }
+    else
+    {
+        bArrived = Steering.Move(At, ToRelay(Transform.InverseTransformPosition(Target)), SpeedCm * Seconds / CmPerMetre,
+            Seconds, bLast, Enter ? std::optional(Grid(*Enter)) : std::nullopt, Probe);
+        Move = ToWorld(At) - Feet;
+    }
+
+    // It looks four times a second. A leaf that swings in between holds the body, and a wall always does.
+    FHitResult Hit;
+    if (Meets(World, Feet, Feet + Move, bPlain, Hit))
+    {
+        const FVector Slide = FVector::VectorPlaneProject(Move, Hit.Normal.GetSafeNormal2D());
         const FVector Adjusted = Move * FMath::Max(0.f, Hit.Time - .02f) + Slide * (1.f - Hit.Time);
         if (Adjusted.IsNearlyZero()) return false;
-        FHitResult SlideHit;
-        const bool bBlocked = GetWorld()->SweepSingleByChannel(SlideHit, Feet + Height, Feet + Height + Adjusted,
-            FQuat::Identity, ECC_Pawn, Body, Query);
-        Move = bBlocked ? Adjusted * FMath::Max(0.f, SlideHit.Time - .02f) : Adjusted;
+        Move = Meets(World, Feet, Feet + Adjusted, bPlain, Hit) ? Adjusted * FMath::Max(0.f, Hit.Time - .02f) : Adjusted;
     }
-    if (Move.SizeSquared2D() <= .01) return false;
-    Actor.SetActorLocationAndRotation(Feet + Move, Move.Rotation(), false, nullptr, ETeleportType::None);
-    return FVector::DistSquared2D(Actor.GetActorLocation(), Target) <= 1.0;
+    if (Move.SizeSquared2D() <= .01) return bArrived;
+    Actor->SetActorLocationAndRotation(Feet + Move, Move.Rotation(), false, nullptr, ETeleportType::None);
+    return bPlain ? FVector::DistSquared2D(Feet + Move, Target) <= 1.0 : bArrived;
+}
+
+bool AFrontRoomsProceduralWorld::StepRelayToward(FVector Target, float SpeedCm, float Seconds)
+{
+    return RelayRun->Walk(*this, Target, SpeedCm, Seconds, true);
 }
 
 bool AFrontRoomsProceduralWorld::FollowRelayRoute(float SpeedCm, float Seconds)
@@ -1217,11 +1321,12 @@ bool AFrontRoomsProceduralWorld::FollowRelayRoute(float SpeedCm, float Seconds)
     const bool bWithdraw = Actor.GetState() == EFrontRoomsRelayRigState::Withdraw;
     const FTransform Transform = GetActorTransform();
     const FVector Feet = Actor.GetActorLocation();
-    const FIntPoint At = CellOf(Transform.InverseTransformPosition(Feet));
+    FIntPoint At = CellOf(Transform.InverseTransformPosition(Feet));
     while (Run.Route.IsValidIndex(Run.RouteIndex) && Run.Route[Run.RouteIndex] == At) ++Run.RouteIndex;
     if (!Run.Route.IsValidIndex(Run.RouteIndex)) return StepRelayToward(Run.RouteGoal, SpeedCm, Seconds);
 
     const FIntPoint Next = Run.Route[Run.RouteIndex];
+    At = Point(Run.Steering.LegFrom(Grid(At), Grid(Next)));
     if (FMath::Abs(Next.X - At.X) + FMath::Abs(Next.Y - At.Y) != 1)
         return bWithdraw || !PlanRelayRoute(Run.RouteGoal, Actor.GetState() == EFrontRoomsRelayRigState::Hunt ||
             Actor.GetState() == EFrontRoomsRelayRigState::Chase);
@@ -1235,7 +1340,7 @@ bool AFrontRoomsProceduralWorld::FollowRelayRoute(float SpeedCm, float Seconds)
         if (!Door) return bWithdraw || !PlanRelayRoute(Run.RouteGoal, true);
         if (!Door->IsPassable())
         {
-            if (!StepRelayToward(Crossing - Direction * 45.0, SpeedCm, Seconds)) return false;
+            if (!Run.Walk(*this, Crossing - Direction * 45.0, SpeedCm, Seconds, false)) return false;
             Actor.SetActorRotation(Direction.Rotation());
             if (Door->IsBroken()) return false;
             if (Door->IsRelayAjar())
@@ -1295,13 +1400,14 @@ bool AFrontRoomsProceduralWorld::FollowRelayRoute(float SpeedCm, float Seconds)
             Run.WindowTo = Crossing + Direction * 75.0;
             Run.WindowTo.Z = Feet.Z;
             Run.WindowTime = 0.f;
+            Run.Steering.Reset();
             Actor.SetActorRotation(Direction.Rotation());
             UFrontRoomsRelayAudioSubsystem::WindowStep(GetWorld(), Crossing);
         }
-        else StepRelayToward(Crossing - Direction * 90.0, SpeedCm, Seconds);
+        else Run.Walk(*this, Crossing - Direction * 90.0, SpeedCm, Seconds, false);
         return false;
     }
-    StepRelayToward(Crossing + Direction * 35.0, SpeedCm, Seconds);
+    Run.Walk(*this, Crossing + Direction * 35.0, SpeedCm, Seconds, false, Next);
     return false;
 }
 
@@ -1788,13 +1894,14 @@ void AFrontRoomsProceduralWorld::AdvanceReleasedRelay(float DeltaSeconds)
     else if (Run.SafeDoor.Phase() == Relay::SafeDoorPhase::Stop)
         Pose.LookWorld = Feet + Run.SafeDoorFacing * 100.f + FVector::UpVector * 160.f;
     else if (Run.ListenPoint) Pose.LookWorld = *Run.ListenPoint;
+    Pose.Stage = Run.StageBody(*this, Pursuit.BodyHeld());
     FFrontRoomsRelayLensInput Lens;
     Lens.DeltaSeconds = DeltaSeconds;
     Lens.Motion = Pose.State == State::BreakDoor ? Relay::LensMotion::BreakDoor :
         Pose.State == State::Search ? Relay::LensMotion::Search :
         Pose.bRunning ? Relay::LensMotion::Run : Pose.bMoving ? Relay::LensMotion::Walk : Relay::LensMotion::IdleListen;
     Lens.bReducedFlashing = Pose.bReducedFlashing;
-    Lens.bInDark = IsDarkFromRelay(At);
+    Lens.bInTheDark = IsDarkFromRelay(At);
     Lens.bSearchSnap = bSearchSnap;
     Lens.bDoorBlow = Run.bDoorBlow;
     Lens.bFinalDoorBlow = Run.bFinalDoorBlow;
@@ -2101,6 +2208,15 @@ bool AFrontRoomsProceduralWorld::CommitRelayCatch()
     UE_LOG(LogTemp, Display, TEXT("FrontRooms Relay: caught on floor %d after %.1f s since the entrance shut"), Run.Floor, Run.ArmTime);
     if (auto* Mode = GetWorld()->GetAuthGameMode<AFrontRoomsCampaignMode>())
     {
+        // The set follows the place: the guard's own in the station's rooms on every floor, the desk monitor in the office, else the one on its cart.
+        using ESet = caughtTv::Set;
+        const auto* Layout = Opening->Floor == 1 ? &Opening->Plan.layout : Opening->FloorStation ? &Opening->FloorStation->layout : nullptr;
+        const bool bStation = Layout && Layout->InStation(Grid(CellOf(GetActorTransform().InverseTransformPosition(Run.Player.Feet))));
+        UFrontRoomsCaughtTv::PlaceIs(GetWorld(), bStation ? ESet::Station :
+            GetCaughtVenue(Run.Player.Feet) == EFrontRoomsCaughtVenue::Office ? ESet::Office : ESet::Cart);
+        // The set's picture goes on from how far the black and white look already had the screen on a pane.
+        const auto* Look = GetWorld()->GetSubsystem<UFrontRoomsWarnLookSubsystem>();
+        UFrontRoomsCaughtTv::HandOver(GetWorld(), Look && Look->IsShown() ? Look->LastRecord().Tube : 0.f, {});
         if (auto* Pawn = Cast<APawn>(Run.Player.Actor.Get()))
             if (auto* Player = Cast<APlayerController>(Pawn->GetController()))
                 Mode->ShowCaught(*Player, Run.Floor, Run.ExploredBefore + Run.ExploredFloor.Num());
@@ -2207,6 +2323,9 @@ void AFrontRoomsProceduralWorld::AdvanceRelayDoorBreak()
         const int32 Stage = Door->GetRelayDamageStage();
         UFrontRoomsRelayAudioSubsystem::DoorBlow(GetWorld(), Run.BreakCrossing, float(Blow + 1) / Run.BlowCount,
             Stage, Door->UsesSteelBreakFamily(), Stage > StageBefore);
+        // Each blow is felt a little harder than the one before it.
+        UFrontRoomsCameraJolts::Shake(GetWorld(), Run.BreakCrossing, UFrontRoomsCameraJolts::BlowRangeCm,
+            FMath::Lerp(.2f, .6f, Final > 0 ? float(Blow) / Final : 1.f), .15f);
     }
 
     if (Time < Run.BreakSeconds) return;
@@ -2215,6 +2334,7 @@ void AFrontRoomsProceduralWorld::AdvanceRelayDoorBreak()
         CampaignRunStats.DoorBroken();
         Run.InspectThreat.HearBreak(Run.HunterClock, FVector::Distance(Run.BreakCrossing, Run.Player.Eye) / CmPerMetre);
         UFrontRoomsRelayAudioSubsystem::DoorBroke(GetWorld(), Run.BreakCrossing);
+        UFrontRoomsCameraJolts::Shake(GetWorld(), Run.BreakCrossing, UFrontRoomsCameraJolts::BlowRangeCm, 1.f, .3f);
     }
     if (Time >= Run.BreakSeconds + .30f) EndRelayDoorBreak();
 }
@@ -2237,6 +2357,74 @@ void AFrontRoomsProceduralWorld::EndRelayDoorBreak()
         }
         else PlanRelayRoute(Run.BreakingGoal, true);
     }
+}
+
+TOptional<FIntPoint> AFrontRoomsProceduralWorld::FRuntimeRelay::NextCell(FIntPoint At) const
+{
+    FIntPoint Next = At;
+    if (Actor->GetState() == EFrontRoomsRelayRigState::BreakDoor)
+    {
+        if (!BreakingDoor.IsValid()) return {};
+        const auto Key = BreakingDoor->GetEdgeKey();
+        const FIntPoint Far = Key.Cell + (Key.bNorth ? FIntPoint(0, 1) : FIntPoint(1, 0));
+        Next = At == Far ? Key.Cell : Far;
+    }
+    else if (Actor->GetState() != EFrontRoomsRelayRigState::Listen)
+        for (int32 Index = RouteIndex; Next == At && Route.IsValidIndex(Index); ++Index) Next = Route[Index];
+    return FMath::Abs(Next.X - At.X) + FMath::Abs(Next.Y - At.Y) == 1 ? TOptional<FIntPoint>(Next) : TOptional<FIntPoint>();
+}
+
+FFrontRoomsRelayStage AFrontRoomsProceduralWorld::FRuntimeRelay::StageBody(const AFrontRoomsProceduralWorld& World, bool bFrozen) const
+{
+    constexpr double WindowHalfCm = 70.;
+    constexpr double HoodHeightCm = 150.;
+    constexpr double HoodRadiusCm = 18.;
+    constexpr double ProbeReachCm = 130.;
+
+    FFrontRoomsRelayStage Stage;
+    Stage.bFrozen = bFrozen;
+    const FTransform& Transform = World.GetActorTransform();
+    const FVector Feet = Actor->GetActorLocation();
+    const FIntPoint At = CellOf(Transform.InverseTransformPosition(Feet));
+    const auto Next = NextCell(At);
+    Stage.CeilingCm = World.RelayCeiling(At);
+    if (Next) Stage.CeilingCm = FMath::Min(Stage.CeilingCm, World.RelayCeiling(*Next));
+    if (Actor->GetState() == EFrontRoomsRelayRigState::BreakDoor)
+        Stage.Blows = FFrontRoomsRelayBlows::Read(Blows, BlowCount, BreakSeconds, BreakStartingClock, StateTime);
+
+    for (const FIntPoint Step : WalkSteps)
+    {
+        const FIntPoint To = At + Step;
+        const bool bAhead = Next && *Next == To;
+        const EdgeKind Kind = World.TryRuntimeEdge(At, To).Get(EdgeKind::Wall);
+        if (Kind == EdgeKind::Wall || Kind == EdgeKind::Open || (Kind == EdgeKind::Window && !bAhead)) continue;
+
+        auto& Gap = Stage.Openings.AddDefaulted_GetRef();
+        Gap.Centre = World.RelayCrossingPoint(At, To);
+        Gap.Centre.Z = Feet.Z;
+        Gap.Through = Transform.TransformVectorNoScale(CellCenter(To) - CellCenter(At)).GetSafeNormal2D();
+        Gap.bAhead = bAhead;
+        if (Kind == EdgeKind::Window) Gap.HalfCm = WindowHalfCm;
+        else if (Kind == EdgeKind::Arch)
+        {
+            MapCarveArch Span;
+            const auto* Carve = World.Opening ? World.Opening->ActiveCarve() : nullptr;
+            if (!(Carve && Carve->TryArch(Grid(At), Grid(To), Span)) && !World.RunRoomArch(Grid(At), Grid(To), Span))
+                Span = MapArchOpening(World.LoadedSeed, Grid(At), Grid(To));
+            Gap.HalfCm = Span.width * CmPerMetre * .5;
+        }
+        else if (const auto* Door = World.FindLoadedDoor(EdgeKey(At, To))) Gap.LeafDegrees = Door->GetDoorOpenAngle();
+    }
+
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(FrontRoomsRelayHood), false, Actor.Get());
+    if (Player.Actor.IsValid()) Query.AddIgnoredActor(Player.Actor.Get());
+    FHitResult Hit;
+    const FVector Hood = Feet + FVector::UpVector * HoodHeightCm;
+    if (World.GetWorld()->SweepSingleByChannel(Hit, Hood, Hood + Actor->GetActorForwardVector() * (ProbeReachCm - HoodRadiusCm),
+            FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(HoodRadiusCm), Query) &&
+        !Hit.bStartPenetrating && !Cast<AFrontRoomsStreamedDoor>(Hit.GetActor()))
+        Stage.ClearAheadCm = static_cast<float>(Hit.Distance + HoodRadiusCm);
+    return Stage;
 }
 
 void AFrontRoomsProceduralWorld::SettleRelayDoor()
@@ -2472,6 +2660,7 @@ void AFrontRoomsProceduralWorld::OnStreamedDoorCue(const AFrontRoomsStreamedDoor
 {
     const auto Key = Door.GetEdgeKey();
     const FVector At = RelayCrossingPoint(Key.Cell, Key.Cell + (Key.bNorth ? FIntPoint(0, 1) : FIntPoint(1, 0)));
+    UFrontRoomsDoorHandles::Cue(Door, Cue);
     if (Cue.Kind == EFrontRoomsDoorCue::Locked && Cue.bPlayerAction)
     {
         // The map marks the opening centre; the Relay still hears the handle on the trier's face.
@@ -2487,6 +2676,9 @@ void AFrontRoomsProceduralWorld::OnStreamedDoorCue(const AFrontRoomsStreamedDoor
         const bool bOpening = Cue.Kind == EFrontRoomsDoorCue::OpenStarted;
         if (bFast) FrontRoomsMobileHaptics::PlayNear(GetWorld(), Cue.Position,
             bOpening ? FrontRoomsMobileHaptics::FMoment::DoorBarge : FrontRoomsMobileHaptics::FMoment::DoorSlam);
+        // A shoulder through the door is one shove forward.
+        if (bFast && bOpening)
+            UFrontRoomsCameraJolts::Kick(GetWorld(), At, UFrontRoomsCameraJolts::DoorRangeCm, .45f, .16f);
         const auto Noise = bFast ? (bOpening ? Relay::NoiseKind::Barge : Relay::NoiseKind::Slam) :
             (!Cue.bPlayerAction && bOpening ? Relay::NoiseKind::Unlock : Relay::NoiseKind::Ease);
         RelayLayer->ReportNoise(At, Noise);
@@ -2495,13 +2687,100 @@ void AFrontRoomsProceduralWorld::OnStreamedDoorCue(const AFrontRoomsStreamedDoor
                 Relay::Disturbance::EaseDoor, At);
     }
     else if (Cue.Kind == EFrontRoomsDoorCue::Latched)
+    {
         FrontRoomsMobileHaptics::PlayNear(GetWorld(), Cue.Position, FrontRoomsMobileHaptics::FMoment::DoorLatch);
+        UFrontRoomsCameraJolts::Shake(GetWorld(), Cue.Position, UFrontRoomsCameraJolts::DoorRangeCm, .3f, .15f);
+    }
+    else if (Cue.Kind == EFrontRoomsDoorCue::Handle)
+        UFrontRoomsCameraJolts::Shake(GetWorld(), Cue.Position, UFrontRoomsCameraJolts::DoorRangeCm, .3f, .15f);
 }
 
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Engine/Engine.h"
+#include "FrontRoomsRelayTestAccess.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
+
+const AFrontRoomsStreamedDoor* FFrontRoomsRelayBraceTestAccess::BreakingDoor(const AFrontRoomsProceduralWorld& Map)
+{
+    return Map.GetRelayBreakingDoor();
+}
+
+bool FFrontRoomsRelayBraceTestAccess::CanWalk(const AFrontRoomsProceduralWorld& Map, FIntPoint A, FIntPoint B)
+{
+    const auto Edge = Map.RelayPassage(A, B);
+    return (Edge.kind == EdgeKind::Open || Edge.kind == EdgeKind::Arch) && Edge.cost == 0.f;
+}
+
+FVector FFrontRoomsRelayBraceTestAccess::Crossing(const AFrontRoomsProceduralWorld& Map, FIntPoint A, FIntPoint B)
+{
+    return Map.RelayCrossingPoint(A, B);
+}
+
+bool FFrontRoomsRelayBraceTestAccess::Fits(const AFrontRoomsProceduralWorld& Map, FVector Feet, bool bFurniture)
+{
+    return Map.RelayRun->Fits(Map, Feet, bFurniture);
+}
+
+float FFrontRoomsRelayBraceTestAccess::DepthCm(const AFrontRoomsProceduralWorld& Map, FVector Feet, FString* Into)
+{
+    const FVector Centre = Feet + FVector::UpVector * AFrontRoomsRelayActor::ProbeCenterCm;
+    float Free = 0.f;
+    for (const float Less : {0.f, .01f, .1f, .5f, 1.f, 1.5f, 2.f, 2.7f, 4.f, 8.f, 16.f, 29.f})
+    {
+        TArray<FOverlapResult> Found;
+        const auto Body = FCollisionShape::MakeCapsule(AFrontRoomsRelayActor::ProbeRadiusCm - Less, AFrontRoomsRelayActor::ProbeHalfCm);
+        if (!Map.GetWorld()->OverlapMultiByChannel(Found, Centre, FQuat::Identity, ECC_Pawn, Body, Map.RelayRun->WalkQuery())) return Free;
+        Free = FMath::Max(Less, .001f);
+        const auto* Part = Found.FindByPredicate([](const FOverlapResult& One) { return One.bBlockingHit; });
+        if (Into && Part)
+        {
+            const auto* Mesh = Cast<UStaticMeshComponent>(Part->GetComponent());
+            *Into = Mesh && Mesh->GetStaticMesh() ? Mesh->GetStaticMesh()->GetName() : GetNameSafe(Part->GetActor());
+        }
+    }
+    return Free;
+}
+
+bool FFrontRoomsRelayBraceTestAccess::IsClear(const AFrontRoomsProceduralWorld& Map, FVector From, FVector To,
+    bool bFurniture, FString* Blocker)
+{
+    FHitResult Hit;
+    if (!Map.RelayRun->Meets(Map, From, To, bFurniture, Hit)) return true;
+    const auto* Part = Cast<UStaticMeshComponent>(Hit.GetComponent());
+    if (Blocker) *Blocker = Part && Part->GetStaticMesh() ? Part->GetStaticMesh()->GetName() : GetNameSafe(Hit.GetActor());
+    return false;
+}
+
+void FFrontRoomsRelayBraceTestAccess::StageWalk(AFrontRoomsProceduralWorld& Map, AFrontRoomsRelayActor& Body, FVector Feet,
+    FVector Facing)
+{
+    Map.RelayRun = MakeShared<AFrontRoomsProceduralWorld::FRuntimeRelay>();
+    Map.RelayRun->Actor = &Body;
+    Body.SetActorLocationAndRotation(Feet, Facing.Rotation());
+    Body.SetState(EFrontRoomsRelayRigState::Chase);
+}
+
+bool FFrontRoomsRelayBraceTestAccess::PlanWalk(AFrontRoomsProceduralWorld& Map, FVector Goal)
+{
+    return Map.PlanRelayRoute(Goal, true);
+}
+
+bool FFrontRoomsRelayBraceTestAccess::Walk(AFrontRoomsProceduralWorld& Map, float SpeedCm, float Seconds)
+{
+    return Map.FollowRelayRoute(SpeedCm, Seconds);
+}
+
+int32 FFrontRoomsRelayBraceTestAccess::CountDetours(const AFrontRoomsProceduralWorld& Map) { return Map.RelayRun->Steering.Detours(); }
+int32 FFrontRoomsRelayBraceTestAccess::CountPassesThrough(const AFrontRoomsProceduralWorld& Map) { return Map.RelayRun->Steering.Ghosts(); }
+bool FFrontRoomsRelayBraceTestAccess::IsPassingThrough(const AFrontRoomsProceduralWorld& Map) { return Map.RelayRun->Steering.Ghosting(); }
+
+void FFrontRoomsRelayBraceTestAccess::Aside(AFrontRoomsProceduralWorld& Map, TFunctionRef<void()> Act)
+{
+    const auto Running = Map.RelayRun;
+    Act();
+    Map.RelayRun = Running;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrontRoomsRelayWithdrawTest, "FrontRooms.Relay.WithdrawOneOpen",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -2538,7 +2817,7 @@ bool FFrontRoomsRelayWithdrawTest::RunTest(const FString&)
         return A.bNorth < B.bNorth;
     });
     FFrontRoomsDoorEdgeKey Chosen;
-    FIntPoint From, To;
+    FIntPoint From = FIntPoint::ZeroValue, To = FIntPoint::ZeroValue;
     AFrontRoomsStreamedDoor* Leaf = nullptr;
     for (const auto& Key : Keys)
     {

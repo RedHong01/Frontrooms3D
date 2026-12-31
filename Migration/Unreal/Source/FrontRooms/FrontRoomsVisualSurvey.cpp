@@ -19,6 +19,7 @@
 //   timing    frames of CSV profile per pose and variant (default 0, off)
 //   scene     write <pose>__scene.json, an inventory of live lights and meshes (default false)
 //   pursuer   keep the pursuer in the world (default false)
+//   interface the pictures show what is drawn over the world too (default false)
 //   auto      { count, radius, spacing, levels:[cm...] }: find open standing views near the start
 //   poses     [{ name, eye:[x,y,z], rot:[pitch,yaw,roll] }]
 //   variants  [{ name, do:[commands], undo:[commands], settle }]
@@ -162,6 +163,7 @@ namespace
             Plan->TryGetBoolField(TEXT("start"), bStart);
             Plan->TryGetBoolField(TEXT("scene"), bScene);
             Plan->TryGetBoolField(TEXT("pursuer"), bPursuer);
+            Plan->TryGetBoolField(TEXT("interface"), bInterface);
             Plan->TryGetNumberField(TEXT("warm"), Warm);
             Plan->TryGetNumberField(TEXT("move"), MoveFrames);
             Plan->TryGetNumberField(TEXT("settle"), SettleFrames);
@@ -383,7 +385,7 @@ namespace
             case EPhase::Shoot:
                 if (FScreenshotRequest::IsScreenshotRequested()) return true;
                 if (bScene && Variant == 0) WriteScene(World, Pose.Name);
-                FScreenshotRequest::RequestScreenshot(Shot, false, false);
+                FScreenshotRequest::RequestScreenshot(Shot, bInterface, false);
                 Frames = 600;
                 Phase = EPhase::Written;
                 return true;
@@ -670,7 +672,7 @@ namespace
         TArray<FSurveyPose> Poses;
         TArray<FSurveyVariant> Variants;
         TArray<double> AutoLevels;
-        bool bStart = true, bScene = false, bPursuer = false, bPrepared = false;
+        bool bStart = true, bScene = false, bPursuer = false, bInterface = false, bPrepared = false;
         double Warm = 4., AutoRadius = 3000., AutoSpacing = 700.;
         double Deadline = 0., NextStart = 0., ReadyAt = 0., EntryLimit = 0., EntryAlong = 0.;
         EEntry Entry = EEntry::Approach;

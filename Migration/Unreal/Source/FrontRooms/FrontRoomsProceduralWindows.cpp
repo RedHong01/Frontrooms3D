@@ -1,5 +1,6 @@
 #include "FrontRoomsProceduralOpening.h"
 #include "FrontRoomsProceduralWorld.h"
+#include "FrontRoomsCameraJolts.h"
 #include "FrontRoomsMobileHapticsSubsystem.h"
 #include "FrontRoomsEnvironmentAudio.h"
 #include "FrontRoomsRelayRuntime.h"
@@ -198,6 +199,7 @@ FText AFrontRoomsProceduralPreviewCharacter::UpdateWindowUse(AFrontRoomsStreamed
     bUseWindowPressed = false;
     if (Effort > 0.f && Aimed == AimingWindow.Get())
     {
+        const float Held = Aimed->PaneHoldSeconds();
         const auto Work = Aimed->AdvanceInteraction(Target, Effort);
         VisibleWindowProgress = Work.progress;
         const bool bGlass = Target == EFrontRoomsWindowTarget::Pane;
@@ -205,6 +207,16 @@ FText AFrontRoomsProceduralPreviewCharacter::UpdateWindowUse(AFrontRoomsStreamed
         {
             WindowGlassShot.Hold(Work.progress);
             if (Aimed->IsOpen()) WindowGlassShot.Shatter();
+            // Two cracks and the break. A threat that cuts the close-up short takes half of it.
+            constexpr float Strike[] = {.35f, .70f, 1.f}, Degrees[] = {.5f, .7f, 1.5f}, Fade[] = {.15f, .18f, .30f};
+            constexpr float ShortDegrees[] = {.2f, .3f, .75f}, ShortFade[] = {.12f, .12f, .25f};
+            const auto* Relay = RuntimeForPlayer() ? RuntimeForPlayer()->GetRelay() : nullptr;
+            const bool bShort = Relay && Relay->IsReleased() &&
+                (Relay->ReadRigFrame().bLockedOn || Relay->ReadRigFrame().Spotting >= .5f);
+            for (int32 Index = 0; Index < 3; ++Index)
+                if (Held + .0001f < Strike[Index] && Work.progress + .0001f >= Strike[Index])
+                    UFrontRoomsCameraJolts::Shake(GetWorld(), GetActorLocation(), UFrontRoomsCameraJolts::DoorRangeCm,
+                        bShort ? ShortDegrees[Index] : Degrees[Index], bShort ? ShortFade[Index] : Fade[Index]);
         }
         const FVector At = !bGlass && Hit.GetComponent() ? Hit.GetComponent()->Bounds.Origin : Aimed->OpeningCenterWorld();
         UFrontRoomsEnvironmentAudioSubsystem::UpdateWindowHold(*this, *Aimed, bGlass, At, Work.progress);

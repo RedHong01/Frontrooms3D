@@ -1,6 +1,8 @@
 #include "FrontRoomsExitInteraction.h"
 #include "FrontRoomsReception.h"
+#include "FrontRoomsDoorHandles.h"
 #include "FrontRoomsExitChain.h"
+#include "FrontRoomsUnlockShot.h"
 
 #include "../../../UnrealCore/FrontRoomsUnlockCues.hpp"
 #include "FrontRoomsAudioBridge.h"
@@ -182,6 +184,7 @@ bool UFrontRoomsExitInteractionComponent::HandleUse(APlayerController* Player, F
         OnStairKeyTaken.Broadcast(TakePoint);
         if (auto* Reception = GetOwner()->FindComponentByClass<UFrontRoomsReceptionComponent>())
             Reception->FinishDoorKeyPickup();
+        UFrontRoomsUnlockShot::Remember(GetWorld(), UFrontRoomsUnlockShot::ELock::Padlock, KeyVisual.Get());
         const bool bPresent = KeyPickup.Begin(KeyVisual.Get(), KeyTarget.Get(), Player, EFrontRoomsKeyPickupKind::Stair);
         UpdateKeyVisual();
         if (!bPresent) AnnounceStairKey();
@@ -212,6 +215,8 @@ bool UFrontRoomsExitInteractionComponent::HandleUse(APlayerController* Player, F
     bReleasedDoor = false;
     bTurningKey = true;
     FrontRoomsExitChain::BeginTurn(*Door);
+    UFrontRoomsUnlockShot::Begin(Player, *Door, UFrontRoomsUnlockShot::ELock::Padlock,
+        Door->GetActorTransform().TransformPosition(ExitKeyway));
     SetControls(Player);
     return true;
 }
@@ -223,9 +228,9 @@ bool UFrontRoomsExitInteractionComponent::HandleBack()
     return true;
 }
 
-void UFrontRoomsExitInteractionComponent::CancelTurn(bool bFromUse)
+void UFrontRoomsExitInteractionComponent::CancelTurn(bool bFromUse, bool bThreat)
 {
-    if (TurnSeconds < UnlockCancelAfter) return;
+    if (!bThreat && TurnSeconds < UnlockCancelAfter) return;
     if (UnlockAudio::WithdrawOnCancel(TurnSeconds, !bLocked))
     {
         if (const auto* Door = UnlockAudioDoor.Get())
@@ -258,6 +263,7 @@ void UFrontRoomsExitInteractionComponent::CancelTurn(bool bFromUse)
 
 void UFrontRoomsExitInteractionComponent::FinishTurn()
 {
+    if (bTurningKey) UFrontRoomsUnlockShot::Finish(GetWorld());
     if (auto* Door = TurningDoor.Get()) FrontRoomsExitChain::FinishTurn(*Door, bHasExit && !bLocked, !bHasExit);
     bTurningKey = bReleasedDoor = false;
     TurningDoor.Reset();
@@ -270,6 +276,7 @@ void UFrontRoomsExitInteractionComponent::ReleaseDoor()
     if (bReleasedDoor || !TurningDoor.IsValid()) return;
     bReleasedDoor = true;
     OnCrackDoor.Broadcast(ExitEdge, TurningFeet, bBodyDoorMode);
+    if (const auto* Door = TurningDoor.Get()) UFrontRoomsDoorHandles::Crack(*Door);
 }
 
 void UFrontRoomsExitInteractionComponent::EmitUnlockAudio(float Clock, bool bShotActive)
@@ -312,6 +319,13 @@ void UFrontRoomsExitInteractionComponent::TickPlayer(APlayerController* Player, 
         return;
     }
 
+    // FrontRoomsDoorShot.Tick: a threat gives the player back at once. Before the commit the door stays locked.
+    if (UFrontRoomsUnlockShot::IsThreatened(GetOwner()))
+    {
+        CancelTurn(false, true);
+        return;
+    }
+
     TurnSeconds += Delta;
     EmitUnlockAudio(TurnSeconds, true);
     if (bLocked && TurnSeconds + UE_KINDA_SMALL_NUMBER >= UnlockCommit)
@@ -324,6 +338,7 @@ void UFrontRoomsExitInteractionComponent::TickPlayer(APlayerController* Player, 
     }
     if (bTurningKey && TurnSeconds + UE_KINDA_SMALL_NUMBER >= UnlockLeafRelease) ReleaseDoor();
     if (auto* Door = TurningDoor.Get()) FrontRoomsExitChain::UpdateTurn(*Door, TurnSeconds);
+    UFrontRoomsUnlockShot::Advance(GetWorld(), TurnSeconds);
     if (TurnSeconds + UE_KINDA_SMALL_NUMBER >= UnlockDuration) FinishTurn();
     else SetControls(Player);
 }

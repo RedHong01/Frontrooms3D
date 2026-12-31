@@ -45,6 +45,7 @@
 #include "FrontRoomsPhoneVisuals.h"
 #include "FrontRoomsPhoneChargerShot.h"
 #include "FrontRoomsExitInteraction.h"
+#include "FrontRoomsUnlockShot.h"
 #include "FrontRoomsRelayRuntime.h"
 #include "FrontRoomsSquareLamps.h"
 #include "FrontRoomsTracedLight.h"
@@ -2100,6 +2101,7 @@ void AFrontRoomsProceduralPreviewCharacter::CalcCamera(float DeltaSeconds, FMini
         OutView.Rotation = (OutView.Rotation.Quaternion() * FRotator(Pitch, 0., 0.).Quaternion()).Rotator();
     DoorPeek.Apply(OutView);
     WindowGlassShot.Apply(OutView);
+    UFrontRoomsUnlockShot::Apply(*this, OutView);
     ApplyLandingReadCamera(OutView);
 }
 

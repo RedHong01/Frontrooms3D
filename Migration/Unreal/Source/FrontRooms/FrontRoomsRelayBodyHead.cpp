@@ -1,4 +1,4 @@
-#include "FrontRoomsRelayBody.h"
+#include "FrontRoomsRelayPose.h"
 
 namespace
 {
@@ -48,7 +48,7 @@ namespace
     }
 }
 
-void UFrontRoomsRelayBodyComponent::ResetHead()
+void FFrontRoomsRelayPoser::ResetHead()
 {
     HeadYaw = HeadYawTarget = HeadVelocity = LatchSeconds = SnapStart = SquareWeight = BeatSeconds = CatchWeight = 0.f;
     SnapBlend = 1.f;
@@ -56,12 +56,20 @@ void UFrontRoomsRelayBodyComponent::ResetHead()
     LatchCount = 0;
 }
 
-void UFrontRoomsRelayBodyComponent::RotateSubtree(const TArray<int32>& Subtree, const FQuat& Rotation)
+void FFrontRoomsRelayPoser::RotateSubtree(const TArray<int32>& Subtree, const FQuat& Rotation)
 {
     for (const int32 Bone : Subtree) Deltas[Bone] = Rotation * Deltas[Bone];
 }
 
-void UFrontRoomsRelayBodyComponent::ApplyHead(const FFrontRoomsRelayBodyInput& Input, EFrontRoomsRelayBodyHold Hold,
+void FFrontRoomsRelayPoser::RotateAtJoint(const TArray<int32>& Subtree, const FQuat& Rotation)
+{
+    if (Subtree.IsEmpty()) return;
+    RotateSubtree(Subtree, Rotation);
+    const FVector Joint = Positions[Subtree[0]];
+    for (const int32 Bone : Subtree) Positions[Bone] = Joint + Rotation.RotateVector(Positions[Bone] - Joint);
+}
+
+void FFrontRoomsRelayPoser::ApplyHead(const FFrontRoomsRelayBodyInput& Input, EFrontRoomsRelayBodyHold Hold,
     float DeltaSeconds, float DoorWeight)
 {
     const bool bHeld = Hold != EFrontRoomsRelayBodyHold::None;
@@ -76,15 +84,15 @@ void UFrontRoomsRelayBodyComponent::ApplyHead(const FFrontRoomsRelayBodyInput& I
     const float Share = Ease(SquareWeight) * (1.f - DoorWeight) * (1.f - CatchWeight);
     const float Beat = Smooth(SquareInSeconds, BeatLength, BeatSeconds);
 
-    const FVector Left = BindReport.ModelLeft;
-    const FVector Forward = BindReport.ModelForward;
-    const FVector Up = BindReport.ModelUp;
-    const FTransform Model = GetComponentTransform();
+    const FFrontRoomsRelayRig& R = *Rig;
+    const FVector Left = R.BindReport.ModelLeft;
+    const FVector Forward = R.BindReport.ModelForward;
+    const FVector Up = R.BindReport.ModelUp;
     if (Share > 0.f)
     {
-        RotateSubtree(SpineSubtree, FQuat(Left, FMath::DegreesToRadians(Share * (4.f + 1.5f * Beat))));
-        RotateSubtree(ArmSubtree[0], FQuat(Forward, FMath::DegreesToRadians(-8.f * Share)));
-        RotateSubtree(ArmSubtree[1], FQuat(Forward, FMath::DegreesToRadians(8.f * Share)));
+        RotateSubtree(R.SpineSubtree, FQuat(Left, FMath::DegreesToRadians(Share * (4.f + 1.5f * Beat))));
+        RotateSubtree(R.Arms[0].Upper, FQuat(Forward, FMath::DegreesToRadians(-8.f * Share)));
+        RotateSubtree(R.Arms[1].Upper, FQuat(Forward, FMath::DegreesToRadians(8.f * Share)));
     }
 
     const auto Heading = [&](FVector World)
@@ -119,7 +127,7 @@ void UFrontRoomsRelayBodyComponent::ApplyHead(const FFrontRoomsRelayBodyInput& I
                 SnapStart = HeadYaw;
                 HeadYawTarget = SnapGoal;
                 SnapBlend = 0.f;
-                Lens.SearchSnap(Input.bReducedFlashing);
+                bHeadSnapped = true;
             }
         }
         if (SnapBlend < 1.f)
@@ -144,41 +152,35 @@ void UFrontRoomsRelayBodyComponent::ApplyHead(const FFrontRoomsRelayBodyInput& I
             const double Height = V.Dot(Up);
             return FMath::RadiansToDegrees(FMath::Atan2(Height, FMath::Sqrt(FMath::Max(0., V.SizeSquared() - Height * Height))));
         };
-        const FLocator& Locator = Locators[LensLocator];
+        const FFrontRoomsRelayRig::FLocator& Locator = R.Locators[R.LensLocator];
         const FVector From = Deltas[Locator.Bone].RotateVector(Locator.Direction);
         const FVector To = Model.InverseTransformPosition(*Input.LookWorld) - LocatorPosition(Locator);
         const double Lift = Share * (.8 + .2 * Beat) * FMath::Clamp(Pitch(To) - Pitch(From), 0., 24.);
-        RotateSubtree(Neck2Subtree, FQuat(Left, FMath::DegreesToRadians(Lift * .3)));
-        RotateSubtree(Neck3Subtree, FQuat(Left, FMath::DegreesToRadians(Lift * .3)));
-        RotateSubtree(HeadSubtree, FQuat(Left, FMath::DegreesToRadians(Lift * .4)));
+        RotateSubtree(R.Neck2Subtree, FQuat(Left, FMath::DegreesToRadians(Lift * .3)));
+        RotateSubtree(R.Neck3Subtree, FQuat(Left, FMath::DegreesToRadians(Lift * .3)));
+        RotateSubtree(R.HeadSubtree, FQuat(Left, FMath::DegreesToRadians(Lift * .4)));
     }
 
     if (FMath::Abs(HeadYaw) > .01f)
     {
-        RotateSubtree(Neck3Subtree, FQuat(Up, FMath::DegreesToRadians(HeadYaw * .35f)));
-        RotateSubtree(HeadSubtree, FQuat(Up, FMath::DegreesToRadians(HeadYaw * .65f)));
+        RotateSubtree(R.Neck3Subtree, FQuat(Up, FMath::DegreesToRadians(HeadYaw * .35f)));
+        RotateSubtree(R.HeadSubtree, FQuat(Up, FMath::DegreesToRadians(HeadYaw * .65f)));
     }
 }
 
-void UFrontRoomsRelayBodyComponent::ApplyCatch(const FFrontRoomsRelayBodyInput& Input, EFrontRoomsRelayBodyHold Hold)
+void FFrontRoomsRelayPoser::ApplyCatch(const FFrontRoomsRelayBodyInput& Input, EFrontRoomsRelayBodyHold Hold)
 {
     CameraClearanceCm = CatchWeight = 0.f;
     if (!Input.ViewerWorld || (!Input.bRunning && Input.State != EFrontRoomsRelayRigState::Listen)) return;
-    const FVector Viewer = GetComponentTransform().InverseTransformPosition(*Input.ViewerWorld);
-    const FVector Head = Positions[HeadSubtree[0]];
+    const FFrontRoomsRelayRig& R = *Rig;
+    const FVector Viewer = Model.InverseTransformPosition(*Input.ViewerWorld);
+    const FVector Head = Positions[R.HeadSubtree[0]];
     CatchWeight = 1.f - Smooth(100.f, 150.f, static_cast<float>((Viewer - Head).Length()));
     if (CatchWeight <= 0.f) return;
 
-    const FLocator& Locator = Locators[LensLocator];
+    const FFrontRoomsRelayRig::FLocator& Locator = R.Locators[R.LensLocator];
     FVector LensPosition = LocatorPosition(Locator);
     const FVector ToViewer = Viewer - LensPosition;
-    const auto RotateAtJoint = [&](const TArray<int32>& Subtree, const FQuat& Turn)
-    {
-        if (Subtree.IsEmpty()) return;
-        RotateSubtree(Subtree, Turn);
-        const FVector Joint = Positions[Subtree[0]];
-        for (const int32 Bone : Subtree) Positions[Bone] = Joint + Turn.RotateVector(Positions[Bone] - Joint);
-    };
     if (ToViewer.SizeSquared() > 1. && (Input.bRunning || Hold != EFrontRoomsRelayBodyHold::None))
     {
         const FVector LensDirection = Deltas[Locator.Bone].RotateVector(Locator.Direction);
@@ -190,14 +192,14 @@ void UFrontRoomsRelayBodyComponent::ApplyCatch(const FFrontRoomsRelayBodyInput& 
         const double TurnAngle = FMath::Clamp(Signed, -UE_PI / 6., UE_PI / 6.) * CatchWeight;
         if (FMath::Abs(TurnAngle) > FMath::DegreesToRadians(.01) && Axis.SizeSquared() > .5)
         {
-            RotateAtJoint(HeadSubtree, FQuat(Axis, TurnAngle));
+            RotateAtJoint(R.HeadSubtree, FQuat(Axis, TurnAngle));
             LensPosition = LocatorPosition(Locator);
         }
     }
 
-    const FVector Back = -BindReport.ModelForward;
-    const FVector Top = LocatorPosition(Locators[HoodTop]);
-    const FVector LowerRim = LocatorPosition(Locators[HoodLow]);
+    const FVector Back = -R.BindReport.ModelForward;
+    const FVector Top = LocatorPosition(R.Locators[R.HoodTop]);
+    const FVector LowerRim = LocatorPosition(R.Locators[R.HoodLow]);
     for (int32 Iteration = 0; Iteration < 3; ++Iteration)
     {
         const FVector Shift = Back * CameraClearanceCm;
@@ -211,21 +213,22 @@ void UFrontRoomsRelayBodyComponent::ApplyCatch(const FFrontRoomsRelayBodyInput& 
     if (CameraClearanceCm > 0.f)
     {
         const FVector Shift = Back * (CameraClearanceCm / 3.f);
-        for (const int32 Bone : Neck2Subtree) Positions[Bone] += Shift;
-        for (const int32 Bone : Neck3Subtree) Positions[Bone] += Shift;
-        for (const int32 Bone : HeadSubtree) Positions[Bone] += Shift;
+        for (const int32 Bone : R.Neck2Subtree) Positions[Bone] += Shift;
+        for (const int32 Bone : R.Neck3Subtree) Positions[Bone] += Shift;
+        for (const int32 Bone : R.HeadSubtree) Positions[Bone] += Shift;
     }
 
     if (Input.bRunning)
     {
-        const FQuat Raise(BindReport.ModelLeft, FMath::DegreesToRadians(48.f * CatchWeight));
-        RotateAtJoint(ArmSubtree[0], Raise * FQuat(BindReport.ModelForward, FMath::DegreesToRadians(-12.f * CatchWeight)));
-        RotateAtJoint(ArmSubtree[1], Raise * FQuat(BindReport.ModelForward, FMath::DegreesToRadians(12.f * CatchWeight)));
+        const FQuat Raise(R.BindReport.ModelLeft, FMath::DegreesToRadians(48.f * CatchWeight));
+        RotateAtJoint(R.Arms[0].Upper, Raise * FQuat(R.BindReport.ModelForward, FMath::DegreesToRadians(-12.f * CatchWeight)));
+        RotateAtJoint(R.Arms[1].Upper, Raise * FQuat(R.BindReport.ModelForward, FMath::DegreesToRadians(12.f * CatchWeight)));
     }
 }
 
 #if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
 #include "Engine/World.h"
+#include "FrontRoomsRelayBody.h"
 #include "GameFramework/Actor.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
@@ -285,7 +288,7 @@ bool FFrontRoomsRelayMotionTest::RunTest(const FString& Parameters)
             bAlternating &= Foot != LastFoot;
             LastFoot = Foot;
             ++StepCount;
-            const FVector Toe = Body->GetBoneLocationByName(Foot == 0 ? TEXT("toe_L") : TEXT("toe_R"), EBoneSpaces::WorldSpace);
+            const FVector Toe = Body->GetBoneLocation(Foot == 0 ? TEXT("toe_L") : TEXT("toe_R"));
             MaxToeDistance = FMath::Max(MaxToeDistance, (Toe - Ball).Size2D());
         }
     }
@@ -300,14 +303,14 @@ bool FFrontRoomsRelayMotionTest::RunTest(const FString& Parameters)
     Input.State = EFrontRoomsRelayRigState::Listen;
     Input.Hold = EFrontRoomsRelayBodyHold::LockOn;
     for (int32 Frame = 0; Frame < 16; ++Frame) Body->UpdateBody(Input);
-    const FVector FrozenLeft = Body->GetBoneLocationByName(TEXT("foot_L"), EBoneSpaces::WorldSpace);
-    const FVector FrozenRight = Body->GetBoneLocationByName(TEXT("foot_R"), EBoneSpaces::WorldSpace);
+    const FVector FrozenLeft = Body->GetBoneLocation(TEXT("foot_L"));
+    const FVector FrozenRight = Body->GetBoneLocation(TEXT("foot_R"));
     double MaxDrift = 0.;
     for (int32 Frame = 0; Frame < 80; ++Frame)
     {
         Body->UpdateBody(Input);
-        MaxDrift = FMath::Max(MaxDrift, (Body->GetBoneLocationByName(TEXT("foot_L"), EBoneSpaces::WorldSpace) - FrozenLeft).Length());
-        MaxDrift = FMath::Max(MaxDrift, (Body->GetBoneLocationByName(TEXT("foot_R"), EBoneSpaces::WorldSpace) - FrozenRight).Length());
+        MaxDrift = FMath::Max(MaxDrift, (Body->GetBoneLocation(TEXT("foot_L")) - FrozenLeft).Length());
+        MaxDrift = FMath::Max(MaxDrift, (Body->GetBoneLocation(TEXT("foot_R")) - FrozenRight).Length());
     }
     AddInfo(FString::Printf(TEXT("Native Relay hold foot drift %.6f cm"), MaxDrift));
     TestTrue(TEXT("Original square-up reaches full in .2 s"), FMath::IsNearlyEqual(Body->ReadSquareWeight(), 1.f));

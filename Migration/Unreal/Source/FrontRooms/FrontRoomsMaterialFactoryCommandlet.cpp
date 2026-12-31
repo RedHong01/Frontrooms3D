@@ -19,6 +19,7 @@
 #include "FrontRoomsRunDreamRunOptics.h"
 #include "FrontRoomsPrintAssets.h"
 #include "FrontRoomsLostSheetPaperMaterial.h"
+#include "FrontRoomsCaughtTvMaterial.h"
 #include "FrontRoomsPhoneDockedPanel.h"
 #include "FrontRoomsTitleLightMaterial.h"
 #include "FrontRoomsTitleLensDrive.h"
@@ -552,6 +553,7 @@ int32 UFrontRoomsMaterialFactoryCommandlet::Main(const FString& Params)
         return bSaved ? 0 : 3;
     }
     if (FParse::Param(*Params, TEXT("PhoneDockedPanelOnly"))) return FrontRoomsPhoneDockedPanel::Generate() ? 0 : 3;
+    if (FParse::Param(*Params, TEXT("CaughtTvOnly"))) return FrontRoomsCaughtTvMaterial::Generate() ? 0 : 3;
     if (FParse::Param(*Params, TEXT("PhoneSettingsPreviewOnly")))
     {
         const bool bSaved = FrontRoomsPhoneDockedPanel::GenerateSettingsPreview();
