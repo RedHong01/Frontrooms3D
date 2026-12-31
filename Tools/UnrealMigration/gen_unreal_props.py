@@ -20,6 +20,8 @@ HERE = Path(__file__).resolve().parent
 MODELS = Path("Assets/Resources/Props/Models")
 STEP = .0045        # metres along a round between two edges: under a pixel and a half from an arm's length
 FINEST = 72
+# Models that are built anew for this build, by the name of the Unity script whose place they take.
+ANEW = {"station_counter": "build", "station_counter_075": "build_short", "station_counter_end": "build_end"}
 
 
 def around(radius, asked):
@@ -68,6 +70,29 @@ def refine(kitlib):
     return lambda: (setattr(Kit, "box", box), setattr(Kit, "cylinder", cylinder), setattr(Kit, "lathe", lathe), setattr(Kit, "tube", tube))
 
 
+def number(kit, orders):
+    """The title's scenes give every level of a model its finishes by number, so those keep theirs and new ones follow."""
+    import bmesh
+    for order, model in zip(orders, [kit.object] + [kit.lods[level] for level in sorted(kit.lods)], strict=True):
+        mesh = model.data
+        names = [material.name for material in mesh.materials]
+        if lacking := [name for name in order if name not in names]:
+            raise SystemExit(f"{model.name} has lost {lacking}, and the finishes after them would move up")
+        order = list(order) + [name for name in names if name not in order]
+        materials = {material.name: material for material in mesh.materials}
+        for polygon in mesh.polygons:
+            polygon.material_index = order.index(names[polygon.material_index])
+        for index, name in enumerate(order):
+            mesh.materials[index] = materials[name]
+        # An importer may number them in the order in which the faces come.
+        faces = bmesh.new()
+        faces.from_mesh(mesh)
+        faces.faces.sort(key=lambda face: face.material_index)
+        faces.to_mesh(mesh)
+        faces.free()
+    kit.meta["slots"] = [material.name for material in kit.object.data.materials]
+
+
 def main(argv):
     root = HERE.parents[1]
     options = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -76,16 +101,18 @@ def main(argv):
     options.add_argument("--preview", type=Path)
     options.add_argument("names", nargs="+")
     options = options.parse_args(argv)
-    sys.path[:0] = [str(options.kit), str(options.kit / "assets")]
+    sys.path[:0] = [str(options.kit), str(options.kit / "assets"), str(HERE)]
     sys.dont_write_bytecode = True
     import kitlib
     out = options.out / MODELS
     out.mkdir(parents=True, exist_ok=True)
 
-    def built(module):
+    def built(module, build=None, orders=()):
         kit = kitlib.Kit(module.NAME)
-        module.build(kit)
+        (build or module.build)(kit)
         kit.finish(getattr(module, "SMOOTH_ANGLE", 35.0))
+        if orders:
+            number(kit, orders)
         return kit
 
     for name in options.names:
@@ -95,11 +122,12 @@ def main(argv):
         if options.preview:
             plain.preview(str(options.preview / (module.NAME + "_unity")), samples=32)
         undo = refine(kitlib)
-        kit = built(module)
-        undo()
-        fine = kit.meta["triangles"]
         # As many levels as Unity has, because the runtime finds them by name. The first below this one is Unity's nearest.
         levels = json.loads((root / MODELS / (module.NAME + ".json")).read_text(encoding="utf-8"))
+        anew = importlib.import_module("unreal_station_counter")
+        kit = built(module, getattr(anew, ANEW[name]), anew.SLOTS[module.NAME]) if name in ANEW else built(module)
+        undo()
+        fine = kit.meta["triangles"]
         kit.make_lods(tuple(share * before / fine for share, key in ((1, "trianglesLod1"), (.4, "trianglesLod2")) if levels.get(key)))
         kit.export(str(out / (module.NAME + ".fbx")), str(out / (module.NAME + ".json")))
         if options.preview:

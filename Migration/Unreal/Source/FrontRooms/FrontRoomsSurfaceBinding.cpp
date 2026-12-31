@@ -66,6 +66,7 @@ UStaticMesh* FrontRoomsSurfaceBinding::PrepareMeshForDraw(UStaticMesh* Mesh)
 #include "FrontRoomsLampLensMaterial.h"
 #include "FrontRoomsSquareLensMaterial.h"
 #include "FrontRoomsWallEdgeShader.h"
+#include "FrontRoomsCounterUse.h"
 #include "FrontRoomsDoorUse.h"
 #include "FrontRoomsPoolTileMaterial.h"
 #include "FrontRoomsLampSpecialMaterials.h"
@@ -98,6 +99,7 @@ UStaticMesh* FrontRoomsSurfaceBinding::PrepareMeshForDraw(UStaticMesh* Mesh)
 #include "Materials/MaterialExpressionTextureObject.h"
 #include "Materials/MaterialExpressionTextureObjectParameter.h"
 #include "Materials/MaterialExpressionTransform.h"
+#include "Materials/MaterialExpressionObjectPositionWS.h"
 #include "Materials/MaterialExpressionTransformPosition.h"
 #include "Materials/MaterialExpressionUtils.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
@@ -240,6 +242,7 @@ namespace
         bool bPlanarSnap = false;
         bool bWallEdge = false;
         bool bWallBaseStrip = false;
+        bool bKickPlate = false;
         bool bCeilingTiles = false;
         FrontRoomsDoorUse::EFinish DoorUse = FrontRoomsDoorUse::EFinish::None;
         UTexture2DArray* PrintFrames = nullptr;
@@ -680,6 +683,7 @@ namespace
         if (Profile.PoolTile.bEnabled) Serialized += TEXT("Authored pool ceramic DishDeep and moulded trim version 1\n");
         if (Profile.LeafWear.bEnabled) Serialized += TEXT("Authored door leaf wear version 1\n");
         if (Profile.Damage.bEnabled) Serialized += TEXT("Authored door damage onset version 1\n");
+        if (Profile.Name == FrontRoomsCounterUse::Laminate) Serialized += FString(FrontRoomsWallEdgeShader::Noise) + FrontRoomsCounterUse::Code(false);
         if (Profile.Name == StationRail) Serialized += FString(FrontRoomsWallEdgeShader::Noise) + FrontRoomsWallEdgeShader::Rail;
         Profile.DoorUse = Profile.bPackedCavity ? FrontRoomsDoorUse::FinishOf(Profile.Name) : FrontRoomsDoorUse::EFinish::None;
         if (Profile.DoorUse != FrontRoomsDoorUse::EFinish::None)
@@ -2168,6 +2172,38 @@ return lerp(SourceColor * (1.0 - 0.35 * wear.r), ChipColor, wear.a);
             CavityOutput = 3;
             Material.bTangentSpaceNormal = false;
         }
+        if (Profile.Name == FrontRoomsCounterUse::Laminate || Profile.bKickPlate)
+        {
+            auto* Used = Node<UMaterialExpressionCustom>(Material, 420, -260);
+            Used->Description = TEXT("FrontRooms counter in use");
+            Used->OutputType = CMOT_Float3;
+            FCustomOutput& Pin = Used->AdditionalOutputs.AddDefaulted_GetRef();
+            Pin.OutputName = TEXT("UseSmoothness");
+            Pin.OutputType = CMOT_Float1;
+            ConnectCustom(*Used, TEXT("Color"), FinalColor);
+            ConnectCustom(*Used, TEXT("Smoothness"), FinalSmoothness, SmoothnessOutput);
+            auto* World = Node<UMaterialExpressionWorldPosition>(Material, -140, 140);
+            World->WorldPositionShaderOffset = WPT_ExcludeAllShaderOffsets;
+            auto* Local = Node<UMaterialExpressionTransformPosition>(Material, 160, 320);
+            Local->TransformSourceType = TRANSFORMPOSSOURCE_World;
+            Local->TransformType = TRANSFORMPOSSOURCE_Local;
+            Local->Input.Connect(0, World);
+            auto* Normal_ = Node<UMaterialExpressionVertexNormalWS>(Material, -140, 230);
+            auto* Turned = Node<UMaterialExpressionTransform>(Material, 160, 410);
+            Turned->TransformSourceType = TRANSFORMSOURCE_World;
+            Turned->TransformType = TRANSFORM_Local;
+            Turned->Input.Connect(0, Normal_);
+            ConnectCustom(*Used, TEXT("LocalCm"), Local);
+            ConnectCustom(*Used, TEXT("LocalNormal"), Turned);
+            ConnectCustom(*Used, TEXT("FaceNormal"), Normal_);
+            ConnectCustom(*Used, TEXT("PointCm"), World);
+            ConnectCustom(*Used, TEXT("CameraCm"), Node<UMaterialExpressionCameraPositionWS>(Material, 160, 230));
+            ConnectCustom(*Used, TEXT("Where"), Node<UMaterialExpressionObjectPositionWS>(Material, 160, 500));
+            Used->Code = FString(FrontRoomsWallEdgeShader::Noise) + FrontRoomsCounterUse::Code(Profile.bKickPlate);
+            Used->RebuildOutputs();
+            FinalColor = FinalSmoothness = Used;
+            SmoothnessOutput = 1;
+        }
         if (Profile.Name == StationRail && SurfaceUv)
         {
             auto* Rail = Node<UMaterialExpressionCustom>(Material, 420, -260);
@@ -2316,17 +2352,20 @@ return lerp(SourceColor * (1.0 - 0.35 * wear.r), ChipColor, wear.a);
 
     /**
      * The same finish on the pieces that need more: _Edge for FrontRoomsWallEdges, _Strip for FrontRoomsWallBasePieces. _Snap only keeps
-     * the pattern in its place on things that lean a little, like the tiles of FrontRoomsCeilingCells.
+     * the pattern in its place on things that lean a little, like the tiles of FrontRoomsCeilingCells. _Kick is a steel on the plate that
+     * shoes meet (FrontRoomsCounterUse).
      */
     void MakeShellPiece(FProfileInputs& Profile, const FString& Name)
     {
         Profile.bWallBaseStrip = Name.EndsWith(TEXT("_Strip"));
         Profile.bWallEdge = Name.EndsWith(TEXT("_Edge"));
-        Profile.bPlanarSnap = !Profile.bWallBaseStrip;
+        Profile.bKickPlate = Name.EndsWith(FrontRoomsCounterUse::PlateSuffix);
+        Profile.bPlanarSnap = !Profile.bWallBaseStrip && !Profile.bKickPlate;
         Profile.bCeilingTiles = Name.EndsWith(TEXT("Ceiling_Snap"));
         Profile.Identity += TEXT("#") + Name.RightChop(Profile.Name.Len() + 1);
         Profile.Name = Name;
-        const FString Text = Profile.Fingerprint + (Profile.bWallBaseStrip ? FString(FrontRoomsWallEdgeShader::Noise) + FrontRoomsWallEdgeShader::Strip :
+        const FString Text = Profile.Fingerprint + (Profile.bKickPlate ? FString(FrontRoomsWallEdgeShader::Noise) + FrontRoomsCounterUse::Code(true) :
+            Profile.bWallBaseStrip ? FString(FrontRoomsWallEdgeShader::Noise) + FrontRoomsWallEdgeShader::Strip :
             Profile.bWallEdge ? FString(FrontRoomsWallEdgeShader::Noise) + FrontRoomsWallEdgeShader::PaperTurn + FrontRoomsWallEdgeShader::Wear + TEXT("Wear of the part") :
             FString(TEXT("Snap")) + (Profile.bCeilingTiles ? TileTone : TEXT("")));
         FTCHARToUTF8 Utf8(*Text);
@@ -2615,7 +2654,7 @@ bool GenerateNamed(const TArray<TSharedPtr<FJsonValue>>& Profiles, const TArray<
         FString Name;
         if (!Value || !Value->TryGetObject(Object) || !Object || !Object->IsValid() ||
             !(*Object)->TryGetStringField(TEXT("name"), Name)) continue;
-        for (const FString& Wanted : {Name, Name + TEXT("_Edge"), Name + TEXT("_Strip"), Name + TEXT("_Snap")})
+        for (const FString& Wanted : {Name, Name + TEXT("_Edge"), Name + TEXT("_Strip"), Name + TEXT("_Snap"), Name + FrontRoomsCounterUse::PlateSuffix})
             if (Missing.Remove(Wanted) != 0 && !Bake(*Object, Wanted)) return false;
     }
     if (!Missing.IsEmpty()) UE_LOG(LogTemp, Error, TEXT("The material manifest has no profile named %s."), *FString::Join(Missing, TEXT(", ")));

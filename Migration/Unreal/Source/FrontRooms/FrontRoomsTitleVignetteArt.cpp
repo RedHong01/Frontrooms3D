@@ -205,6 +205,23 @@ namespace FrontRoomsTitleVignetteArt
             }
             return !Packages.IsEmpty();
         }
+
+        /**
+         * The slots that a room's finishes belong in. A room counts them in the order of the source's own import, and the farther levels
+         * of our models can have theirs in another one. Where the room names nothing but finishes of the model, the model knows where
+         * they go. A model that it dresses in something else gets them by number.
+         */
+        TArray<int32> SlotsOf(const UStaticMesh& Mesh, TConstArrayView<UMaterialInterface*> Finishes)
+        {
+            TArray<int32> Own, ByNumber;
+            for (int32 Index = 0; Index < Finishes.Num(); ++Index)
+            {
+                ByNumber.Add(Index);
+                for (int32 Slot = 0; Slot < Mesh.GetStaticMaterials().Num() && Own.Num() == Index; ++Slot)
+                    if (Finishes[Index] && Mesh.GetMaterial(Slot) == Finishes[Index] && !Own.Contains(Slot)) Own.Add(Slot);
+            }
+            return Own.Num() == Finishes.Num() ? Own : ByNumber;
+        }
     }
 
     TSharedPtr<FCatalog> FCatalog::Load(FString& Error)
@@ -434,14 +451,16 @@ namespace FrontRoomsTitleVignetteArt
                 Render->SetCastShadow(Text(Source, TEXT("shadows")) != TEXT("Off"));
                 const auto& SourceMaterials = List(Source, TEXT("materials"));
                 int32 Unresolved = 0;
-                for (int32 Slot = 0; Slot < SourceMaterials.Num(); ++Slot)
+                TArray<UMaterialInterface*> Finishes;
+                for (const auto& SourceMaterial : SourceMaterials)
                 {
-                    const int32 MaterialId = static_cast<int32>(SourceMaterials[Slot]->AsNumber());
-                    if (MaterialId < 0) continue;
-                    if (auto* Material = Package<UMaterialInterface>(Materials, MaterialId))
-                        Render->SetMaterial(Slot, FrontRoomsSurfaceBinding::PrepareForDraw(Material));
-                    else ++Unresolved;
+                    const int32 MaterialId = static_cast<int32>(SourceMaterial->AsNumber());
+                    Finishes.Add(MaterialId < 0 ? nullptr : Package<UMaterialInterface>(Materials, MaterialId));
+                    Unresolved += MaterialId >= 0 && !Finishes.Last();
                 }
+                const TArray<int32> Slots = SlotsOf(*Mesh, Finishes);
+                for (int32 Index = 0; Index < Finishes.Num(); ++Index)
+                    if (Finishes[Index]) Render->SetMaterial(Slots[Index], FrontRoomsSurfaceBinding::PrepareForDraw(Finishes[Index]));
                 if (Render->GetMaterialIndex(FrontRoomsStationKeyPlateArt::SlotName) != INDEX_NONE)
                     Result.KeyPlates.Add(Render);
                 if (Render->GetMaterialIndex(FrontRoomsStationAnnunciatorArt::SlotName) != INDEX_NONE)
