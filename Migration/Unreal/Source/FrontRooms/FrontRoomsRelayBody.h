@@ -16,6 +16,7 @@ struct FFrontRoomsRelayLensInput
     frontrooms::migration::relay::LensMotion Motion = frontrooms::migration::relay::LensMotion::IdleListen;
     bool bReducedFlashing = false;
     bool bAllowWalkLight = true;
+    bool bInDark = false;  // It stands where it has put out the lamps itself.
     bool bSearchSnap = false;
     bool bDoorBlow = false;
     bool bFinalDoorBlow = false;

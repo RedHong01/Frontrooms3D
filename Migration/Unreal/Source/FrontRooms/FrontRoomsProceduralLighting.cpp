@@ -263,22 +263,19 @@ namespace FrontRoomsProceduralLighting
 
         void UpdateLens(FFixture& Fixture, bool bExact)
         {
-            const float Factor = FMath::Max(.04f, Fixture.LensLevel());
-            const FLinearColor Emission = FrontRoomsLampLens::LinearPropertyBlockEmission(Fixture.LensPeak * Factor);
-            const auto Drive = [&](UInstancedStaticMeshComponent* Part, int32 Index,
-                float& LastFactor, FLinearColor Color)
+            using namespace FrontRoomsLampSpecialMaterials;
+            const auto Drive = [&](UInstancedStaticMeshComponent* Part, int32 Index, float& LastFactor, float Level, bool bGlow = false)
             {
+                const float Factor = FMath::Max(.04f, Level);
                 if (!Part || Index == INDEX_NONE || Factor == LastFactor || (!bExact && !Fixture.bLook && FMath::Abs(Factor - LastFactor) <= .05f)) return;
+                FLinearColor Color = FrontRoomsLampLens::LinearPropertyBlockEmission(Fixture.LensPeak * Factor);
+                if (bGlow) Color = RelativeGlowDrive(EPart::PendantGlow, Color);
                 const float Channels[FrontRoomsLampLens::ColorChannels] = {Color.R, Color.G, Color.B};
                 if (Part->SetCustomData(Index, MakeArrayView(Channels))) LastFactor = Factor;
             };
-            Drive(Fixture.Lens.Get(), Fixture.LensInstance, Fixture.LastLensFactor, Emission);
-            Drive(Fixture.Lens.Get(), Fixture.NorthLensInstance, Fixture.LastNorthLensFactor, Emission);
-            if (auto* Glow = Fixture.Glow.Get())
-            {
-                using namespace FrontRoomsLampSpecialMaterials;
-                Drive(Glow, Fixture.GlowInstance, Fixture.LastGlowFactor, RelativeGlowDrive(EPart::PendantGlow, Emission));
-            }
+            Drive(Fixture.Lens.Get(), Fixture.LensInstance, Fixture.LastLensFactor, Fixture.LensLevel());
+            Drive(Fixture.Lens.Get(), Fixture.NorthLensInstance, Fixture.LastNorthLensFactor, Fixture.NorthLensLevel());
+            Drive(Fixture.Glow.Get(), Fixture.GlowInstance, Fixture.LastGlowFactor, Fixture.LensLevel(), true);
         }
 
         /** The haze's lamp: half the box around the lens or lenses, east and north. */
@@ -904,21 +901,19 @@ namespace FrontRoomsProceduralLighting
             ++Result.InstancedLenses;
             Result.LensFactorSum += Fixture.LastLensFactor;
             if (Fixture.bHasDrivenLensMaterial) ++Result.MaterialDrivenLenses;
-            const float Exact = FMath::Max(.04f, Fixture.LensLevel());
-            if (!FMath::IsNearlyEqual(Fixture.LastLensFactor, Exact, Light ? .00001f : .05001f))
-                ++Result.Mismatches;
-
-            const FLinearColor Emission = FrontRoomsLampLens::LinearPropertyBlockEmission(Fixture.LensPeak * Fixture.LastLensFactor);
             const TArray<float>& Data = Lens->PerInstanceSMCustomData;
-            const auto Shows = [&](int32 Instance)
+            const auto Shows = [&](int32 Instance, float Last, float Level)
             {
+                if (!FMath::IsNearlyEqual(Last, FMath::Max(.04f, Level), Light ? .00001f : .05001f)) return false;
+                const FLinearColor Emission = FrontRoomsLampLens::LinearPropertyBlockEmission(Fixture.LensPeak * Last);
                 const int32 First = Instance * FrontRoomsLampLens::ColorChannels;
                 return Data.IsValidIndex(First) && Data.IsValidIndex(First + 2) &&
                     FMath::IsNearlyEqual(Data[First], Emission.R) &&
                     FMath::IsNearlyEqual(Data[First + 1], Emission.G) &&
                     FMath::IsNearlyEqual(Data[First + 2], Emission.B);
             };
-            if (!Shows(Fixture.LensInstance) || (Fixture.IsPair() && !Shows(Fixture.NorthLensInstance))) ++Result.Mismatches;
+            if (!Shows(Fixture.LensInstance, Fixture.LastLensFactor, Fixture.LensLevel()) ||
+                (Fixture.IsPair() && !Shows(Fixture.NorthLensInstance, Fixture.LastNorthLensFactor, Fixture.NorthLensLevel()))) ++Result.Mismatches;
         }
         return Result;
     }

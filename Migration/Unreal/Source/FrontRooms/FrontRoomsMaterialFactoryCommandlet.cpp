@@ -37,6 +37,7 @@
 #include "FrontRoomsFixtureDust.h"
 #include "FrontRoomsWallRows.h"
 #include "FrontRoomsWalkableStairLighting.h"
+#include "FrontRoomsWarnLookAssets.h"
 
 #include "Dom/JsonObject.h"
 #include "Engine/Texture2D.h"
@@ -567,6 +568,12 @@ int32 UFrontRoomsMaterialFactoryCommandlet::Main(const FString& Params)
         UE_LOG(LogTemp, Display, TEXT("FrontRooms wall-row visibility material saved: %s."), bSaved ? TEXT("yes") : TEXT("no"));
         return bSaved ? 0 : 3;
     }
+    if (FParse::Param(*Params, TEXT("WarnLookGlassOnly")))
+    {
+        const bool bSaved = FrontRoomsWarnLookAssets::Generate();
+        UE_LOG(LogTemp, Display, TEXT("FrontRooms glass textures of the warn look saved: %s."), bSaved ? TEXT("yes") : TEXT("no"));
+        return bSaved ? 0 : 3;
+    }
     if (FParse::Param(*Params, TEXT("FixtureDustOnly")))
     {
         const bool bSaved = FrontRoomsFixtureDust::Generate();
@@ -861,6 +868,9 @@ int32 UFrontRoomsMaterialFactoryCommandlet::Main(const FString& Params)
             }
             const bool bWallRows = FrontRoomsWallRows::Generate();
             SurfaceReport->SetBoolField(TEXT("mapWallRows"), bWallRows);
+            const bool bWarnGlass = FrontRoomsWarnLookAssets::Generate();
+            SurfaceReport->SetBoolField(TEXT("warnLookGlass"), bWarnGlass);
+            Report.Errors += static_cast<int32>(!bWarnGlass);
             Report.Errors += static_cast<int32>(!bWallRows) + static_cast<int32>(!bAnalyticAir);
             Report.Errors += static_cast<int32>(!bTitleLight) + static_cast<int32>(!bDust) + static_cast<int32>(!bTvCookie);
             Report.SurfaceReport = SurfaceReport;

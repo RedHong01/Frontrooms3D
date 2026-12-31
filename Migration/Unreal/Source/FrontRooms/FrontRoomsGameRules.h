@@ -49,6 +49,10 @@ struct FRONTROOMS_API FFrontRoomsGameRules
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FrontRooms|Rules")
     bool bArrowsToRelay = false;
 
+    /** Round the Relay the place turns black and white, square by square, and the screen of a player inside it grows old. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FrontRooms|Rules")
+    bool bWarnLook = false;
+
     /** The walls keep the mark of where the Relay has stayed. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FrontRooms|Rules")
     bool bRelayTraces = false;

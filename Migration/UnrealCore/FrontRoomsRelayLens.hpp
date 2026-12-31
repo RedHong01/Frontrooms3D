@@ -10,7 +10,8 @@ enum class LensMotion { IdleListen, Walk, Run, BreakDoor, Stagger, Search };
 
 class Lens final {
 public:
-    static constexpr float Standby = .06f;
+    // In the dark the Relay makes itself its lamp glows a little more while it listens or searches, so that it is still to be seen.
+    static constexpr float Standby = .06f, DarkStandby = .15f, DarkRiseSeconds = .8f, DarkFallSeconds = 1.f;
     static constexpr float WalkLevel = .25f;
     static constexpr float Full = 1.f;
     static constexpr float TransitionThreshold = .1f;
@@ -32,7 +33,7 @@ public:
         state_ = LensMotion::IdleListen;
         hasState_ = true;
         stateTime_ = 0.f;
-        base_ = envelope_ = Standby;
+        base_ = envelope_ = standby_ = Standby;
         approachSeconds_ = 1.f;
         lens_.Reset(Standby);
         light_.Reset(0.f);
@@ -72,7 +73,7 @@ public:
         }
     }
 
-    void Tick(float dt, LensMotion next, bool reduced, bool allowWalkLight = true) {
+    void Tick(float dt, LensMotion next, bool reduced, bool allowWalkLight = true, bool inDark = false) {
         dt = std::max(0.f, dt);
         clock_ += dt;
         if (!hasState_) {
@@ -83,6 +84,10 @@ public:
             EnterState(next, reduced);
         }
         stateTime_ += dt;
+
+        const float change = (DarkStandby - Standby) * dt / (inDark ? DarkRiseSeconds : DarkFallSeconds);
+        standby_ = inDark ? std::min(DarkStandby, standby_ + change) : std::max(Standby, standby_ - change);
+        if (state_ == LensMotion::IdleListen || (state_ == LensMotion::Search && !reducedSearchSwell_)) base_ = standby_;
 
         float remaining = dt;
         while (remaining > 0.f) {
@@ -210,7 +215,7 @@ private:
     LensMotion state_ = LensMotion::IdleListen;
     bool hasState_ = false, reducedSearchSwell_ = false;
     float stateTime_ = 0.f, clock_ = 0.f;
-    float base_ = Standby, approachSeconds_ = 1.f, envelope_ = Standby;
+    float base_ = Standby, standby_ = Standby, approachSeconds_ = 1.f, envelope_ = Standby;
     int searchPulses_ = 0;
     std::array<Segment, 8> queue_{};
     std::size_t queueHead_ = 0, queueCount_ = 0;
@@ -241,7 +246,7 @@ private:
         switch (next) {
         case LensMotion::IdleListen:
         case LensMotion::Search:
-            base_ = Standby;
+            base_ = standby_;
             approachSeconds_ = 1.f;
             break;
         case LensMotion::Walk:

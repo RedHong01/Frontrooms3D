@@ -395,6 +395,7 @@ void AFrontRoomsProceduralWorld::Tick(float DeltaSeconds)
         }
         FrontRoomsProceduralLighting::TickLights(*this, *SceneRoot, PlayerWorldLocation(LastFocus),
             MakeArrayView(LoadedLights), Air, DirectLighting, WalkableExitShadowCell(), DeltaSeconds);
+        ShowWarnLook(DeltaSeconds);
         if (Opening)
         {
             const auto ReadLamp = [this](FIntPoint Cell) -> FrontRoomsPlacardPhosphor::FSample
@@ -430,7 +431,7 @@ void AFrontRoomsProceduralWorld::EndPlay(const EEndPlayReason::Type EndPlayReaso
     Super::EndPlay(EndPlayReason);
 }
 
-FVector AFrontRoomsProceduralWorld::RelayCrossingPoint(FIntPoint A, FIntPoint B) const
+FVector AFrontRoomsProceduralWorld::RelayCrossingPoint(FIntPoint A, FIntPoint B, double* OutArchWidth) const
 {
     const bool bNorth = A.X == B.X;
     if (A.X > B.X || A.Y > B.Y) Swap(A, B);
@@ -439,13 +440,15 @@ FVector AFrontRoomsProceduralWorld::RelayCrossingPoint(FIntPoint A, FIntPoint B)
     {
         frontrooms::migration::MapCarveArch Span;
         const auto* Carve = Opening ? Opening->ActiveCarve() : nullptr;
+        double Width;
         if ((Carve && Carve->TryArch({A.X, A.Y}, {B.X, B.Y}, Span)) ||
-            RunRoomArch({A.X, A.Y}, {B.X, B.Y}, Span)) Along = Span.center * CentimetersPerMeter;
-        else
+            RunRoomArch({A.X, A.Y}, {B.X, B.Y}, Span))
         {
-            double Width;
-            ArchSpan(LoadedSeed, {A.X, A.Y}, bNorth, Width, Along);
+            Along = Span.center * CentimetersPerMeter;
+            Width = Span.width * CentimetersPerMeter;
         }
+        else ArchSpan(LoadedSeed, {A.X, A.Y}, bNorth, Width, Along);
+        if (OutArchWidth) *OutArchWidth = Width;
     }
     const FVector Start = CellPoint(A.X + (bNorth ? 0 : 1), A.Y + (bNorth ? 1 : 0));
     return GetActorTransform().TransformPosition(Start + (bNorth ? FVector::RightVector : FVector::ForwardVector) * Along);

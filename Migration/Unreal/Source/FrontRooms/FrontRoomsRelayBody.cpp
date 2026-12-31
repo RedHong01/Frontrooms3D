@@ -525,7 +525,7 @@ bool UFrontRoomsRelayBodyComponent::UpdateLens(const FFrontRoomsRelayLensInput& 
     if (!bReady || !FMath::IsFinite(Input.DeltaSeconds)) return false;
     if (Input.bSearchSnap) Lens.SearchSnap(Input.bReducedFlashing);
     if (Input.bDoorBlow) Lens.DoorBlow(Input.bFinalDoorBlow, Input.bReducedFlashing);
-    Lens.Tick(FMath::Clamp(Input.DeltaSeconds, 0.f, .1f), Input.Motion, Input.bReducedFlashing, Input.bAllowWalkLight);
+    Lens.Tick(FMath::Clamp(Input.DeltaSeconds, 0.f, .1f), Input.Motion, Input.bReducedFlashing, Input.bAllowWalkLight, Input.bInDark);
 
     const FName EmissionName(TEXT("RelayLensEmission"));
     if (!LensMaterial)

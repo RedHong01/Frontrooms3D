@@ -36,6 +36,7 @@ namespace frontrooms::migration::terminal { class Deck; }
 namespace frontrooms::migration { class TriggerDeviceBudget; struct MapCarveArch; }
 namespace frontrooms::migration::lamps { struct LampNow; }
 namespace frontrooms::migration::way_cue { class WarnSquares; }
+namespace frontrooms::migration::warn_look { class WarnLook; }
 namespace frontrooms::migration::run_records
 {
     enum class Rule : std::uint8_t;
@@ -317,6 +318,8 @@ public:
     const frontrooms::migration::relay::RelayWay* ReadRelayWay() const;
     /** The squares round the Relay whose wall arrows point at it (FrontRoomsWayCueToward.hpp): none while it is away, null where no wallpaper is drawn. */
     const frontrooms::migration::way_cue::WarnSquares* GetWarnSquares() const;
+    /** The black and white look of this run (FrontRoomsWarnLook.hpp), whether anything of it is to be seen or not; null without the rule and before a run. */
+    const frontrooms::migration::warn_look::WarnLook* ReadWarnLook() const;
     /** Where the Relay has lingered on this floor and whether it is near in the player's own open space (FrontRoomsRelayTraces.hpp); null by the older rules. */
     const frontrooms::migration::relay::Traces* GetRelayTraces() const;
     /** A trace left, aged or removed, and the walls beginning to change near the Relay: once each, for what draws and sounds them. */
@@ -385,6 +388,8 @@ private:
     friend class FFrontRoomsStreamedMapTest;
     friend class FFrontRoomsPhoneCampaignLightingTest;
     friend class FFrontRoomsPhoneRelayNoiseTest;
+    friend class FFrontRoomsWarnMap;
+    friend class FFrontRoomsWarnLookOfAWorldTest;
     UPROPERTY(VisibleAnywhere)
     TObjectPtr<UFrontRoomsLostHelpComponent> LostHelp;
 
@@ -423,7 +428,7 @@ private:
     TArray<EFrontRoomsRelayRigState, TInlineAllocator<4>> PendingWallpaperRelayStates;
     TArray<EFrontRoomsRelayRigState, TInlineAllocator<4>> TakeWallpaperRelayStates();
     void SetRelayRigState(EFrontRoomsRelayRigState State);
-    FVector RelayCrossingPoint(FIntPoint A, FIntPoint B) const;
+    FVector RelayCrossingPoint(FIntPoint A, FIntPoint B, double* OutArchWidth = nullptr) const;
     bool PlanRelayRoute(FVector Goal, bool bUseLicenses);
     bool FollowRelayRoute(float SpeedCm, float Seconds);
     friend class AFrontRoomsStreamedDoor;
@@ -453,11 +458,19 @@ private:
     bool RelaySanctuary(FIntPoint Cell) const;
     float RelayCeiling(FIntPoint Cell) const;
     frontrooms::migration::relay::AcousticPassage RelayPassage(FIntPoint A, FIntPoint B) const;
+    // The Relay's body on this floor, null while it is away.
+    class AFrontRoomsRelayActor* GetRelayOnFloor(bool* bOutWalks = nullptr) const;
     // With Rules.bSteadyLamps: what deals the floor's lamps (null without it), what the Relay's way does to those near it,
-    // and whether a cell is dark because of that.
+    // how much of a lamp's light that leaves (1 where it does nothing), whether a cell is dark because of it and whether any lamp shows it.
     frontrooms::migration::lamps::SteadyDealer* LampDealer();
     void TickLampsNearRelay(float DeltaSeconds);
+    float LampShareNearRelay(FIntPoint Cell) const;
     bool IsDarkFromRelay(FIntPoint Cell) const;
+    bool IsRelayInLamps() const;
+    // With Rules.bWarnLook: the look is told once the Relay has moved, and shown once the lamps have their levels.
+    void TickWarnLook(const struct FFrontRoomsWayfindingFrame& Frame, FVector PlayerFeet, float DeltaSeconds, bool bReduceMotion);
+    void ShowWarnLook(float DeltaSeconds);
+    void ResetWarnLook(bool bNewRun);
     bool CanSeeRelayPoint(const struct FFrontRoomsRelayPlayerFrame& Player, FVector Target) const;
 
     UPROPERTY(Transient)
@@ -573,6 +586,7 @@ private:
     int32 LoadedRadius = 0;
     TMap<FIntPoint, int32> ChunkGenerationTiers;
     TSharedPtr<struct FFrontRoomsSteadyLamps> SteadyLamps;
+    TSharedPtr<struct FFrontRoomsWorldWarnLook> WarnLook;
     TSharedPtr<struct FFrontRoomsRunRecords> RunRecords;
     void BeginRunRecords();
     void TickRunRecords(float DeltaSeconds, bool bRelayTookNoise);
@@ -589,6 +603,7 @@ private:
     TSharedPtr<struct FFrontRoomsCampaignWallpaper> Wallpaper;
     UMaterialInterface* ResolveWallpaper(UMaterialInterface* Surface, bool bWallPlate = false);
     void TickWallpaper(FVector PlayerFeet, float DeltaSeconds);
+    TConstArrayView<FColor> GetWallArrows() const;
     void UpdatePausedWallpaper();
 #if WITH_DEV_AUTOMATION_TESTS
     friend struct FFrontRoomsRelayBraceTestAccess;

@@ -1,0 +1,269 @@
+// The whole screen round the pursuer, after FrontRoomsWarnSurface.usf has drawn the black and white on the surfaces:
+// 1. once the player stands wholly in the black and white, the screen itself grows old from the bottom up, triad by triad, into a black and
+//    white tube, and stays one; leaving, it turns new again from the top. Its pixels are those of the strip on the walls, finer, in the same
+//    order: the picture's own colours, red green and blue, black and white, then the tube's lines;
+// 2. the nearer the pursuer, the more the picture lies on the pane of the caught television;
+// 3. the lines bend sideways a little at the picture's sides. The middle stays still, so the way can be read.
+// It tells that something is near, never where: always the whole width. The functions are the Unity shader's, word for word; they work in the
+// square root of the light, as a television's luma does.
+#include "/FrontRoomsAir/FrontRoomsWarnLook.ush"
+#include "/FrontRoomsAir/FrontRoomsSlotBed.ush"
+
+float Clock;          // s, wraps at 600
+float Age;            // the ageing clock (s), below 0 none
+float AgeTotal;       // the clock at which all is old
+float AgeClimb;       // how much later the top begins than the bottom (s)
+float AgeLife;        // one triad's life (s)
+float AgeWander;      // how far their beginnings scatter (s)
+float AgePixel;       // a triad's width (px at 1080 rows)
+float AgeStrength;    // the bed's depth
+float AgeColour;      // its phosphors' strength
+float AgeRelief;
+float AgeDead;        // the share of dark lamps
+float AgeRest;        // the lines at rest
+float AgeKeep;        // how much of a lamp's own colour stays
+float AgeGrille;      // the greatest step from a lamp's light to the grille (linear)
+float AgeLine;        // the lines' period at rest (px at 1080 rows)
+float AgeOne;         // how far a triad shows one light
+float AgeBw;          // how far apart the white and the black pixels are
+float4 AgeLamps[4];   // the lamps near the player as the glass sees them: toward the lamp (right, up, out of the screen), how strong
+float TubeNoise;
+float Bend;           // at the sides, in picture widths
+float Tube;           // how far the picture lies on the pane, 0 to 1
+float PaneCorner;
+float PaneBow;
+float PaneMargin;
+float PaneVig;
+float PaneGlass;
+float PaneRim;
+float PaneMirror;
+float PaneShadow;
+
+#define PANE_SIZE 0.985       // the rim's height at Tube 1, in picture heights
+#define PANE_RIM_GREY 0.050
+#define PANE_HALO 0.05
+
+// The tube's face: a rounded box whose sides bow outward a little.
+float SdTube(float2 p, float2 b, float r, float bow)
+{
+    float2 a = saturate(abs(p) / max(b, 1e-5));
+    float2 be = b + bow * (1.0 - a.yx * a.yx);
+    float2 q = abs(p) - be + r;
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+
+// The picture is fixed to a convex sheet of glass seen from a camera on its axis: bulge 0 is the picture itself, at 1 the middle swells to
+// the viewer while the rim stays. q: this pixel in half heights; n: where it lies on the pane, -1 to 1; N the glass's normal, V to the eye.
+#define PANE_TAN 0.3443       // half the eye's field of view (38 degrees)
+#define PANE_SAGX 0.2235      // the swell across and up, in half heights
+#define PANE_SAGY 0.0706
+void TubePane(float2 q, float aspect, float bulge, float size, out float2 n, out float3 N, out float3 V, out float3 P)
+{
+    float dist = 1.0 / (PANE_TAN * size);
+    float2 r = q * PANE_TAN;
+    float a = bulge * PANE_SAGX / (aspect * aspect), b = bulge * PANE_SAGY;
+    float top = dist - bulge * (PANE_SAGX + PANE_SAGY);
+    float k = a * r.x * r.x + b * r.y * r.y;
+    float s = 2.0 * top / (1.0 + sqrt(max(1.0 - 4.0 * k * top, 0.0)));
+    P = float3(r * s, dist - s);
+    n = P.xy / float2(aspect, 1.0);
+    N = normalize(float3(2.0 * a * P.x, 2.0 * b * P.y, 1.0));
+    V = normalize(float3(-r, 1.0));
+}
+
+// A light of the room mirrored in it. c: its middle and brightness; h: half size, ceiling 0 or wall 1, softness.
+float PaneLight(float3 P, float3 R, float4 c, float4 h)
+{
+    float2 l; float ok;
+    if (h.z < 0.5) { float t = (c.y - P.y) / max(R.y, 1e-4); ok = step(1e-3, R.y); l = (P.xz + R.xz * t - c.xz) / h.xy; }
+    else { float t = (c.z - P.z) / max(R.z, 1e-4); ok = step(1e-3, R.z); l = (P.xy + R.xy * t - c.xy) / h.xy; }
+    float2 e = smoothstep(1.0 + h.w, 1.0 - h.w, abs(l));
+    return ok * e.x * e.y * c.w;
+}
+
+// The room in the glass: a ceiling lamp, a lit doorway, a little of everything else; about 4 % head on.
+float PaneRoom(float3 P, float3 N, float3 V)
+{
+    float3 R = reflect(-V, N);
+    float fr = 0.04 + 0.96 * pow(1.0 - saturate(dot(N, V)), 5.0);
+    float env = PaneLight(P, R, float4(-4.4, 7.4, 8.8, 5.0), float4(1.76, 1.76, 0.0, 0.22))
+              + PaneLight(P, R, float4(7.9, -2.6, 20.0, 0.95), float4(2.65, 6.2, 1.0, 0.30)) + 0.10 * saturate(0.5 + 0.5 * R.y);
+    return fr * env;
+}
+
+static const float3 kW = float3(0.2126, 0.7152, 0.0722);
+float VN(float2 p, uint f)
+{
+    float2 i = floor(p), t = p - i;
+    t = t * t * (3.0 - 2.0 * t);
+    uint x = (uint)(int)i.x, y = (uint)(int)i.y;
+    return lerp(lerp(WarnHash(x, y, f), WarnHash(x + 1u, y, f), t.x), lerp(WarnHash(x, y + 1u, f), WarnHash(x + 1u, y + 1u, f), t.x), t.y);
+}
+float PicY(float2 px) { return max(dot(WarnPicture(px / PictureSize), kW), 0.0); }
+float3 Pic(float2 px) { return max(WarnPicture(px / PictureSize), 0.0); }
+
+// How far this pixel's triad has come in its life; 0 not begun, 1 the tube at rest.
+static float gAged = 0.0;
+
+float3 AgeScreen(float3 c, float2 uv0)
+{
+    float2 res = PictureSize;
+    float k0 = res.y / 1080.0, clock = Age;
+    float P = AgePixel * k0;
+    float2 px = uv0 * res, q = px / P, id = BedCell(q);
+    float2 cc = float2(id.x + 0.5, (id.y + 0.5 - 0.5 * fmod(abs(id.x), 2.0)) * BED_V) * P;
+    uint ux = (uint)(int)id.x, uy = (uint)(int)id.y;
+    float Y = max(dot(c, kW), 0.0);
+    float a = 1.0;
+    [branch] if (clock < AgeTotal)
+    {
+        // the lower triads begin sooner, along a coast; lives scatter as those of lamps do (Weibull 4.2), and bright things let go last
+        float u = clamp(WarnHash(ux, uy, 31u), 0.001, 0.995);
+        float wb = pow(-log(1.0 - u) / 0.6931472, 1.0 / 4.2) - 1.0;
+        float scat = 0.55 * wb + 2.6 * ((VN(cc / (0.36 * res.y), 43u) - 0.5) + 0.58 * (VN(cc / (0.13 * res.y), 44u) - 0.5) + 0.37 * (VN(cc / (0.05 * res.y), 45u) - 0.5));
+        float Yl = (PicY(cc) * 2.0 + PicY(cc + float2(-0.5 * P, 0)) + PicY(cc + float2(0.5 * P, 0)) + PicY(cc + float2(0, 0.4 * P)) + PicY(cc - float2(0, 0.4 * P))) / 6.0;
+        float t0 = 0.15 + AgeClimb * saturate(cc.y / res.y) + AgeWander * scat + 0.35 * smoothstep(0.35, 0.90, sqrt(Yl));
+        a = saturate((clock - max(t0, 0.0)) / (AgeLife * (0.94 + 0.13 * WarnHash(ux, uy, 32u))));
+    }
+    gAged = a;
+    [branch] if (a <= 0.0) return c;
+
+    float opn = smoothstep(0.00, 0.03, a);
+    float phos = smoothstep(0.22, 0.25, a) * (1.0 - smoothstep(0.52, 0.55, a));
+    float cut = smoothstep(0.52, 0.55, a);
+    float run = smoothstep(0.78, 0.82, a);
+    float calm = smoothstep(0.82, 1.00, a);
+    float gls = opn * (1.0 - run), worn = cut * (1.0 - run);
+
+    // a triad shows one light, except where an edge runs through it
+    float one = AgeOne * opn * (1.0 - run);
+    [branch] if (one > 0.0)
+    {
+        float3 ct = (Pic(cc) * 2.0 + Pic(cc + float2(-0.3 * P, 0)) + Pic(cc + float2(0.3 * P, 0)) + Pic(cc + float2(0, 0.3 * P)) + Pic(cc - float2(0, 0.3 * P))) / 6.0;
+        one *= 1.0 - 0.75 * smoothstep(0.10, 0.30, abs(sqrt(Y) - sqrt(max(dot(ct, kW), 0.0))));
+        c = lerp(c, ct, one);
+        Y = max(dot(c, kW), 0.0);
+    }
+    float sat = 1.0 - smoothstep(0.22, 0.25, a);
+    float hi = max(c.r, max(c.g, c.b)), lo = min(c.r, min(c.g, c.b));
+    sat += (1.0 - sat) * AgeKeep * saturate((hi - lo) / max(hi, 1e-4) * 2.2 - 0.2);
+    float3 o = Y + (c - Y) * sat;
+    [branch] if (a < 1.0)
+    {
+        SlotBed b = BedAt(q, BedLod(P));
+        float covs = b.cov.r + b.cov.g + b.cov.b;
+        float r = 26.0 * k0;
+        float gl = sqrt(PicY(cc - float2(r, 0))), gr = sqrt(PicY(cc + float2(r, 0))), gd = sqrt(PicY(cc - float2(0, r))), gu = sqrt(PicY(cc + float2(0, r)));
+        float Ys = 0.2 * (gl * gl + gr * gr + gd * gd + gu * gu + Y);
+        float s = min(AgeStrength * opn * (1.0 - run), AgeGrille * BED_F / max(Ys, 1e-4));
+        float sr = s / max(AgeStrength, 1e-3);
+        float u3 = WarnHash(ux, uy, 35u), u4 = WarnHash(ux, uy, 36u), dead = WarnHash(ux, uy, 34u) < AgeDead ? 1.0 : 0.0;
+        float live = BedLife(Clock, u3, u4, WarnHash(ux, uy, 80u + (uint)(int)BedRound(Clock, u4)), px.y / res.y * 1.4 - 0.45 * Clock);
+        o *= lerp(1.0, live, 0.7 * gls);
+
+        float m0 = sqrt(Ys), qo = sqrt(max(dot(o, kW), 1e-6)), qv = max(m0 + (qo - m0) * (1.0 + 2.5 * AgeBw), 0.0);
+        o *= lerp(1.0, min(qv / qo, 3.0), worn);
+        float3 weak = float3(u3 < 0.45 ? 1 : 0, u3 >= 0.80 ? 1 : 0, u3 >= 0.45 && u3 < 0.80 ? 1 : 0);
+        float loss = worn * (0.34 * dot(weak, b.cov) / max(covs, 1e-3) + 0.16 * u4) * AgeStrength + worn * 0.8 * dead;
+        o *= (1.0 + s * (b.lit / BED_F - 1.0)) * (1.0 - loss * lerp(0.6, 1.0, saturate(sr))) * (1.0 - 0.07 * opn * (1.0 - run));
+
+        float Yo = dot(o, kW);
+        float3 tint = BedTint(b.cov, o, Yo, 1.0 - saturate(sr * 1.4));
+        float core = saturate(b.lit / max(covs, 1e-3));
+        float kc = saturate(phos * AgeColour * saturate(covs * 2.0) * (1.12 - 0.42 * smoothstep(0.55, 1.0, core)) * lerp(0.80, 1.0, saturate(sr * 1.3)));
+        o = lerp(o, Yo * tint, kc);
+
+        // the light on the glass: from the bright side of the picture, from the lamps near the player, a little of the room
+        [branch] if (gls > 0.0)
+        {
+            float3 n = normalize(float3(b.n * AgeRelief * 1.25, sqrt(clamp(1.0 - dot(b.n, b.n), 0.05, 1.0))));
+            const float3 v = float3(0, 0, 1);
+            float num = 0.20 * b.ao, den = 0.20, spec = 0.0;
+            BedLight(n, normalize(float3((gr - gl) * 5.0, (gu - gd) * 5.0, 0.55)), v, (gl + gr + gd + gu) * 0.275, num, den, spec);
+            float nn = 0.0, nd = 0.0;
+            BedLight(n, float3(-0.62, 0.26, 0.74), v, 0.8 * Y / (Y + 0.02), nn, nd, spec);
+            BedLight(n, AgeLamps[0].xyz, v, AgeLamps[0].w, num, den, spec);
+            BedLight(n, AgeLamps[1].xyz, v, AgeLamps[1].w, num, den, spec);
+            BedLight(n, AgeLamps[2].xyz, v, AgeLamps[2].w, num, den, spec);
+            BedLight(n, AgeLamps[3].xyz, v, AgeLamps[3].w, num, den, spec);
+            float rel = num / den, kr = gls * lerp(0.45, 1.0, saturate(sr * 1.1));
+            o *= 1.0 + (clamp(rel, 0.25, 1.9) - 1.0) * kr * 0.9;
+            float3 lit = (0.0130 * covs + 0.0028) * rel * (1.0 + (tint - 1.0) * 0.6 * kc) + spec * (0.046 * covs + 0.006) * (1.0 + 7.0 * Y) * b.ao * (1.0 + (tint - 1.0) * 0.2 * kc);
+            o += lit * kr * (1.0 - 0.4 * run);
+        }
+    }
+
+    // the tube's lines, whole pixels high, and its fine grain
+    float lp = max(1.0, floor(AgeLine * k0 + 0.5));
+    float yl = frac(floor(px.y) / lp + 0.5 / lp) - 0.5;
+    float wl = 0.60 + 0.22 * saturate(sqrt(Y) * 1.3);
+    float3 yk = (yl + float3(-1, 0, 1)) / wl;
+    float ln = dot(exp2(-4.0 * yk * yk), float3(1.0, 1.0, 1.0)), mean = 0.5 * sqrt(3.14159265 / 0.6931472) * wl;
+    float sl = min(run * (1.0 - calm) * 0.9 + calm * AgeRest * 2.2, AgeGrille / max(Y, 1e-4)) * smoothstep(0.62, 0.80, a);
+    float gn = WarnHash((uint)(px.x * 0.5), (uint)(px.y * 0.5), 77u) - 0.5;
+    return max(o * (1.0 + sl * (ln / mean - 1.0)) * (1.0 + calm * TubeNoise * gn), 0.0);
+}
+
+float4 WarnScreen(float4 SvPosition : SV_POSITION) : SV_Target0
+{
+    const int2 pixel = (int2)SvPosition.xy - OutputMin;
+    [branch] if (Warm != 0u) return WarnKeep(pixel);
+    float2 uv0 = float2((float)pixel.x + 0.5, PictureSize.y - (float)pixel.y - 0.5) / PictureSize, uv = uv0;
+
+    float asp0 = PictureSize.x / PictureSize.y;
+    float T = Tube, paneSize = lerp(1.0, PANE_SIZE, T);
+    float2 tw = uv0 * 2.0 - 1.0;
+    float3 paneN = float3(0.0, 0.0, 1.0), paneV = paneN, paneP = 0.0;
+    float inPic = 1.0;
+    [branch] if (T > 0.0)
+    {
+        TubePane(float2((uv0.x - 0.5) * asp0, uv0.y - 0.5) * 2.0, asp0, T, paneSize, tw, paneN, paneV, paneP);
+        uv = 0.5 + 0.5 * tw;
+        inPic = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
+    }
+
+    // the bend: one cycle a height rides with the hum, one and a half drift down
+    float bend = 0.0;
+    [branch] if (Bend > 0.0)
+    {
+        float yd = 1.0 - uv.y;
+        float side = smoothstep(0.35, 0.85, abs(uv.x * 2.0 - 1.0));
+        float wave = sin(6.2831853 * (yd + Clock * 0.06)) + 0.4 * sin(6.2831853 * (1.5 * yd - Clock * 0.10) + 1.3);
+        bend = Bend * side * wave * (1.0 / 1.4);
+    }
+    const float4 own = Picture.Load(int3(pixel, 0));
+    float3 c = T > 0.0 || bend != 0.0 ? WarnPicture(float2(uv.x + bend, uv.y)) : own.rgb;
+    [branch] if (Age >= 0.0) c = AgeScreen(max(c, 0.0), uv0);
+    [branch] if (Debug == 2u) return WarnState(gAged <= 0.0 ? 0.0 : gAged < 0.22 ? 1.0 : gAged < 0.52 ? 2.0 : gAged < 0.78 ? 3.0 : 4.0);
+    [branch] if (T <= 0.0 && bend == 0.0 && gAged <= 0.0)
+    {
+        if (own.a > 0.5) return WarnChange(pixel, own.rgb);
+        return WarnKeep(pixel);
+    }
+    [branch] if (T > 0.0)
+    {
+        // the caught television's terms in its order, each by T: the falloff, the glass that is never quite black, the room mirrored in it,
+        // the light on one shoulder of its edge, the shadow along the raster's edge; round the raster the tube's own dark glass
+        float3 p = sqrt(max(c, 0.0));
+        p *= 1.0 - PaneVig * T * pow(smoothstep(0.55, 1.25, length(tw * float2(0.92, 0.98))), 1.5);
+        float gb = PaneGlass * T;
+        p = gb + p * (1.0 - gb);
+        p = max(p, 0.0);
+        p = sqrt(p * p + PaneRoom(paneP, paneN, paneV) * PaneMirror * T);
+        p = lerp(gb.xxx, p, inPic);
+        float2 g2 = float2(tw.x * asp0, tw.y);
+        float cr = PaneCorner * T, bw = PaneBow * T;
+        float dm = SdTube(g2, float2(asp0, 1.0) + 0.006 * (1.0 - saturate(T * 8.0)) - PaneMargin * T - bw, cr + 1e-5, bw) * 0.5 * paneSize;
+        float dg = SdTube(g2, float2(asp0, 1.0) - 0.004, cr * 1.05 + 1e-5, 0.0);
+        float shd = saturate(dot(normalize(tw + 1e-4), float2(-0.6, 0.8)));
+        float rim = (dg + 0.030) / 0.013;
+        p += PaneRim * T * (0.18 + 0.82 * pow(shd, 4.0)) * exp(-rim * rim);
+        float aaF = max(fwidth(dm), 1.0 / PictureSize.y);
+        p *= 1.0 - PaneShadow * T * (1.0 - smoothstep(0.0, -0.035 * paneSize, dm));
+        float rimG = PANE_RIM_GREY + PANE_HALO * 0.35 * exp(-max(dm, 0.0) / paneSize / 0.012);
+        p = lerp(rimG.xxx, p, smoothstep(aaF, -aaF, dm));
+        p = OverWhite != 0u ? max(p, 0.0) : saturate(p);
+        c = p * p;
+    }
+    return WarnChange(pixel, c);
+}

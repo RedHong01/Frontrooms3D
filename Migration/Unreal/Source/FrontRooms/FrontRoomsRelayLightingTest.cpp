@@ -27,6 +27,21 @@ bool FFrontRoomsRelayLightingTest::RunTest(const FString& Parameters)
     for (int32 Frame = 0; Frame < 14; ++Frame) Light.Tick(1.f / 60.f, LensMotion::BreakDoor, false);
     TestTrue(TEXT("Final strike dips emissive without lighting the other side of the leaf"),
         Light.Level() < .5f && !Light.LightOn());
+
+    // In the dark it makes itself the lamp of a listening Relay rises to .15 in .8 s and falls back within a second; a walking one keeps its own level.
+    Light.Reset();
+    const auto Dwell = [&](float Seconds, LensMotion Motion, bool bInDark)
+    {
+        for (int32 Frame = 0; Frame < FMath::RoundToInt32(Seconds * 100.f); ++Frame) Light.Tick(.01f, Motion, false, true, bInDark);
+        return Light.Level();
+    };
+    TestEqual(TEXT("Listening in the light"), Dwell(1.f, LensMotion::IdleListen, false), Lens::Standby, .001f);
+    TestEqual(TEXT("Half way up in the dark"), Dwell(.4f, LensMotion::IdleListen, true), .105f, .005f);
+    TestEqual(TEXT("Listening in the dark"), Dwell(.5f, LensMotion::IdleListen, true), Lens::DarkStandby, .001f);
+    TestEqual(TEXT("Searching in the dark"), Dwell(1.f, LensMotion::Search, true), Lens::DarkStandby, .001f);
+    TestTrue(TEXT("Neither lights anything"), !Light.LightOn());
+    TestEqual(TEXT("Walking in the dark"), Dwell(1.f, LensMotion::Walk, true), Lens::WalkLevel, .001f);
+    TestEqual(TEXT("Listening in the light again"), Dwell(2.f, LensMotion::IdleListen, false), Lens::Standby, .001f);
     return !HasAnyErrors();
 }
 #endif

@@ -315,6 +315,13 @@ Relay::AcousticPassage AFrontRoomsProceduralWorld::RelayPassage(FIntPoint A, FIn
     }
 }
 
+AFrontRoomsRelayActor* AFrontRoomsProceduralWorld::GetRelayOnFloor(bool* bOutWalks) const
+{
+    auto* Actor = RelayRun && RelayLayer && RelayLayer->IsReleased() ? RelayRun->Actor.Get() : nullptr;
+    if (bOutWalks) *bOutWalks = Actor && RelayRun->bMoving;
+    return Actor;
+}
+
 const Relay::RelayWay* AFrontRoomsProceduralWorld::ReadRelayWay() const
 {
     if (!RelayRun || !RelayLayer || !RelayLayer->IsReleased() || !RelayRun->Actor.IsValid()) return nullptr;
@@ -429,6 +436,7 @@ void AFrontRoomsProceduralWorld::ResetRelay(bool bNewRun)
 {
     PendingWallpaperRelayStates.Reset();
     SettleRelayDoor();
+    ResetWarnLook(bNewRun);
     RelayLayer->Park();
     if (bNewRun) CampaignRunStats.Reset();
     if (bNewRun || !RelayRun)
@@ -1786,6 +1794,7 @@ void AFrontRoomsProceduralWorld::AdvanceReleasedRelay(float DeltaSeconds)
         Pose.State == State::Search ? Relay::LensMotion::Search :
         Pose.bRunning ? Relay::LensMotion::Run : Pose.bMoving ? Relay::LensMotion::Walk : Relay::LensMotion::IdleListen;
     Lens.bReducedFlashing = Pose.bReducedFlashing;
+    Lens.bInDark = IsDarkFromRelay(At);
     Lens.bSearchSnap = bSearchSnap;
     Lens.bDoorBlow = Run.bDoorBlow;
     Lens.bFinalDoorBlow = Run.bFinalDoorBlow;

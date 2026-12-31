@@ -7,6 +7,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Misc/App.h"
 #include "../../../UnrealCore/FrontRoomsPrintTiming.hpp"
+#include "../../../UnrealCore/FrontRoomsWarnLook.hpp"
 #include "../../../UnrealCore/FrontRoomsWayCueTiming.hpp"
 #include "../../../UnrealCore/FrontRoomsWayCueToward.hpp"
 
@@ -65,6 +66,7 @@ void AFrontRoomsProceduralWorld::TickWallpaper(FVector PlayerFeet, float DeltaSe
 {
     const auto Transitions = TakeWallpaperRelayStates();
     const auto* Frame = RefreshWayfinding(PlayerFeet);
+    if (Frame) TickWarnLook(*Frame, PlayerFeet, DeltaSeconds, ReduceWallpaperMotion());
     if (!Wallpaper) return;
     if (!Frame)
     {
@@ -170,8 +172,10 @@ void AFrontRoomsProceduralWorld::TickWallpaper(FVector PlayerFeet, float DeltaSe
     if (Rules.bArrowsToRelay)
     {
         State.TowardClock += DeltaSeconds;
+        // The look has squares of its own and says itself which arrows turn: those of the squares that are black and white by now.
+        const auto* Look = ReadWarnLook();
         const auto* RelayWay = ReadRelayWay();
-        if (!RelayWay || !Frame->Relay) State.Squares.Clear();
+        if (Look || !RelayWay || !Frame->Relay) State.Squares.Clear();
         else
         {
             const FVector Feet = GetActorTransform().InverseTransformPosition(RelayLayer->ReadRigFrame().Feet) / 100.;
@@ -180,11 +184,12 @@ void AFrontRoomsProceduralWorld::TickWallpaper(FVector PlayerFeet, float DeltaSe
                 [this](GridCoord A, GridCoord B) { return RelayPassage({A.x, A.y}, {B.x, B.y}); });
         }
         State.SquaresTopology = Frame->TopologyRevision;
-        if (State.TowardClock >= State.ChooseAt)
+        if (Look || State.TowardClock >= State.ChooseAt)
         {
             State.ChooseAt = State.TowardClock + Cue::TowardLayer::EverySeconds;
             std::vector<Cue::TowardArrow> Arrows;
-            if (RelayWay && Frame->Relay)
+            if (Look) Arrows = Look->Now().arrows;
+            else if (RelayWay && Frame->Relay)
                 Arrows = Cue::ChooseTowardArrows(*Frame->Relay, Frame->Player, State.Squares,
                     [RelayWay](GridCoord Cell) { return RelayWay->Body(Cell); }, [RelayWay](GridCoord Cell) { return RelayWay->Ahead(Cell); },
                     [Frame](GridCoord From, GridCoord To)
@@ -215,7 +220,15 @@ void AFrontRoomsProceduralWorld::TickWallpaper(FVector PlayerFeet, float DeltaSe
 
 const Cue::WarnSquares* AFrontRoomsProceduralWorld::GetWarnSquares() const
 {
+    if (const auto* Look = ReadWarnLook()) return &Look->Set();
     return Wallpaper ? &Wallpaper->Squares : nullptr;
+}
+
+// What the walls show at this moment: 64 x 64 squares, or none while no arrow is turned.
+TConstArrayView<FColor> AFrontRoomsProceduralWorld::GetWallArrows() const
+{
+    if (!Wallpaper) return {};
+    return Wallpaper->Pixels;
 }
 
 void AFrontRoomsProceduralWorld::UpdatePausedWallpaper()

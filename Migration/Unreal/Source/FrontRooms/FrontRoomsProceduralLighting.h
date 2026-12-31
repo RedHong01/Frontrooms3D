@@ -39,9 +39,10 @@ namespace FrontRoomsProceduralLighting
         float Range = 0.f;
         float DistanceFade = 0.f;
         float WarningGain = 1.f;
-        /** What the Relay's nearness leaves of the light and of the lens; bLook while it holds the lamp. */
+        /** What the Relay's nearness leaves of the light and of the lens or, in a square pair, of each; bLook while it holds the lamp. */
         float LookLight = 1.f;
         float LookLens = 1.f;
+        float LookNorthLens = 1.f;
         bool bLook = false;
         TSharedPtr<frontrooms::migration::lamps::WarningLampHold> WarningHold;
         uint8 StartGroup = 0;
@@ -50,6 +51,7 @@ namespace FrontRoomsProceduralLighting
         float LampLevel() const { return State.level * WarningGain * LookLight; }
         float Level() const { return LampLevel() * StartGain; }
         float LensLevel() const { return State.level * WarningGain * LookLens * StartGain; }
+        float NorthLensLevel() const { return State.level * WarningGain * LookNorthLens * StartGain; }
         bool bSelected = false;
         TWeakObjectPtr<USpotLightComponent> Light;
         TWeakObjectPtr<USpotLightComponent> SoftFill;
@@ -63,7 +65,7 @@ namespace FrontRoomsProceduralLighting
         FLinearColor LensPeak = FLinearColor::Black;
         float LastLensFactor = -1.f;
         int32 LensInstance = INDEX_NONE;
-        // A square pair's northern lens. It repeats the southern one's drive.
+        // A square pair's northern lens. It repeats the southern one's drive, but near the Relay each fails by itself.
         TWeakObjectPtr<URectLightComponent> NorthArea;
         TWeakObjectPtr<UStaticMeshComponent> NorthDust;
         float LastNorthLensFactor = -1.f;

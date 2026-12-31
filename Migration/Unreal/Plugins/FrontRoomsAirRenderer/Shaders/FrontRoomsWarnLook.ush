@@ -1,0 +1,97 @@
+#pragma once
+
+// What the draws of the black and white look round the pursuer share: the finished picture in display-linear light with paper white = 1 and
+// Rec. 709 primaries, the way back to the display's encoding, and the hash their pixels go by. The formulas are the Unity ones, word for
+// word: a place on the picture has y up, and only the reads below turn it to Unreal's first row at the top.
+#include "/Engine/Private/Common.ush"
+#include "/Engine/Private/GammaCorrectionCommon.ush"
+
+// Linear also stands for a texture whose own flag lets the hardware decode it, LinearDithered for such a target.
+#define TRANSFER_LINEAR 0u
+#define TRANSFER_SRGB 1u
+#define TRANSFER_SCRGB 2u
+#define TRANSFER_PQ2020 3u
+#define TRANSFER_LINEAR_DITHERED 4u
+
+Texture2D Encoded;            // as the tone mapper left it
+Texture2D Picture;            // decoded, exactly PictureSize large; alpha 1 where the squares changed it
+SamplerState PictureSampler;  // bilinear, clamp
+int2 EncodedMin;
+int2 OutputMin;
+float2 PictureSize;
+uint InputTransfer;
+uint OutputTransfer;
+float PaperWhite;             // nits
+float DitherStep;             // one step of the target
+uint DitherSeed;
+uint Between;                 // the result goes on to the next draw: linear, alpha 1 where it changed
+uint OverWhite;               // the target holds more than white
+uint Warm;                    // only the pipeline is wanted: the picture goes through as it is
+uint Debug;                   // 1 the five states of a pixel in flat colours, 2 the five steps of the ageing screen
+
+float WarnHash(uint x, uint y, uint f)
+{
+    uint h = (x * 1597334673u) ^ (y * 3812015801u) ^ (f * 2798796415u);
+    h ^= h >> 16; h *= 0x7feb352du;
+    h ^= h >> 15; h *= 0x846ca68bu;
+    h ^= h >> 16;
+    return (float)h * (1.0 / 4294967296.0);
+}
+
+float3 WarnDecode(float3 x)
+{
+    if (InputTransfer == TRANSFER_SRGB) return sRGBToLinear(x);
+    if (InputTransfer == TRANSFER_SCRGB) return x * (80.0 / PaperWhite);
+    if (InputTransfer == TRANSFER_PQ2020)
+    {
+        const float3 c = ST2084ToLinear(x) / PaperWhite;
+        return float3(dot(c, float3(1.660491, -0.587641, -0.072850)), dot(c, float3(-0.124550, 1.132900, -0.008349)),
+            dot(c, float3(-0.018151, -0.100579, 1.118730)));
+    }
+    return x;
+}
+
+// noise: -.5 to .5 of one step. The tone mapper's own dither is lost where a pixel is drawn anew.
+float3 WarnEncode(float3 c, float noise)
+{
+    if (OutputTransfer == TRANSFER_SCRGB) return c * (PaperWhite / 80.0);
+    if (OutputTransfer == TRANSFER_PQ2020)
+    {
+        const float3 wide = float3(dot(c, float3(0.627404, 0.329283, 0.043313)), dot(c, float3(0.069097, 0.919540, 0.011362)),
+            dot(c, float3(0.016391, 0.088013, 0.895595)));
+        return LinearToST2084(max(wide, 0.0) * PaperWhite) + noise * DitherStep;
+    }
+    if (OutputTransfer == TRANSFER_SRGB) return LinearToSrgb(max(c, 0.0)) + noise * DitherStep;
+    if (OutputTransfer == TRANSFER_LINEAR_DITHERED) return sRGBToLinear(saturate(LinearToSrgb(max(c, 0.0)) + noise * DitherStep));
+    return c;
+}
+
+// A flat colour of the state maps: 0 black, 1 yellow, 2 magenta, 3 cyan, 4 white.
+float4 WarnState(float state)
+{
+    const float3 c = state < 0.5 ? float3(0.0, 0.0, 0.0) : state < 1.5 ? float3(1.0, 1.0, 0.0) : state < 2.5 ? float3(1.0, 0.0, 1.0)
+        : state < 3.5 ? float3(0.0, 1.0, 1.0) : float3(1.0, 1.0, 1.0);
+    return float4(OutputTransfer == TRANSFER_SCRGB || OutputTransfer == TRANSFER_PQ2020 ? WarnEncode(c, 0.0) : c, 1.0);
+}
+
+// Nothing of the look here: the texel goes through bit for bit.
+float4 WarnKeep(int2 pixel)
+{
+    if (Debug != 0u) return WarnState(0.0);
+    if (Between != 0u) return float4(Picture.Load(int3(pixel, 0)).rgb, 0.0);
+    const float4 texel = Encoded.Load(int3(EncodedMin + pixel, 0));
+    if (InputTransfer == OutputTransfer || (InputTransfer == TRANSFER_LINEAR && OutputTransfer == TRANSFER_LINEAR_DITHERED)) return texel;
+    return float4(WarnEncode(WarnDecode(texel.rgb), 0.0), texel.a);
+}
+
+float4 WarnChange(int2 pixel, float3 c)
+{
+    if (Between != 0u) return float4(c, 1.0);
+    return float4(WarnEncode(c, WarnHash((uint)pixel.x, (uint)pixel.y, DitherSeed) - 0.5), Encoded.Load(int3(EncodedMin + pixel, 0)).a);
+}
+
+// uv: 0 to 1, y up.
+float3 WarnPicture(float2 uv)
+{
+    return Picture.SampleLevel(PictureSampler, float2(uv.x, 1.0 - uv.y), 0.0).rgb;
+}

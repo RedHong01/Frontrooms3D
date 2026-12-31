@@ -1,0 +1,666 @@
+// The black and white round the pursuer, drawn on the surfaces: whole 3 m squares of wall, floor and ceiling lose their colour where it has
+// come near. Between them and the real place lies a strip of an old colour screen: pixels of the place's own colours, then red, green and blue
+// ones, then black and white ones, 40 mm each, modelled, baked and lit by the lamps.
+// The functions named Zd... are those of the Unity shader, kept word for word so that the two can be read side by side; only the reads of
+// picture, depth, table and position are Unreal's. Places are world metres with the axes (east, up, north) = Unreal's (Y, Z, X) / 100. The map's
+// corner is taken off only to find a square, a side and a height: hashes, noises and the print go by the world's own metres.
+#include "/FrontRoomsAir/FrontRoomsWarnLook.ush"
+#include "/FrontRoomsAir/FrontRoomsSlotBed.ush"
+
+#define CELL 3.0
+#define FRONT 0.15   // a wall belongs to the square in front of it: its points are taken this far off the surface (m)
+#define STENCIL_HAND 210u
+#define STENCIL_PURSUER 211u
+
+// One 3 m square, as FWarnSquare of FrontRoomsWarnLookView.h writes it.
+struct FWarnSquare
+{
+    float Number;        // metres of the way from the pursuer, as far as the square has turned: Reach + 4 real, Reach - 4 black and white
+    float Turn;          // the wall arrow's turn
+    uint Arrow;          // from, to, blend, message << 2 | direction
+    uint Sides;          // 0-7 two bits a side (+x, -x, +z, -z), 8-11 open, 12-15 a wall is drawn, 16 printed paper, 17 in use
+    uint LossDark;       // loss of colour, its lamps out
+    uint LampCeiling;    // how bright its lamps are, ceiling / 8 m
+    uint Middle;         // of the openings: 0..1 = -1.5 .. 1.5 m
+    uint HalfWidth;      // 0..1 = 0 .. 1.5 m
+    int2 Cell;           // the square itself: an entry of another place 192 m away does not count
+};
+StructuredBuffer<FWarnSquare> Squares;
+
+Texture2D DeviceDepth;
+Texture2D CustomDepth;
+Texture2D<uint2> CustomStencil;
+int2 DepthMin;
+int2 DepthSize;
+float2 Jitter;           // this frame's shift of the depth, in clip units; the picture has none
+float3 Eye;
+float3 Fwd;              // one metre along the view direction ...
+float3 Right;            // ... and the half width and half height of the view at that distance
+float3 Up;
+float3 MapCorner3;       // world metres of the map's corner on its floor
+int2 MiddleSquare;       // the middle of the table
+uint HandOn;
+uint BodyOn;
+float BodyLoss;
+float4 PursuerLight;     // where, how strong
+
+float Clock;             // s, wraps at 600
+float Reach;
+float StripHalf;
+float LinesGap;
+float Glow;
+float Wander;
+float TurnWander;
+float CoastSize;
+float OwnEdge;
+float ColourEdge;
+float Redraw;
+float PixelSize;
+float PrintContrast;
+float BwContrast;
+float Grille;
+float Relief;
+float Shine;
+float Breath;
+float ArrowWhite;
+float PrintPower;
+float SnowSize;
+float SnowRate;
+float Snow;
+float SnowCap;
+float Lines;
+float BedAxis;           // which way the pixels on floors and ceilings lie: 0 along z, 1 along x
+float BedTurn;           // how far they have turned to it
+float BwBlack;
+float BwWhite;
+float BwPower;
+uint BwTuned;
+uint SnowOn;
+uint Lite;
+
+Texture2DArray PrintFrames;
+Texture2DArray CueFrames;
+SamplerState PrintSampler;
+float4 PrintST;
+uint PrintOn;
+uint CueOn;
+
+static const float2 MapCorner = MapCorner3.xz;
+static const float MapFloor = MapCorner3.y;
+
+// ---- the table
+
+uint SquareIndex(int2 c) { return (uint)(c.x & 63) + 64u * (uint)(c.y & 63); }
+bool SquareHeld(uint i, int2 c) { return all(Squares[i].Cell == c); }
+uint SquareSides(int2 c) { const uint i = SquareIndex(c); return SquareHeld(i, c) ? Squares[i].Sides : 0u; }
+float ZdPathCell(int2 c) { const uint i = SquareIndex(c); return SquareHeld(i, c) ? Squares[i].Number : 40.0; }
+// 0 flat, 1 the field runs on, 2 the line lies in this opening between two walls, 3 in this doorway
+uint ZdSide(int2 c, uint k) { return (SquareSides(c) >> (2u * k)) & 3u; }
+uint CellEdges(int2 c) { return (SquareSides(c) >> 8u) & 255u; }
+bool CellPaper(int2 c) { return (SquareSides(c) & 0x10000u) != 0u; }
+float CellLoss(int2 c) { const uint i = SquareIndex(c); return SquareHeld(i, c) ? (Squares[i].LossDark & 0xffffu) / 65535.0 : 0.0; }
+float CellDark(int2 c) { const uint i = SquareIndex(c); return SquareHeld(i, c) ? (Squares[i].LossDark >> 16u) / 65535.0 : 0.0; }
+float CellLamp(int2 c) { const uint i = SquareIndex(c); return SquareHeld(i, c) ? (Squares[i].LampCeiling & 0xffffu) / 65535.0 : 0.0; }
+float CellCeiling(int2 c) { const uint i = SquareIndex(c); return SquareHeld(i, c) ? (Squares[i].LampCeiling >> 16u) / 65535.0 * 8.0 : 0.0; }
+float4 FourBytes(uint v) { return float4(v & 255u, (v >> 8u) & 255u, (v >> 16u) & 255u, v >> 24u) / 255.0; }
+float4 CellMiddles(int2 c) { return FourBytes(Squares[SquareIndex(c)].Middle) * 3.0 - 1.5; }
+float4 CellWidths(int2 c) { return FourBytes(Squares[SquareIndex(c)].HalfWidth) * 1.5; }
+
+// ---- positions: the picture has been steadied, the depth is this frame's and shifted by a part of a pixel
+
+float DeviceZ(int2 t) { return DeviceDepth.Load(int3(DepthMin + clamp(t, int2(0, 0), DepthSize - 1), 0)).r; }
+float ZdMetres(int2 t) { return min(ConvertFromDeviceZ(DeviceZ(t)) * 0.01, 1e5); }
+float3 ZdRay(float2 suv) { return Fwd + (2.0 * suv.x - 1.0) * Right + (2.0 * suv.y - 1.0) * Up; }
+int2 ZdTexel(float2 suv) { return (int2)floor((float2(suv.x, 1.0 - suv.y) + Jitter * float2(0.5, -0.5)) * (float2)DepthSize); }
+float3 ZdTexelWorld(int2 t, out float raw)
+{
+    t = clamp(t, int2(0, 0), DepthSize - 1);
+    raw = ZdMetres(t);
+    const float2 u = ((float2)t + 0.5) / (float2)DepthSize;
+    return Eye + raw * (Fwd + (2.0 * u.x - 1.0 - Jitter.x) * Right + (1.0 - 2.0 * u.y - Jitter.y) * Up);
+}
+
+// The point is where this pixel's own ray meets the plane of the texel and its nearer neighbours: no outline where one surface ends in front
+// of another.
+void ZdSurfaceAt(float2 suv, out float3 wp, out float3 n, out float raw)
+{
+    const int2 t = ZdTexel(suv);
+    float3 C = Eye;
+    float q;
+    float3 P = ZdTexelWorld(t, raw);
+    float3 L = ZdTexelWorld(t - int2(1, 0), q), R = ZdTexelWorld(t + int2(1, 0), q);
+    float3 D = ZdTexelWorld(t + int2(0, 1), q), U = ZdTexelWorld(t - int2(0, 1), q);
+    float dP = length(P - C);
+    float3 ex = abs(length(L - C) - dP) < abs(length(R - C) - dP) ? P - L : R - P;
+    float3 ey = abs(length(D - C) - dP) < abs(length(U - C) - dP) ? P - D : U - P;
+    n = cross(ey, ex);
+    n = dot(n, n) > 1e-16 ? normalize(n) : float3(0.0, 1.0, 0.0);
+    if (dot(n, C - P) < 0.0) n = -n;
+    float3 r = ZdRay(suv) * raw;
+    float lr = max(length(r), 1e-4);
+    float den = dot(r, n);
+    float3 hit = r * (abs(den) > 1e-3 * lr ? dot(P - C, n) / den : dP / lr);
+    wp = C + (abs(length(hit) - dP) < 0.03 * dP ? hit : r * (dP / lr));
+}
+
+uint StencilAt(int2 t) { return CustomStencil.Load(int3(DepthMin + clamp(t, int2(0, 0), DepthSize - 1), 0)) STENCIL_COMPONENT_SWIZZLE; }
+float MaskMetres(int2 t) { return min(ConvertFromDeviceZ(CustomDepth.Load(int3(DepthMin + clamp(t, int2(0, 0), DepthSize - 1), 0)).r) * 0.01, 1e5); }
+
+// The phone in the hand is no part of the place: it is left as it is.
+bool IsHand(int2 t, float e)
+{
+    [branch] if (HandOn == 0u || StencilAt(t) != STENCIL_HAND) return false;
+    return abs(MaskMetres(t) - e) < 0.002 * e;
+}
+
+// The pursuer's own pixels: all of it goes by the place it stands on.
+static const int2 kZdBodyTap[5] = { int2(0, 0), int2(1, 0), int2(-1, 0), int2(0, 1), int2(0, -1) };
+bool ZdIsBody(int2 t, float e)
+{
+    [branch] if (BodyOn == 0u) return false;
+    float tol = 0.004 * e + 0.015;
+    bool hit = false;
+    [unroll] for (int i = 0; i < 5; i++)
+        if (StencilAt(t + kZdBodyTap[i]) == STENCIL_PURSUER && abs(MaskMetres(t + kZdBodyTap[i]) - e) < tol) hit = true;
+    return hit;
+}
+
+// ---- the grey: the large masses take a strong curve, what is fine keeps 45 % of its contrast, small bright things all of it. Pivot .25,
+// where the floor of a dark place lies, so the way stays readable
+
+float ZdS(float q, float p, float c)
+{
+    float lo = p * pow(saturate(q / p), c);
+    float hi = 1.0 - (1.0 - p) * pow(saturate((1.0 - q) / (1.0 - p)), c);
+    return q < p ? lo : hi;
+}
+
+static const float2 kZdDisc[12] =
+{
+    float2(0.5, 0.0), float2(0.25, 0.4330127), float2(-0.25, 0.4330127),
+    float2(-0.5, 0.0), float2(-0.25, -0.4330127), float2(0.25, -0.4330127),
+    float2(0.8660254, 0.5), float2(0.0, 1.0), float2(-0.8660254, 0.5),
+    float2(-0.8660254, -0.5), float2(0.0, -1.0), float2(0.8660254, -0.5)
+};
+
+float ZdGrey(float l, float d, float2 uv)
+{
+    float qg = sqrt(max(l, 0.0));
+    float qc = saturate(qg), q1;
+    float2 r = (0.018 * PictureSize.y) / PictureSize;
+    float s = qg;
+    [unroll] for (int i = 0; i < 12; i++)
+    {
+        float3 ct = WarnPicture(uv + kZdDisc[i] * r);
+        s += sqrt(max(dot(ct, float3(0.2126, 0.7152, 0.0722)), 0.0));
+    }
+    float base = saturate(s * (1.0 / 13.0));
+    float keep = lerp(0.45, 1.0, smoothstep(0.60, 0.85, qc));
+    q1 = saturate((ZdS(base, 0.25, 2.0) + keep * (qc - base) - 0.01) / 0.99);
+    q1 += max(qg - 1.0, 0.0);
+    float qk = lerp(qg, q1, smoothstep(0.15, 0.9, d));
+    return qk * qk;
+}
+
+float3 ZdSnap(float3 n)
+{
+    float3 a = abs(n);
+    if (a.y >= a.x && a.y >= a.z) return float3(0.0, n.y >= 0.0 ? 1.0 : -1.0, 0.0);
+    if (a.x >= a.z) return float3(n.x >= 0.0 ? 1.0 : -1.0, 0.0, 0.0);
+    return float3(0.0, 0.0, n.z >= 0.0 ? 1.0 : -1.0);
+}
+
+// ---- the glowing print: where the lamps are out the wallpaper's print is white and its paper black
+
+float PrintInk(Texture2DArray Sheet, float slice, float2 puv, float2 dx, float2 dy)
+{
+    return Sheet.SampleGrad(PrintSampler, float3(puv.x, 1.0 - puv.y, slice), float2(dx.x, -dx.y), float2(dy.x, -dy.y)).r;
+}
+
+// The arrows as the walls draw them (BuildAnimatedInk of the printed wall materials): two states of the sheet and how far one has become
+// the other. When the walls take the arrows that turn, this takes their function with its turn (Turn of the square).
+float ZdCueInk(float2 puv, float2 dx, float2 dy, float3 wp, float3 n, float ink)
+{
+    if (CueOn == 0u) return ink;
+    const int2 c = (int2)floor((wp.xz + n.xz * 0.5 - MapCorner) / CELL);
+    const uint i = SquareIndex(c), w = SquareHeld(i, c) ? Squares[i].Arrow : 0u;
+    const uint code = w >> 24u, dir = code & 3u;
+    if ((code >> 2u) == 0u) return ink;
+    const float2 guide = dir == 0u ? float2(1.0, 0.0) : dir == 1u ? float2(0.0, 1.0) : dir == 2u ? float2(-1.0, 0.0) : float2(0.0, -1.0);
+    const float along = dot(guide, float2(n.z, -n.x));
+    if (abs(along) < 0.5) return ink;
+    const float set = along < 0.0 ? 7.0 : -1.0, from = (float)(w & 255u), to = (float)((w >> 8u) & 255u), blend = ((w >> 16u) & 255u) / 255.0;
+    float start = ink;
+    if (from > 0.5) start = PrintInk(CueFrames, from + set, puv, dx, dy);
+    [branch] if (blend <= 0.002 || from == to) return start;
+    float finish = ink;
+    if (to > 0.5) finish = PrintInk(CueFrames, to + set, puv, dx, dy);
+    return lerp(start, finish, blend);
+}
+
+float3 ZdGlow(float3 c, float d, float3 wp, float3 n, float dark, float2 mpp)
+{
+    [branch] if (abs(n.y) > 0.5 || dark <= 0.0) return c;
+    float3 ns = ZdSnap(n);
+    float3 t = normalize(cross(float3(0.0, 1.0, 0.0), ns));
+    float3 b = cross(ns, t);
+    float2 puv = float2(dot(wp, t), dot(wp, b)) * PrintST.xy + PrintST.zw;
+    float2 dx = float2(min(mpp.x * abs(PrintST.x), 0.05), 0.0), dy = float2(0.0, min(mpp.y * abs(PrintST.y), 0.05));
+    float ink = PrintInk(PrintFrames, 0.0, puv, dx, dy);
+    ink = ZdCueInk(puv, dx, dy, wp, ns, ink);
+    float k = dark * smoothstep(0.60, 0.90, d);
+    float3 p = sqrt(max(c, 0.0));
+    float g = saturate((ink - 0.2) / 0.75);
+    p = lerp(p, (ArrowWhite * pow(max(g, 1e-4), PrintPower)).xxx, k);
+    return p * p;
+}
+
+// ---- the strip
+
+// Where a taken room ends: from a point to the opening it ends at (a from the wall's line, lat along it, y up). Through the wall's own
+// thickness it grows to .10 m only, so a doorway's jambs carry most of the strip.
+float ZdToGap(float a, float lat, float mid, float wide, float y, uint kind)
+{
+    float hw = kind == 3u ? wide : 1.42, top = kind == 3u ? 2.2 : 99.0;
+    a = a < 0.08 ? a * 1.25 : a + 0.02;
+    return length(float3(a, max(abs(lat - mid) - hw, 0.0), max(y - top, 0.0)));
+}
+
+// Walls: along the wall and up; floor and ceiling: x and z.
+float2 ZdSurfUV(float3 w, float3 ns)
+{
+    return abs(ns.y) > 0.5 ? w.xz : abs(ns.x) > 0.5 ? w.zy : w.xy;
+}
+
+float3 ZdSurfStep(float2 d, float3 ns)
+{
+    return abs(ns.y) > 0.5 ? float3(d.x, 0.0, d.y) : abs(ns.x) > 0.5 ? float3(0.0, d.y, d.x) : float3(d.x, d.y, 0.0);
+}
+
+float3 ZdStep(float2 d, float3 ns, bool sw) { return ZdSurfStep(sw ? d.yx : d, ns); }
+
+static const float2 kZdTap[5] = { float2(0, 0), float2(1, 0), float2(-1, 0), float2(0, 1), float2(0, -1) };
+static const float3 kZdW = float3(0.2126, 0.7152, 0.0722);
+
+// The light on a pixel's glass: the lamps of the nine squares round it, not through walls, and the pursuer's own.
+void ZdBedLights(float3 wp, float3 ns, float3 tx, float3 ty, float3 v, float3 n, float ao, out float rel, out float spec)
+{
+    float num = 0.20 * ao, den = 0.20;
+    spec = 0.0;
+    float2 p = (wp.xz + ns.xz * FRONT - MapCorner) / CELL;
+    int2 c0 = (int2)floor(p);
+    int far = Lite != 0u ? 0 : 1;
+    [loop] for (int y = -far; y <= far; y++)
+        [loop] for (int x = -far; x <= far; x++)
+        {
+            int2 c = c0 + int2(x, y);
+            float lv = CellLamp(c);
+            bool shut = (x != 0 && y == 0 && ZdSide(c0, x > 0 ? 0u : 1u) == 0u) || (y != 0 && x == 0 && ZdSide(c0, y > 0 ? 2u : 3u) == 0u)
+                     || (x != 0 && y != 0 && ZdSide(c0, x > 0 ? 0u : 1u) == 0u && ZdSide(c0, y > 0 ? 2u : 3u) == 0u);
+            [branch] if (lv > 0.01 && !shut)
+            {
+                float3 L = float3(((float)c.x + 0.5) * CELL + MapCorner.x, MapFloor + CellCeiling(c) - 0.05,
+                                  ((float)c.y + 0.5) * CELL + MapCorner.y) - wp;
+                float d2 = dot(L, L);
+                L /= sqrt(max(d2, 1e-4));
+                BedLight(n, float3(dot(L, tx), dot(L, ty), dot(L, ns)), v, 1.4 * lv / (1.0 + d2 / 3.0), num, den, spec);
+            }
+        }
+    [branch] if (PursuerLight.w > 0.0)
+    {
+        float3 L = PursuerLight.xyz - wp;
+        float d2 = dot(L, L);
+        L /= sqrt(max(d2, 1e-4));
+        BedLight(n, float3(dot(L, tx), dot(L, ty), dot(L, ns)), v, 2.0 * PursuerLight.w / (1.0 + d2 / 4.0), num, den, spec);
+    }
+    rel = num / den;
+}
+
+// How far a square is in its turn, and how much wider the strip still has to run past a room's opening.
+float ZdTurn(float own) { return own < 0.0 ? saturate((3.95 + own) / 0.8) : 1.0 - smoothstep(0.5, 3.95, own); }
+float ZdLate(float own) { return (StripHalf + Wander + 0.25) * (1.0 - smoothstep(2.0, 7.0, own)); }
+
+// Metres past the edge of the black and white, below 0 on the real side. p: map squares, y above the floor, back: the wall's half thickness.
+float ZdFieldAt(float2 p, float y, float2 back, out float turn)
+{
+    int2 c = (int2)floor(p);
+    float2 f = p - (float2)c - 0.5;
+    int2 s = int2(f.x >= 0.0 ? 1 : -1, f.y >= 0.0 ? 1 : -1);
+    uint dx = s.x > 0 ? 0u : 1u, dy = s.y > 0 ? 2u : 3u;
+    uint kx = ZdSide(c, dx), ky = ZdSide(c, dy);
+    float P0 = Reach, x0 = P0 - ZdPathCell(c);
+    float nx = P0 - ZdPathCell(c + int2(s.x, 0)), ny = P0 - ZdPathCell(c + int2(0, s.y));
+    float ex = kx == 1u ? nx : x0, ey = ky == 1u ? ny : x0, ed = ex + ey - x0;
+    [branch] if (kx == 1u && ky == 1u)
+    {
+        if (ZdSide(c + int2(s.x, 0), dy) == 1u || ZdSide(c + int2(0, s.y), dx) == 1u) ed = P0 - ZdPathCell(c + s);
+    }
+    float2 a = abs(f);
+    float x = lerp(lerp(x0, ex, a.x), lerp(ey, ed, a.x), a.y);
+    turn = saturate(lerp(lerp(ZdTurn(x0), ZdTurn(ex), a.x), lerp(ZdTurn(ey), ZdTurn(ed), a.x), a.y));
+    [branch] if (kx > 1u || ky > 1u)
+    {
+        float cell = CELL;
+        float4 mid = CellMiddles(c), wide = CellWidths(c);
+        float2 ft = f * cell - back;
+        [branch] if (kx > 1u)
+        {
+            float g = ZdToGap(abs(0.5 * cell - (float)s.x * ft.x), ft.y, kx == 3u ? (s.x > 0 ? mid.x : mid.y) : 0.0, s.x > 0 ? wide.x : wide.y, y, kx);
+            if (x0 > nx) { x = min(x, g - ZdLate(x0)); turn *= saturate(g / 1.2); } else x = max(x, -g - ZdLate(nx));
+        }
+        [branch] if (ky > 1u)
+        {
+            float g = ZdToGap(abs(0.5 * cell - (float)s.y * ft.y), ft.x, ky == 3u ? (s.y > 0 ? mid.z : mid.w) : 0.0, s.y > 0 ? wide.z : wide.w, y, ky);
+            if (x0 > ny) { x = min(x, g - ZdLate(x0)); turn *= saturate(g / 1.2); } else x = max(x, -g - ZdLate(ny));
+        }
+    }
+    return x;
+}
+
+// 0 real, 1 its own colours, 2 red green and blue, 3 black and white, 4 past the strip
+static float gZdState = 0.0;
+
+float ZdVn(float3 p, uint f)
+{
+    float3 i = floor(p), t = p - i;
+    t = t * t * (3.0 - 2.0 * t);
+    uint x = (uint)(int)i.x, y = (uint)(int)i.y, g = f + (uint)(int)i.z * 7919u, k = g + 7919u;
+    return lerp(lerp(lerp(WarnHash(x, y, g), WarnHash(x + 1u, y, g), t.x), lerp(WarnHash(x, y + 1u, g), WarnHash(x + 1u, y + 1u, g), t.x), t.y),
+                lerp(lerp(WarnHash(x, y, k), WarnHash(x + 1u, y, k), t.x), lerp(WarnHash(x, y + 1u, k), WarnHash(x + 1u, y + 1u, k), t.x), t.y), t.z) * 2.0 - 1.0;
+}
+
+float ZdLevels(float g)
+{
+    [branch] if (BwTuned == 0u) return g;
+    float q = sqrt(max(g, 0.0));
+    q = BwBlack > 0.0 ? max(q - BwBlack, 0.0) / (1.0 - BwBlack) : q - BwBlack * (1.0 - min(q, 1.0));
+    q = BwWhite * pow(max(q, 1e-5), BwPower);
+    return min(q * q, max(g, 1.0));
+}
+
+// The black and white picture: the grey, and on papered walls whose lamps are out the glowing print. The print keeps off the wall's
+// corners, its foot and its openings; glows tells how much of it stands here.
+float3 ZdPicture(float l, float d, float2 p, float3 wp, float3 nw, float2 uv, float2 mpp, bool body, out float glows)
+{
+    glows = 0.0;
+    float g = l;
+    [branch] if (d > 0.15) g = ZdGrey(l, d, uv);
+    float3 o = g;
+    float y = wp.y - MapFloor;
+    int2 c = (int2)floor(p);
+    float2 f = p - (float2)c - 0.5;
+    const uint e = CellEdges(c);
+    [branch] if (!body && d > 0.6 && PrintOn != 0u && CellPaper(c) && y < CellCeiling(c) - 0.10)
+    {
+        float2 pg = p - 0.5;
+        int2 cg = (int2)floor(pg);
+        float2 fg = pg - (float2)cg;
+        float d00 = CellDark(cg), d10 = CellDark(cg + int2(1, 0));
+        float d01 = CellDark(cg + int2(0, 1)), d11 = CellDark(cg + int2(1, 1));
+        float dark = lerp(lerp(d00, d10, fg.x), lerp(d01, d11, fg.x), fg.y);
+        uint wb = nw.x > 0.5 ? 32u : nw.x < -0.5 ? 16u : nw.z > 0.5 ? 128u : nw.z < -0.5 ? 64u : 0u;
+        float to = abs(nw.x) > 0.5 ? wp.x - MapCorner.x : wp.z - MapCorner.y;
+        to = abs(frac(to / CELL + 0.5) - 0.5) * CELL;
+        float on = (e & wb) != 0u ? (1.0 - smoothstep(0.22, 0.30, to)) * smoothstep(0.05, 0.12, y) : 0.0;
+        [branch] if (on > 0.0 && (e & (wb >> 4u)) != 0u)
+        {
+            float4 mid = CellMiddles(c), wide = CellWidths(c);
+            float4 pick = float4(wb == 16u ? 1.0 : 0.0, wb == 32u ? 1.0 : 0.0, wb == 64u ? 1.0 : 0.0, wb == 128u ? 1.0 : 0.0);
+            float lat = (abs(nw.x) > 0.5 ? f.y : f.x) * CELL;
+            if (y < 2.2 && abs(lat - dot(mid, pick)) < dot(wide, pick)) on = 0.0;
+        }
+        o = ZdGlow(o, d, wp, nw, dark * on, mpp);
+        glows = dark * on * smoothstep(0.60, 0.90, d);
+    }
+    return ZdLevels(o.g).xxx;
+}
+
+// loss: the square's, for the grey's curve; even: how nearly the surface lies along the axes (a slanted face would draw the pixels out).
+// A pixel of the strip takes the state of its own middle, so the middle is sought on the screen first and the place asked there.
+float3 ZdScreen(float3 c0, float gk, float loss, float3 wp, float3 ns, float even, float2 px, float depth, bool body, float2 uv, float2 jx, float2 jy, float2 mpp, float mm, float mw,
+               float k0, float sg, float lim, out float4 tvA, out float3 tvB)
+{
+    float3 C = Eye;
+    float2 ps = PictureSize;
+    float P0 = Reach, s1080 = max(1.0, ps.y / 1080.0), ck = Clock;
+    float2 back = ns.xz * FRONT, pp = (wp.xz + back - MapCorner) / CELL;
+
+    float turn = 0.0, xP = 9.0;
+    if (!body) xP = ZdFieldAt(pp, wp.y - MapFloor, back, turn);
+    float k = log2(max(LinesGap * s1080 * mm, 0.025) / 0.025), o = floor(k);
+    tvA = float4(uv, mpp); tvB = float3(0.025 * exp2(o), smoothstep(0.50, 0.95, k - o), P0 - xP);
+
+    // far off a pixel stands for a group of them, by twos
+    float P = PixelSize;
+    float W = lerp(StripHalf, 2.4, turn), amp = lerp(Wander, TurnWander, turn);
+    float2 grp = exp2(clamp(ceil(log2(3.0 * s1080 * mpp / P)), 0.0, 7.0));
+    float gmax = max(grp.x, grp.y);
+    gZdState = xP > 0.0 ? 4.0 : 0.0;
+    [branch] if (body || abs(xP) > W + 1.2 * amp + 0.4 * turn + 2.2 * P * gmax) return xP > 0.0 ? gk.xxx : c0;
+
+    // on floors and ceilings the triads lie along the way the player looks; they turn tile by tile
+    bool sw = false;
+    [branch] if (abs(ns.y) > 0.5)
+    {
+        int2 tl = (int2)floor(uv / (2.0 * P));
+        sw = (WarnHash((uint)tl.x, (uint)tl.y, 71u) < BedTurn ? BedAxis : 1.0 - BedAxis) > 0.5;
+        if (sw) { uv = uv.yx; jx = jx.yx; jy = jy.yx; grp = grp.yx; }
+    }
+
+    float3 tx = ZdStep(float2(1, 0), ns, sw), ty = ZdStep(float2(0, 1), ns, sw), V = normalize(C - wp);
+    float3 ve = float3(dot(V, tx), dot(V, ty), max(dot(V, ns), 0.05));
+    float px1 = P / lerp(mm, mw, 0.6);
+    float2 q = uv / P;
+    float deep = Relief * smoothstep(9.0, 20.0, px1) * smoothstep(0.35, 0.65, ve.z);
+    [branch] if (deep > 0.0) q = BedRelief(q, ve, deep, BedLod(px1));
+
+    // the middle of the pixel (or group) and where it lies on the screen
+    float2 ci = BedCell(q);
+    float2 cen = float2(ci.x + 0.5, (ci.y + 0.5 - 0.5 * fmod(abs(ci.x), 2.0)) * BED_V) * P;
+    if (gmax > 1.5) { ci = floor(q / grp); cen = (ci + 0.5) * grp * P; }
+    float2 dc = cen - uv;
+    float det = jx.x * jy.y - jx.y * jy.x;
+    det = abs(det) < 1e-12 ? 1e-12 : det;
+    float2 toC = float2(jy.y * dc.x - jy.x * dc.y, -jx.y * dc.x + jx.x * dc.y) / det;
+    [unroll] for (int it = 0; it < 2; it++)
+    {
+        float3 rq = ZdRay((px + toC) / ps) * depth;
+        float2 uq = ZdSurfUV(C + rq * (k0 / (sg * max(sg * dot(rq, ns), lim))), ns);
+        float2 e2 = cen - (sw ? uq.yx : uq);
+        toC += float2(jy.y * e2.x - jy.x * e2.y, -jx.y * e2.x + jx.x * e2.y) / det;
+    }
+    float2 st = floor((px + toC) * 4.0 + 0.5) * 0.25;
+    float3 wc = wp + ZdStep(dc, ns, sw);
+    float turnC, xC = ZdFieldAt((wc.xz + back - MapCorner) / CELL, wc.y - MapFloor, back, turnC);
+    // a middle that lies in another room does not count
+    if (abs(xC - xP) > 4.5 * length(dc) + 0.05) { xC = xP; turnC = turn; }
+    turn = turnC; W = lerp(StripHalf, 2.4, turn); amp = lerp(Wander, TurnWander, turn);
+
+    // the coast, each pixel's own moment, and the state it stands in
+    uint ux = (uint)(int)ci.x, uy = (uint)(int)ci.y;
+    float a1 = WarnHash(ux, uy, 51u), a2 = WarnHash(ux, uy, 52u);
+    float h = WarnHash(ux, uy, 600u + (uint)(Redraw * ck * (0.33 + 0.42 * a1) + a2 * 9.0)) * 2.0 - 1.0;
+    float bay = CoastSize;
+    float coast = clamp(1.05 * ZdVn(wc / bay, 11u) + 0.60 * ZdVn(wc / (0.35 * bay), 15u) + 0.38 * ZdVn(wc / (0.13 * bay), 19u), -1.0, 1.0);
+    float x = xC + amp * coast + lerp(1.3 * P * sqrt(grp.x * grp.y), 0.26, turn) * h;
+    float wob = 0.20 * W * min(1.0, amp / (0.4 * W + 1e-3)) * ZdVn(wc / (0.39 * bay) + 7.3, 23u);
+    float is = x < -W ? 0.0 : x < OwnEdge * W + wob ? 1.0 : x < ColourEdge * W + wob ? 2.0 : x < W ? 3.0 : 4.0;
+    gZdState = is;
+    [branch] if (is < 0.5) return c0;
+    [branch] if (is > 3.5) return gk.xxx;
+
+    // what the picture shows there: cm at the pixel (each lamp of a triad at its own place), cB round it
+    float lamp = gmax > 1.5 || is > 2.5 ? 0.0 : clamp(floor(frac(q.x) * 3.0), 0.0, 2.0) - 1.0;
+    float2 sl = st + float2(jy.y, -jx.y) * (lamp * P / 3.0 / det);
+    float3 cm = float3(0.0, 0.0, 0.0), cB = cm;
+    float ra = gmax > 1.5 ? 1.2 * s1080 : (is > 2.5 ? 0.26 : 0.14) * px1, rb = clamp(0.10 / mm, 4.0, 48.0);
+    [unroll] for (int i = 0; i < 5; i++) cm += WarnPicture((sl + kZdTap[i] * ra) / ps) * 0.2;
+    [unroll] for (int m = 1; m < 5; m++) cB += WarnPicture((st + kZdTap[m] * rb) / ps) * 0.25;
+    const float rawC = ZdMetres(ZdTexel(st / ps));
+    float3 pC = C + ZdRay(st / ps) * rawC;
+    float2 at = st;
+    if (abs(dot(pC - wp, ns)) > 0.03 + 0.012 * length(wp - C)) { cm = c0; cB = cm; at = px; }
+    float l0 = max(dot(cm, kZdW), 1e-5);
+    cB = clamp(cB, 0.5 * cm, 2.0 * cm + 1e-4);
+    cm = max(cB + (cm - cB) * PrintContrast, 0.12 * cB);
+    float lC = max(dot(cm, kZdW), 1e-5), lB = max(dot(cB, kZdW), 1e-5), gr = 1.0;
+    [branch] if (loss > 0.15) gr = clamp(ZdGrey(lB, loss, st / ps) / lB, 0.05, 3.0);
+
+    // no glass on slanted faces and on what hangs at the ceiling before a wall: flat pixels
+    SlotBed b = BedAtSlant(q, jx / P, jy / P);
+    float wallOff = abs(frac(dot(wp.xz - MapCorner, abs(ns.xz)) / CELL + 0.5) - 0.5) * CELL;
+    float glass = even > 0.9 ? 1.0 : 0.0;
+    if (abs(ns.y) < 0.5 && wallOff > 0.25 && wp.y > MapFloor + CellCeiling((int2)floor(pp)) - 0.20) glass = 0.0;
+    b.lit = lerp(BED_F, b.lit, glass); b.cov = lerp(float3(0.147, 0.147, 0.147), b.cov, glass); b.n *= glass;
+
+    float glow = Glow, Ys = lB;
+    float3 E;
+    if (is < 1.5) E = max(lC + (cm - lC) * 1.25, 0.0) * (1.0 + glow / lB);
+    else if (is < 2.5) E = float3(1.0, 1.0, 1.0) * (1.15 * lC * lerp(1.0, gr, 0.5) * (1.0 + 1.5 * glow / lB));
+    else
+    {
+        float own, w = dot(ZdPicture(l0, loss, (wc.xz + back - MapCorner) / CELL, wc, ns, at / ps, max(mpp, 0.5 * P * grp), false, own), kZdW);
+        w = lerp(min(w * lC / l0 * pow(lC / lB, 3.0 * BwContrast), max(w, 0.67)), w, own);
+        E = float3(1.0, 1.0, 1.0) * (w + 0.08 * glow * min(lC / lB, 2.0));
+        Ys = max(lB * gr, 0.22 * w);
+    }
+
+    // each of the three lamps lives on its own
+    uint ul = (uint)(int)floor(q.x) * 3u + (uint)clamp(floor(frac(q.x) * 3.0), 0.0, 2.0);
+    float b1 = WarnHash(ul, uy, 53u), b2 = WarnHash(ul, uy, 54u);
+    float life = BedLife(ck, b1, b2, WarnHash(ul, uy, 80u + (uint)(int)BedRound(ck, b2)), dot(wp, float3(0.19, 0.50, 0.13)) - 0.5 * ck) * (0.95 + 0.10 * WarnHash(ux, uy, 200u + (uint)(ck * 15.0)));
+    E *= max(1.0 + Breath * (life - 1.0), 0.05);
+
+    // the step from a lamp's light to the grille has a limit in brightness, so nothing here can flash
+    float Yv = dot(E, kZdW), covs = b.cov.r + b.cov.g + b.cov.b;
+    float s = min(1.0, Grille * lerp(0.32, 0.20, turn) * BED_F / max(Ys, 1e-4));
+    float3 v = E * (1.0 + s * (b.lit / BED_F - 1.0)), tint = float3(1.0, 1.0, 1.0);
+    [branch] if (is > 1.5 && is < 2.5 && gmax > 1.5)
+    {
+        uint rgb = (uint)((int)ci.x + 3000000) % 3u;
+        tint = rgb == 0u ? float3(2.05, 0.58, 0.52) : rgb == 1u ? float3(0.45, 1.38, 0.50) : float3(0.62, 0.72, 2.20);
+        v *= tint;
+    }
+    else if (is > 1.5 && is < 2.5)
+    {
+        tint = BedTint(b.cov, E, Yv, 1.0 - saturate(s * 1.2));
+        v = lerp(v, dot(v, kZdW) * tint, saturate(covs * 2.0) * (1.0 - 0.30 * smoothstep(0.60, 1.0, saturate(b.lit / max(covs, 1e-3)))));
+    }
+
+    // the light on the glass
+    float3 nb = normalize(float3(b.n * 1.25, sqrt(clamp(1.0 - dot(b.n, b.n), 0.05, 1.0))));
+    float rel, spec, nn = 0.0, nd = 0.0, sky = 0.0;
+    ZdBedLights(wp, ns, tx, ty, ve, nb, b.ao, rel, spec);
+    BedLight(nb, float3(-0.62, 0.26, 0.74), ve, 1.0, nn, nd, sky);
+    spec += sky * 1.3 * Yv / (Yv + 0.02);
+    v *= 1.0 + (clamp(rel, 0.25, 1.9) - 1.0) * 0.85 * glass;
+    if (is > 2.5) spec *= 0.08 + 0.92 * Yv / (Yv + 0.05);
+    v += Shine * spec * glass * (0.15 * covs + 0.015) * (1.0 + 5.0 * Yv) * b.ao * (1.0 + (tint - 1.0) * 0.2);
+    return max(v, 0.0);
+}
+
+// How the surface's own axes run on the screen: jx, jy metres a pixel to the right and up.
+float3 ZdSurface(float3 c0, float l, float gk, float loss, float3 wp, float3 n, float2 px, float depth, bool body, out float3 ns, out float4 tvA, out float3 tvB)
+{
+    tvA = 0.0; tvB = float3(1.0, 0.0, 99.0);
+    float3 C = Eye;
+    float d0 = length(wp - C);
+    ns = ZdSnap(n);
+
+    float2 ps = PictureSize;
+    float3 r0 = wp - C;
+    float3 rx = ZdRay((px + float2(1, 0)) / ps) * depth;
+    float3 ry = ZdRay((px + float2(0, 1)) / ps) * depth;
+    float k0 = dot(r0, ns);
+    float sg = k0 < 0.0 ? -1.0 : 1.0;
+    k0 = sg * max(abs(k0), 1e-3);
+    float dx = dot(rx, ns), dy = dot(ry, ns);
+    float lim = 0.02 * d0;
+    dx = sg * max(sg * dx, lim); dy = sg * max(sg * dy, lim);
+    float2 uv = ZdSurfUV(wp, ns);
+    float2 jx = ZdSurfUV(C + rx * (k0 / dx), ns) - uv;
+    float2 jy = ZdSurfUV(C + ry * (k0 / dy), ns) - uv;
+    float2 mpp = float2(length(float2(jx.x, jy.x)), length(float2(jx.y, jy.y)));
+    mpp = clamp(mpp, 1e-5, 0.5);
+
+    float mm = sqrt(mpp.x * mpp.y), mw = max(mpp.x, mpp.y);
+    return ZdScreen(c0, gk, loss, wp, ns, abs(dot(n, ns)), px, depth, body, uv, jx, jy, mpp, mm, mw, k0, sg, lim, tvA, tvB);
+}
+
+// The set's faint lines and its snow on the black and white surfaces, a steady pitch on the wall.
+float3 ZdSurfTv(float3 c, float4 a, float3 b)
+{
+    float P0 = Reach;
+    [branch] if (SnowOn == 0u || b.z >= P0) return c;
+    const float base = 0.6 / 1024.0;
+    float r = smoothstep(P0, 2.0, b.z);
+    float3 p = sqrt(max(c, 0.0));
+    float q0 = dot(p, kZdW);
+
+    float2 cs = float2(1.0, 1.0) * (base * exp2(ceil(log2(max(1.3 * SnowSize * max(1.0, PictureSize.y / 1080.0) * sqrt(a.z * a.w), base) / base))));
+    uint f30 = (uint)(Clock * SnowRate + 0.5);
+    uint row = (uint)(int)floor(a.y / cs.y);
+    float cx = a.x / cs.x + WarnHash(row, 11u, f30) * 8.0;
+    uint ix = (uint)(int)floor(cx);
+    float nz = lerp(WarnHash(ix, row, f30), WarnHash(ix + 1u, row, f30), frac(cx));
+
+    float ln = lerp(cos(6.2831853 * a.x / b.x), cos(6.2831853 * a.x / (2.0 * b.x)), b.y);
+    float sv = 0.5 + 0.5 * ln;
+    float amp = min(Snow * r, SnowCap / max(q0, 1e-3));
+    p += (nz - 0.5) * 2.0 * amp * (1.0 - 0.6 * r * sv);
+    float sd = min(Lines * r, max(0.0064 * r, 0.026 * q0));
+    p += sd * (1.0 - 2.0 * sv);
+    p = OverWhite != 0u ? max(p, 0.0) : saturate(p);
+    return p * p;
+}
+
+// The finished picture in linear light, for the reads between the pixels.
+float4 DecodePicture(float4 SvPosition : SV_POSITION) : SV_Target0
+{
+    return float4(WarnDecode(Encoded.Load(int3(EncodedMin + (int2)SvPosition.xy, 0)).rgb), 0.0);
+}
+
+float4 WarnSquares(float4 SvPosition : SV_POSITION) : SV_Target0
+{
+    const int2 pixel = (int2)SvPosition.xy - OutputMin;
+    [branch] if (Warm != 0u) return WarnKeep(pixel);
+    const float2 px = float2((float)pixel.x + 0.5, PictureSize.y - (float)pixel.y - 0.5), suv = px / PictureSize;
+    const int2 texel = ZdTexel(suv);
+    [branch] if (DeviceZ(texel) <= 0.0) return WarnKeep(pixel);
+
+    float3 wp, n;
+    float depth;
+    ZdSurfaceAt(suv, wp, n, depth);
+    [branch] if (IsHand(texel, depth)) return WarnKeep(pixel);
+    float2 p = (wp.xz + n.xz * FRONT - MapCorner) / CELL;
+    int2 c = (int2)floor(p);
+    float2 f = p - (float2)c - 0.5;
+    bool body = ZdIsBody(texel, depth);
+
+    // nothing of it here: this square and those the pixel leans toward are still the real place (or lie outside the table)
+    int2 s = int2(f.x >= 0.0 ? 1 : -1, f.y >= 0.0 ? 1 : -1);
+    const int2 off = abs(c - MiddleSquare);
+    [branch] if (max(off.x, off.y) > 31) return WarnKeep(pixel);
+    [branch] if (!body && min(min(ZdPathCell(c), ZdPathCell(c + int2(s.x, 0))), min(ZdPathCell(c + int2(0, s.y)), ZdPathCell(c + s))) > Reach + 3.9) return WarnKeep(pixel);
+
+    const uint e = CellEdges(c);
+    float d0 = CellLoss(c), d = d0;
+    if ((e & 1u) != 0u) d += smoothstep(0.0, 0.5, f.x) * 0.5 * (CellLoss(c + int2(1, 0)) - d0);
+    if ((e & 2u) != 0u) d += smoothstep(0.0, 0.5, -f.x) * 0.5 * (CellLoss(c + int2(-1, 0)) - d0);
+    if ((e & 4u) != 0u) d += smoothstep(0.0, 0.5, f.y) * 0.5 * (CellLoss(c + int2(0, 1)) - d0);
+    if ((e & 8u) != 0u) d += smoothstep(0.0, 0.5, -f.y) * 0.5 * (CellLoss(c + int2(0, -1)) - d0);
+    d = body ? BodyLoss : saturate(d);
+
+    float3 col = Picture.Load(int3(pixel, 0)).rgb;
+    float l = max(dot(col, kZdW), 0.0);
+    float3 nw, tvB;
+    float4 tvA;
+    col = ZdSurface(col, l, l, d, wp, n, px, depth, body, nw, tvA, tvB);
+    [branch] if (Debug == 1u) return WarnState(gZdState);
+    [branch] if (gZdState < 0.5) return WarnKeep(pixel);
+    [branch] if (gZdState < 3.5) return WarnChange(pixel, col);
+
+    float glows;
+    col = ZdPicture(l, d, p, wp, nw, suv, tvA.zw, body, glows);
+    return WarnChange(pixel, ZdSurfTv(col, tvA, tvB));
+}

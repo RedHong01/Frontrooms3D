@@ -1,21 +1,27 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Components/PointLightComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "FrontRoomsPhotometry.h"
+#include "FrontRoomsProceduralWarnLook.h"
 #include "FrontRoomsProceduralWorld.h"
 #include "FrontRoomsReception.h"
+#include "FrontRoomsRelayActor.h"
 #include "FrontRoomsRelayRuntime.h"
 #include "FrontRoomsRunRecords.h"
 #include "FrontRoomsStreamedDoor.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/WorldSettings.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
 #include "../../../UnrealCore/FrontRoomsRelayPace.hpp"
 #include "../../../UnrealCore/FrontRoomsRelayTraces.hpp"
 #include "../../../UnrealCore/FrontRoomsRelayWay.hpp"
 #include "../../../UnrealCore/FrontRoomsSteadyLamps.hpp"
+#include "../../../UnrealCore/FrontRoomsWarnLook.hpp"
 #include "../../../UnrealCore/FrontRoomsWayCueToward.hpp"
 
 namespace
@@ -226,6 +232,187 @@ bool FFrontRoomsRelayOfAWorldTest::RunTest(const FString&)
     for (int32 Count = 0; Count < 100 && !Map->IsRelayCaught(); ++Count) Tick();
     TestTrue(TEXT("The catch names the newest rule and holds none back"), Map->IsRelayCaught() && Records->HeldCount() == 0 &&
         Map->GetCaughtRule() == Records->Learned().back());
+    return !HasAnyErrors();
+}
+
+// The black and white look on a built floor. A visit of the Relay turns the squares round it, lets the lamps fail lens by lens, points the
+// arrows at it and gives it a light of its own in the dark it makes. When it has gone all of that comes back, and nothing goes on to a new floor.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrontRoomsWarnLookOfAWorldTest, "FrontRooms.WarnLook.World",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FFrontRoomsWarnLookOfAWorldTest::RunTest(const FString&)
+{
+    using namespace frontrooms::migration;
+    constexpr float Step = FRelayFloor::Step;
+    constexpr GridCoord Called{143, 79}, Stand{134, 70};
+
+    FRelayFloor Floor;
+    if (!Floor.Open(*this, FFrontRoomsGameRules::Current(), Stand)) return false;
+    auto* Map = Floor.Map;
+    auto* Relay = Floor.Relay;
+    auto* Picture = Floor.World->GetSubsystem<UFrontRoomsWarnLookSubsystem>();
+    if (!TestNotNull(TEXT("The picture's host"), Picture)) return false;
+    const auto Tick = [&]
+    {
+        Floor.Tick();
+        Picture->Tick(Step);
+    };
+    const auto Call = [&]
+    {
+        Relay->HoldFirstCall(false);
+        if (!Relay->ForceCall(Floor.Middle(Called), 0, relay::Cause::Device, true)) return false;
+        for (int32 Count = 0; Count < 400 && !Relay->IsReleased(); ++Count) Tick();
+        return Relay->IsReleased();
+    };
+    const auto OwnLight = [Map]() -> const UPointLightComponent*
+    {
+        TInlineComponentArray<UPointLightComponent*> Lights(Map);
+        for (const auto* Light : Lights)
+            if (Light->GetClass() == UPointLightComponent::StaticClass() && Light->AttenuationRadius == 240.f && Light->IsVisible()) return Light;
+        return nullptr;
+    };
+    const auto LampsHeld = [Map]
+    {
+        int32 Held = 0;
+        for (const auto& Chunk : Map->Chunks)
+            for (const auto& Lamp : Chunk.Value.Lighting.Fixtures)
+                Held += Lamp.bLook || Lamp.LookLight != 1.f || Lamp.LookLens != 1.f || Lamp.LookNorthLens != 1.f;
+        return Held;
+    };
+
+    for (int32 Count = 0; Count < 10; ++Count) Tick();
+    const auto* Look = Map->ReadWarnLook();
+    if (!TestTrue(TEXT("A run has the look, and with the Relay away there is nothing of it"),
+        Look && !Look->Busy() && !Picture->IsShown() && !OwnLight() && LampsHeld() == 0)) return false;
+
+    if (!TestTrue(TEXT("The call brings the Relay in"), Call())) return false;
+    Floor.StepAside(Stand, Called);
+    int32 Ticks = 0, MostGrey = 0, MostArrows = 0, Real = 0, Unshown = 0, Foreign = 0, Astray = 0, Asked = 0, Apart = 0, Out = 0, Lit = 0, WrongLight = 0;
+    // What a frame of it takes on the game thread, and what comes only every few frames: a step of three metres and the distances built anew.
+    double RulesMs = 0., LampsMs = 0., RecordMs = 0., StepMs = 0., WayMs = 0.;
+    int32 Timed = 0;
+    const auto MsOf = [](int32 Times, auto&& Work)
+    {
+        const double Began = FPlatformTime::Seconds();
+        for (int32 Count = 0; Count < Times; ++Count) Work();
+        return (FPlatformTime::Seconds() - Began) * 1000. / Times;
+    };
+    for (; Ticks < 2400 && !Map->IsRelayCaught(); ++Ticks)
+    {
+        Tick();
+        bool bWalks = false;
+        const auto* Body = Map->GetRelayOnFloor(&bWalks);
+        if (!Body) break;
+        const auto& Now = Look->Now();
+        const FIntPoint At = Floor.CellAt(Body->GetActorLocation());
+        MostGrey = FMath::Max(MostGrey, Look->Squares());
+        MostArrows = FMath::Max(MostArrows, static_cast<int32>(Now.arrows.size()));
+        Unshown += Picture->IsShown() != (Now.inUse > 0 || Now.HasScreen());
+        if (Ticks >= 30) Real += !Look->IsGrey({At.X, At.Y});
+        Look->ForEach([&](const auto& Square)
+        {
+            Foreign += !Map->RelayCellLoaded({Square.cell.x, Square.cell.y}) || Map->RelaySanctuary({Square.cell.x, Square.cell.y});
+        });
+        if (const auto* Way = Map->ReadRelayWay(); Way && !bWalks)
+            for (const auto& Arrow : Now.arrows)
+            {
+                ++Asked;
+                Astray += !(Way->Body(wayfinding::Next(Arrow.cell, Arrow.direction)) < Way->Body(Arrow.cell));
+            }
+        for (const auto& Chunk : Map->Chunks)
+            for (const auto& Lamp : Chunk.Value.Lighting.Fixtures)
+            {
+                Apart += Lamp.IsPair() && FMath::Abs(Lamp.LookLens - Lamp.LookNorthLens) > .1f;
+                Out += Lamp.bLook && Lamp.LookLight <= 0.f;
+            }
+        const auto* Light = OwnLight();
+        Lit += Light != nullptr;
+        WrongLight += (Now.relayLight > 0.f) != (Light != nullptr) ||
+            (Light && !FMath::IsNearlyEqual(Light->Intensity, Now.relayLight * FrontRoomsPhotometry::CandelaPerUnityIntensity, .001f));
+        if (Look->Squares() == MostGrey && Timed < 40)
+        {
+            // The rules on a copy that runs on from here.
+            auto Twin = *Look;
+            warn_look::Input In;
+            In.seconds = 1.f / 60.f;
+            const FVector Feet = Map->GetActorTransform().InverseTransformPosition(Body->GetActorLocation()) * .01, Heading = Body->GetActorForwardVector();
+            In.relayAt = relay::Point{float(Feet.Y), 0.f, float(Feet.X)};
+            In.playerAt = *In.relayAt;
+            In.walking = bWalks;
+            for (int32 Count = 0; Count < 12; ++Count) Twin.Tick(In);  // It reads the building anew first.
+            RulesMs += MsOf(10, [&] { Twin.Tick(In); });
+            In.relayAt->x += warn_look::Tuning::roomStep + .1f;
+            StepMs += MsOf(1, [&] { Twin.Tick(In); });
+            LampsMs += MsOf(10, [&] { Map->TickLampsNearRelay(1e-4f); });
+            RecordMs += MsOf(4, [&] { Map->ShowWarnLook(0.f); });
+            const FFrontRoomsWarnMap Read(*Map);
+            relay::RelayWay Anew;
+            WayMs += MsOf(1, [&]
+            {
+                Anew.Build({float(Feet.Y), 0.f, float(Feet.X)}, true, {float(Heading.Y), 0.f, float(Heading.X)},
+                    [&](GridCoord Cell) { return Read.IsBuilt({Cell.x, Cell.y}); },
+                    [&](GridCoord From, GridCoord To) { return Read.PassageOf({From.x, From.y}, {To.x, To.y}); });
+            });
+            ++Timed;
+        }
+    }
+    AddInfo(FString::Printf(TEXT("A visit of %.0f s: at most %d squares grey and %d arrows turned; %d frames in which the Relay's own square was still the real place; ")
+        TEXT("its light on in %d frames, lamps wholly out %d times, lenses of a pair apart %d times"),
+        Ticks * Step, MostGrey, MostArrows, Real, Lit, Out, Apart));
+    const double Share = 1. / FMath::Max(Timed, 1);
+    AddInfo(FString::Printf(TEXT("On the game thread, mean of %d frames: the rules %.3f ms, the lamps %.3f ms, the picture's record %.3f ms; ")
+        TEXT("a step of 3 m %.3f ms, the distances built anew %.3f ms"),
+        Timed, RulesMs * Share, LampsMs * Share, RecordMs * Share, StepMs * Share, WayMs * Share));
+    TestFalse(TEXT("The Relay ends its visit on its own"), Relay->IsReleased() || Map->IsRelayCaught());
+    TestTrue(TEXT("Squares turn, arrows point at it and lamps go out round it"), MostGrey > 10 && MostArrows > 10 && Out > 0);
+    TestTrue(TEXT("The two lenses of a pair fail each by itself"), Apart > 0);
+    TestTrue(TEXT("Its own square is nearly always black and white"), Real * 20 <= Ticks);
+    TestEqual(TEXT("Frames in which the picture shows another thing than the rules say"), Unshown, 0);
+    TestEqual(TEXT("Squares that are not built or are reserved"), Foreign, 0);
+    TestTrue(TEXT("While it stands every turned arrow leads nearer to it"), Asked > 0 && Astray == 0);
+    TestTrue(TEXT("It has a light of its own in the dark it makes, as bright as the rules say"), Lit > 0 && WrongLight == 0);
+
+    int32 Back = 0;
+    for (; Back < 600 && (Look->Busy() || Map->IsRelayInLamps() || Picture->IsShown()); ++Back) Tick();
+    AddInfo(FString::Printf(TEXT("%.1f s after it had gone all was the real place again"), Back * Step));
+    TestTrue(TEXT("Once it has gone the place, the lamps and the picture come back"),
+        Back < 600 && !Look->Busy() && !Picture->IsShown() && !OwnLight() && LampsHeld() == 0);
+
+    if (!TestTrue(TEXT("A second call brings it back"), Call())) return false;
+    for (int32 Count = 0; Count < 60; ++Count) Tick();
+    TestTrue(TEXT("The place turns again"), Look->Squares() > 10 && Picture->IsShown());
+    if (auto* Switch = IConsoleManager::Get().FindConsoleVariable(TEXT("FrontRooms.WarnLook")))
+    {
+        // An earlier test may have set it from the console, over which code has no say.
+        const FString Before = Switch->GetString();
+        Switch->SetWithCurrentPriority(0);
+        for (int32 Count = 0; Count < 3; ++Count) Tick();
+        TestTrue(TEXT("Switched off nothing is drawn and its light is out, but the rules go on"),
+            !Picture->IsShown() && !OwnLight() && Look->Squares() > 10 && Map->IsRelayInLamps());
+        Switch->SetWithCurrentPriority(*Before);
+        Tick();
+        TestTrue(TEXT("Switched on again it is there at once"), Picture->IsShown());
+    }
+    Map->ResetRelay(false);
+    TestTrue(TEXT("A new floor knows nothing of the old one"), Look->Squares() == 0 && Look->Now().inUse == 0 && !Look->Busy() && !Picture->IsShown() && !OwnLight());
+    Map->ResetRelay(true);
+    TestNull(TEXT("The look of a run that is over"), Map->ReadWarnLook());
+
+    // Without the rule there is no look, and the arrows are chosen as before it.
+    auto Older = FFrontRoomsGameRules::Current();
+    Older.bWarnLook = false;
+    FRelayFloor Plain;
+    if (!Plain.Open(*this, Older, Stand)) return false;
+    Plain.Tick();
+    Plain.Relay->HoldFirstCall(false);
+    if (!TestTrue(TEXT("The call brings it to a floor without the look"), Plain.Relay->ForceCall(Plain.Middle(Called), 0, relay::Cause::Device, true))) return false;
+    int32 Chosen = 0;
+    for (int32 Count = 0; Count < 460; ++Count)
+    {
+        Plain.Tick();
+        if (const auto* Squares = Plain.Map->GetWarnSquares()) Chosen = FMath::Max(Chosen, static_cast<int32>(Squares->Size()));
+    }
+    TestTrue(TEXT("Without the rule there is no look, and the arrows have squares of their own"), !Plain.Map->ReadWarnLook() && Chosen > 10);
     return !HasAnyErrors();
 }
 
