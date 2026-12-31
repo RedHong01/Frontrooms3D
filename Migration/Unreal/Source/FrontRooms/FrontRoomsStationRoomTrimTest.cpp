@@ -212,6 +212,37 @@ bool FFrontRoomsStationRoomTrimTest::RunTest(const FString&)
         TestTrue(TEXT("The source panels appear only when the dressed entrance is absent, with no collider"),
             Part->IsVisible() != Station.RoomTrim.GetEntranceDress().IsMounted() &&
             Part->GetCollisionEnabled() == ECollisionEnabled::NoCollision);
+
+    // With the gallery's window in the west or the east wall, two cells north of that wall's south end.
+    for (const bool bWest : {true, false})
+    {
+        const FIntPoint Glass(bWest ? 5 : 5 + Data.Catalog.Modules.front().width - 1, -7 + 2);
+        const double Middle = (Glass.Y + .5) * 300., Face = bWest ? 1508. : (Glass.X + 1) * 300. - 8.;
+        if (!TestTrue(TEXT("The station mounts with a window beside it"),
+            BuildFrontRoomsStationEnvironment(*Owner, *Root, Data, FIntPoint(5, -7), Station, false, Glass))) return false;
+        for (const auto& Weak : Station.Components)
+        {
+            auto* Part = Cast<UDynamicMeshComponent>(Weak.Get());
+            const bool bRail = Part && Part->ComponentHasTag(TEXT("FrontRooms.Station.CrashRail"));
+            if (!bRail && !(Part && Part->ComponentHasTag(TEXT("FrontRooms.Station.Base")))) continue;
+            const auto& Mesh = Part->GetDynamicMesh()->GetMeshRef();
+            double South = -DBL_MAX, North = DBL_MAX;
+            int32 Across = 0;
+            for (const int32 Triangle : Mesh.TriangleIndicesItr())
+            {
+                const auto Box = Mesh.GetTriBounds(Triangle);
+                if (FMath::Abs(Box.Center().Y - Face) > 5.) continue;
+                Across += Box.Min.X < Middle && Box.Max.X > Middle;
+                if (Box.Max.X < Middle) South = FMath::Max(South, Box.Max.X);
+                if (Box.Min.X > Middle) North = FMath::Min(North, Box.Min.X);
+            }
+            if (bRail)
+                TestTrue(TEXT("The rail stops at the window's casing on both sides"), !Across &&
+                    FMath::IsNearlyEqual(South, Middle - 77.5, .01) && FMath::IsNearlyEqual(North, Middle + 77.5, .01));
+            else
+                TestTrue(TEXT("The base runs on below the window's sill"), Across > 0);
+        }
+    }
     return true;
 }
 

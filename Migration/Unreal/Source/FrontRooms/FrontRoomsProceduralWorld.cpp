@@ -12,6 +12,7 @@
 #include "../../../UnrealCore/FrontRoomsDesktopAirSlots.hpp"
 #include "../../../UnrealCore/FrontRoomsMapGenerator.hpp"
 #include "../../../UnrealCore/FrontRoomsMapHash.hpp"
+#include "../../../UnrealCore/FrontRoomsSteadyLamps.hpp"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InputComponent.h"
@@ -346,6 +347,7 @@ void AFrontRoomsProceduralWorld::Tick(float DeltaSeconds)
             }
             TickPhoneRelayNoise(DeltaSeconds);
             TickRelay(*Player->GetPawn(), DeltaSeconds);
+            TickRelayTraces(Player->GetPawn()->GetActorLocation(), DeltaSeconds);
             TickWallpaper(Player->GetPawn()->GetActorLocation(), DeltaSeconds);
             TrackPhoneLocation(Player->GetPawn()->GetActorLocation(), DeltaSeconds);
         }
@@ -355,6 +357,7 @@ void AFrontRoomsProceduralWorld::Tick(float DeltaSeconds)
     if (bLoadedAuthoredModules)
     {
         UpdateRelayWarningLights(DeltaSeconds);
+        TickLampsNearRelay(DeltaSeconds);
         TArray<FrontRoomsProceduralLighting::FChunk*, TInlineAllocator<49>> LoadedLights;
         for (auto& Entry : Chunks)
         {
@@ -378,7 +381,7 @@ void AFrontRoomsProceduralWorld::Tick(float DeltaSeconds)
                     return Fixture.Cell == Cell;
                 });
                 if (!Lamp) return {true, frontrooms::migration::ModuleLamp::Off, 0.f};
-                return {true, Lamp->State.mode, Lamp->State.level * Lamp->WarningGain};
+                return {true, Lamp->State.mode, Lamp->LampLevel()};
             };
             const bool bCalm = FrontRoomsProceduralLighting::GetReduceFlashing();
             const bool bCaught = IsRelayCaught();
@@ -515,6 +518,7 @@ bool AFrontRoomsProceduralWorld::RefreshStream(FVector WorldLocation, int32 Chun
             DoorRest.Reset();
             WindowRest.Reset();
             ChunkGenerationTiers.Reset();
+            SteadyLamps.Reset();
         }
     }
     LoadedSeed = CurrentSeed;
@@ -818,14 +822,19 @@ bool AFrontRoomsProceduralWorld::BuildChunk(FIntPoint Coord, MapGenerator& Gener
             RowCell->Theme = static_cast<uint8>(Generator.ZoneOf(Cell).theme);
         }
         const EShellSkin Skin = SkinAt(Cell);
+        // A band's lamp is dealt too, before its mode: a decayed lamp leaves no other beside it.
+        if (auto* Dealer = LampDealer(); Dealer && !InStairArea(Cell) && !IsTitleCell(Cell))
+            Dealer->Deal(LoadedSeed, Cell, Data.tier, Data.lamp[Index]);
         const auto RetiredLamp = RetiredLampFor(Cell, Data.revision);
         if (RetiredLamp != ModuleLamp::Auto) Data.lamp[Index] = RetiredLamp;
         if (LowerStation)
         {
             const auto Strength = static_cast<FloorBandStrength>(Opening->LowerStationData->FloorBandStrength);
-            const ModuleLamp BandMode = LowerStation->BandLampAt(LoadedSeed, Cell, *Stairs, Strength);
+            const ModuleLamp BandMode = LowerStation->BandLampAt(LoadedSeed, Cell, *Stairs, Strength, Rules.bSteadyLamps);
             if (BandMode != ModuleLamp::Auto) Data.lamp[Index] = BandMode;
         }
+        if (Rules.bSteadyLamps && Stairs && Stairs->exit && lamps::HeldAtExit(Cell, Stairs->exit->front) &&
+            Data.lamp[Index] != ModuleLamp::Off) Data.lamp[Index] = ModuleLamp::Steady;
         if (InStairArea(Cell) || IsTitleCell(Cell)) Data.lamp[Index] = ModuleLamp::Off;
         else
         {
@@ -946,7 +955,7 @@ bool AFrontRoomsProceduralWorld::BuildChunk(FIntPoint Coord, MapGenerator& Gener
         TArray<TArray<RoomFurnishingRect>> PlacedFootprints;
         AddFrontRoomsModuleProps(*this, *SceneRoot, *ModuleCatalog, Data, Generator, Offset, Chunk.ModuleProps,
             MakeArrayView(ExcludedAreas), PlacedFootprints);
-        FrontRoomsProceduralLighting::BuildChunk(*this, *SceneRoot, Data, Generator, Chunk.Lighting, Stairs, Layout);
+        FrontRoomsProceduralLighting::BuildChunk(*this, *SceneRoot, Data, Generator, Chunk.Lighting, Stairs, Layout, LampDealer());
         if (Opening && !ActorHasTag(FName(TEXT("FrontRooms.TitleWarmLamps"))))
         {
             for (auto& Fixture : Chunk.Lighting.Fixtures)
@@ -2327,6 +2336,7 @@ bool AFrontRoomsProceduralPreviewMode::EnsureRuntimeWorld()
             RuntimeWorld->bUseAuthoredModules = true;
             RuntimeWorld->bUseReceptionOpening = bReceptionPreview;
             RuntimeWorld->bUseExitSequence = bExitPreview;
+            RuntimeWorld->Rules = FFrontRoomsGameRules::Current();
             ConfigureRuntimeWorld(*RuntimeWorld);
             RuntimeWorld->FinishSpawning(Transform);
         }

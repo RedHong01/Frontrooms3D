@@ -186,6 +186,39 @@ namespace
         Draw(Layer + 1, TopLeft, FLinearColor(FColor(244, 241, 232)).CopyWithNewOpacity(Alpha));
     }
 
+    class SLandingLine final : public SLeafWidget
+    {
+    public:
+        SLATE_BEGIN_ARGS(SLandingLine) {}
+            SLATE_ARGUMENT(TFunction<FString()>, Text)
+        SLATE_END_ARGS()
+
+        void Construct(const FArguments& Args)
+        {
+            Text = Args._Text;
+            SetVisibility(EVisibility::HitTestInvisible);
+            ForceVolatile(true);
+        }
+
+        FVector2D ComputeDesiredSize(float) const override { return FVector2D::ZeroVector; }
+
+        int32 OnPaint(const FPaintArgs&, const FGeometry& Geometry, const FSlateRect&, FSlateWindowElementList& Elements,
+            int32 Layer, const FWidgetStyle&, bool) const override
+        {
+            const FString Line = Text();
+            const FVector2D View = Geometry.GetLocalSize();
+            if (Line.IsEmpty() || View.X < 1. || View.Y < 1.) return Layer;
+            const double Scale = FMath::Sqrt(View.X / 1920. * View.Y / 1080.);
+            const FVector2D Centre(View.X * .5 + 10. * Scale, View.Y - 132. * Scale);
+            PaintCaptionRow(Geometry, Elements, Layer, Line, CaptionFont(FrontRoomsPhoneText::Language(), 24. * Scale),
+                Centre, FVector2D(Scale), 1.f);
+            return Layer + 1;
+        }
+
+    private:
+        TFunction<FString()> Text;
+    };
+
     class SSoundCaptions final : public SLeafWidget
     {
     public:
@@ -343,6 +376,11 @@ namespace
         mutable FSlateFontInfo CachedFont;
         mutable float CachedWidth = 0.f;
     };
+}
+
+TSharedRef<SWidget> FrontRoomsCaptions::MakeLandingLine(TFunction<FString()> Text)
+{
+    return SNew(SLandingLine).Text(MoveTemp(Text));
 }
 
 void AFrontRoomsCampaignMode::SetSoundCaptions(bool bEnabled)

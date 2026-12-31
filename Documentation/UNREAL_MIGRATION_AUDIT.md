@@ -27,7 +27,7 @@ worktree. Windows checks out the same remote branch in a separate worktree.
 2026-12-05 21:51 UTC，GitHub Desktop 已获取新的源提交 `5835662609ebb839afa85991ed8c54ed3c0c53c1`。映射分支当前指向项目所有者的独立提交 `a4a3fcfb`，所以在工作树预检后同步了 52 个源文件（Unity 资产和脚本 39 个，文档 7 个，工具 6 个）。所有文件的 Git blob 均和源提交一致。同步使用未提交的工作树改动，保留分支历史和现有编辑。下一轮从本地 `Saved/RuntimeParity/current-unity-source.json` 的源版本记录继续。下列 `ba1e6b10` 报告仍对应上一批源；新版需要重验破门资产、标题预构建、手机悬停和设置。
 源 `58356626` 的灯光候选通过 Win64 Editor、真实 DX12、常规战役和三项 WallBox 验收。Unity 和 UE 以同一 14.0625 cm 中性受光区域对照分开的两束灯。线性灰阶 .25/.50/1 一致，UE 两束灯的 RGB 最大相对差约 0.6%。标题、Level 0／Office、池区、楼梯和破门射灯使用各自原版色值的线性表示；灯罩发光和电视 RGB 驱动沿用各自的材质路径。报告为 `Saved/RuntimeParity/main-58356626-lighting-and-run-art/report.json`。
 
-可选普通 Run! 使用原版告警牌、探测器和真实白／红灯，靠近规定阈值会经实际 Relay 产生调用，Away 后恢复设防。DX12 复验通过；战役默认仍关闭该选项。SP7 独立关卡使用原版 16 个应急灯头。C42 的线性像素验收确认走廊面发光，释放厅侧透过玻璃，相邻钢板零变化。SP7 手机和桌面游玩均已复验。
+可选普通 Run! 使用原版告警牌、探测器和真实白／红灯，靠近规定阈值会经实际 Relay 产生调用，Away 后恢复设防。DX12 复验通过；当时战役默认关闭该选项，现在按楼层投放，见“规则与 Unity 主线的对应”。SP7 独立关卡使用原版 16 个应急灯头。C42 的线性像素验收确认走廊面发光，释放厅侧透过玻璃，相邻钢板零变化。SP7 手机和桌面游玩均已复验。
 
 桌面及三种移动设备点密度（iPhone、Android、iPad）在 Windows 实际触屏预览通过。iPhone 尺寸下用触摸抬手开启标题、进入接待区、读图并返回。7,200 帧的 2,223 次触觉脉冲与原版一致，DX12 验证了跑步、读图和暂停时的节奏。Windows 预览验证事件与绘制，实体手机的马达、安全区域变化和系统手势需在对应平台验证。
 新版导出器测试通过 24 项。UE 5.8.4 导入了 11 组新增 FBX，产出 42 个原生包。隔离材质工厂加载了 1,745 张纹理、461 个材质，绑定了 5,918 个网格槽位，错误数为零。新模型的未匹配槽位为零。仍由独立标题流程处理的 137 个槽位分属 TitleDoors（29 个）和 TitleVignettes（108 个）。新模型与夹丝玻璃经文件哈希核对已放回映射工程。接待区钥匙、门与灯光的游戏内对照另行验收。
@@ -36,7 +36,7 @@ Windows 在同一源版本上完成了双门、触控和办公室玻璃候选的
 
 随后修复了连续换图时，墙纸和插座面板的临时材质使旧关卡无法回收的问题。开局、接待、13 层路线和破窗验收可在一个 UE 进程顺序跑完。单独复验的 DX12 壁纸读数与修复前一致，墙面设备的区块和原生外观测试通过。
 
-Run! 在这版 Unity 的主战役中默认关闭，Scene 4 中保留独立试验场。移植中的布局和退墙都按原规则校验。普通走廊与已编译 Unity 原程序集对比了 320 次卡组抽取、5,184 次选址、126 条绕路，以及 252 个受影响区块。T1 和 T2 的退墙时序比对了 177,786 个时间样本，另用原 C# 状态机验证了 12,000 帧和 448 条有位置的声音信号。独立关卡 `Structures_SP7_RunStudy` 已保存为原生 `.umap`。真实 DX12 试玩从 FD1 走入，等待退墙，再按 E 打开释放门。原版 ZL_STRIP 的触发、白灯和红灯曲线已接线。桌面 69 块砖的三档细节以及手机 28 条简化几何均通过实机试玩。普通战役的 Run! 仍关闭。
+Run! 在当时那版 Unity 的主战役中默认关闭，Scene 4 中保留独立试验场。移植中的布局和退墙都按原规则校验。普通走廊与已编译 Unity 原程序集对比了 320 次卡组抽取、5,184 次选址、126 条绕路，以及 252 个受影响区块。T1 和 T2 的退墙时序比对了 177,786 个时间样本，另用原 C# 状态机验证了 12,000 帧和 448 条有位置的声音信号。独立关卡 `Structures_SP7_RunStudy` 已保存为原生 `.umap`。真实 DX12 试玩从 FD1 走入，等待退墙，再按 E 打开释放门。原版 ZL_STRIP 的触发、白灯和红灯曲线已接线。桌面 69 块砖的三档细节以及手机 28 条简化几何均通过实机试玩。
 
 源 58356626 的联合实机验收已通过。原版进门流程、接待区、两扇门和退墙保持可玩。手机的右侧玻璃、触摸手势、点按召回和收起、停留取消、按住模式，以及在 3 倍像素密度下的正前方慢走均通过实际视口。暂停设置页验证了 Q／E 正反切换。可选 Run! 的 RN-K 电气间、储物间和保洁间使用原版玻璃图集，DX12 记录了三个玻璃随视角变化的信号及熄灯基线。Relay 的设备再派遣和战役追逐均通过。报告为 Saved/RuntimeParity/main-58356626-settings-gesture/report.json。
 
@@ -513,6 +513,20 @@ C22 前室插座保留随预热关卡平移的真实组件坐标，清掉旧坐�
 新的 Win64 Development 包实测根层启动器零参数启动，启动前没有该应用的 Windows 游戏配置。游戏通过 D3D12 从 GameDefaultMap 加载原标题。包内同一二进制另开独立测试配置，从默认地图接入原本的预热区块，用实际 Space 和 W 进入并移动。原碎片 DLL 在普通窗交互中真实装入，SHA 与工程原版完全相同。B1 实体图、全图、退出回位和 SP1 壁灯两档也通过包内四项回归。日志保留 VSM 与 ConsoleManager 性能告警，正式 Editor 在首次启动期间仍运行。验收报告和启动程序见 Saved/RuntimeParity/main-2472238a-native-default-launch-win64/report.json。仓库的 Win64 打包脚本会核对现有 GlassNative 与源输入，重新收集装包依赖，并校验归档中真实 DLL 和源码凭据。
 
 Unity 6000.6.3f1 实际执行原楼梯牌烘焙，输出两种远门牌、十种语言、60 张色彩／法线／遮罩图。全部图像按源报告重新核对 SHA-256。记录见 Saved/RuntimeParity/main-2472238a-stair-door-plates-unity/report.json。SP7 第 23 项另从实际 Unity Scene4 导出。待触发时同一砖块位移为 0，触发后所选砖向内移动 7.8488 厘米并转 4.7093 度。站立两秒的位移是 1.4581 厘米，五秒后低于 0.01 厘米。收束后精确归位。记录见 Saved/RuntimeParity/main-2472238a-sp7-sees-r16-unity/report.json。
+
+### 规则与 Unity 主线的对应
+
+移植版的规则写在 `Migration/UnrealCore`，不依赖引擎，现在跟随 Unity `c6fbf18f`：封闭房间、可步行到达的 EXIT、追逐节奏、Run! 投放、灯的含义、墙面箭头与痕迹、跨局记录。上文的旧记录对应它们各自写明的版本。
+
+- **一条规则一个开关。** 开关都在 `FrontRoomsGameRules.h`。直接放进关卡的世界默认用 `37b356f8` 的旧规则，战役和标题开局使用 `Current()`，也就是全部打开。命令行 `-FrontRoomsRulesOff=all` 关掉全部，`-FrontRoomsRulesOff=DoorRooms+RunRooms` 只关其中几条，用来和旧楼层比较画面。
+- **怎样证明一致。** `Assets/Editor/UnrealMigration/FrontRoomsUnrealRuleGoldens*.cs` 在 Unity 里运行原版代码，把标准答案写进 `Migration/UnrealCore/Goldens/c6fbf18f`。不装编辑器也能比对：`python Tools/UnrealMigration/run_core_tests.py goldens`。自动化测试 `FrontRooms.Rules` 在引擎里读同一份答案，`Descent` 还会从第 1 层一路走下去，`Relay.World` 在搭好的楼层里看完一次来访，`Relay.Minutes` 不叫它，让时钟按新旧两种节奏各走十二分钟，看它是否按时来、按时走。标准答案用 MSVC 和 clang 17 各编译比对过，记录都相同。Mac 的编译器同属 clang，真机上还没有跑过。
+- **Unity 更新之后。** 用新版本的 Unity 工程运行 `-executeMethod FrontRoomsUnrealRuleGoldens.ExportCommandLine -frontRoomsGoldenOut <文件夹> -frontRoomsExportSourceCommit <完整提交号>`，要导出的部分用 `-frontRoomsGoldenParts` 指定。先比对，看哪些记录不同，再改规则，最后把新的标准答案放进以提交号命名的文件夹。
+- **浮点必须精确。** 模块使用 `FPSemantics = Precise`。引擎默认的快速浮点会让同一个种子在发布版里得到另一层楼，738 层里有 3 层如此。在 Development 安装包的控制台输入 `FrontRooms.Rules.SelfCheck`，日志里应写着 `equal`。Shipping 版没有控制台，但用同一个模块设置编译。
+- **不想等它自己来。** 开发版的控制台输入 `FrontRooms.Relay.Call 12`，追逐者会走到玩家前方 12 米处，和那里有响动一样。拍灯光和箭头时很方便。
+- **看着像旧毛病、其实是规则的地方。** 坏掉的灯固定发暗，不再闪；追逐者不在时，任何灯都不闪。EXIT 门前 5×5 格的灯总是稳定。Run! 房间打开时，迷路帮助不再搬动 EXIT。
+- **痕迹目前只有规则，没有画面。** 世界在追逐者久留的地方记下痕迹，经 `OnRelayTrace` 通知一次。Unity 的破墙图稿（`Assets/Resources/WallDamage`）和声音还没有移植。
+- **跨局记录存在哪里。** 最深楼层和学到的规则写在用户设置的 `[FrontRooms.RunRecords]`，无人值守的运行既不读也不写。落地提示、桌面版被抓画面、标题页和手机的 RULES 页会用到它们。这几句的译文只在 `c6fbf18f` 及以后的 `Assets/Resources/Language` 里，语言表更旧时会显示英文。
+
 ### Mapping contract
 
 | Input | Unreal representation and required checks |
@@ -529,9 +543,56 @@ paths locally. Version the import code, shared schema, material bindings and
 small reproducible fixtures. A material or scene mapping is complete when
 the relevant Windows checks have run and the result is linked to its inputs.
 
-Unreal 画面以原作的灯具位置、光色、开关时序、材质分区和空间氛围为基准。Windows DX12／SM6 使用 Unreal 的动态光照与反射。通过 Lumen 处理室内间接光与粗糙反射，通过虚拟阴影图保留实体遮挡与可动光源的阴影。按区域和材质响应验证低粗糙度表面是否适合使用 Hit Lighting 或专用反射。原版探针用于明确需要的艺术补光、局部反射与较低画质路径，逐场景检查能量、遮挡与原生反射的叠加。
+Unreal 画面以原版的灯具位置、光色、开关时序、材质分区和空间氛围为基准。Windows DX12／SM6 使用 Unreal 的动态光照与反射，显卡支持光追时由 Lumen 和 MegaLights 计算反弹光与柔和阴影，否则回到原版的画法。原版探针用于明确需要的艺术补光、局部反射与较低画质路径，逐场景检查能量、遮挡与原生反射的叠加。
 
 以同一位置、镜头、分辨率、曝光和画质设定比较 Unreal 候选画面。重点检查实际照明与灯罩自发光、阴影接触、间接光、镜面反射及粗糙度、金属度、法线、透明度的区分。对每组可见改动保留实机画面和 GPU 帧时间，再按关卡选择运行时画质及回退路径。Unity 对照用于校验源意图和行为。
+
+#### 灯光、反弹光与调色的规则
+
+以下规则适用于全部场景，改灯光、自发光或曝光之前先看这里。
+
+- **只有一个光度换算。** Unity 的 1 个强度单位等于 2.984 坎德拉，写在 `FrontRoomsPhotometry.h`。所有灯都用其中的 `SpotLumens`、`RectLumens` 或 `PointLumens`。URP 按 `albedo × I / d²` 着色，Unreal 按 `albedo / π × cd / d²`，两者差 π 倍，再乘两条色调曲线之间 0.95 的曝光差。自发光、雾和环境光都沿用 Unity 的场景数值，灯换成别的比例就会和它们对不上。
+- **固定曝光，分区外观。** `FrontRoomsGrade` 把原版各区的后期资产 `Assets/Resources/Rendering/FrontRoomsPost*.asset` 换算成固定曝光、Filmic 曲线、白平衡、调色、泛光和暗角。要改就改 `Profiles` 表，表里写原版的数。行走中的外观只来自 `UFrontRoomsGradeVolume`，不写在相机上，因为相机设置会盖掉所有体积。
+- **两档灯光。** `FrontRoomsTracedLight::IsLive()` 为真时走光追档：灯罩大小的面光源加光型贴图，每盏灯都有柔和阴影，Lumen 提供反弹光，画上去的环境光只留 10%。为假时走原版的画法：带遮罩的聚光灯、近处的虚拟阴影图、画上去的环境光。运行中可用 `r.MegaLights.Allowed 0` 切换。没有灯罩网格的灯在两档里都用原版的画法。
+- **按世界坐标写的灯光函数不能交给 MegaLights。** 用 `FrontRoomsTracedLight::SetLightFunction` 设置，它会把这盏灯排除在外。
+- **运行时拼出的网格要让 Lumen 看得见。** 走静态绘制路径，并按墙段拆开。SP3 这样处理后，没有表面缓存的面积从 88.1% 降到 0.2%，约多 0.03 毫秒。运行时生成的静态网格没有表面缓存。
+- **会移动的网格没有层级淡入淡出。** 手写的细节切换要等 Nanite 接上以后才能删。
+
+种子 `20656951` 的九个固定机位和 Unity `37b356f8` 原版相比，平均亮度差都在 5 级以内（满级 255）。1080p 下显卡每帧平均 7.5 毫秒（光追档）和 10.8 毫秒（原版画法），只在一台 RTX 5090 笔记本上测过。已知差别：标题等候室墙面偏平偏暗、饮水机上的电视没有亮，标题 Run! 走廊的管道底面发黑，前台 SECURITY 字样偏重，Scene4 等试验场景的天花没有反弹光。
+
+### 重建、升级与保留的判断
+
+按“Unreal 能不能做得明显更好、玩家看不看得见、会不会破坏与 Unity 的一致”逐项判断，共 161 项。重建指换一种做法，升级指换上引擎里更好的部件，补齐指追上 Unity 主线或修毛病，保留指不动，退役指删除。
+
+| 范围 | 重建（10） | 升级（37） | 补齐（58） | 保留（47） | 退役（9） |
+| --- | --- | --- | --- | --- | --- |
+| 地图与房间 | — | 区块流式生成；换楼层时的生成；区块拆除与刷新；房间外壳：墙、拱、柱、地、顶；潮湿、磨损、剥落的墙纸 | 移植之后 Unity 新增的规则；发布版的浮点精度；家具摆放数据的读取；寻路、墙面箭头、信标路线；迷路帮助与疏散图；灯具概率与闪烁的含义；外壳碰撞；踢脚线、门套、拱边线条；前台与休息站房间；标题画面切入游戏 | 地图生成器（同种子同迷宫）；楼层规划与重建规则；起始组、休息站、EXIT、楼梯规划；房间模块与关卡数据；家具布置规则；插座与开关布置；家具堆；出口装置、标牌、插座、门牌 | — |
+| 楼梯与门窗 | — | 楼层之间的步行楼梯；开锁特写 | 单格楼梯间；门的开合、上锁、碰撞；破门的加载；玻璃碎裂 | 门扇与身体接触；破门的大块碎片；窗户规则、撬窗、翻越；推拉窗、报警箔、裂纹、碎片 | — |
+| 灯光与画面 | 地图灯具；间接光（墙面、天花的反弹）；输出曲线、曝光、各区调色 | 标题画面的五个房间；固定场景的灯具；灯下的灰尘与雾；玻璃与反射；接触阴影与家具落地感 | 空气渲染插件 | 着色模型 | — |
+| 材质与模型 | — | 简化过的家具、隔板、纸箱；道具网格；门、灯、道具的细节层级；一次性生成的表面材质 | 少数偏糊的贴图；贴图压缩格式；网格生成选项 | 导入流程与来源校验；墙纸、地毯、印刷品等贴图 | 手写的细节切换；手写的层级渐变；运行时拼出的小零件与旧替身 |
+| 追逐者与玩家 | 追逐者身体模型；被抓住的瞬间；躲藏、搜查、拖出 | 追逐者动画；帽绳、钥匙串、布袋；碎屑、玻璃粉、门灰 | 追逐的节奏与投放；绕开家具行走；弯腰过门、转身、砸门；会滚动的办公椅；镜头震动；阅读、充电等特写 | 追逐者的听觉、视觉、决策；被抓卡片；玩家移动与体力；家具堆与办公室布置；手持电话 | 展示场景里的胶囊替身 |
+| Run! 走廊与泳池 | 泳池家具、玻璃砖、天窗 | Run! 走廊外壳与管线；泳池房间外壳；泳池水面与涟漪；泳池灯具；水滑梯管道；滑梯厅、深井、穹顶的水；水花与湿地面 | Run! 房间规则与报警；Run! 在地图中的投放；Run! 应急灯；平面水镜；SP1–SP6 房间外壳；玻璃护栏、玻璃砖、灯罩 | 后退的走廊尽头、活墙、回头看；Far Shore、Dream Run 两种结尾；Run 试验房间；泳池路线生成与检查；泳池规则；行走水波与水下灯光；泳池瓷砖与反射探针；展示厅与标牌；固定场景的规则与碰撞；写在 C++ 里的场景几何 | D9 试验与手写渐变 |
+| 声音 | — | 房间混响；隔墙隔门的闷声；耳机方位感；菜单声与音量设置；泳池与走廊场景的声音 | FMOD 连接层；FMOD 事件与录音；房间底噪、楼梯间环境声；灯管的嗡鸣与起辉；九个没触发的声音；追逐者的远近声；休息站电视信标；切出窗口时暂停；声音测试 | 脚步、衣料、呼吸、心跳；门锁、玻璃、窗户；声音传播与听觉距离；声音字幕；手机与平板的声音 | 旧事件名与备用文件 |
+| 界面与输入 | 画质档位、缩放、抗锯齿 | HDR 显示；显示器、窗口、分辨率；DLSS、FSR、Reflex；手柄振动 | 手柄右摇杆转视角；场景提示文字；语言表与首次启动的语言；鼠标、键盘、改键；电话屏幕合成；字幕与无障碍选项；Windows 掌机；电话页面、点阵、地图 | 电话机身与手部动作；电话手势与按键；暂停页、设置行、语言选择；磨砂玻璃与 HDR 界面转换；体力条、威胁提示、图例；十种语言的场景印刷字；触屏界面；安卓与 iOS 层 | 进不去的设置分支与旧界面 |
+| 工程与发布 | — | 着色器预编译 | 提示与办公室终端；跨局记录；与 Unity 的对比工具；绑定旧画面数值的测试；Windows 打包 | 规则库里的表现代码；规则与流程测试；拍照、冒烟、对比命令；本地化图、字体、音频、视频 | 早期切片的替身；旧地图与重复资源 |
+| Unity 主线新增，移植版还没有 | 追逐者周围变黑白的画面；方形顶灯 | 玩家在反射里的身体 | 一层的新开场；准星与钥匙的反馈；追逐者留在墙上的痕迹；反常的小事件；装修中的办公室边界；开始提示卡与试玩记录 | — | — |
+
+需要重建的项目：
+
+- **地图灯具**：移植版把一套灯当成三种强度。已按真实光度统一，并改成灯罩大小的面光源，柔和阴影由光追计算。做法：MegaLights 加面光源。
+- **间接光（墙面、天花的反弹）**：用真实反弹取代画上去的环境光，显卡不支持光追时自动回到原来的画法。做法：Lumen。
+- **输出曲线、曝光、各区调色**：移植版偏黄过亮、灯管发灰，办公室丢了青绿色调。已按原版各区重新拟合。做法：固定曝光加分区后期体积。
+- **画质档位、缩放、抗锯齿**：行名和存档键保留，每一档做什么要重写：低档只是拉伸、没有抗锯齿，所有人一开始都是最高档。做法：TSR 与引擎画质分级。
+- **追逐者周围变黑白的画面**：项目所有者 12 月 20 日定稿的标志画面：27 米内的灯开始闪，7.5 米内熄灭，3 米见方的地面和墙变黑白。做法：色调映射之后的一道渲染。
+- **方形顶灯**：Unity 已把每格的长灯换成两盏 0.6 米方灯，光照按光追结果拟合；Unreal 直接用两个真实面光源就对。做法：MegaLights 面光源。
+- **追逐者身体模型**：玩家一直盯着看的主角只有 11,497 个三角形，手像方块。用同一套脚本按 6 万–8 万重出，骨骼保持不变。做法：高细节蒙皮网格。
+- **被抓住的瞬间**：现在直接暂停并弹出卡片。Unity 已换成项目所有者认可的旧电视演出；文字、时序照搬，画面用 Unreal 自己拍。做法：场景捕捉加电影镜头。
+- **躲藏、搜查、拖出**：移植版缺少的最大一块玩法，约 6,900 行规则和镜头数据要搬。先做椅子和新身体。做法：规则照搬，表现重做。
+- **泳池家具、玻璃砖、天窗**：两边都是灰盒占位，迟早要正式建模；等项目所有者确定泳池是否进入正式流程。做法：正式模型。
+
+先后顺序：先追上 Unity 主线、换上方形顶灯和追逐者周围的黑白画面、消除卡顿，同时做楼梯、玻璃、画质档位和显示设置；再做追逐者的身体与动画、被抓演出、开锁特写、墙纸剥落、近处家具和 Run! 外壳；最后做一层新开场、躲藏、整套声音、水和着色器预编译。预编译必须等画面定稿。
+
+等项目所有者决定：泳池路线和试验场景是否进入正式流程；水体是否继续暂缓；灯下灰尘减弱多少（原版同样明显）；FMOD 署名与授权档位；休息站循环音乐的公开发布授权。
 
 ### Handoff between agents
 
@@ -539,8 +600,18 @@ Unreal 画面以原作的灯具位置、光色、开关时序、材质分区和�
 
 - UI/UX 与二维视觉由平面视觉对话负责。范围包括标题字标和屏幕转场、HUD 和互动提示、暂停和设置、结算界面、触控控件、字幕、手机界面、本地化、字体、图标，以及标牌和疏散图等二维图稿的内容与排版。游戏事件和状态由 Unreal 现有接口提供。
 - 原迁移对话继续负责关卡、原版资产与材质槽绑定、灯具位置和状态、碰撞、实体交互、游戏状态、音频事件和整体构建。标牌三维模型、支架和交互判定归这条线，平面视觉交付模型所用图稿。
-- Unreal 原生光影与水面反射对话负责 Lumen 间接光和反射、阴影、三维材质的着色表现以及现有测试场景中的水面反射研究。水体游戏内容移植暂缓。光影候选先在独立目录做同视角 DX12 验收，记录画面、灯具相位、着色覆盖和 GPU 帧时间，再交回映射线。起点是固定灯具时钟的九视点对照和 SP3 壳体的缓存覆盖诊断，分别见 Saved/RuntimeParity/main-58356626-native-lumen-reflection-fixed-source-clock/ 和 main-58356626-sp3-native-lumen-shell/。
+- Unreal 原生光影线已交付光度换算、两档灯光和分区外观，规则见上文。水体游戏内容移植继续暂缓。SP3 壳体的缓存覆盖诊断见 Saved/RuntimeParity/main-58356626-sp3-native-lumen-shell/。后续按下表分工，每个板块只改自己的文件，由总负责对话合并、重新烘焙材质并复测。
 - 三条工作线共用已同步的 Unity 源 SHA。原迁移对话保留每四小时一次的远端 source main 检查及同步，其他两条线读取同一份同步凭据。共享源文件以符号或局部范围认领，跨界修改先核对对应工作线的范围。
+
+| 板块 | 工作 | 归它改的文件 |
+| --- | --- | --- |
+| 规则同步 | 从 Unity `37b356f8` 追到 `c6fbf18f`：封闭房间、可步行到达的 EXIT、追逐节奏、Run! 投放、灯的含义、墙面箭头与痕迹 | `Migration/UnrealCore`、导出与对比工具、Run! 房间文件 |
+| 流式加载 | 区块边界、换层、开始和重来时的卡顿 | `FrontRoomsProceduralWorld*`、`FrontRoomsProceduralOpening*`、`FrontRoomsOfficeDressingRuntime*`、`FrontRoomsTitleWarmup*` |
+| 表面 | 步行楼梯、办公室饰面、贴图格式、细条、Nanite、天花原型 | `FrontRoomsWalkableStair*`、`FrontRoomsStair*`、`FrontRoomsVestibule*`、`FrontRoomsOffice*` 饰面、材质与导入命令 |
+| 玻璃与空气 | 玻璃、反射中的身体、接触阴影、水面折射、破门粉尘、灯下灰尘 | `FrontRoomsWindow*`、`FrontRoomsStreamedWindow*`、`FrontRoomsGlass*`、`FrontRoomsDoorDebris*`、`FrontRoomsPoolRouteWater*`、`FrontRoomsFixtureDust*`、空气插件 |
+| 选项 | 切出窗口暂停、鼠标与手柄、画质档位、显示页、HDR、音量、发布打包 | `FrontRoomsDesktop*`、`FrontRoomsHandheldGraphics*`、`FrontRoomsFmodRuntime*`、`Config` |
+| 总负责 | 方形顶灯、追逐者周围的黑白画面、合并与复测 | `FrontRoomsProceduralLighting*`、`FrontRoomsTracedLight*`、`FrontRoomsGrade*`、`FrontRoomsWallRows*` |
+
 当前 UI 切片认领 `FrontRoomsCampaignCaught.cpp` 的屏幕显示、`FrontRoomsCaptions` 的字幕几何，以及构建清单中的原版 UI 字体条目。被抓画面的纸色、墨色、字型、原版译文、重试标记和可点击范围由 UI 负责；触发被抓和重试的现有行为由运行时提供。运行时的 GetCaughtRunStats 已提供被抓时冻结的当前楼层、经过秒数、访问区域数、拿到钥匙数和 Relay 破门数，跨楼层保留该局累计。正式结算屏已读取上述冻结统计，用原版词条处理时间与各项单复数。手持布局、地点文本与重试动效分开验收。标题认领 `UFrontRoomsTitleWidget` 的绘制和第一扇门开合的只读接口。原版三层 SVG 已接到战役标题，标题相机、流程和灯具状态仍由原迁移线负责，标题渲染由原生光影线验收。
 在冻结的 `58356626` 上，UE 5.8.4 DX12 验收通过了英文和简体中文结算页的 1080p 字形、配色和排版，以及字幕的手机抬起避让和手持版布局。记录见 `Saved/RuntimeParity/main-58356626-ui-caught-card/verified-layout/report.json` 和 `Saved/RuntimeParity/main-58356626-ui-caught-card/retest/mapped-captions.json`。三层字标的静止、开门拖尾及加载黄通过像素验收，真实关卡视口也已抓到三层字标。记录见 `Saved/RuntimeParity/main-58356626-ui-title-wordmark/retest/report.json` 和 `Saved/RuntimeParity/main-58356626-ui-title-wordmark/campaign/viewport.json`。桌面操作说明和手持提示已在独立工程完成 `58356626` 的 DX12 视口验收，包含键盘说明淡出以及英文和简体中文下的触摸、手柄、键盘切换和切回触摸。图标与 Unity 源在 13 种像素密度逐字节一致。记录见 `Saved/RuntimeParity/main-58356626-ui-title-prompt/verified-layout/report.json`。代码仅更改标题界面及读取输入类型，保留当前战役启动行为。这批候选随后随同新版入场动画接入正式工作树。
 
@@ -645,10 +716,11 @@ then 40 valance housings, each with two oppositely aimed lights. It
 retired the A lights and kept all 726 live floor probes at the source
 height after adding the prop collision volumes.
 
-The Windows HDR viewport uses Standard ACES with the original ACES 1
-output transform. On UE 5.8.4 the default Filmic path requests an inverse
-that returns magenta. The Standard ACES setting was verified by switching
-the affected Editor viewport live.
+Every view uses the Filmic curve with the values in `FrontRoomsGrade`. On an
+HDR display the engine extends it through its ACES 2 output transform
+(`r.HDR.Aces.Version=2`); version 1 has no inverse on UE 5.8.4 and shows
+magenta. Changing the HDR settings while the display stays in SDR no longer
+turns the picture black. A picture on a real HDR display is still unchecked.
 
 The DX12 pool route subsequently verified all five interior fixture
 families, with 127 registered fixtures in A and 115 in B. Each layout

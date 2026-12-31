@@ -6,6 +6,7 @@
 #include "../../../UnrealCore/FrontRoomsRelayAcoustics.hpp"
 #include "../../../UnrealCore/FrontRoomsRelayDeviceDispatch.hpp"
 #include "../../../UnrealCore/FrontRoomsRelayEncounterTiming.hpp"
+#include "../../../UnrealCore/FrontRoomsRelayPace.hpp"
 #include "FrontRoomsRelayRuntime.generated.h"
 
 class AActor;
@@ -96,6 +97,10 @@ public:
     UFrontRoomsRelayRuntimeComponent();
 
     void BindMap(AActor* MapOrigin, FFrontRoomsRelayMapQueries Queries);
+    /** A new run, before its first floor is armed. Without it the Relay keeps the pace of the old rules. */
+    void BeginRun(frontrooms::migration::relay::PaceRules Rules);
+    /** Every frame of play, armed or not: the learning window counts the time between floors too. */
+    void AdvanceRun(float GameDelta);
     void ArmFloor(int32 Tier, bool bHoldFirstCall);
     void HoldFirstCall(bool bHold);
     void Park();
@@ -108,6 +113,8 @@ public:
     void NotifyTargetAcquired();
     void NotifyWayOutLook();
     void NotifyGaveUp();
+    /** The lamps of the player's room browned out: they noticed this visit. */
+    void NotifyBrownout();
 
     void ReportDisturbance(frontrooms::migration::relay::Disturbance Kind, FVector Point,
         frontrooms::migration::relay::Source Source = frontrooms::migration::relay::Source::Player,
@@ -119,6 +126,8 @@ public:
 
     const frontrooms::migration::relay::DirectorState& ReadDirector() const { return Director.Read(); }
     const frontrooms::migration::relay::EncounterTiming& ReadEncounterTiming() const { return EncounterTiming; }
+    const frontrooms::migration::relay::RunPace& ReadPace() const { return Pace; }
+    frontrooms::migration::relay::SweepRules ReadSweepRules() const { return Pace.Sweep(Director); }
     const FFrontRoomsRelaySight& ReadSight() const { return Sight; }
     const FFrontRoomsRelayRigFrame& ReadRigFrame() const { return RigFrame; }
     bool IsReleased() const;
@@ -141,8 +150,8 @@ private:
     UPROPERTY(EditDefaultsOnly, Category = "FrontRooms|Relay")
     TEnumAsByte<ECollisionChannel> SightChannel = ECC_Visibility;
 
-    frontrooms::migration::relay::Rules Rules;
     frontrooms::migration::relay::Director Director;
+    frontrooms::migration::relay::RunPace Pace;
     frontrooms::migration::relay::EncounterTiming EncounterTiming;
     frontrooms::migration::relay::PathField SourceField;
     FFrontRoomsRelayMapQueries Map;
@@ -152,12 +161,12 @@ private:
     FFrontRoomsRelayPlayerFrame PlayerFrame;
     FFrontRoomsRelaySight Sight;
     bool bBoundRig = false;
-    bool bInChase = false;
     float PlayerSightTime = 0.f;
     float QueuedRetryAge = 0.f;
 
     FIntPoint CellOf(FVector Position) const;
     frontrooms::migration::relay::Point PolicyPoint(FVector Position) const;
+    frontrooms::migration::relay::PaceFrame ReadPaceFrame() const;
     FVector CrossingPoint(FIntPoint A, FIntPoint B) const;
     void ReleaseRig();
     void UpdateRigVisibility();

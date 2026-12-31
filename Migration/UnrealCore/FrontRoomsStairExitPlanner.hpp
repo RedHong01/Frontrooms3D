@@ -244,6 +244,17 @@ inline std::optional<StairExitPlan> TryBand(Chunks& chunks, CellRect area, GridC
     return plan;
 }
 
+// A later floor's start may lead on and still have no EXIT the player can walk
+// to. The seed search asks this last, of a seed that passed everything else.
+inline bool ExitOnFoot(Chunks& chunks, CellRect area, GridCoord door, std::int32_t seed, bool walkable) {
+    const StairExitBand later{};
+    for (const auto band : {later, StairExitBand{10, 30}, StairExitBand{6, 40}}) {
+        std::int32_t lost = 0;
+        if (TryBand(chunks, area, door, seed, band, later, false, lost, nullptr, walkable)) return true;
+    }
+    return false;
+}
+
 inline std::optional<StairExitPlan> ChooseExit(const MapGenerator& generator, CellRect startArea, GridCoord startDoor,
                                               std::int32_t tier, StairExitBand band, const MapCarve* pinnedCarve,
                                               const ReplanAsk* ask, const PlanningChunkRecords* records, bool walkable,
@@ -294,6 +305,37 @@ inline std::optional<StairExitPlan> ChooseVestibuleExit(const MapGenerator& gene
                                                        const PlanningChunkRecords* records = nullptr,
                                                        PlanningZoneVisits* visits = nullptr) {
     return stair_exit_detail::ChooseExit(generator, startArea, startDoor, tier, band, pinnedCarve, ask, records, false, visits);
+}
+
+// FrontRoomsExitPlanner.SeedForStair. exitOnFoot is the test c6fbf18f added.
+inline StairFloorSeedPlan PlanStairFloorSeed(MapSettings settings, const std::vector<RoomModuleData>& modules,
+                                            std::int32_t runSeed, std::int32_t floor, GridCoord exit, std::int32_t tier,
+                                            bool exitOnFoot = false) {
+    using namespace stair_floor_detail;
+    constexpr auto SeedTries = 256;
+    const auto door = Add(exit, {0, -1});
+    const CellRect area{exit.x, exit.y, 1, 2};
+    std::optional<StairFloorSeedPlan> standardOnly, nonStandard;
+    for (auto k = 0; k < SeedTries; ++k) {
+        const auto seed = StairFloorSeed(runSeed, floor, k);
+        settings.seed = seed;
+        MapGenerator probe(settings, modules);
+        const auto zone = probe.ZoneOf(door);
+        const auto standard = zone.height == ZoneHeight::Standard && zone.theme == ZoneTheme::Level0;
+        if (!standard && (nonStandard || standardOnly)) continue;
+        Chunks chunks{probe, nullptr, std::max(tier, 1), {}};
+        if (!LeadsIntoMaze(chunks, door, area) || chunks.KeyCell(exit) || chunks.KeyCell(Add(exit, {0, 1}))) continue;
+        const auto east = Add(door, {1, 0});
+        const auto placard = standard && chunks.Edge(door, east) == EdgeKind::Open
+            && chunks.Edge(east, Add(east, {0, 1})) == EdgeKind::Wall;
+        const StairFloorSeedPlan result{seed, k + 1, standard, true, placard};
+        if (placard && (!exitOnFoot || stair_exit_detail::ExitOnFoot(chunks, area, door, seed, true))) return result;
+        if (!standard) nonStandard = result;
+        else if (!standardOnly) standardOnly = result;
+    }
+    if (standardOnly) return *standardOnly;
+    if (nonStandard) return *nonStandard;
+    return {StairFloorSeed(runSeed, floor, 0), SeedTries, false, false, false};
 }
 
 }  // namespace frontrooms::migration

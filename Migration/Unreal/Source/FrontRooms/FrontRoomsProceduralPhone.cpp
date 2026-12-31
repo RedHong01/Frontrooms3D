@@ -228,10 +228,10 @@ ModuleLamp AFrontRoomsProceduralWorld::PhoneLampModeAt(FIntPoint Cell) const
         if (const auto* Fixture = Chunk->Lighting.Fixtures.FindByPredicate(
             [Cell](const FrontRoomsProceduralLighting::FFixture& Light) { return Light.Cell == Cell; }))
             return Fixture->State.mode;
-        return lamps::Roll(LoadedSeed, At, Data.tier, Authored).mode;
+        return lamps::Roll(LoadedSeed, At, Data.tier, Authored, Rules.bSteadyLamps).mode;
     }
     const int32* FirstTier = ChunkGenerationTiers.Find(ChunkCoord);
-    return lamps::Roll(LoadedSeed, At, FirstTier ? *FirstTier : GetLiveTier(), ModuleLamp::Auto).mode;
+    return lamps::Roll(LoadedSeed, At, FirstTier ? *FirstTier : GetLiveTier(), ModuleLamp::Auto, Rules.bSteadyLamps).mode;
 }
 
 void AFrontRoomsProceduralWorld::PhoneDockedLighting(const FFrontRoomsPhoneDockPose&)

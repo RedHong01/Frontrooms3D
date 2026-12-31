@@ -61,7 +61,7 @@ bool FFrontRoomsRelaySweepTest::RunTest(const FString& Parameters)
         Candidate && !Candidate->ruleB && Candidate->placement.warningMetres >= 42.f)) return false;
 
     const auto SafeLeg = Relay::WalkSweep(Map, Candidate->placement.cell, 64, Relay::SweepDoors::Licensed,
-        Field, Request.playerFeet, Relay::SweepMinWarning);
+        Field, Request.playerFeet, Candidate->firstLegWarning);
     const auto* Visit = SafeLeg.Find(Candidate->waypoints.front());
     if (!TestNotNull(TEXT("A safe licensed first leg reaches the chosen waypoint"), Visit)) return false;
     while (Visit->steps > 0)

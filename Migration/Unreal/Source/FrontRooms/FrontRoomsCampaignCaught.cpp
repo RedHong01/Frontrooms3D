@@ -31,6 +31,7 @@
 #include "Framework/Application/SlateApplication.h"
 #include "Rendering/SlateRenderer.h"
 #include "FrontRoomsPhoneText.h"
+#include "FrontRoomsRunRecords.h"
 #include "Misc/Paths.h"
 #include "Styling/SlateTypes.h"
 #include "Widgets/Layout/SBox.h"
@@ -138,7 +139,8 @@ namespace
         return Format(bEnglish ? TEXTVIEW("{0} / The maze") : TEXTVIEW("{0} / THE MAZE"), Level, Language);
     }
 
-    TSharedRef<SWidget> CaughtCard(const FCaughtSummary& Summary, FOnClicked Retry, const APlayerController* Player = nullptr)
+    TSharedRef<SWidget> CaughtCard(const FCaughtSummary& Summary, FOnClicked Retry, const APlayerController* Player = nullptr,
+        const FString& Rule = {})
     {
         const FString Language = FrontRoomsPhoneText::Language();
         const auto& Type = CaughtType(Language);
@@ -201,6 +203,14 @@ namespace
                         SNew(STextBlock)
                         .Tag(TEXT("FrontRooms.Caught.Stats"))
                         .Text(RunStats)
+                        .Font(CaughtFont(Type.Detail, 20.f * PointsPerPixel, TEXT("Normal"))).ColorAndOpacity(CaughtInk)
+                    ]
+                    + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, Rule.IsEmpty() ? 0.f : 28.f)
+                    [
+                        SNew(STextBlock)
+                        .Tag(TEXT("FrontRooms.Caught.Rule"))
+                        .Visibility(Rule.IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible)
+                        .Text(FText::FromString(Rule))
                         .Font(CaughtFont(Type.Detail, 20.f * PointsPerPixel, TEXT("Normal"))).ColorAndOpacity(CaughtInk)
                     ]
                     + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
@@ -309,6 +319,7 @@ namespace
     public:
         SLATE_BEGIN_ARGS(SFrontRoomsCaughtOverlay) : _CapturedAt(0.), _Handheld(false), _OpaqueWarmPass(false) {}
             SLATE_ARGUMENT(FCaughtSummary, Summary)
+            SLATE_ARGUMENT(FString, Rule)
             SLATE_ARGUMENT(TWeakObjectPtr<APlayerController>, Player)
             SLATE_ARGUMENT(double, CapturedAt)
             SLATE_ARGUMENT(bool, Handheld)
@@ -326,13 +337,14 @@ namespace
                 return;
             }
             const auto Card = CaughtCard(Arguments._Summary,
-                FOnClicked::CreateSP(this, &SFrontRoomsCaughtOverlay::OnClicked), Arguments._Player.Get());
+                FOnClicked::CreateSP(this, &SFrontRoomsCaughtOverlay::OnClicked), Arguments._Player.Get(), Arguments._Rule);
             ChildSlot[Card];
 
             Paper = FindCaughtElement(Card, TEXT("FrontRooms.Caught.Paper"));
             Title = FindCaughtElement(Card, TEXT("FrontRooms.Caught.Title"));
             Subtitle = FindCaughtElement(Card, TEXT("FrontRooms.Caught.Subtitle"));
             Stats = FindCaughtElement(Card, TEXT("FrontRooms.Caught.Stats"));
+            Rule = FindCaughtElement(Card, TEXT("FrontRooms.Caught.Rule"));
             RetryAction = FindCaughtElement(Card, TEXT("FrontRooms.Caught.Retry"));
             RetryKey = FindCaughtElement(Card, TEXT("FrontRooms.Caught.RetryKey"));
             RetryLabel = FindCaughtElement(Card, TEXT("FrontRooms.Caught.RetryLabel"));
@@ -452,6 +464,7 @@ namespace
             Title->SetRenderOpacity(Pose.titleAlpha);
             Subtitle->SetRenderOpacity(Pose.titleAlpha);
             DrawRow(*Stats, Pose.stats);
+            DrawRow(*Rule, Pose.stats);
             DrawRow(*RetryAction, Pose.retry);
             // The marker rides on the retry action, which already provides its alpha and offset.
             Marker->SetRenderOpacity(Pose.markerEnabled ? 1.f : 0.f);
@@ -477,7 +490,7 @@ namespace
 
         TStrongObjectPtr<UTexture2D> PaperTexture;
         TSharedPtr<SFrontRoomsCaughtHandheld> Handheld;
-        TSharedPtr<SWidget> Paper, Title, Subtitle, Stats, RetryAction, RetryKey, RetryLabel, Marker;
+        TSharedPtr<SWidget> Paper, Title, Subtitle, Stats, Rule, RetryAction, RetryKey, RetryLabel, Marker;
         FSimpleDelegate Retry;
         FCardMotion Motion;
         bool bTimerActive = false;
@@ -512,8 +525,10 @@ void AFrontRoomsCampaignMode::ShowCaught(APlayerController& Player, int32 Floor,
     const bool bWarmCamera = IsAtTitle();
     const auto Frost = bHandheld && !bWarmCamera && Player.IsLocalController() && Player.GetViewTarget()
         ? FFrontRoomsCaughtFrost::Arm(*GEngine->GameViewport, *GetWorld()) : nullptr;
+    const auto Learned = WorldRuntime ? WorldRuntime->GetCaughtRule() : NullOpt;
     const auto Overlay = SNew(SFrontRoomsCaughtOverlay)
         .Summary(Summary)
+        .Rule(Learned ? FrontRoomsRunRecords::CaughtLine(*Learned, FrontRoomsPhoneText::Language()) : FString())
         .Player(RetryPlayer)
         .CapturedAt(CaughtAt)
         .Handheld(bHandheld)

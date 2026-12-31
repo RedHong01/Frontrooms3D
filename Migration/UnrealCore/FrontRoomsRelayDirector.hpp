@@ -18,7 +18,9 @@ enum class Cause : std::uint8_t { Attention, Device, Sweep, Handoff, Gate, Summo
 enum class Disturbance : std::uint8_t { Walk, Sprint, EaseDoor, Unlock, Barge, Slam, Pry, Other, Rattle, PhoneDock, PhoneBeep };
 enum class Source : std::uint8_t { Player, Relay, World };
 enum class AwayReason : std::uint8_t { ExitReached, BuildEdge, UnbuiltCell, Watched, Timeout, GiveUp, Test };
-enum class EventKind : std::uint8_t { PhaseChanged, DeviceTriggered, CallQueued, Called, DispatchRequested, PendingDropped, SweepRequested, SendAwayRequested, Restore };
+enum class EventKind : std::uint8_t { PhaseChanged, DeviceTriggered, CallQueued, Called, DispatchRequested, PendingDropped, SweepRequested, SendAwayRequested, Restore, Perceived, GuaranteeStepped };
+// The first way the player noticed the Relay in a visit.
+enum class Noticed : std::uint8_t { None, Stage2, Seen, LockOn, Almost, Chase, Brownout, Shed };
 
 struct Point final {
     float x = 0.f, y = 0.f, z = 0.f;
@@ -38,6 +40,8 @@ struct Event final {
     Phase phase;
     AwayReason reason = AwayReason::Timeout;
     std::optional<Call> call;
+    // The guarantee's step: whether the visit was noticed, and whether it owes no RELAX.
+    bool perceived = false, skipRelax = false;
 };
 
 struct TierRules final {
@@ -59,6 +63,17 @@ struct Rules final {
     float sustainSeconds = 4.f, initialAttention = 20.f, maximumAttention = 100.f;
 
     const TierRules& At(int tier) const { return tiers[std::clamp(tier, 1, static_cast<int>(tiers.size())) - 1]; }
+
+    // The encounter pace of c6fbf18f: only the rests and the quiet-player limits differ.
+    static Rules Paced() {
+        constexpr float relax[]{70.f, 60.f, 55.f, 50.f, 45.f}, dry[]{150.f, 135.f, 120.f, 105.f, 90.f};
+        Rules rules;
+        for (std::size_t tier = 0; tier < rules.tiers.size(); ++tier) {
+            rules.tiers[tier].relaxSeconds = relax[tier];
+            rules.tiers[tier].drySpellSeconds = dry[tier];
+        }
+        return rules;
+    }
 };
 
 struct DirectorState final {
@@ -67,6 +82,8 @@ struct DirectorState final {
     int tier = 1, stage = 0, redispatches = 0, lockOns = 0;
     bool armed = false, onMap = false, inSanctuary = false, firstRunGrace = false, firstCallHeld = false;
     bool warningFelt = false, almostSeen = false, perceived = false;
+    // This visit's first perception, kept until it ends.
+    Noticed noticed = Noticed::None;
     std::optional<Call> pending;
     bool hasQueuedDevice = false;
     Point queuedPoint;
@@ -79,6 +96,10 @@ class Director final {
 public:
     using EventSink = std::function<void(const Event&)>;
 
+    // The most steps an unnoticed visit brings the next sweep nearer, and the learning window's quiet limit.
+    static constexpr int CloserSteps = 2;
+    static constexpr float LearningDrySpell = 90.f;
+
     explicit Director(Rules rules = {}, int tier = 1) : rules_(std::move(rules)) {
         SetTier(tier);
         state_.attention = rules_.initialAttention;
@@ -89,6 +110,33 @@ public:
     void SetTier(int tier) { state_.tier = std::clamp(tier, 1, static_cast<int>(rules_.tiers.size())); }
     void SetOnMap(bool value) { state_.onMap = value; }
     void SetSanctuary(bool value) { state_.inSanctuary = value; }
+
+    // A new run: its numbers and rules, with nothing left of the last run's quiet visits. Only while disarmed.
+    void BeginRun(Rules rules, bool guarantee) {
+        rules_ = std::move(rules);
+        guarantee_ = guarantee;
+        learning_ = false;
+        unperceived_ = 0;
+        state_.attention = rules_.initialAttention;
+    }
+
+    const Rules& Numbers() const { return rules_; }
+    // Both last the run: neither a floor's arming nor its end touches them.
+    bool Guarantee() const { return guarantee_; }
+    void SetLearningWindow(bool open) { learning_ = open; }
+    // How many bands nearer the next sweep starts: the visits in a row nobody noticed.
+    int SweepStep() const { return guarantee_ ? unperceived_ : 0; }
+    float DrySpellLimit() const {
+        const float own = rules_.At(state_.tier).drySpellSeconds;
+        return learning_ ? std::min(own, LearningDrySpell) : own;
+    }
+
+    // Only a visit's first perception counts.
+    void NotePerceived(Noticed how) {
+        if (!state_.armed || state_.noticed != Noticed::None || how == Noticed::None) return;
+        state_.noticed = how;
+        Emit(EventKind::Perceived);
+    }
 
     void Arm() {
         if (state_.armed) return;
@@ -102,6 +150,8 @@ public:
     }
 
     void Disarm() {
+        // A noticed visit counts though the floor cut it short; an unnoticed one cut short moves nothing.
+        if (guarantee_ && state_.noticed != Noticed::None) unperceived_ = 0;
         DirectorState reset;
         // The source does not rewind its internal clock or the last reason on a floor change.
         reset.phase = state_.phase;
@@ -156,7 +206,7 @@ public:
                 state_.attention = std::max(0.f, state_.attention - tier.attentionDecay * dt);
             if (!state_.inSanctuary && !state_.firstCallHeld) {
                 state_.drySpell += dt;
-                if (state_.drySpell >= tier.drySpellSeconds) RequestSweep();
+                if (state_.drySpell >= DrySpellLimit()) RequestSweep();
             }
             if (state_.attention >= tier.callThreshold) RequestAttention();
         } else if (state_.phase == Phase::Pending) {
@@ -281,9 +331,11 @@ public:
         state_.stage = state_.lockOns = state_.redispatches = 0;
         state_.pressure = state_.encounterTime = state_.sustainRemaining = state_.chasingTime = state_.drySpell = 0.f;
         state_.attention = rules_.initialAttention;
-        state_.relaxRemaining = rules_.At(state_.tier).relaxSeconds;
+        const bool perceived = std::exchange(state_.noticed, Noticed::None) != Noticed::None;
+        const bool skipRelax = StepGuarantee(perceived, true);
+        state_.relaxRemaining = skipRelax ? 0.f : rules_.At(state_.tier).relaxSeconds;
         if (reason == AwayReason::UnbuiltCell) state_.relaxRemaining *= .5f;
-        SetPhase(Phase::Relax);
+        SetPhase(skipRelax ? Phase::BuildUp : Phase::Relax);
         if (shouldRestore) Emit(EventKind::Restore);
         if (state_.hasQueuedDevice && !state_.firstCallHeld) {
             const Call queued = MakeCall(state_.queuedPoint, 0, Cause::Device, true, true);
@@ -301,6 +353,17 @@ private:
     std::vector<Memory> memories_;
     float clock_ = 0.f, lastGain_ = -std::numeric_limits<float>::infinity();
     bool lockOnCounted_ = false;
+    bool guarantee_ = false, learning_ = false;
+    int unperceived_ = 0;
+
+    // After a visit (away) or a sweep that found no place: true when no RELAX is owed.
+    bool StepGuarantee(bool perceived, bool away) {
+        if (!guarantee_) return false;
+        unperceived_ = perceived ? 0 : std::min(unperceived_ + 1, CloserSteps);
+        const bool skipRelax = away && !perceived;
+        if (sink_) sink_(Event{EventKind::GuaranteeStepped, state_.phase, AwayReason::Timeout, {}, perceived, skipRelax});
+        return skipRelax;
+    }
 
     bool OnMapEncounter() const {
         return state_.armed && state_.onMap && (state_.phase == Phase::Encounter || state_.phase == Phase::Sustain);
@@ -346,6 +409,8 @@ private:
         state_.attention = std::max(0.f, rules_.At(state_.tier).callThreshold - rules_.pendingDropAttention);
         SetPhase(Phase::BuildUp);
         Emit(EventKind::PendingDropped, dropped);
+        // A sweep that never came is another quiet stretch.
+        if (dropped.cause == Cause::Sweep) StepGuarantee(false, false);
         if (dropped.cause == Cause::Device) {
             state_.hasQueuedDevice = true;
             state_.queuedPoint = dropped.estimate;

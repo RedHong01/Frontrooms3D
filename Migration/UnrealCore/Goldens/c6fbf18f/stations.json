@@ -1,0 +1,1048 @@
+{
+    "start": {
+        "width": 4,
+        "depth": 4,
+        "height": 1,
+        "theme": 0,
+        "south": [
+            0,
+            0,
+            0,
+            0
+        ],
+        "north": [
+            0,
+            0,
+            2,
+            0
+        ],
+        "west": [
+            0,
+            2,
+            0,
+            0
+        ],
+        "east": [
+            0,
+            0,
+            0,
+            0
+        ],
+        "innerEast": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+        ],
+        "innerNorth": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+        ],
+        "edgeRecords": [],
+        "columns": 1,
+        "customColumns": [],
+        "fill": 0,
+        "props": [
+            {
+                "kit": "Kit_TVWallBracket",
+                "x": 9.350000381469727,
+                "z": 11.920000076293945,
+                "yaw": 180.0,
+                "y": 0.0,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_CRTTV_Station",
+                "x": 9.350000381469727,
+                "z": 11.630000114440918,
+                "yaw": 180.0,
+                "y": 2.3299999237060547,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_KeySwitchPlate",
+                "x": 10.300000190734863,
+                "z": 10.399999618530273,
+                "yaw": 270.0,
+                "y": 0.0,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_FireAnnunciator",
+                "x": 10.300000190734863,
+                "z": 11.399999618530273,
+                "yaw": 270.0,
+                "y": 0.0,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_ConduitRun_StationKey",
+                "x": 10.300000190734863,
+                "z": 10.399999618530273,
+                "yaw": 270.0,
+                "y": 0.0,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_StationCounter_Run120",
+                "x": 9.5,
+                "z": 7.5,
+                "yaw": 180.0,
+                "y": 0.0,
+                "noCollider": false
+            },
+            {
+                "kit": "Kit_StationCounter_Run075",
+                "x": 10.475000381469727,
+                "z": 7.5,
+                "yaw": 180.0,
+                "y": 0.0,
+                "noCollider": false
+            },
+            {
+                "kit": "Kit_StationCounter_End",
+                "x": 8.912500381469727,
+                "z": 7.5,
+                "yaw": 180.0,
+                "y": 0.0,
+                "noCollider": false
+            },
+            {
+                "kit": "Kit_StationCounter_End",
+                "x": 10.837499618530273,
+                "z": 7.5,
+                "yaw": 180.0,
+                "y": 0.0,
+                "noCollider": false
+            },
+            {
+                "kit": "Kit_SecurityLetters",
+                "x": 9.875,
+                "z": 7.199999809265137,
+                "yaw": 180.0,
+                "y": 0.75,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_TaskChair_Charcoal",
+                "x": 9.5600004196167,
+                "z": 8.850000381469727,
+                "yaw": 190.0,
+                "y": 0.0,
+                "noCollider": false
+            },
+            {
+                "kit": "Kit_JacketDraped",
+                "x": 9.5600004196167,
+                "z": 8.850000381469727,
+                "yaw": 190.0,
+                "y": 0.0,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_OfficeDesk",
+                "x": 10.0600004196167,
+                "z": 8.182000160217285,
+                "yaw": 0.0,
+                "y": 0.0,
+                "noCollider": false
+            },
+            {
+                "kit": "Kit_Keyboard",
+                "x": 10.4399995803833,
+                "z": 8.418000221252441,
+                "yaw": 0.0,
+                "y": 0.7400000095367432,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_Mouse",
+                "x": 10.074999809265137,
+                "z": 8.418000221252441,
+                "yaw": 0.0,
+                "y": 0.7400000095367432,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_TentCard",
+                "x": 10.0,
+                "z": 7.349999904632568,
+                "yaw": 180.0,
+                "y": 1.0700000524520874,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_TVCords",
+                "x": 9.550000190734863,
+                "z": 11.920000076293945,
+                "yaw": 180.0,
+                "y": 0.0,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_OutletDuplex",
+                "x": 9.600000381469727,
+                "z": 11.920000076293945,
+                "yaw": 180.0,
+                "y": 0.30000001192092896,
+                "noCollider": true
+            }
+        ],
+        "markers": [
+            {
+                "kind": 0,
+                "x": 10.232000350952148,
+                "z": 10.399999618530273,
+                "y": 1.4214999675750732,
+                "yaw": 270.0,
+                "tag": "",
+                "host": "Kit_KeySwitchPlate"
+            },
+            {
+                "kind": 2,
+                "x": 9.350000381469727,
+                "z": 11.315999984741211,
+                "y": 2.4609999656677246,
+                "yaw": 180.0,
+                "tag": "",
+                "host": ""
+            },
+            {
+                "kind": 3,
+                "x": 5.5,
+                "z": 11.920000076293945,
+                "y": 1.559999942779541,
+                "yaw": 180.0,
+                "tag": "",
+                "host": ""
+            },
+            {
+                "kind": 4,
+                "x": 7.5,
+                "z": 0.0,
+                "y": 0.0,
+                "yaw": 0.0,
+                "tag": "",
+                "host": ""
+            }
+        ],
+        "lamps": [
+            5,
+            1,
+            5,
+            1,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            1,
+            5,
+            1,
+            6,
+            6
+        ],
+        "weight": 0.0,
+        "allowRotate": false,
+        "minTier": 0,
+        "maxTier": 4,
+        "placement": 0,
+        "trigger": 0,
+        "finish": 0,
+        "backOfHouse": false
+    },
+    "waiting": {
+        "width": 3,
+        "depth": 2,
+        "height": 1,
+        "theme": 0,
+        "south": [
+            0,
+            0,
+            2
+        ],
+        "north": [
+            0,
+            0,
+            0
+        ],
+        "west": [
+            0,
+            2
+        ],
+        "east": [
+            0,
+            0
+        ],
+        "innerEast": [
+            1,
+            1,
+            1,
+            1
+        ],
+        "innerNorth": [
+            1,
+            1,
+            1
+        ],
+        "edgeRecords": [
+            {
+                "side": 2,
+                "index": 1,
+                "archWidth": 1.7000000476837158
+            },
+            {
+                "side": 0,
+                "index": 2,
+                "archWidth": 1.2000000476837158
+            }
+        ],
+        "columns": 1,
+        "customColumns": [],
+        "fill": 0,
+        "props": [
+            {
+                "kit": "Kit_TVWallBracket",
+                "x": 8.920000076293945,
+                "z": 4.800000190734863,
+                "yaw": 270.0,
+                "y": 0.0,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_CRTTV_Station",
+                "x": 8.630000114440918,
+                "z": 4.800000190734863,
+                "yaw": 270.0,
+                "y": 2.3299999237060547,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_TVCords",
+                "x": 8.920000076293945,
+                "z": 4.599999904632568,
+                "yaw": 270.0,
+                "y": 0.0,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_OutletDuplex",
+                "x": 8.920000076293945,
+                "z": 4.550000190734863,
+                "yaw": 270.0,
+                "y": 0.30000001192092896,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_JackF",
+                "x": 8.920000076293945,
+                "z": 4.400000095367432,
+                "yaw": 270.0,
+                "y": 0.30000001192092896,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_KeySwitchPlate",
+                "x": 7.130000114440918,
+                "z": 5.920000076293945,
+                "yaw": 180.0,
+                "y": 0.0,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_ConduitRun_StationKey",
+                "x": 7.130000114440918,
+                "z": 5.920000076293945,
+                "yaw": 180.0,
+                "y": 0.0,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_FireAnnunciator",
+                "x": 6.130000114440918,
+                "z": 5.920000076293945,
+                "yaw": 180.0,
+                "y": 0.0,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_KeyCabinet_Putty",
+                "x": 8.920000076293945,
+                "z": 1.600000023841858,
+                "yaw": 270.0,
+                "y": 0.0,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_Clipboard_Wall",
+                "x": 8.920000076293945,
+                "z": 2.299999952316284,
+                "yaw": 270.0,
+                "y": 0.0,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_HookHeavy",
+                "x": 8.920000076293945,
+                "z": 2.5999999046325684,
+                "yaw": 270.0,
+                "y": 0.0,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_StationCounter_Run120",
+                "x": 6.539999961853027,
+                "z": 2.625,
+                "yaw": 270.0,
+                "y": 0.0,
+                "noCollider": false
+            },
+            {
+                "kit": "Kit_StationCounter_Run075",
+                "x": 6.539999961853027,
+                "z": 1.649999976158142,
+                "yaw": 270.0,
+                "y": 0.0,
+                "noCollider": false
+            },
+            {
+                "kit": "Kit_StationCounter_End",
+                "x": 6.539999961853027,
+                "z": 3.2125000953674316,
+                "yaw": 270.0,
+                "y": 0.0,
+                "noCollider": false
+            },
+            {
+                "kit": "Kit_StationCounter_End",
+                "x": 6.539999961853027,
+                "z": 1.287500023841858,
+                "yaw": 270.0,
+                "y": 0.0,
+                "noCollider": false
+            },
+            {
+                "kit": "Kit_RegisterBook",
+                "x": 6.389999866485596,
+                "z": 2.575000047683716,
+                "yaw": 270.0,
+                "y": 1.0700000524520874,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_TentCard",
+                "x": 6.389999866485596,
+                "z": 1.9249999523162842,
+                "yaw": 270.0,
+                "y": 1.0700000524520874,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_BinderPostOrders",
+                "x": 6.659999847412109,
+                "z": 3.0450000762939453,
+                "yaw": 180.0,
+                "y": 0.7400000095367432,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_Clipboard",
+                "x": 6.599999904632568,
+                "z": 2.755000114440918,
+                "yaw": 90.0,
+                "y": 0.7400000095367432,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_DeskBlotter",
+                "x": 6.559999942779541,
+                "z": 2.325000047683716,
+                "yaw": 90.0,
+                "y": 0.7400000095367432,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_CoffeeCup",
+                "x": 6.71999979019165,
+                "z": 2.125,
+                "yaw": 90.0,
+                "y": 0.7505000233650208,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_Ashtray",
+                "x": 6.699999809265137,
+                "z": 1.9049999713897705,
+                "yaw": 90.0,
+                "y": 0.7400000095367432,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_DeskPhone_Corded",
+                "x": 6.639999866485596,
+                "z": 1.6449999809265137,
+                "yaw": 110.0,
+                "y": 0.7400000095367432,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_RadioCharger",
+                "x": 6.659999847412109,
+                "z": 1.4049999713897705,
+                "yaw": 90.0,
+                "y": 0.7400000095367432,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_TaskChair_Charcoal",
+                "x": 6.199999809265137,
+                "z": 3.799999952316284,
+                "yaw": 65.0,
+                "y": 0.0,
+                "noCollider": false
+            },
+            {
+                "kit": "Kit_JacketDraped",
+                "x": 6.199999809265137,
+                "z": 3.799999952316284,
+                "yaw": 65.0,
+                "y": 0.0,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_TandemBeam3",
+                "x": 3.5999999046325684,
+                "z": 2.1500000953674316,
+                "yaw": 90.0,
+                "y": 0.0,
+                "noCollider": false
+            },
+            {
+                "kit": "Kit_TandemBeam2Table",
+                "x": 1.2000000476837158,
+                "z": 0.5,
+                "yaw": 0.0,
+                "y": 0.0,
+                "noCollider": false
+            },
+            {
+                "kit": "Kit_SmokingStand",
+                "x": 4.599999904632568,
+                "z": 0.41999998688697815,
+                "yaw": 0.0,
+                "y": 0.0,
+                "noCollider": false
+            },
+            {
+                "kit": "Kit_SignNoSmoking",
+                "x": 4.599999904632568,
+                "z": 0.07999999821186066,
+                "yaw": 0.0,
+                "y": 0.0,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_MagazineRack",
+                "x": 2.0999999046325684,
+                "z": 5.920000076293945,
+                "yaw": 180.0,
+                "y": 0.0,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_TrashBin",
+                "x": 2.5999999046325684,
+                "z": 0.25,
+                "yaw": 0.0,
+                "y": 0.0,
+                "noCollider": false
+            },
+            {
+                "kit": "Kit_HatStand",
+                "x": 0.4000000059604645,
+                "z": 2.549999952316284,
+                "yaw": 0.0,
+                "y": 0.0,
+                "noCollider": false
+            },
+            {
+                "kit": "Kit_WallClock",
+                "x": 0.07999999821186066,
+                "z": 1.7000000476837158,
+                "yaw": 90.0,
+                "y": 2.200000047683716,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_PhoneChargeSet",
+                "x": 6.360000133514404,
+                "z": 1.5700000524520874,
+                "yaw": 270.0,
+                "y": 1.0700000524520874,
+                "noCollider": true
+            }
+        ],
+        "markers": [
+            {
+                "kind": 2,
+                "x": 8.315999984741211,
+                "z": 4.800000190734863,
+                "y": 2.4609999656677246,
+                "yaw": 270.0,
+                "tag": "",
+                "host": ""
+            },
+            {
+                "kind": 0,
+                "x": 8.897199630737305,
+                "z": 1.5219999551773071,
+                "y": 1.534999966621399,
+                "yaw": 270.0,
+                "tag": "",
+                "host": "Kit_KeyCabinet"
+            },
+            {
+                "kind": 3,
+                "x": 5.0,
+                "z": 5.920000076293945,
+                "y": 1.559999942779541,
+                "yaw": 180.0,
+                "tag": "",
+                "host": ""
+            },
+            {
+                "kind": 5,
+                "x": 0.0,
+                "z": 4.800000190734863,
+                "y": 0.0,
+                "yaw": 0.0,
+                "tag": "",
+                "host": ""
+            }
+        ],
+        "lamps": [
+            1,
+            5,
+            5,
+            1,
+            5,
+            6
+        ],
+        "weight": 0.0,
+        "allowRotate": false,
+        "minTier": 0,
+        "maxTier": 4,
+        "placement": 0,
+        "trigger": 0,
+        "finish": 0,
+        "backOfHouse": false
+    },
+    "desk": {
+        "width": 3,
+        "depth": 3,
+        "height": 1,
+        "theme": 1,
+        "south": [
+            0,
+            0,
+            2
+        ],
+        "north": [
+            0,
+            0,
+            0
+        ],
+        "west": [
+            0,
+            0,
+            0
+        ],
+        "east": [
+            0,
+            2,
+            0
+        ],
+        "innerEast": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+        ],
+        "innerNorth": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+        ],
+        "edgeRecords": [
+            {
+                "side": 0,
+                "index": 2,
+                "archWidth": 1.7000000476837158
+            },
+            {
+                "side": 3,
+                "index": 1,
+                "archWidth": 1.2000000476837158
+            }
+        ],
+        "columns": 1,
+        "customColumns": [],
+        "fill": 0,
+        "props": [
+            {
+                "kit": "Kit_TVWallBracket",
+                "x": 7.800000190734863,
+                "z": 8.920000076293945,
+                "yaw": 180.0,
+                "y": 0.0,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_CRTTV_Station",
+                "x": 7.800000190734863,
+                "z": 8.630000114440918,
+                "yaw": 180.0,
+                "y": 2.3299999237060547,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_TVCords",
+                "x": 8.0,
+                "z": 8.920000076293945,
+                "yaw": 180.0,
+                "y": 0.0,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_OutletDuplex",
+                "x": 8.050000190734863,
+                "z": 8.920000076293945,
+                "yaw": 180.0,
+                "y": 0.30000001192092896,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_JackF",
+                "x": 8.199999809265137,
+                "z": 8.920000076293945,
+                "yaw": 180.0,
+                "y": 0.30000001192092896,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_KeySwitchPlate",
+                "x": 8.920000076293945,
+                "z": 7.130000114440918,
+                "yaw": 270.0,
+                "y": 0.0,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_ConduitRun_StationKey",
+                "x": 8.920000076293945,
+                "z": 7.130000114440918,
+                "yaw": 270.0,
+                "y": 0.0,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_FireAnnunciator",
+                "x": 8.920000076293945,
+                "z": 8.130000114440918,
+                "yaw": 270.0,
+                "y": 0.0,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_KeyCabinet_Putty",
+                "x": 7.0,
+                "z": 8.920000076293945,
+                "yaw": 180.0,
+                "y": 0.0,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_Clipboard_Wall",
+                "x": 6.300000190734863,
+                "z": 8.920000076293945,
+                "yaw": 180.0,
+                "y": 0.0,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_HookHeavy",
+                "x": 6.0,
+                "z": 8.920000076293945,
+                "yaw": 180.0,
+                "y": 0.0,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_OfficeDesk",
+                "x": 6.300000190734863,
+                "z": 6.5,
+                "yaw": 180.0,
+                "y": 0.0,
+                "noCollider": false
+            },
+            {
+                "kit": "Kit_DeskBlotter",
+                "x": 6.199999809265137,
+                "z": 6.400000095367432,
+                "yaw": 180.0,
+                "y": 0.7409999966621399,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_CoffeeCup",
+                "x": 6.050000190734863,
+                "z": 6.320000171661377,
+                "yaw": 180.0,
+                "y": 0.7515000104904175,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_Clipboard",
+                "x": 6.619999885559082,
+                "z": 6.420000076293945,
+                "yaw": 180.0,
+                "y": 0.7409999966621399,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_BinderPostOrders",
+                "x": 6.900000095367432,
+                "z": 6.679999828338623,
+                "yaw": 270.0,
+                "y": 0.7409999966621399,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_DeskPhone_Corded",
+                "x": 5.71999979019165,
+                "z": 6.579999923706055,
+                "yaw": 200.0,
+                "y": 0.7409999966621399,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_Ashtray",
+                "x": 5.679999828338623,
+                "z": 6.25,
+                "yaw": 180.0,
+                "y": 0.7409999966621399,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_RadioCharger",
+                "x": 6.400000095367432,
+                "z": 6.75,
+                "yaw": 180.0,
+                "y": 0.7409999966621399,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_TaskChair_Charcoal",
+                "x": 7.25,
+                "z": 5.550000190734863,
+                "yaw": 11.0,
+                "y": 0.0,
+                "noCollider": false
+            },
+            {
+                "kit": "Kit_JacketDraped",
+                "x": 7.25,
+                "z": 5.550000190734863,
+                "yaw": 11.0,
+                "y": 0.0,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_TrashBin",
+                "x": 5.25,
+                "z": 6.699999809265137,
+                "yaw": 0.0,
+                "y": 0.0,
+                "noCollider": false
+            },
+            {
+                "kit": "Kit_GuestChairSled",
+                "x": 0.49000000953674316,
+                "z": 1.7000000476837158,
+                "yaw": 90.0,
+                "y": 0.0,
+                "noCollider": false
+            },
+            {
+                "kit": "Kit_GuestChairSled",
+                "x": 0.49000000953674316,
+                "z": 2.4000000953674316,
+                "yaw": 90.0,
+                "y": 0.0,
+                "noCollider": false
+            },
+            {
+                "kit": "Kit_NoticeBoard",
+                "x": 0.07999999821186066,
+                "z": 2.049999952316284,
+                "yaw": 90.0,
+                "y": 0.0,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_FilingCabinet",
+                "x": 0.4449999928474426,
+                "z": 7.400000095367432,
+                "yaw": 90.0,
+                "y": 0.0,
+                "noCollider": false
+            },
+            {
+                "kit": "Kit_FilingCabinet",
+                "x": 0.4449999928474426,
+                "z": 7.789999961853027,
+                "yaw": 90.0,
+                "y": 0.0,
+                "noCollider": false
+            },
+            {
+                "kit": "Kit_HatStand",
+                "x": 5.550000190734863,
+                "z": 0.44999998807907104,
+                "yaw": 0.0,
+                "y": 0.0,
+                "noCollider": false
+            },
+            {
+                "kit": "Kit_WallClock",
+                "x": 4.599999904632568,
+                "z": 0.07999999821186066,
+                "yaw": 0.0,
+                "y": 2.200000047683716,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_PhoneChargeSet",
+                "x": 6.125,
+                "z": 6.760000228881836,
+                "yaw": 180.0,
+                "y": 0.7409999966621399,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_StationCounter_Ledge120",
+                "x": 0.07999999821186066,
+                "z": 4.5,
+                "yaw": 90.0,
+                "y": 0.0,
+                "noCollider": false
+            },
+            {
+                "kit": "Kit_RegisterBook",
+                "x": 0.24500000476837158,
+                "z": 4.71999979019165,
+                "yaw": 90.0,
+                "y": 1.0700000524520874,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_TentCard",
+                "x": 0.2800000011920929,
+                "z": 4.139999866485596,
+                "yaw": 90.0,
+                "y": 1.0700000524520874,
+                "noCollider": true
+            },
+            {
+                "kit": "Kit_Credenza_Laminate",
+                "x": 6.360000133514404,
+                "z": 8.651000022888184,
+                "yaw": 180.0,
+                "y": 0.0,
+                "noCollider": false
+            }
+        ],
+        "markers": [
+            {
+                "kind": 2,
+                "x": 7.800000190734863,
+                "z": 8.315999984741211,
+                "y": 2.4609999656677246,
+                "yaw": 180.0,
+                "tag": "",
+                "host": ""
+            },
+            {
+                "kind": 0,
+                "x": 7.078000068664551,
+                "z": 8.897199630737305,
+                "y": 1.534999966621399,
+                "yaw": 180.0,
+                "tag": "",
+                "host": "Kit_KeyCabinet"
+            },
+            {
+                "kind": 3,
+                "x": 4.900000095367432,
+                "z": 8.920000076293945,
+                "y": 1.559999942779541,
+                "yaw": 180.0,
+                "tag": "",
+                "host": ""
+            },
+            {
+                "kind": 5,
+                "x": 7.800000190734863,
+                "z": 0.0,
+                "y": 0.0,
+                "yaw": 0.0,
+                "tag": "",
+                "host": ""
+            }
+        ],
+        "lamps": [
+            5,
+            1,
+            1,
+            5,
+            5,
+            5,
+            5,
+            5,
+            6
+        ],
+        "weight": 0.0,
+        "allowRotate": false,
+        "minTier": 0,
+        "maxTier": 4,
+        "placement": 0,
+        "trigger": 0,
+        "finish": 0,
+        "backOfHouse": false
+    }
+}

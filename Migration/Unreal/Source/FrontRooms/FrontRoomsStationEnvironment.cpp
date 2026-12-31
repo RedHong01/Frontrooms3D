@@ -468,7 +468,7 @@ bool FFrontRoomsStationEnvironmentData::Load(const FString& Path, FFrontRoomsSta
 }
 
 bool BuildFrontRoomsStationEnvironment(AActor& Owner, USceneComponent& Root, const FFrontRoomsStationEnvironmentData& Data,
-    FIntPoint StationSouthWestCell, FFrontRoomsStationEnvironment& State, bool bStartWithLiner)
+    FIntPoint StationSouthWestCell, FFrontRoomsStationEnvironment& State, bool bStartWithLiner, TOptional<FIntPoint> GlassCell)
 {
     DestroyFrontRoomsStationEnvironment(Owner, State);
     if (!Data.Art || !Data.Template || Data.Catalog.Modules.size() != 1) return false;
@@ -515,11 +515,14 @@ bool BuildFrontRoomsStationEnvironment(AActor& Owner, USceneComponent& Root, con
     const float E1Half = Data.bReceptionDoors ? .5f : .5f * static_cast<float>(Number(Data.Template, TEXT("e1Width")));
     const float E2Half = Data.bReceptionDoors ? .5f : .5f * static_cast<float>(Number(Data.Template, TEXT("e2Width")));
     const float WallHalf = static_cast<float>(Number(Data.Art, TEXT("wallHalf")));
-    const frontrooms::station_room_trim::Room Trim{
+    frontrooms::station_room_trim::Room Trim{
         West, East, South, North, East - static_cast<float>(Width), North - static_cast<float>(Depth),
         E1Axis - SouthDoorHalf, E1Axis + SouthDoorHalf,
         E1Axis - E1Half, E1Axis + E1Half, E2Axis - E2Half, E2Axis + E2Half, WallHalf, Data.bReceptionDoors
     };
+    if (GlassCell)
+        Trim.glass = frontrooms::station_room_trim::Glass{
+            GlassCell->X == StationSouthWestCell.X ? West + WallHalf : East - WallHalf, (static_cast<float>(GlassCell->Y) + .5f) * Tile};
     const FrontRoomsStationRoomTrim::FLiner Liner{
         static_cast<float>(Ceiling),
         static_cast<float>(Number(Data.Art, TEXT("facadeFace"))),

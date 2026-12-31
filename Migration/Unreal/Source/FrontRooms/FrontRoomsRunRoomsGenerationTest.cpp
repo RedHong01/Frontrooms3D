@@ -42,7 +42,9 @@ bool FFrontRoomsRunRoomsGenerationTest::RunTest(const FString&)
     auto* Runtime = World->SpawnActor<AFrontRoomsProceduralWorld>();
     if (!TestNotNull(TEXT("Production streamed world"), Runtime)) return false;
     Runtime->PrepareRunRooms(true);
-    TestTrue(TEXT("The default campaign leaves Run! disabled"), !Runtime->bUseRunRooms && !Runtime->RuntimeRunRooms);
+    TestTrue(TEXT("A plain world has no Run! rooms; the campaign's rules deal them by floor"), !Runtime->RuntimeRunRooms &&
+        !Runtime->Rules.bRunRooms && FFrontRoomsGameRules::Current().bRunRooms);
+    // The rest of this test follows the older deal by tier, whose source rooms it pins.
     Runtime->bUseRunRooms = true;
     Runtime->bUseFoiledWindows = true;
     Runtime->bFollowPlayer = false;

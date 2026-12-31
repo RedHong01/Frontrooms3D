@@ -1,3 +1,4 @@
+#include "FrontRoomsProceduralOpening.h"
 #include "FrontRoomsProceduralWorld.h"
 #include "FrontRoomsMobileHapticsSubsystem.h"
 #include "FrontRoomsEnvironmentAudio.h"
@@ -125,6 +126,7 @@ void AFrontRoomsProceduralWorld::RefreshWindows(MapGenerator* Generator)
         const bool bFoiled = IsFoiledWindow(Key);
         Window->InitializeWindow(Key, Saved ? *Saved : AFrontRoomsStreamedWindow::InitialRest(LoadedSeed, Key),
             bRoomIsB, bOffice, bSashPry, bFoiled);
+        if (Opening && Opening->IsSealedPane(Key)) Window->Seal();
         if (bLoadedRunRooms && bFoiled) Window->Tags.AddUnique(TEXT("FrontRooms.FoiledWindow"));
         Window->AttachToActor(this, FAttachmentTransformRules::KeepWorldTransform);
         LoadedWindows.Add(Key, Window);

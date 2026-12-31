@@ -3,6 +3,7 @@
 #include "FrontRoomsTracedLight.h"
 #include "FrontRoomsWallRows.h"
 #include "../../../UnrealCore/FrontRoomsWarningLampHold.hpp"
+#include "../../../UnrealCore/FrontRoomsSteadyLamps.hpp"
 #include "FrontRoomsEnvironmentAudio.h"
 #include "FrontRoomsLampLensMaterial.h"
 #include "FrontRoomsLampSpecialMaterials.h"
@@ -252,12 +253,12 @@ namespace FrontRoomsProceduralLighting
 
         void UpdateLens(FFixture& Fixture, bool bExact)
         {
-            const float Factor = FMath::Max(.04f, Fixture.Level());
+            const float Factor = FMath::Max(.04f, Fixture.LensLevel());
             const FLinearColor Emission = FrontRoomsLampLens::LinearPropertyBlockEmission(Fixture.LensPeak * Factor);
             const auto Drive = [&](UInstancedStaticMeshComponent* Part, int32 Index,
                 float& LastFactor, FLinearColor Color)
             {
-                if (!Part || Factor == LastFactor || (!bExact && FMath::Abs(Factor - LastFactor) <= .05f)) return;
+                if (!Part || Factor == LastFactor || (!bExact && !Fixture.bLook && FMath::Abs(Factor - LastFactor) <= .05f)) return;
                 const float Channels[FrontRoomsLampLens::ColorChannels] = {Color.R, Color.G, Color.B};
                 if (Part->SetCustomData(Index, MakeArrayView(Channels))) LastFactor = Factor;
             };
@@ -283,7 +284,7 @@ namespace FrontRoomsProceduralLighting
     }
 
     void BuildChunk(AActor& Owner, USceneComponent& Root, const ChunkSnapshot& Chunk, MapGenerator& Generator,
-        FChunk& Output, const StairFloorReservation* Reservation, const StartGroupLayout* Layout)
+        FChunk& Output, const StairFloorReservation* Reservation, const StartGroupLayout* Layout, lamps::SteadyDealer* Dealer)
     {
         auto AirCells = MoveTemp(Output.AirCells);
         DestroyChunk(Owner, Output);
@@ -327,7 +328,8 @@ namespace FrontRoomsProceduralLighting
 
             FFixture& Fixture = Output.Fixtures.AddDefaulted_GetRef();
             Fixture.Cell = FIntPoint(Cell.x, Cell.y);
-            Fixture.State = lamps::Roll(Generator.Seed(), Cell, Chunk.tier, Chunk.lamp[Index]);
+            Fixture.State = Dealer ? Dealer->Deal(Generator.Seed(), Cell, Chunk.tier, Chunk.lamp[Index]) :
+                lamps::Roll(Generator.Seed(), Cell, Chunk.tier, Chunk.lamp[Index]);
             Fixture.RelativeLightLocation = CeilingCenter - FVector(0.0, 0.0, LightDrop);
             const FLinearColor AuthoredTint = bOfficeLook ? FLinearColor(.90f, .96f, 1.f) : FLinearColor(1.f, .96f, .88f);
             // Unity light colors are authored in sRGB. Direct lighting, dust and transported air share the linear tint.
@@ -799,7 +801,7 @@ namespace FrontRoomsProceduralLighting
             ++Result.InstancedLenses;
             Result.LensFactorSum += Fixture.LastLensFactor;
             if (Fixture.bHasDrivenLensMaterial) ++Result.MaterialDrivenLenses;
-            const float Exact = FMath::Max(.04f, Fixture.Level());
+            const float Exact = FMath::Max(.04f, Fixture.LensLevel());
             if (!FMath::IsNearlyEqual(Fixture.LastLensFactor, Exact, Light ? .00001f : .05001f))
                 ++Result.Mismatches;
 

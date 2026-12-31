@@ -1,6 +1,8 @@
 #pragma once
 
 #include "FrontRoomsRelayAcoustics.hpp"
+#include "FrontRoomsRelayRunGuard.hpp"
+#include "FrontRoomsStartGroup.hpp"
 
 #include <bit>
 #include <map>
@@ -19,8 +21,12 @@ struct PlacementQueries final {
     std::function<Point(GridCoord)> center;
     std::function<bool(GridCoord)> sanctuary;
     std::function<bool(GridCoord)> nearStation;
+    // The run's first visit also keeps off the way the player walks to the EXIT or the station, and two cells off a stairwell.
     std::function<bool(GridCoord)> firstSendProtected;
+    std::function<bool(GridCoord)> stairwell;
     std::function<bool(Point)> fitsUnseen;
+    // Optional: the Run! room a walk toward this cell is a call into.
+    std::function<RunGuard(GridCoord)> runGuard;
     std::vector<Entry> entries;
 };
 
@@ -35,6 +41,8 @@ struct PlacementRequest final {
     bool relaxed = false;
     std::optional<GridCoord> flowAnchor;
     bool useDynamicFlowRoute = false;
+    // The way the wall arrows lead the player to the anchor, which the first send keeps off; empty: down the flow field.
+    std::vector<GridCoord> arrowsWay;
     bool keepRoute = false;
     std::function<bool(GridCoord)> sweepRegion;
 };
@@ -50,6 +58,21 @@ struct Arrival final {
     float warningMetres = Unreachable;
     std::array<int, 3> rungCandidates{};
 };
+
+// How far the first visit keeps off a walk, in cells either way.
+constexpr int FirstSendWalkGap = 2;
+
+inline bool NearWalk(const std::vector<GridCoord>& walk, GridCoord at) {
+    return std::any_of(walk.begin(), walk.end(), [&](GridCoord cell) {
+        return std::abs(at.x - cell.x) <= FirstSendWalkGap && std::abs(at.y - cell.y) <= FirstSendWalkGap;
+    });
+}
+
+// Floor 1: the strip, and the straight walk from the start door through the reception to the EXIT.
+inline bool NearFirstFloorWalk(const StartGroupLayout& layout, GridCoord at) {
+    return layout.InStrip(at) || (std::abs(at.x - layout.door.x) <= FirstSendWalkGap &&
+        at.y >= layout.door.y - FirstSendWalkGap && at.y <= layout.exit.y + FirstSendWalkGap);
+}
 
 namespace placement_detail {
 
@@ -70,7 +93,7 @@ class Walk final {
 public:
     struct Visit { GridCoord cell; int steps; std::size_t parent; };
 
-    Walk(const PlacementQueries& world, GridCoord root, int reach, bool throughDoors = true) {
+    Walk(const PlacementQueries& world, GridCoord root, int reach, bool throughDoors = true, const RunGuard& guard = {}) {
         Append(root, 0, 0);
         for (std::size_t cursor = 0; cursor < order_.size(); ++cursor) {
             const auto v = order_[cursor];
@@ -81,7 +104,7 @@ public:
                 const auto edge = world.passage(v.cell, next);
                 if (edge.kind == EdgeKind::Wall || std::isinf(edge.cost) ||
                     (edge.kind == EdgeKind::Window && edge.cost != 0.f) ||
-                    (!throughDoors && edge.kind == EdgeKind::Door && edge.cost >= 9.f)) continue;
+                    (!throughDoors && edge.kind == EdgeKind::Door && edge.cost >= 9.f) || guard.Shuts(v.cell, next)) continue;
                 Append(next, v.steps + 1, cursor);
             }
         }
@@ -138,9 +161,10 @@ inline GridCoord SnapEstimate(const PlacementQueries& world, GridCoord cell) {
     return cell;
 }
 
-inline void AddEstimateError(Arrival& arrival, const PlacementQueries& world, int error, std::uint32_t& rng) {
+inline void AddEstimateError(Arrival& arrival, const PlacementQueries& world, int error, std::uint32_t& rng,
+                             const RunGuard& guard = {}) {
     if (error <= 0) return;
-    const Walk walk(world, arrival.goalCell, error);
+    const Walk walk(world, arrival.goalCell, error, true, guard);
     const auto& visits = walk.Visits();
     if (visits.size() <= 1) return;
     arrival.goalCell = visits[1 + PickIndex(rng, visits.size() - 1)].cell;
@@ -162,21 +186,21 @@ inline bool RouteKeepsOff(const Walk& walk, const Walk::Visit& begin, const Path
     return true;
 }
 
-inline std::vector<GridCoord> FollowField(const PathField& field, const PlacementQueries& world, GridCoord start) {
+// Down a field that reaches the start, to the lowest of the eight cells round each, whatever stands between them.
+inline std::vector<GridCoord> FollowField(const PathField& field, GridCoord start) {
     std::vector<GridCoord> route;
+    float metres = field.At(start).metres;
     for (auto cell = start; route.size() < 64u;) {
         route.push_back(cell);
         auto next = cell;
-        float best = field.At(cell).metres;
-        for (const auto step : Steps) {
-            const auto candidate = Add(cell, step);
-            const auto distance = field.At(candidate).metres;
-            const auto passage = world.passage(cell, candidate);
-            if (distance < best && passage.kind != EdgeKind::Wall && !std::isinf(passage.cost)) {
-                next = candidate;
-                best = distance;
+        for (int dy = -1; dy <= 1; ++dy)
+            for (int dx = -1; dx <= 1; ++dx) {
+                const auto candidate = Add(cell, {dx, dy});
+                if (const auto lower = field.At(candidate).metres; lower < metres) {
+                    next = candidate;
+                    metres = lower;
+                }
             }
-        }
         if (next == cell) break;
         cell = next;
     }
@@ -185,11 +209,12 @@ inline std::vector<GridCoord> FollowField(const PathField& field, const Placemen
 
 inline std::optional<Arrival> FirstSend(const PlacementQueries& world, const PlacementRequest& request,
                                        const PathField& player, std::uint32_t& rng) {
-    PathField flow(PlayerFieldCap);
+    PathField flow(SourceFieldCap);
     if (request.flowAnchor) BuildField(flow, world, *request.flowAnchor);
     const float playerFlow = request.flowAnchor ? flow.At(request.playerCell).metres : Unreachable;
     const auto flowRoute = request.useDynamicFlowRoute && std::isfinite(playerFlow)
-        ? FollowField(flow, world, request.playerCell) : std::vector<GridCoord>{};
+        ? request.arrowsWay.empty() ? FollowField(flow, request.playerCell) : request.arrowsWay
+        : std::vector<GridCoord>{};
     const auto behind = [&](Point p) { return FlatDot(Subtract(p, request.playerFeet), request.playerForward) < 0.f; };
     const Walk walk(world, request.playerCell, 20);
     std::array<std::vector<Arrival>, 3> rungs;
@@ -197,10 +222,8 @@ inline std::optional<Arrival> FirstSend(const PlacementQueries& world, const Pla
         if (world.nearStation(at) || world.firstSendProtected(at)) return true;
         for (int y = -2; y <= 2; ++y)
             for (int x = -2; x <= 2; ++x)
-                if (world.sanctuary(Add(at, {x, y}))) return true;
-        return std::any_of(flowRoute.begin(), flowRoute.end(), [&](GridCoord cell) {
-            return std::abs(at.x - cell.x) <= 2 && std::abs(at.y - cell.y) <= 2;
-        });
+                if (world.stairwell(Add(at, {x, y}))) return true;
+        return NearWalk(flowRoute, at);
     };
     for (const auto& visit : walk.Visits()) {
         const int steps = visit.steps;
@@ -208,7 +231,8 @@ inline std::optional<Arrival> FirstSend(const PlacementQueries& world, const Pla
         const auto point = world.center(visit.cell);
         if (!world.fitsUnseen(point)) continue;
         const auto warning = WarningAt(player, visit.cell, point, request.playerFeet);
-        const bool farSide = std::isfinite(playerFlow) ? flow.At(visit.cell).metres >= playerFlow + 3.f : behind(point);
+        // The source adds the three metres in double. In float a cell just short of them would count as far.
+        const bool farSide = std::isfinite(playerFlow) ? flow.At(visit.cell).metres >= playerFlow + 3. : behind(point);
         const Arrival arrival{visit.cell, point, request.estimateCell, request.estimate, steps, -1, 0, warning};
         if (steps >= 14) rungs[2].push_back(arrival);
         else if (warning <= 30.f) {
@@ -272,7 +296,8 @@ inline std::optional<Arrival> ChooseArrival(const PlacementQueries& world, Place
 
     enum : unsigned { EntryBit = 1, Route = 2, Deep = 4, Far = 8, Behind = 16, Near = 32 };
     struct Candidate { Arrival arrival; unsigned flags; bool failed = false; };
-    const Walk walk(world, estimate, 20);
+    const RunGuard guard = world.runGuard ? world.runGuard(estimate) : RunGuard{};
+    const Walk walk(world, estimate, 20, true, guard);
     std::map<GridCoord, Point, CellOrder> entries;
     for (const auto& entry : world.entries) entries.try_emplace(entry.cell, entry.feet);
     std::vector<Candidate> candidates;
@@ -280,7 +305,7 @@ inline std::optional<Arrival> ChooseArrival(const PlacementQueries& world, Place
     const auto towardEstimate = Subtract(request.estimate, request.playerFeet);
     for (const auto& visit : walk.Visits()) {
         if (visit.steps < (request.relaxed ? 2 : 6) || world.nearStation(visit.cell) || world.sanctuary(visit.cell)) continue;
-        if (request.sweepRegion && !request.sweepRegion(visit.cell)) continue;
+        if ((request.sweepRegion && !request.sweepRegion(visit.cell)) || guard.Holds(visit.cell)) continue;
         const auto entry = entries.find(visit.cell);
         const auto feet = entry == entries.end() ? world.center(visit.cell) : entry->second;
         const auto warning = WarningAt(player, visit.cell, feet, request.playerFeet);
@@ -301,7 +326,7 @@ inline std::optional<Arrival> ChooseArrival(const PlacementQueries& world, Place
 
     auto finish = [&](Arrival arrival, int stage) {
         arrival.stage = stage;
-        AddEstimateError(arrival, world, request.errorCells, rng);
+        AddEstimateError(arrival, world, request.errorCells, rng, guard);
         return std::optional<Arrival>{arrival};
     };
     if (request.relaxed) {

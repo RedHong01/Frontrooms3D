@@ -82,6 +82,25 @@ namespace
         return Value && Value->TryGetObject(Object) ? *Object : nullptr;
     }
 
+    // Rooms that end at doorways. A catalog exported before c6fbf18f lacks these fields and keeps the built-in values.
+    bool ReadRoomSettings(const FObject& Object, MapSettings& Out)
+    {
+        const TPair<const TCHAR*, float MapSettings::*> Probabilities[] =
+        {
+            {TEXT("roomBridges"), &MapSettings::roomBridges}, {TEXT("roomIdleWall"), &MapSettings::roomIdleWall}
+        };
+        const TPair<const TCHAR*, int32 MapSettings::*> Counts[] =
+        {
+            {TEXT("roomCells"), &MapSettings::roomCells}, {TEXT("roomMinCells"), &MapSettings::roomMinCells},
+            {TEXT("doorsPerPair"), &MapSettings::doorsPerPair}
+        };
+        for (const auto& Field : Probabilities)
+            if (Object->HasField(Field.Key) && !Number(Object, Field.Key, Out.*Field.Value)) return false;
+        for (const auto& Field : Counts)
+            if (Object->HasField(Field.Key) && !Integer(Object, Field.Key, Out.*Field.Value)) return false;
+        return !Object->HasField(TEXT("doorRooms")) || Object->TryGetBoolField(TEXT("doorRooms"), Out.doorRooms);
+    }
+
     bool ReadSettings(const FObject& Object, MapSettings& Out)
     {
         if (!Object) return false;
@@ -110,7 +129,7 @@ namespace
             if (!Number(Object, Field.Key, Out.*Field.Value)) return false;
         for (const auto& Field : Counts)
             if (!Integer(Object, Field.Key, Out.*Field.Value)) return false;
-        return true;
+        return ReadRoomSettings(Object, Out);
     }
 
     bool ReadModule(const FObject& Object, RoomModuleData& Out)

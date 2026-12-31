@@ -1,6 +1,7 @@
 #include "FrontRoomsRuntimeParityCommandlet.h"
 
 #include "FrontRoomsModuleCatalog.h"
+#include "FrontRoomsRuleGoldens.h"
 #if WITH_EDITOR
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -29,6 +30,23 @@ namespace
     using namespace frontrooms::migration;
     using FObject = TSharedPtr<FJsonObject>;
     using FValues = TArray<TSharedPtr<FJsonValue>>;
+
+    bool CompareRuleGoldens(const FString& Folder)
+    {
+        bool bPassed = true;
+        auto Files = FrontRoomsRuleGoldens::CompareMaps(Folder);
+        Files.Append(FrontRoomsRuleGoldens::CompareFloors(Folder));
+        Files.Append(FrontRoomsRuleGoldens::ComparePace(Folder));
+        Files.Append(FrontRoomsRuleGoldens::CompareWays(Folder));
+        for (const auto& File : Files)
+        {
+            for (const FString& Line : File.First) UE_LOG(LogTemp, Display, TEXT("  %s"), *Line);
+            UE_LOG(LogTemp, Display, TEXT("Rule goldens, %s: %d records, %d different. %s"),
+                *File.Name, File.Records, File.Different, *File.Error);
+            bPassed &= File.Passed();
+        }
+        return bPassed;
+    }
 
     struct FMetric
     {
@@ -700,6 +718,9 @@ UFrontRoomsRuntimeParityCommandlet::UFrontRoomsRuntimeParityCommandlet()
 
 int32 UFrontRoomsRuntimeParityCommandlet::Main(const FString& Params)
 {
+    FString RuleGoldens;
+    if (FParse::Value(*Params, TEXT("RuleGoldens="), RuleGoldens)) return CompareRuleGoldens(RuleGoldens) ? 0 : 2;
+
     FString GoldenRoot, ReportPath, CatalogPath;
     FParse::Value(*Params, TEXT("GoldenRoot="), GoldenRoot);
     FParse::Value(*Params, TEXT("Report="), ReportPath);

@@ -6,6 +6,8 @@ public class FrontRooms : ModuleRules
     public FrontRooms(ReadOnlyTargetRules Target) : base(Target)
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+        // A map seed must give the same floor in the editor and in the game, and the same as in Unity.
+        FPSemantics = FPSemanticsMode.Precise;
         PublicDependencyModuleNames.AddRange(new[]
         {
             "Core",

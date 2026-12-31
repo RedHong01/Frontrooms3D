@@ -1,0 +1,2796 @@
+{
+    "schema": "frontrooms.unreal.room-module-catalog",
+    "schemaVersion": 1,
+    "sourceCommit": "c6fbf18f7a20bb1ca23e96336f09ba9198720f96",
+    "unityVersion": "6000.6.3f1",
+    "profilePath": "Assets/Levels/FrontRoomsLevel0.asset",
+    "profileGuid": "726f5ecc3eaf749f3a6b366658c4638c",
+    "generation": {
+        "seed": 0,
+        "lowShare": 0.3499999940395355,
+        "standardShare": 0.550000011920929,
+        "tallShare": 0.10000000149011612,
+        "lowDoorway": 0.25,
+        "standardDoorway": 0.30000001192092896,
+        "tallDoorway": 0.10000000149011612,
+        "lowWall": 0.5,
+        "lowArch": 0.20000000298023224,
+        "standardWall": 0.8199999928474426,
+        "standardArch": 0.10000000149011612,
+        "tallWall": 0.30000001192092896,
+        "tallArch": 0.10000000149011612,
+        "lowRooms": 2,
+        "lowRoomMin": 2,
+        "lowRoomMax": 3,
+        "standardRooms": 2,
+        "standardRoomMin": 2,
+        "standardRoomMax": 4,
+        "tallRooms": 1,
+        "tallRoomMin": 5,
+        "tallRoomMax": 7,
+        "borderOpening": 0.15000000596046448,
+        "columnMinRoomCells": 3,
+        "level0ColumnRooms": 0.25,
+        "officeColumnRooms": 0.75,
+        "tallColumnHalls": 0.699999988079071,
+        "officeShare": 0.30000001192092896,
+        "moduleChance": 0.30000001192092896,
+        "moduleTier": 0,
+        "doorRooms": true,
+        "roomCells": 54,
+        "roomMinCells": 8,
+        "roomBridges": 0.699999988079071,
+        "doorsPerPair": 2,
+        "roomIdleWall": 0.5
+    },
+    "cellSizeMetres": 3.0,
+    "moduleChance": 0.30000001192092896,
+    "moduleTier": 0,
+    "modules": [
+        {
+            "moduleIndex": 0,
+            "profileIndex": 0,
+            "id": "4632b3f0205194fed9874dac6dbe573a",
+            "name": "L0_WaitingRoom_4x3",
+            "sourcePath": "Assets/Levels/Modules/L0_WaitingRoom_4x3.asset",
+            "data": {
+                "width": 4,
+                "depth": 3,
+                "height": 1,
+                "theme": 0,
+                "south": [
+                    0,
+                    2,
+                    0,
+                    0
+                ],
+                "north": [
+                    0,
+                    0,
+                    1,
+                    0
+                ],
+                "west": [
+                    0,
+                    2,
+                    0
+                ],
+                "east": [
+                    0,
+                    0,
+                    0
+                ],
+                "innerEast": [
+                    1,
+                    1,
+                    0,
+                    1,
+                    1,
+                    2,
+                    1,
+                    1,
+                    0
+                ],
+                "innerNorth": [
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1
+                ],
+                "edgeRecords": [],
+                "columns": 1,
+                "customColumns": [],
+                "fill": 0,
+                "props": [
+                    {
+                        "kit": "Kit_LadderChair",
+                        "x": 1.2000000476837158,
+                        "z": 8.6036958694458,
+                        "yaw": 180.0,
+                        "y": 0.0,
+                        "noCollider": false
+                    },
+                    {
+                        "kit": "Kit_LadderChair",
+                        "x": 1.7999999523162842,
+                        "z": 8.6036958694458,
+                        "yaw": 180.0,
+                        "y": 0.0,
+                        "noCollider": false
+                    },
+                    {
+                        "kit": "Kit_LadderChair",
+                        "x": 2.4000000953674316,
+                        "z": 8.6036958694458,
+                        "yaw": 180.0,
+                        "y": 0.0,
+                        "noCollider": false
+                    },
+                    {
+                        "kit": "Kit_SideTableTurned",
+                        "x": 3.200000047683716,
+                        "z": 8.65999984741211,
+                        "yaw": 180.0,
+                        "y": 0.0,
+                        "noCollider": false
+                    },
+                    {
+                        "kit": "Kit_WallClock",
+                        "x": 4.5,
+                        "z": 8.890000343322754,
+                        "yaw": 180.0,
+                        "y": 2.0999999046325684,
+                        "noCollider": false
+                    },
+                    {
+                        "kit": "Kit_Torchiere",
+                        "x": 0.29100000858306885,
+                        "z": 6.599999904632568,
+                        "yaw": 90.0,
+                        "y": 0.0,
+                        "noCollider": false
+                    }
+                ],
+                "markers": [
+                    {
+                        "kind": 0,
+                        "x": 3.200000047683716,
+                        "z": 8.65999984741211,
+                        "y": 0.6600000262260437,
+                        "yaw": 20.0,
+                        "tag": "",
+                        "host": ""
+                    }
+                ],
+                "lamps": [
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    4,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    3
+                ],
+                "weight": 1.0,
+                "allowRotate": true,
+                "minTier": 0,
+                "maxTier": 4,
+                "placement": 0,
+                "trigger": 0,
+                "finish": 0,
+                "backOfHouse": false
+            },
+            "turns": [
+                {
+                    "quarterTurns": 0,
+                    "data": {
+                        "width": 4,
+                        "depth": 3,
+                        "height": 1,
+                        "theme": 0,
+                        "south": [
+                            0,
+                            2,
+                            0,
+                            0
+                        ],
+                        "north": [
+                            0,
+                            0,
+                            1,
+                            0
+                        ],
+                        "west": [
+                            0,
+                            2,
+                            0
+                        ],
+                        "east": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "innerEast": [
+                            1,
+                            1,
+                            0,
+                            1,
+                            1,
+                            2,
+                            1,
+                            1,
+                            0
+                        ],
+                        "innerNorth": [
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1
+                        ],
+                        "edgeRecords": [],
+                        "columns": 1,
+                        "customColumns": [],
+                        "fill": 0,
+                        "props": [
+                            {
+                                "kit": "Kit_LadderChair",
+                                "x": 1.2000000476837158,
+                                "z": 8.6036958694458,
+                                "yaw": 180.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_LadderChair",
+                                "x": 1.7999999523162842,
+                                "z": 8.6036958694458,
+                                "yaw": 180.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_LadderChair",
+                                "x": 2.4000000953674316,
+                                "z": 8.6036958694458,
+                                "yaw": 180.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_SideTableTurned",
+                                "x": 3.200000047683716,
+                                "z": 8.65999984741211,
+                                "yaw": 180.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_WallClock",
+                                "x": 4.5,
+                                "z": 8.890000343322754,
+                                "yaw": 180.0,
+                                "y": 2.0999999046325684,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_Torchiere",
+                                "x": 0.29100000858306885,
+                                "z": 6.599999904632568,
+                                "yaw": 90.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            }
+                        ],
+                        "markers": [
+                            {
+                                "kind": 0,
+                                "x": 3.200000047683716,
+                                "z": 8.65999984741211,
+                                "y": 0.6600000262260437,
+                                "yaw": 20.0,
+                                "tag": "",
+                                "host": ""
+                            }
+                        ],
+                        "lamps": [
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            4,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            3
+                        ],
+                        "weight": 1.0,
+                        "allowRotate": true,
+                        "minTier": 0,
+                        "maxTier": 4,
+                        "placement": 0,
+                        "trigger": 0,
+                        "finish": 0,
+                        "backOfHouse": false
+                    }
+                },
+                {
+                    "quarterTurns": 1,
+                    "data": {
+                        "width": 3,
+                        "depth": 4,
+                        "height": 1,
+                        "theme": 0,
+                        "south": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "north": [
+                            0,
+                            2,
+                            0
+                        ],
+                        "west": [
+                            0,
+                            0,
+                            2,
+                            0
+                        ],
+                        "east": [
+                            0,
+                            1,
+                            0,
+                            0
+                        ],
+                        "innerEast": [
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1
+                        ],
+                        "innerNorth": [
+                            0,
+                            2,
+                            0,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1
+                        ],
+                        "edgeRecords": [],
+                        "columns": 1,
+                        "customColumns": [],
+                        "fill": 0,
+                        "props": [
+                            {
+                                "kit": "Kit_LadderChair",
+                                "x": 8.6036958694458,
+                                "z": 10.800000190734863,
+                                "yaw": 270.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_LadderChair",
+                                "x": 8.6036958694458,
+                                "z": 10.199999809265137,
+                                "yaw": 270.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_LadderChair",
+                                "x": 8.6036958694458,
+                                "z": 9.600000381469727,
+                                "yaw": 270.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_SideTableTurned",
+                                "x": 8.65999984741211,
+                                "z": 8.800000190734863,
+                                "yaw": 270.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_WallClock",
+                                "x": 8.890000343322754,
+                                "z": 7.5,
+                                "yaw": 270.0,
+                                "y": 2.0999999046325684,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_Torchiere",
+                                "x": 6.599999904632568,
+                                "z": 11.708999633789063,
+                                "yaw": 180.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            }
+                        ],
+                        "markers": [
+                            {
+                                "kind": 0,
+                                "x": 8.65999984741211,
+                                "z": 8.800000190734863,
+                                "y": 0.6600000262260437,
+                                "yaw": 110.0,
+                                "tag": "",
+                                "host": ""
+                            }
+                        ],
+                        "lamps": [
+                            0,
+                            0,
+                            3,
+                            0,
+                            0,
+                            0,
+                            0,
+                            4,
+                            0,
+                            0,
+                            0,
+                            0
+                        ],
+                        "weight": 1.0,
+                        "allowRotate": true,
+                        "minTier": 0,
+                        "maxTier": 4,
+                        "placement": 0,
+                        "trigger": 0,
+                        "finish": 0,
+                        "backOfHouse": false
+                    }
+                },
+                {
+                    "quarterTurns": 2,
+                    "data": {
+                        "width": 4,
+                        "depth": 3,
+                        "height": 1,
+                        "theme": 0,
+                        "south": [
+                            0,
+                            1,
+                            0,
+                            0
+                        ],
+                        "north": [
+                            0,
+                            0,
+                            2,
+                            0
+                        ],
+                        "west": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "east": [
+                            0,
+                            2,
+                            0
+                        ],
+                        "innerEast": [
+                            0,
+                            1,
+                            1,
+                            2,
+                            1,
+                            1,
+                            0,
+                            1,
+                            1
+                        ],
+                        "innerNorth": [
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1
+                        ],
+                        "edgeRecords": [],
+                        "columns": 1,
+                        "customColumns": [],
+                        "fill": 0,
+                        "props": [
+                            {
+                                "kit": "Kit_LadderChair",
+                                "x": 10.800000190734863,
+                                "z": 0.3963041305541992,
+                                "yaw": 0.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_LadderChair",
+                                "x": 10.199999809265137,
+                                "z": 0.3963041305541992,
+                                "yaw": 0.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_LadderChair",
+                                "x": 9.600000381469727,
+                                "z": 0.3963041305541992,
+                                "yaw": 0.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_SideTableTurned",
+                                "x": 8.800000190734863,
+                                "z": 0.3400001525878906,
+                                "yaw": 0.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_WallClock",
+                                "x": 7.5,
+                                "z": 0.1099996566772461,
+                                "yaw": 0.0,
+                                "y": 2.0999999046325684,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_Torchiere",
+                                "x": 11.708999633789063,
+                                "z": 2.4000000953674316,
+                                "yaw": 270.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            }
+                        ],
+                        "markers": [
+                            {
+                                "kind": 0,
+                                "x": 8.800000190734863,
+                                "z": 0.3400001525878906,
+                                "y": 0.6600000262260437,
+                                "yaw": 200.0,
+                                "tag": "",
+                                "host": ""
+                            }
+                        ],
+                        "lamps": [
+                            3,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            4,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0
+                        ],
+                        "weight": 1.0,
+                        "allowRotate": true,
+                        "minTier": 0,
+                        "maxTier": 4,
+                        "placement": 0,
+                        "trigger": 0,
+                        "finish": 0,
+                        "backOfHouse": false
+                    }
+                },
+                {
+                    "quarterTurns": 3,
+                    "data": {
+                        "width": 3,
+                        "depth": 4,
+                        "height": 1,
+                        "theme": 0,
+                        "south": [
+                            0,
+                            2,
+                            0
+                        ],
+                        "north": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "west": [
+                            0,
+                            0,
+                            1,
+                            0
+                        ],
+                        "east": [
+                            0,
+                            2,
+                            0,
+                            0
+                        ],
+                        "innerEast": [
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1
+                        ],
+                        "innerNorth": [
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            0,
+                            2,
+                            0
+                        ],
+                        "edgeRecords": [],
+                        "columns": 1,
+                        "customColumns": [],
+                        "fill": 0,
+                        "props": [
+                            {
+                                "kit": "Kit_LadderChair",
+                                "x": 0.3963041305541992,
+                                "z": 1.1999998092651367,
+                                "yaw": 90.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_LadderChair",
+                                "x": 0.3963041305541992,
+                                "z": 1.8000001907348633,
+                                "yaw": 90.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_LadderChair",
+                                "x": 0.3963041305541992,
+                                "z": 2.3999996185302734,
+                                "yaw": 90.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_SideTableTurned",
+                                "x": 0.3400001525878906,
+                                "z": 3.1999998092651367,
+                                "yaw": 90.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_WallClock",
+                                "x": 0.1099996566772461,
+                                "z": 4.5,
+                                "yaw": 90.0,
+                                "y": 2.0999999046325684,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_Torchiere",
+                                "x": 2.4000000953674316,
+                                "z": 0.2910003662109375,
+                                "yaw": 0.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            }
+                        ],
+                        "markers": [
+                            {
+                                "kind": 0,
+                                "x": 0.3400001525878906,
+                                "z": 3.1999998092651367,
+                                "y": 0.6600000262260437,
+                                "yaw": 290.0,
+                                "tag": "",
+                                "host": ""
+                            }
+                        ],
+                        "lamps": [
+                            0,
+                            0,
+                            0,
+                            0,
+                            4,
+                            0,
+                            0,
+                            0,
+                            0,
+                            3,
+                            0,
+                            0
+                        ],
+                        "weight": 1.0,
+                        "allowRotate": true,
+                        "minTier": 0,
+                        "maxTier": 4,
+                        "placement": 0,
+                        "trigger": 0,
+                        "finish": 0,
+                        "backOfHouse": false
+                    }
+                }
+            ]
+        },
+        {
+            "moduleIndex": 1,
+            "profileIndex": 1,
+            "id": "7970eac7f87914162937d8767042418e",
+            "name": "Low_Storage_2x3",
+            "sourcePath": "Assets/Levels/Modules/Low_Storage_2x3.asset",
+            "data": {
+                "width": 2,
+                "depth": 3,
+                "height": 0,
+                "theme": 0,
+                "south": [
+                    2,
+                    0
+                ],
+                "north": [
+                    0,
+                    0
+                ],
+                "west": [
+                    0,
+                    0,
+                    0
+                ],
+                "east": [
+                    0,
+                    0,
+                    0
+                ],
+                "innerEast": [
+                    1,
+                    1,
+                    1
+                ],
+                "innerNorth": [
+                    1,
+                    1,
+                    1,
+                    1
+                ],
+                "edgeRecords": [],
+                "columns": 1,
+                "customColumns": [],
+                "fill": 0,
+                "props": [
+                    {
+                        "kit": "Kit_Bookcase",
+                        "x": 5.739999771118164,
+                        "z": 7.400000095367432,
+                        "yaw": 270.0,
+                        "y": 0.0,
+                        "noCollider": false
+                    },
+                    {
+                        "kit": "Kit_PlyCabinet",
+                        "x": 5.664999961853027,
+                        "z": 5.199999809265137,
+                        "yaw": 270.0,
+                        "y": 0.0,
+                        "noCollider": false
+                    },
+                    {
+                        "kit": "Kit_Crate",
+                        "x": 1.399999976158142,
+                        "z": 7.599999904632568,
+                        "yaw": 12.0,
+                        "y": 0.0,
+                        "noCollider": false
+                    },
+                    {
+                        "kit": "Kit_Pallet",
+                        "x": 1.399999976158142,
+                        "z": 5.400000095367432,
+                        "yaw": 0.0,
+                        "y": 0.0,
+                        "noCollider": false
+                    }
+                ],
+                "markers": [
+                    {
+                        "kind": 0,
+                        "x": 1.399999976158142,
+                        "z": 7.25,
+                        "y": 0.7504000067710876,
+                        "yaw": 12.0,
+                        "tag": "",
+                        "host": ""
+                    }
+                ],
+                "lamps": [
+                    5,
+                    0,
+                    0,
+                    6,
+                    3,
+                    0
+                ],
+                "weight": 1.0,
+                "allowRotate": true,
+                "minTier": 0,
+                "maxTier": 4,
+                "placement": 0,
+                "trigger": 0,
+                "finish": 0,
+                "backOfHouse": true
+            },
+            "turns": [
+                {
+                    "quarterTurns": 0,
+                    "data": {
+                        "width": 2,
+                        "depth": 3,
+                        "height": 0,
+                        "theme": 0,
+                        "south": [
+                            2,
+                            0
+                        ],
+                        "north": [
+                            0,
+                            0
+                        ],
+                        "west": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "east": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "innerEast": [
+                            1,
+                            1,
+                            1
+                        ],
+                        "innerNorth": [
+                            1,
+                            1,
+                            1,
+                            1
+                        ],
+                        "edgeRecords": [],
+                        "columns": 1,
+                        "customColumns": [],
+                        "fill": 0,
+                        "props": [
+                            {
+                                "kit": "Kit_Bookcase",
+                                "x": 5.739999771118164,
+                                "z": 7.400000095367432,
+                                "yaw": 270.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_PlyCabinet",
+                                "x": 5.664999961853027,
+                                "z": 5.199999809265137,
+                                "yaw": 270.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_Crate",
+                                "x": 1.399999976158142,
+                                "z": 7.599999904632568,
+                                "yaw": 12.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_Pallet",
+                                "x": 1.399999976158142,
+                                "z": 5.400000095367432,
+                                "yaw": 0.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            }
+                        ],
+                        "markers": [
+                            {
+                                "kind": 0,
+                                "x": 1.399999976158142,
+                                "z": 7.25,
+                                "y": 0.7504000067710876,
+                                "yaw": 12.0,
+                                "tag": "",
+                                "host": ""
+                            }
+                        ],
+                        "lamps": [
+                            5,
+                            0,
+                            0,
+                            6,
+                            3,
+                            0
+                        ],
+                        "weight": 1.0,
+                        "allowRotate": true,
+                        "minTier": 0,
+                        "maxTier": 4,
+                        "placement": 0,
+                        "trigger": 0,
+                        "finish": 0,
+                        "backOfHouse": true
+                    }
+                },
+                {
+                    "quarterTurns": 1,
+                    "data": {
+                        "width": 3,
+                        "depth": 2,
+                        "height": 0,
+                        "theme": 0,
+                        "south": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "north": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "west": [
+                            0,
+                            2
+                        ],
+                        "east": [
+                            0,
+                            0
+                        ],
+                        "innerEast": [
+                            1,
+                            1,
+                            1,
+                            1
+                        ],
+                        "innerNorth": [
+                            1,
+                            1,
+                            1
+                        ],
+                        "edgeRecords": [],
+                        "columns": 1,
+                        "customColumns": [],
+                        "fill": 0,
+                        "props": [
+                            {
+                                "kit": "Kit_Bookcase",
+                                "x": 7.400000095367432,
+                                "z": 0.26000022888183594,
+                                "yaw": 0.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_PlyCabinet",
+                                "x": 5.199999809265137,
+                                "z": 0.33500003814697266,
+                                "yaw": 0.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_Crate",
+                                "x": 7.599999904632568,
+                                "z": 4.599999904632568,
+                                "yaw": 102.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_Pallet",
+                                "x": 5.400000095367432,
+                                "z": 4.599999904632568,
+                                "yaw": 90.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            }
+                        ],
+                        "markers": [
+                            {
+                                "kind": 0,
+                                "x": 7.25,
+                                "z": 4.599999904632568,
+                                "y": 0.7504000067710876,
+                                "yaw": 102.0,
+                                "tag": "",
+                                "host": ""
+                            }
+                        ],
+                        "lamps": [
+                            0,
+                            6,
+                            0,
+                            5,
+                            0,
+                            3
+                        ],
+                        "weight": 1.0,
+                        "allowRotate": true,
+                        "minTier": 0,
+                        "maxTier": 4,
+                        "placement": 0,
+                        "trigger": 0,
+                        "finish": 0,
+                        "backOfHouse": true
+                    }
+                },
+                {
+                    "quarterTurns": 2,
+                    "data": {
+                        "width": 2,
+                        "depth": 3,
+                        "height": 0,
+                        "theme": 0,
+                        "south": [
+                            0,
+                            0
+                        ],
+                        "north": [
+                            0,
+                            2
+                        ],
+                        "west": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "east": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "innerEast": [
+                            1,
+                            1,
+                            1
+                        ],
+                        "innerNorth": [
+                            1,
+                            1,
+                            1,
+                            1
+                        ],
+                        "edgeRecords": [],
+                        "columns": 1,
+                        "customColumns": [],
+                        "fill": 0,
+                        "props": [
+                            {
+                                "kit": "Kit_Bookcase",
+                                "x": 0.26000022888183594,
+                                "z": 1.5999999046325684,
+                                "yaw": 90.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_PlyCabinet",
+                                "x": 0.33500003814697266,
+                                "z": 3.8000001907348633,
+                                "yaw": 90.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_Crate",
+                                "x": 4.599999904632568,
+                                "z": 1.4000000953674316,
+                                "yaw": 192.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_Pallet",
+                                "x": 4.599999904632568,
+                                "z": 3.5999999046325684,
+                                "yaw": 180.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            }
+                        ],
+                        "markers": [
+                            {
+                                "kind": 0,
+                                "x": 4.599999904632568,
+                                "z": 1.75,
+                                "y": 0.7504000067710876,
+                                "yaw": 192.0,
+                                "tag": "",
+                                "host": ""
+                            }
+                        ],
+                        "lamps": [
+                            0,
+                            3,
+                            6,
+                            0,
+                            0,
+                            5
+                        ],
+                        "weight": 1.0,
+                        "allowRotate": true,
+                        "minTier": 0,
+                        "maxTier": 4,
+                        "placement": 0,
+                        "trigger": 0,
+                        "finish": 0,
+                        "backOfHouse": true
+                    }
+                },
+                {
+                    "quarterTurns": 3,
+                    "data": {
+                        "width": 3,
+                        "depth": 2,
+                        "height": 0,
+                        "theme": 0,
+                        "south": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "north": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "west": [
+                            0,
+                            0
+                        ],
+                        "east": [
+                            2,
+                            0
+                        ],
+                        "innerEast": [
+                            1,
+                            1,
+                            1,
+                            1
+                        ],
+                        "innerNorth": [
+                            1,
+                            1,
+                            1
+                        ],
+                        "edgeRecords": [],
+                        "columns": 1,
+                        "customColumns": [],
+                        "fill": 0,
+                        "props": [
+                            {
+                                "kit": "Kit_Bookcase",
+                                "x": 1.5999999046325684,
+                                "z": 5.739999771118164,
+                                "yaw": 180.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_PlyCabinet",
+                                "x": 3.8000001907348633,
+                                "z": 5.664999961853027,
+                                "yaw": 180.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_Crate",
+                                "x": 1.4000000953674316,
+                                "z": 1.4000000953674316,
+                                "yaw": 282.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_Pallet",
+                                "x": 3.5999999046325684,
+                                "z": 1.4000000953674316,
+                                "yaw": 270.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            }
+                        ],
+                        "markers": [
+                            {
+                                "kind": 0,
+                                "x": 1.75,
+                                "z": 1.4000000953674316,
+                                "y": 0.7504000067710876,
+                                "yaw": 282.0,
+                                "tag": "",
+                                "host": ""
+                            }
+                        ],
+                        "lamps": [
+                            3,
+                            0,
+                            5,
+                            0,
+                            6,
+                            0
+                        ],
+                        "weight": 1.0,
+                        "allowRotate": true,
+                        "minTier": 0,
+                        "maxTier": 4,
+                        "placement": 0,
+                        "trigger": 0,
+                        "finish": 0,
+                        "backOfHouse": true
+                    }
+                }
+            ]
+        },
+        {
+            "moduleIndex": 2,
+            "profileIndex": 2,
+            "id": "9d904919031224c88a8ee73f76e98147",
+            "name": "Office_Bullpen_4x4",
+            "sourcePath": "Assets/Levels/Modules/Office_Bullpen_4x4.asset",
+            "data": {
+                "width": 4,
+                "depth": 4,
+                "height": 1,
+                "theme": 1,
+                "south": [
+                    0,
+                    1,
+                    1,
+                    0
+                ],
+                "north": [
+                    0,
+                    0,
+                    0,
+                    2
+                ],
+                "west": [
+                    0,
+                    0,
+                    0,
+                    0
+                ],
+                "east": [
+                    0,
+                    2,
+                    0,
+                    0
+                ],
+                "innerEast": [
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1
+                ],
+                "innerNorth": [
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1
+                ],
+                "edgeRecords": [],
+                "columns": 0,
+                "customColumns": [],
+                "fill": 2,
+                "props": [
+                    {
+                        "kit": "Kit_Copier",
+                        "x": 0.3960000276565552,
+                        "z": 2.141603469848633,
+                        "yaw": 90.0,
+                        "y": 0.0,
+                        "noCollider": false
+                    },
+                    {
+                        "kit": "Kit_WaterCooler",
+                        "x": 0.27300000190734863,
+                        "z": 9.199999809265137,
+                        "yaw": 90.0,
+                        "y": 0.0,
+                        "noCollider": false
+                    },
+                    {
+                        "kit": "Kit_FilingCabinet",
+                        "x": 1.0,
+                        "z": 11.5600004196167,
+                        "yaw": 180.0,
+                        "y": 0.0,
+                        "noCollider": false
+                    },
+                    {
+                        "kit": "Kit_FilingCabinet",
+                        "x": 1.399999976158142,
+                        "z": 11.5600004196167,
+                        "yaw": 180.0,
+                        "y": 0.0,
+                        "noCollider": false
+                    }
+                ],
+                "markers": [
+                    {
+                        "kind": 1,
+                        "x": 11.449999809265137,
+                        "z": 7.599999904632568,
+                        "y": 0.0,
+                        "yaw": 270.0,
+                        "tag": "vent",
+                        "host": ""
+                    }
+                ],
+                "lamps": [
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    5,
+                    0,
+                    0,
+                    0
+                ],
+                "weight": 1.0,
+                "allowRotate": true,
+                "minTier": 0,
+                "maxTier": 4,
+                "placement": 0,
+                "trigger": 0,
+                "finish": 0,
+                "backOfHouse": false
+            },
+            "turns": [
+                {
+                    "quarterTurns": 0,
+                    "data": {
+                        "width": 4,
+                        "depth": 4,
+                        "height": 1,
+                        "theme": 1,
+                        "south": [
+                            0,
+                            1,
+                            1,
+                            0
+                        ],
+                        "north": [
+                            0,
+                            0,
+                            0,
+                            2
+                        ],
+                        "west": [
+                            0,
+                            0,
+                            0,
+                            0
+                        ],
+                        "east": [
+                            0,
+                            2,
+                            0,
+                            0
+                        ],
+                        "innerEast": [
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1
+                        ],
+                        "innerNorth": [
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1
+                        ],
+                        "edgeRecords": [],
+                        "columns": 0,
+                        "customColumns": [],
+                        "fill": 2,
+                        "props": [
+                            {
+                                "kit": "Kit_Copier",
+                                "x": 0.3960000276565552,
+                                "z": 2.141603469848633,
+                                "yaw": 90.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_WaterCooler",
+                                "x": 0.27300000190734863,
+                                "z": 9.199999809265137,
+                                "yaw": 90.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_FilingCabinet",
+                                "x": 1.0,
+                                "z": 11.5600004196167,
+                                "yaw": 180.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_FilingCabinet",
+                                "x": 1.399999976158142,
+                                "z": 11.5600004196167,
+                                "yaw": 180.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            }
+                        ],
+                        "markers": [
+                            {
+                                "kind": 1,
+                                "x": 11.449999809265137,
+                                "z": 7.599999904632568,
+                                "y": 0.0,
+                                "yaw": 270.0,
+                                "tag": "vent",
+                                "host": ""
+                            }
+                        ],
+                        "lamps": [
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            5,
+                            0,
+                            0,
+                            0
+                        ],
+                        "weight": 1.0,
+                        "allowRotate": true,
+                        "minTier": 0,
+                        "maxTier": 4,
+                        "placement": 0,
+                        "trigger": 0,
+                        "finish": 0,
+                        "backOfHouse": false
+                    }
+                },
+                {
+                    "quarterTurns": 1,
+                    "data": {
+                        "width": 4,
+                        "depth": 4,
+                        "height": 1,
+                        "theme": 1,
+                        "south": [
+                            0,
+                            2,
+                            0,
+                            0
+                        ],
+                        "north": [
+                            0,
+                            0,
+                            0,
+                            0
+                        ],
+                        "west": [
+                            0,
+                            1,
+                            1,
+                            0
+                        ],
+                        "east": [
+                            2,
+                            0,
+                            0,
+                            0
+                        ],
+                        "innerEast": [
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1
+                        ],
+                        "innerNorth": [
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1
+                        ],
+                        "edgeRecords": [],
+                        "columns": 0,
+                        "customColumns": [],
+                        "fill": 2,
+                        "props": [
+                            {
+                                "kit": "Kit_Copier",
+                                "x": 2.141603469848633,
+                                "z": 11.604000091552734,
+                                "yaw": 180.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_WaterCooler",
+                                "x": 9.199999809265137,
+                                "z": 11.72700023651123,
+                                "yaw": 180.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_FilingCabinet",
+                                "x": 11.5600004196167,
+                                "z": 11.0,
+                                "yaw": 270.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_FilingCabinet",
+                                "x": 11.5600004196167,
+                                "z": 10.600000381469727,
+                                "yaw": 270.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            }
+                        ],
+                        "markers": [
+                            {
+                                "kind": 1,
+                                "x": 7.599999904632568,
+                                "z": 0.5500001907348633,
+                                "y": 0.0,
+                                "yaw": 0.0,
+                                "tag": "vent",
+                                "host": ""
+                            }
+                        ],
+                        "lamps": [
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            5
+                        ],
+                        "weight": 1.0,
+                        "allowRotate": true,
+                        "minTier": 0,
+                        "maxTier": 4,
+                        "placement": 0,
+                        "trigger": 0,
+                        "finish": 0,
+                        "backOfHouse": false
+                    }
+                },
+                {
+                    "quarterTurns": 2,
+                    "data": {
+                        "width": 4,
+                        "depth": 4,
+                        "height": 1,
+                        "theme": 1,
+                        "south": [
+                            2,
+                            0,
+                            0,
+                            0
+                        ],
+                        "north": [
+                            0,
+                            1,
+                            1,
+                            0
+                        ],
+                        "west": [
+                            0,
+                            0,
+                            2,
+                            0
+                        ],
+                        "east": [
+                            0,
+                            0,
+                            0,
+                            0
+                        ],
+                        "innerEast": [
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1
+                        ],
+                        "innerNorth": [
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1
+                        ],
+                        "edgeRecords": [],
+                        "columns": 0,
+                        "customColumns": [],
+                        "fill": 2,
+                        "props": [
+                            {
+                                "kit": "Kit_Copier",
+                                "x": 11.604000091552734,
+                                "z": 9.858396530151367,
+                                "yaw": 270.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_WaterCooler",
+                                "x": 11.72700023651123,
+                                "z": 2.8000001907348633,
+                                "yaw": 270.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_FilingCabinet",
+                                "x": 11.0,
+                                "z": 0.4399995803833008,
+                                "yaw": 0.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_FilingCabinet",
+                                "x": 10.600000381469727,
+                                "z": 0.4399995803833008,
+                                "yaw": 0.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            }
+                        ],
+                        "markers": [
+                            {
+                                "kind": 1,
+                                "x": 0.5500001907348633,
+                                "z": 4.400000095367432,
+                                "y": 0.0,
+                                "yaw": 90.0,
+                                "tag": "vent",
+                                "host": ""
+                            }
+                        ],
+                        "lamps": [
+                            0,
+                            0,
+                            0,
+                            5,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0
+                        ],
+                        "weight": 1.0,
+                        "allowRotate": true,
+                        "minTier": 0,
+                        "maxTier": 4,
+                        "placement": 0,
+                        "trigger": 0,
+                        "finish": 0,
+                        "backOfHouse": false
+                    }
+                },
+                {
+                    "quarterTurns": 3,
+                    "data": {
+                        "width": 4,
+                        "depth": 4,
+                        "height": 1,
+                        "theme": 1,
+                        "south": [
+                            0,
+                            0,
+                            0,
+                            0
+                        ],
+                        "north": [
+                            0,
+                            0,
+                            2,
+                            0
+                        ],
+                        "west": [
+                            0,
+                            0,
+                            0,
+                            2
+                        ],
+                        "east": [
+                            0,
+                            1,
+                            1,
+                            0
+                        ],
+                        "innerEast": [
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1
+                        ],
+                        "innerNorth": [
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1
+                        ],
+                        "edgeRecords": [],
+                        "columns": 0,
+                        "customColumns": [],
+                        "fill": 2,
+                        "props": [
+                            {
+                                "kit": "Kit_Copier",
+                                "x": 9.858396530151367,
+                                "z": 0.3959999084472656,
+                                "yaw": 0.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_WaterCooler",
+                                "x": 2.8000001907348633,
+                                "z": 0.27299976348876953,
+                                "yaw": 0.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_FilingCabinet",
+                                "x": 0.4399995803833008,
+                                "z": 1.0,
+                                "yaw": 90.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_FilingCabinet",
+                                "x": 0.4399995803833008,
+                                "z": 1.3999996185302734,
+                                "yaw": 90.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            }
+                        ],
+                        "markers": [
+                            {
+                                "kind": 1,
+                                "x": 4.400000095367432,
+                                "z": 11.449999809265137,
+                                "y": 0.0,
+                                "yaw": 180.0,
+                                "tag": "vent",
+                                "host": ""
+                            }
+                        ],
+                        "lamps": [
+                            5,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0
+                        ],
+                        "weight": 1.0,
+                        "allowRotate": true,
+                        "minTier": 0,
+                        "maxTier": 4,
+                        "placement": 0,
+                        "trigger": 0,
+                        "finish": 0,
+                        "backOfHouse": false
+                    }
+                }
+            ]
+        },
+        {
+            "moduleIndex": 3,
+            "profileIndex": 3,
+            "id": "ebabc4fdf51ef462aa8d50937adf6519",
+            "name": "Tall_PillarHall_6x5",
+            "sourcePath": "Assets/Levels/Modules/Tall_PillarHall_6x5.asset",
+            "data": {
+                "width": 6,
+                "depth": 5,
+                "height": 2,
+                "theme": 0,
+                "south": [
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0
+                ],
+                "north": [
+                    0,
+                    0,
+                    0,
+                    2,
+                    0,
+                    0
+                ],
+                "west": [
+                    1,
+                    0,
+                    0,
+                    0,
+                    2
+                ],
+                "east": [
+                    0,
+                    0,
+                    1,
+                    0,
+                    0
+                ],
+                "innerEast": [
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1
+                ],
+                "innerNorth": [
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1
+                ],
+                "edgeRecords": [],
+                "columns": 0,
+                "customColumns": [],
+                "fill": 3,
+                "props": [],
+                "markers": [
+                    {
+                        "kind": 1,
+                        "x": 10.5,
+                        "z": 14.399999618530273,
+                        "y": 0.0,
+                        "yaw": 180.0,
+                        "tag": "doorway",
+                        "host": ""
+                    }
+                ],
+                "lamps": [
+                    4,
+                    0,
+                    0,
+                    4,
+                    0,
+                    0,
+                    4,
+                    0,
+                    0,
+                    4,
+                    0,
+                    0,
+                    4,
+                    0,
+                    3,
+                    4,
+                    0,
+                    0,
+                    4,
+                    0,
+                    0,
+                    4,
+                    0,
+                    0,
+                    4,
+                    0,
+                    0,
+                    4,
+                    0,
+                    0
+                ],
+                "weight": 1.0,
+                "allowRotate": true,
+                "minTier": 0,
+                "maxTier": 4,
+                "placement": 0,
+                "trigger": 0,
+                "finish": 0,
+                "backOfHouse": false
+            },
+            "turns": [
+                {
+                    "quarterTurns": 0,
+                    "data": {
+                        "width": 6,
+                        "depth": 5,
+                        "height": 2,
+                        "theme": 0,
+                        "south": [
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0
+                        ],
+                        "north": [
+                            0,
+                            0,
+                            0,
+                            2,
+                            0,
+                            0
+                        ],
+                        "west": [
+                            1,
+                            0,
+                            0,
+                            0,
+                            2
+                        ],
+                        "east": [
+                            0,
+                            0,
+                            1,
+                            0,
+                            0
+                        ],
+                        "innerEast": [
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1
+                        ],
+                        "innerNorth": [
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1
+                        ],
+                        "edgeRecords": [],
+                        "columns": 0,
+                        "customColumns": [],
+                        "fill": 3,
+                        "props": [],
+                        "markers": [
+                            {
+                                "kind": 1,
+                                "x": 10.5,
+                                "z": 14.399999618530273,
+                                "y": 0.0,
+                                "yaw": 180.0,
+                                "tag": "doorway",
+                                "host": ""
+                            }
+                        ],
+                        "lamps": [
+                            4,
+                            0,
+                            0,
+                            4,
+                            0,
+                            0,
+                            4,
+                            0,
+                            0,
+                            4,
+                            0,
+                            0,
+                            4,
+                            0,
+                            3,
+                            4,
+                            0,
+                            0,
+                            4,
+                            0,
+                            0,
+                            4,
+                            0,
+                            0,
+                            4,
+                            0,
+                            0,
+                            4,
+                            0,
+                            0
+                        ],
+                        "weight": 1.0,
+                        "allowRotate": true,
+                        "minTier": 0,
+                        "maxTier": 4,
+                        "placement": 0,
+                        "trigger": 0,
+                        "finish": 0,
+                        "backOfHouse": false
+                    }
+                },
+                {
+                    "quarterTurns": 1,
+                    "data": {
+                        "width": 5,
+                        "depth": 6,
+                        "height": 2,
+                        "theme": 0,
+                        "south": [
+                            0,
+                            0,
+                            1,
+                            0,
+                            0
+                        ],
+                        "north": [
+                            1,
+                            0,
+                            0,
+                            0,
+                            2
+                        ],
+                        "west": [
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0
+                        ],
+                        "east": [
+                            0,
+                            0,
+                            2,
+                            0,
+                            0,
+                            0
+                        ],
+                        "innerEast": [
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1
+                        ],
+                        "innerNorth": [
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1
+                        ],
+                        "edgeRecords": [],
+                        "columns": 0,
+                        "customColumns": [],
+                        "fill": 3,
+                        "props": [],
+                        "markers": [
+                            {
+                                "kind": 1,
+                                "x": 14.399999618530273,
+                                "z": 7.5,
+                                "y": 0.0,
+                                "yaw": 270.0,
+                                "tag": "doorway",
+                                "host": ""
+                            }
+                        ],
+                        "lamps": [
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            4,
+                            4,
+                            4,
+                            4,
+                            4,
+                            0,
+                            0,
+                            3,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            4,
+                            4,
+                            4,
+                            4,
+                            4
+                        ],
+                        "weight": 1.0,
+                        "allowRotate": true,
+                        "minTier": 0,
+                        "maxTier": 4,
+                        "placement": 0,
+                        "trigger": 0,
+                        "finish": 0,
+                        "backOfHouse": false
+                    }
+                },
+                {
+                    "quarterTurns": 2,
+                    "data": {
+                        "width": 6,
+                        "depth": 5,
+                        "height": 2,
+                        "theme": 0,
+                        "south": [
+                            0,
+                            0,
+                            2,
+                            0,
+                            0,
+                            0
+                        ],
+                        "north": [
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0
+                        ],
+                        "west": [
+                            0,
+                            0,
+                            1,
+                            0,
+                            0
+                        ],
+                        "east": [
+                            2,
+                            0,
+                            0,
+                            0,
+                            1
+                        ],
+                        "innerEast": [
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1
+                        ],
+                        "innerNorth": [
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1
+                        ],
+                        "edgeRecords": [],
+                        "columns": 0,
+                        "customColumns": [],
+                        "fill": 3,
+                        "props": [],
+                        "markers": [
+                            {
+                                "kind": 1,
+                                "x": 7.5,
+                                "z": 0.6000003814697266,
+                                "y": 0.0,
+                                "yaw": 0.0,
+                                "tag": "doorway",
+                                "host": ""
+                            }
+                        ],
+                        "lamps": [
+                            0,
+                            0,
+                            4,
+                            0,
+                            0,
+                            4,
+                            0,
+                            0,
+                            4,
+                            0,
+                            0,
+                            4,
+                            0,
+                            0,
+                            4,
+                            3,
+                            0,
+                            4,
+                            0,
+                            0,
+                            4,
+                            0,
+                            0,
+                            4,
+                            0,
+                            0,
+                            4,
+                            0,
+                            0,
+                            4
+                        ],
+                        "weight": 1.0,
+                        "allowRotate": true,
+                        "minTier": 0,
+                        "maxTier": 4,
+                        "placement": 0,
+                        "trigger": 0,
+                        "finish": 0,
+                        "backOfHouse": false
+                    }
+                },
+                {
+                    "quarterTurns": 3,
+                    "data": {
+                        "width": 5,
+                        "depth": 6,
+                        "height": 2,
+                        "theme": 0,
+                        "south": [
+                            2,
+                            0,
+                            0,
+                            0,
+                            1
+                        ],
+                        "north": [
+                            0,
+                            0,
+                            1,
+                            0,
+                            0
+                        ],
+                        "west": [
+                            0,
+                            0,
+                            0,
+                            2,
+                            0,
+                            0
+                        ],
+                        "east": [
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0
+                        ],
+                        "innerEast": [
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1
+                        ],
+                        "innerNorth": [
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1
+                        ],
+                        "edgeRecords": [],
+                        "columns": 0,
+                        "customColumns": [],
+                        "fill": 3,
+                        "props": [],
+                        "markers": [
+                            {
+                                "kind": 1,
+                                "x": 0.6000003814697266,
+                                "z": 10.5,
+                                "y": 0.0,
+                                "yaw": 90.0,
+                                "tag": "doorway",
+                                "host": ""
+                            }
+                        ],
+                        "lamps": [
+                            4,
+                            4,
+                            4,
+                            4,
+                            4,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            3,
+                            0,
+                            0,
+                            4,
+                            4,
+                            4,
+                            4,
+                            4,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0
+                        ],
+                        "weight": 1.0,
+                        "allowRotate": true,
+                        "minTier": 0,
+                        "maxTier": 4,
+                        "placement": 0,
+                        "trigger": 0,
+                        "finish": 0,
+                        "backOfHouse": false
+                    }
+                }
+            ]
+        }
+    ],
+    "propKits": [
+        {
+            "kit": "Kit_Bookcase",
+            "centreX": 0.0,
+            "centreZ": 0.0,
+            "width": 0.8999999761581421,
+            "depth": 0.30000001192092896,
+            "height": 1.8000000715255737
+        },
+        {
+            "kit": "Kit_Copier",
+            "centreX": 0.141603484749794,
+            "centreZ": 0.01199999451637268,
+            "width": 0.9272069931030273,
+            "depth": 0.5960000157356262,
+            "height": 1.1410000324249268
+        },
+        {
+            "kit": "Kit_Crate",
+            "centreX": 0.0,
+            "centreZ": 0.0,
+            "width": 1.0,
+            "depth": 0.800000011920929,
+            "height": 0.7504000067710876
+        },
+        {
+            "kit": "Kit_FilingCabinet",
+            "centreX": 0.0,
+            "centreZ": 0.0,
+            "width": 0.3799999952316284,
+            "depth": 0.6600000262260437,
+            "height": 1.3199999332427979
+        },
+        {
+            "kit": "Kit_LadderChair",
+            "centreX": 0.0,
+            "centreZ": -0.034901827573776245,
+            "width": 0.44999998807907104,
+            "depth": 0.5028036832809448,
+            "height": 0.9649999737739563
+        },
+        {
+            "kit": "Kit_Pallet",
+            "centreX": 0.0,
+            "centreZ": 0.0,
+            "width": 1.2000000476837158,
+            "depth": 1.0,
+            "height": 0.1439897119998932
+        },
+        {
+            "kit": "Kit_PlyCabinet",
+            "centreX": 0.0,
+            "centreZ": 0.0,
+            "width": 0.8999999761581421,
+            "depth": 0.44999998807907104,
+            "height": 1.2000000476837158
+        },
+        {
+            "kit": "Kit_SideTableTurned",
+            "centreX": 0.0,
+            "centreZ": 0.0,
+            "width": 0.46000000834465027,
+            "depth": 0.46000000834465027,
+            "height": 0.6599999666213989
+        },
+        {
+            "kit": "Kit_Torchiere",
+            "centreX": 0.0,
+            "centreZ": 0.0,
+            "width": 0.38999998569488525,
+            "depth": 0.38999998569488525,
+            "height": 1.6890000104904175
+        },
+        {
+            "kit": "Kit_WallClock",
+            "centreX": 0.0,
+            "centreZ": 0.02474999986588955,
+            "width": 0.3199999928474426,
+            "depth": 0.04950001463294029,
+            "height": 0.1599999964237213
+        },
+        {
+            "kit": "Kit_WaterCooler",
+            "centreX": 0.0,
+            "centreZ": 0.0,
+            "width": 0.32600000500679016,
+            "depth": 0.32600000500679016,
+            "height": 1.3385000228881836
+        }
+    ],
+    "unresolvedPropKits": []
+}

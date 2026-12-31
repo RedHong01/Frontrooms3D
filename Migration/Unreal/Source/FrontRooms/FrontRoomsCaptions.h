@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 
+class SWidget;
 class UWorld;
 struct FMargin;
 
@@ -43,6 +44,9 @@ namespace FrontRoomsCaptions
 
     FHandheldLayout LayoutHandheld(FVector2D Frame, const FMargin& BleedInsets, int32 RowCount);
     const TCHAR* HandheldFace(FStringView Language);
+
+    /** The landing's own line under the captions, in their face, whether captions are on or not; Text gives an empty one for none. */
+    TSharedRef<SWidget> MakeLandingLine(TFunction<FString()> Text);
 
     void Post(UWorld* World, const TCHAR* Text, TOptional<FVector> Source = {},
         float Seconds = 2.5f, float RangeCm = 0.f);

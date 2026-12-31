@@ -186,38 +186,41 @@ namespace FrontRoomsTitleControlsLegend
         return Result;
     }
 
-    int32 Paint(const FGeometry& Geometry, FSlateWindowElementList& Elements, int32 Layer,
-        const FComposition& Composition, const FMotion::Frame& Pose)
+    int32 PaintRow(const FGeometry& Geometry, FSlateWindowElementList& Elements, int32 Layer,
+        const FString& Words, const FSlateFontInfo& Font, const frontrooms::migration::title_prompt::Row& Pose, int32 Row)
     {
         const FVector2D View = Geometry.GetLocalSize();
-        if (View.X <= 0. || View.Y <= 0.) return Layer;
+        if (View.X <= 0. || View.Y <= 0. || Pose.alpha <= 0.f || Words.IsEmpty()) return Layer;
 
         // CanvasScaler MatchWidthOrHeight (.5) uses the mean of the two log scales.
         const float Scale = static_cast<float>(FMath::Sqrt(View.X / ReferenceWidth * View.Y / ReferenceHeight));
         const auto& Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
-        for (std::size_t I = 0; I < Composition.Words.size(); ++I)
+        const float Alpha = Pose.alpha;
+        const float MidpointY = ControlsCenter + Row * DoorLessonPitch;
+        const FLinearColor Paper = FLinearColor::FromSRGBColor(FColor(244, 241, 232)).CopyWithNewOpacity(Alpha);
+        const FLinearColor Keyline = FLinearColor::FromSRGBColor(FColor(20, 20, 20)).CopyWithNewOpacity(Alpha * KeylineTapAlpha);
+        const FVector2f TextSize(Measure->Measure(Words, Font));
+        const FVector2f Origin((View - FVector2D(TextSize) * Scale) * .5 + FVector2D(Pose.offset, MidpointY) * Scale);
+        const auto Draw = [&](int32 DrawLayer, FVector2f Offset, FLinearColor Color)
         {
-            const FString& Words = Composition.Words[I];
-            if (Pose[I].alpha <= 0.f || Words.IsEmpty()) continue;
-            const auto& Font = Composition.Font;
-            const float Alpha = Pose[I].alpha;
-            const float MidpointY = ControlsCenter + (I ? DoorLessonPitch : 0.f);
-            const FLinearColor Paper = FLinearColor::FromSRGBColor(FColor(244, 241, 232)).CopyWithNewOpacity(Alpha);
-            const FLinearColor Keyline = FLinearColor::FromSRGBColor(FColor(20, 20, 20)).CopyWithNewOpacity(Alpha * KeylineTapAlpha);
-            const FVector2f TextSize(Measure->Measure(Words, Font));
-            const FVector2f Origin((View - FVector2D(TextSize) * Scale) * .5 + FVector2D(Pose[I].offset, MidpointY) * Scale);
-            const auto Draw = [&](int32 DrawLayer, FVector2f Offset, FLinearColor Color)
-            {
-                FSlateDrawElement::MakeText(Elements, DrawLayer,
-                    Geometry.ToPaintGeometry(TextSize, FSlateLayoutTransform(Scale, Origin + Offset * Scale)),
-                    Words, Font, ESlateDrawEffect::None, Color);
-            };
-            Draw(Layer, FVector2f(-1.f, -1.f), Keyline);
-            Draw(Layer, FVector2f(-1.f, 1.f), Keyline);
-            Draw(Layer, FVector2f(1.f, -1.f), Keyline);
-            Draw(Layer, FVector2f(1.f, 1.f), Keyline);
-            Draw(Layer + 1, FVector2f::ZeroVector, Paper);
-        }
+            FSlateDrawElement::MakeText(Elements, DrawLayer,
+                Geometry.ToPaintGeometry(TextSize, FSlateLayoutTransform(Scale, Origin + Offset * Scale)),
+                Words, Font, ESlateDrawEffect::None, Color);
+        };
+        Draw(Layer, FVector2f(-1.f, -1.f), Keyline);
+        Draw(Layer, FVector2f(-1.f, 1.f), Keyline);
+        Draw(Layer, FVector2f(1.f, -1.f), Keyline);
+        Draw(Layer, FVector2f(1.f, 1.f), Keyline);
+        Draw(Layer + 1, FVector2f::ZeroVector, Paper);
         return Layer + 2;
+    }
+
+    int32 Paint(const FGeometry& Geometry, FSlateWindowElementList& Elements, int32 Layer,
+        const FComposition& Composition, const FMotion::Frame& Pose)
+    {
+        int32 Top = Layer;
+        for (std::size_t I = 0; I < Composition.Words.size(); ++I)
+            Top = FMath::Max(Top, PaintRow(Geometry, Elements, Layer, Composition.Words[I], Composition.Font, Pose[I], int32(I)));
+        return Top;
     }
 }

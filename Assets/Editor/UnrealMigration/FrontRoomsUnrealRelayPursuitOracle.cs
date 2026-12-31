@@ -9,7 +9,7 @@ using UnityEngine;
 public static class FrontRoomsUnrealRelayPursuitOracle
 {
     const float Dt = 1f / 60f;
-    const int FrameCount = 360, CaseCount = 8;
+    const int FrameCount = 360, CaseCount = 12;
     const BindingFlags PrivateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
     static readonly Type Hunter = typeof(FrontRoomsMapHunter);
 
@@ -50,7 +50,8 @@ public static class FrontRoomsUnrealRelayPursuitOracle
             world.SetExitArea(plan.exitCell);
             var anchor = FindOpenCentre(world);
             using var writer = new BinaryWriter(File.Create(Path.Combine(output, "relay-pursuit.bin")));
-            writer.Write(0x46525031u);
+            // 0x46525031 was the revision before the encounter pace: a longer gate and no learning window.
+            writer.Write(0x46525032u);
             writer.Write(CaseCount);
             writer.Write(FrameCount);
             for (var row = 0; row < CaseCount; row++)
@@ -125,6 +126,10 @@ public static class FrontRoomsUnrealRelayPursuitOracle
                 4 => 10f,
                 5 => 150f,
                 6 => 8f,
+                8 => frame < 200 ? 10.5f : 8f,
+                9 => 9.5f,
+                10 => frame < 90 ? 8.5f : frame < 200 ? 12f : 8.9f,
+                11 => 14f,
                 _ => 5f
             };
             var feet = anchor + Vector3.forward * distance;
@@ -145,7 +150,9 @@ public static class FrontRoomsUnrealRelayPursuitOracle
                 6 => frame < 105 || frame >= 200,
                 _ => true
             };
-            var gateOverride = row != 0 && row != 5;
+            var gateOverride = row != 0 && row != 5 && row != 8 && row != 10;
+            // Until the player has learned the warnings the meter stops short beyond the near lock-on.
+            var learning = row switch { 8 => true, 9 => frame < 150, 10 => frame >= 60, 11 => frame < 240, _ => false };
             var path = row == 5 ? (frame < 120 ? 16f : frame < 220 ? 27f : frame < 319 ? 38f : float.PositiveInfinity)
                 : row == 6 && frame >= 105 && frame < 200 ? 27f : 15f;
             var loseCap = row == 1 && frame >= 120 && frame < 140 ? 1f : -1f;
@@ -153,6 +160,7 @@ public static class FrontRoomsUnrealRelayPursuitOracle
             HardEnd.SetValue(h, hard);
             LoseCap.SetValue(h, loseCap);
             h.GateOpenForTools = gateOverride;
+            h.LearningWindow = learning;
             var myCell = world.CellOf(anchor);
             var playerCell = world.CellOf(feet);
 
@@ -207,7 +215,7 @@ public static class FrontRoomsUnrealRelayPursuitOracle
             writer.Write(flatAfter.magnitude);
             var flags = (sees ? 1 : 0) | (touch ? 2 : 0) | (sanctuary ? 4 : 0) | (exit ? 8 : 0)
                 | (hadSafeDoor ? 16 : 0) | (fading ? 32 : 0) | (hard ? 64 : 0) | (gateOverride ? 128 : 0)
-                | (fullSightSearch ? 256 : 0) | (used ? 512 : 0) | (resumedChase ? 1024 : 0);
+                | (fullSightSearch ? 256 : 0) | (used ? 512 : 0) | (resumedChase ? 1024 : 0) | (learning ? 2048 : 0);
             writer.Write(flags);
             writer.Write(h.WarnStage);
             writer.Write(h.WarnRunSeconds);

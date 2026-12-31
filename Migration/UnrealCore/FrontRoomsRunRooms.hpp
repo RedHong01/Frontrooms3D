@@ -2,6 +2,7 @@
 
 #include "FrontRoomsFoil.hpp"
 #include "FrontRoomsMapGenerator.hpp"
+#include "FrontRoomsRunWay.hpp"
 
 #include <algorithm>
 #include <array>
@@ -12,6 +13,7 @@
 #include <span>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace frontrooms::migration::run_rooms
@@ -56,7 +58,8 @@ namespace frontrooms::migration::run_rooms
     class PlainDeck
     {
     public:
-        explicit PlainDeck(int seed) : seed_(seed)
+        // With firstDealRoom the run's first deal is never Nothing: that card plays as the teaching room.
+        explicit PlainDeck(int seed, bool firstDealRoom = false) : seed_(seed), firstDealRoom_(firstDealRoom)
         {
             for (int t = 0; t < static_cast<int>(decks_.size()); ++t) Shuffle(t, {});
         }
@@ -81,7 +84,7 @@ namespace frontrooms::migration::run_rooms
         int Peek(int tier) const
         {
             const Card raw = Top(tier);
-            if (raw.cells == 0) return 0;
+            if (raw.cells == 0) return firstDealRoom_ && history_.empty() ? FirstCells : 0;
             if (!met_) return FirstCells;
             return raw.kind == CardKind::Plain ? raw.cells : PlainCells(tier);
         }
@@ -119,6 +122,7 @@ namespace frontrooms::migration::run_rooms
         }};
 
         int seed_;
+        bool firstDealRoom_;
         int rooms_ = 0;
         bool met_ = false;
         std::array<std::array<int, 5>, 4> order_{};
@@ -148,11 +152,22 @@ namespace frontrooms::migration::run_rooms
         bool forceGoalDoor = true;
         bool calm = true;
         int minTier = 2;
+        // Zero: a zone may hold a room from minTier on. Otherwise the floor decides: one deal on every floor from this
+        // one down, whatever the tier, near the way to the EXIT (within wayCells of it). A zone whose corridors all lie
+        // off the way is passed over; after wayFallbackZones of them the next one takes the card.
+        static constexpr int ByFloorFrom = 2;
+        int minFloor = 0;
+        int wayCells = 6;
+        int wayFallbackZones = 3;
         int minStartCells = 15;
         float maximumBudgetChance = 1.f / 1.5f;
         std::optional<GridCoord> startDoor;
         std::function<bool(GridCoord)> blocked;
         std::function<std::optional<GridCoord>(GridCoord)> movedKey;
+
+        bool ByFloor() const { return minFloor > 0; }
+        bool TierOk(int tier) const { return ByFloor() || tier >= minTier; }
+        bool FloorOk(int floor) const { return !ByFloor() || floor >= minFloor; }
     };
 
     struct PlainCorridor
@@ -194,21 +209,23 @@ namespace frontrooms::migration::run_rooms
     inline bool CanOfferPlainCorridor(MapGenerator& generator, GridCoord zone, const PlainSiteRules& rules,
         int tier, bool ready, bool firstSend, bool slotFree, float tierBudgetChance)
     {
-        return ready && firstSend && slotFree && tier >= rules.minTier &&
+        return ready && firstSend && slotFree && rules.TierOk(tier) &&
             CompetesForPlain(generator, zone, rules) && BudgetRoll(generator.Seed(), zone) < tierBudgetChance &&
             (!rules.startDoor || generator.ZoneOf(*rules.startDoor).id != zone);
     }
 
-    // FrontRoomsRunRooms.Candidate considers a straight in this exact E/N/W/S order from each host cell.
-    inline std::optional<PlainCorridor> FindPlainCorridor(MapGenerator& generator, GridCoord zoneId,
-        int length, const PlainSiteRules& rules)
+    // The key cell of each zone a corridor may cross, once a floor.
+    using PlainKeyCells = std::unordered_map<GridCoord, std::optional<GridCoord>, MapGenerator::CoordHash>;
+
+    // Every straight the zone may host, considered in this exact E/N/W/S order from each host cell.
+    inline std::vector<PlainCorridor> PlainStraights(MapGenerator& generator, GridCoord zoneId,
+        int length, const PlainSiteRules& rules, PlainKeyCells& keys)
     {
-        if (length < FirstCells || length > MaximumCells || !CompetesForPlain(generator, zoneId, rules)) return {};
+        std::vector<PlainCorridor> found;
+        if (length < FirstCells || length > MaximumCells || !CompetesForPlain(generator, zoneId, rules)) return found;
         constexpr int n = MapConstants::ChunkCells;
         constexpr float cellSize = MapConstants::CellSizeMeters;
-        constexpr int PickSalt = 0x52554e32;
         const auto host = generator.Zone(zoneId);
-        std::unordered_map<GridCoord, std::optional<GridCoord>, MapGenerator::CoordHash> keys;
 
         const auto scanZone = [&](GridCoord id, std::vector<GridCoord>* hostCells)
         {
@@ -237,7 +254,7 @@ namespace frontrooms::migration::run_rooms
             return key;
         };
         std::vector<GridCoord> hostCells;
-        keys.emplace(zoneId, scanZone(zoneId, &hostCells));
+        keys.insert_or_assign(zoneId, scanZone(zoneId, &hostCells));
         const auto keyAt = [&](GridCoord id)
         {
             const auto existing = keys.find(id);
@@ -251,7 +268,6 @@ namespace frontrooms::migration::run_rooms
                 std::abs(c.x - rules.startDoor->x) + std::abs(c.y - rules.startDoor->y) < rules.minStartCells;
         };
         const auto local = [](int v) { return (v % n + n) % n; };
-        std::vector<PlainCorridor> candidates;
         const auto consider = [&](GridCoord low, GridCoord axis, bool reverse)
         {
             const int perp = axis.x ? local(low.y) : local(low.x);
@@ -295,7 +311,7 @@ namespace frontrooms::migration::run_rooms
                 for (int x = 0; x < n; ++x)
                 {
                     if (generator.ZoneOf(MapGenerator::Cell(plan.chunkB, x, y)).id != zoneId) continue;
-                    candidates.push_back(std::move(plan));
+                    found.push_back(std::move(plan));
                     return;
                 }
             }
@@ -307,19 +323,42 @@ namespace frontrooms::migration::run_rooms
             consider({c.x - length, c.y}, {1, 0}, true);
             consider({c.x, c.y - length}, {0, 1}, true);
         }
-        if (candidates.empty()) return {};
-        const auto pick = MapHash::Hash(generator.Seed(), zoneId.x, zoneId.y, PickSalt,
-            length == StandardCells ? 0 : length);
-        return std::move(candidates[pick % candidates.size()]);
+        return found;
     }
 
-    enum class VisitResult : std::uint8_t { NotReady, Ineligible, Spent, NoFit, CalmRefused, Nothing, Placed };
+    // The one straight the zone's own hash picks.
+    inline std::optional<PlainCorridor> PickPlainCorridor(int seed, GridCoord zoneId, int length, std::vector<PlainCorridor>&& straights)
+    {
+        if (straights.empty()) return {};
+        constexpr int PickSalt = 0x52554e32;
+        const auto pick = MapHash::Hash(seed, zoneId.x, zoneId.y, PickSalt, length == StandardCells ? 0 : length);
+        return std::move(straights[pick % straights.size()]);
+    }
+
+    inline std::optional<PlainCorridor> FindPlainCorridor(MapGenerator& generator, GridCoord zoneId,
+        int length, const PlainSiteRules& rules)
+    {
+        PlainKeyCells keys;
+        return PickPlainCorridor(generator.Seed(), zoneId, length, PlainStraights(generator, zoneId, length, rules, keys));
+    }
+
+    enum class VisitResult : std::uint8_t { NotReady, Ineligible, Spent, NoFit, CalmRefused, Nothing, Placed, OffWay };
 
     struct PlainZoneVisit
     {
         int tier;
         bool afterFirstSend;
         VisitResult result = VisitResult::NotReady;
+    };
+
+    struct PlainFloorCounts
+    {
+        int waitedForBegin = 0;
+        int beginPlaced = 0;
+        int onWayPlaced = 0;
+        int fallbackPlaced = 0;
+        int offWay = 0;
+        int noFit = 0;
     };
 
     // Own one floor of zone history, and share the deck across floors and the budget with every device on this floor.
@@ -353,14 +392,77 @@ namespace frontrooms::migration::run_rooms
         }
 
         const PlainCorridor* Room() const { return room_ ? &*room_ : nullptr; }
+        const FloorWay& Way() const { return way_; }
+        const PlainFloorCounts& Counts() const { return counts_; }
 
         const PlainZoneVisit* MeetZone(GridCoord zone, int tier)
         {
             if (!rules_.optIn) return nullptr;
-            auto [it, first] = visits_.try_emplace(zone, PlainZoneVisit{tier, ready_ && firstSend_});
+            // On a floor that deals, a zone met while the EXIT and the station are planned waits for BeginWay.
+            const bool waits = !ready_ && rules_.ByFloor() && rules_.FloorOk(floor_);
+            auto [it, first] = visits_.try_emplace(zone, PlainZoneVisit{tier, (ready_ || waits) && firstSend_});
             auto& visit = it->second;
-            if (first) visit.result = Decide(zone, tier);
+            if (!first) return &visit;
+            if (waits) waiting_.push_back(zone);
+            visit.result = Decide(zone, tier);
             return &visit;
+        }
+
+        // Once, when the floor's map begins (ready, with its start door): the floor's way is known, so the zones that waited are
+        // decided now, nearest the way first. A room placed here needs its two chunks generated again.
+        const PlainCorridor* BeginWay(FloorWay way)
+        {
+            if (!rules_.optIn || !rules_.ByFloor() || !ready_) return nullptr;
+            way_ = std::move(way);
+            auto queue = std::exchange(waiting_, {});
+            counts_.waitedForBegin = static_cast<int>(queue.size());
+            if (queue.empty() || deck_.Dealt(floor_)) return nullptr;
+
+            std::unordered_map<GridCoord, float, MapGenerator::CoordHash> distance;
+            for (const auto zone : queue)
+            {
+                const auto info = generator_.Zone(zone);
+                const auto cell = [](double metres) { return static_cast<float>(metres / MapConstants::CellSizeMeters - .5); };
+                distance[zone] = way_.Distance(cell(info.siteX), cell(info.siteZ));
+            }
+            std::stable_sort(queue.begin(), queue.end(), [&](GridCoord a, GridCoord b) { return distance[a] < distance[b]; });
+            std::erase_if(queue, [&](GridCoord zone) { return !Eligible(zone, visits_.at(zone).tier); });
+            if (queue.empty()) return nullptr;
+
+            const int tier = visits_.at(queue.front()).tier;
+            const int played = Deal(tier);
+            if (played == 0) return nullptr;
+            std::optional<PlainCorridor> best;
+            float bestScore = std::numeric_limits<float>::max();
+            for (const auto zone : queue)
+            {
+                for (const int length : PlainFitOrder(played))
+                {
+                    float score = 0.f;
+                    auto corridor = BestOnWay(zone, length, score);
+                    if (!corridor) continue;
+                    if (score < bestScore)
+                    {
+                        best = std::move(corridor);
+                        bestScore = score;
+                    }
+                    break;
+                }
+            }
+            if (best)
+            {
+                ++counts_.onWayPlaced;
+                Place(std::move(*best), tier);
+            }
+            else
+            {
+                for (const auto zone : queue)
+                    if (TryOffWay(zone, tier, played) == VisitResult::Placed) break;
+            }
+            if (!room_) return nullptr;
+            ++counts_.beginPlaced;
+            visits_.at(room_->zone).result = VisitResult::Placed;
+            return &*room_;
         }
 
         // Source MapCache.Get records its own zone first, then the cells' zones in row-major order.
@@ -398,37 +500,98 @@ namespace frontrooms::migration::run_rooms
         VisitResult Decide(GridCoord zone, int tier)
         {
             if (!ready_) return VisitResult::NotReady;
-            if (!CanOfferPlainCorridor(generator_, zone, rules_, tier, ready_, firstSend_,
-                budget_.HolderOf(zone) == TriggerDeviceKind::None, budget_.ChanceAt(tier))) return VisitResult::Ineligible;
+            if (!Eligible(zone, tier)) return VisitResult::Ineligible;
             if (deck_.Dealt(floor_)) return VisitResult::Spent;
 
-            const int played = deck_.Peek(tier);
-            if (played == 0)
+            const int played = Deal(tier);
+            if (played == 0) return VisitResult::Nothing;
+            for (const int length : PlainFitOrder(played))
             {
-                deck_.Commit(floor_, tier, 0);
-                return VisitResult::Nothing;
+                float score = 0.f;
+                auto corridor = BestOnWay(zone, length, score);
+                if (!corridor) continue;
+                ++counts_.onWayPlaced;
+                Place(std::move(*corridor), tier);
+                return VisitResult::Placed;
             }
+            const auto result = TryOffWay(zone, tier, played);
+            if (result == VisitResult::NoFit) ++counts_.noFit;
+            return result;
+        }
 
+        bool Eligible(GridCoord zone, int tier)
+        {
+            return rules_.FloorOk(floor_) && CanOfferPlainCorridor(generator_, zone, rules_, tier, ready_, firstSend_,
+                budget_.HolderOf(zone) == TriggerDeviceKind::None, budget_.ChanceAt(tier));
+        }
+
+        // The floor's card at this tier. Nothing spends the floor at once.
+        int Deal(int tier)
+        {
+            const int played = deck_.Peek(tier);
+            if (played == 0) deck_.Commit(floor_, tier, 0);
+            return played;
+        }
+
+        // The zone's own corridor at the first length that fits. While a way is known the first zones are passed over.
+        VisitResult TryOffWay(GridCoord zone, int tier, int played)
+        {
             bool refused = false;
             for (const int length : PlainFitOrder(played))
             {
                 if (length == 0) break;
-                auto candidate = FindPlainCorridor(generator_, zone, length, rules_);
+                auto candidate = PickPlainCorridor(generator_.Seed(), zone, length,
+                    PlainStraights(generator_, zone, length, rules_, keys_));
                 if (!candidate || !ZonesStillOk(*candidate)) continue;
-                const auto beyond = generator_.ZoneOf(candidate->beyond).id;
-                // Query only the sides of devices already decided by the foil/alarm planner.
-                if (rules_.calm && deviceTouches_ && deviceTouches_(beyond))
+                if (BeyondHoldsDevice(*candidate))
                 {
                     refused = true;
                     continue;
                 }
-                if (!budget_.Take(zone, TriggerDeviceKind::Run)) return VisitResult::Ineligible;
-                room_ = std::move(*candidate);
-                goalZone_ = beyond;
-                deck_.Commit(floor_, tier, length);
+                if (way_.Known())
+                {
+                    if (counts_.offWay < rules_.wayFallbackZones)
+                    {
+                        ++counts_.offWay;
+                        return VisitResult::OffWay;
+                    }
+                    ++counts_.fallbackPlaced;
+                }
+                Place(std::move(*candidate), tier);
                 return VisitResult::Placed;
             }
             return refused ? VisitResult::CalmRefused : VisitResult::NoFit;
+        }
+
+        // The zone's best corridor on the way that may be placed now; the first of equals.
+        std::optional<PlainCorridor> BestOnWay(GridCoord zone, int length, float& score)
+        {
+            std::optional<PlainCorridor> best;
+            if (length == 0 || !way_.Known()) return best;
+            for (auto& corridor : PlainStraights(generator_, zone, length, rules_, keys_))
+            {
+                const auto gain = way_.Gain(corridor.outside, corridor.beyond, rules_.wayCells);
+                if (!gain) continue;
+                const float value = way_.Score(corridor.outside, *gain);
+                if ((best && value >= score) || !ZonesStillOk(corridor) || BeyondHoldsDevice(corridor)) continue;
+                score = value;
+                best = std::move(corridor);
+            }
+            return best;
+        }
+
+        // Query only the sides of devices already decided by the foil/alarm planner.
+        bool BeyondHoldsDevice(const PlainCorridor& corridor)
+        {
+            return rules_.calm && deviceTouches_ && deviceTouches_(generator_.ZoneOf(corridor.beyond).id);
+        }
+
+        void Place(PlainCorridor&& corridor, int tier)
+        {
+            budget_.Take(corridor.zone, TriggerDeviceKind::Run);
+            goalZone_ = generator_.ZoneOf(corridor.beyond).id;
+            deck_.Commit(floor_, tier, static_cast<int>(corridor.cells.size()));
+            room_ = std::move(corridor);
         }
 
         bool ZonesStillOk(const PlainCorridor& candidate) const
@@ -438,7 +601,7 @@ namespace frontrooms::migration::run_rooms
                 if (arrival_ == zone) return false;
                 if (zone == candidate.zone) continue;
                 const auto* prior = Visit(zone);
-                if (prior && (!prior->afterFirstSend || prior->tier < rules_.minTier)) return false;
+                if (prior && (!prior->afterFirstSend || !rules_.TierOk(prior->tier))) return false;
             }
             return true;
         }
@@ -453,6 +616,10 @@ namespace frontrooms::migration::run_rooms
         std::optional<GridCoord> arrival_, goalZone_;
         std::optional<PlainCorridor> room_;
         std::unordered_map<GridCoord, PlainZoneVisit, MapGenerator::CoordHash> visits_;
+        std::vector<GridCoord> waiting_;
+        FloorWay way_;
+        PlainKeyCells keys_;
+        PlainFloorCounts counts_;
     };
 
     // Merge these into the start carve's border map. Existing carve writes retain priority over Run!.

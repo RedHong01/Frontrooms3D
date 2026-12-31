@@ -21,6 +21,8 @@ struct PursuitFrame final {
     float chaseFieldMetres = std::numeric_limits<float>::infinity();
     float loseCapSeconds = std::numeric_limits<float>::infinity();
     float catchMetres = .7f;
+    // The gate before a lock-on: seconds of warning, and of them in stage 2. The encounter pace shortens both.
+    float gateWarningSeconds = 3.f, gateStage2Seconds = 1.f;
     bool released = false;
     bool built = false;
     bool sees = false;
@@ -34,6 +36,8 @@ struct PursuitFrame final {
     bool gateOpenForTools = false;
     bool fullSightSearch = false;
     bool cautiousAlreadyUsed = false;
+    // The run's learning window is open: no lock-on beyond CloseLockOnMetres.
+    bool learningWindow = false;
 };
 
 class WarningMeter final {
@@ -131,10 +135,11 @@ public:
     static constexpr float TouchMetres = 1.5f;
     static constexpr float ChaseRampSeconds = .6f;
     static constexpr float ChaseExitMetres = 24.f;
+    static constexpr float CloseLockOnMetres = 9.f;
 
     static float SpotSeconds(float metres, float multiplier) { return (.30f + .04f * metres) * multiplier; }
     static float LockOnHold(bool reacquired, float straightMetres) {
-        return reacquired ? .35f : straightMetres <= 9.f ? .7f + 1.f : .7f;
+        return reacquired ? .35f : straightMetres <= CloseLockOnMetres ? .7f + 1.f : .7f;
     }
 
     const PursuitState& Read() const { return state_; }
@@ -289,7 +294,8 @@ private:
 
     bool GateOpen() const {
         return frame_.gateOpenForTools ||
-            (state_.warning.RunSeconds() + TimeSlack >= 3.f && state_.warning.Stage2Seconds() + TimeSlack >= 1.f);
+            (state_.warning.RunSeconds() + TimeSlack >= frame_.gateWarningSeconds &&
+             state_.warning.Stage2Seconds() + TimeSlack >= frame_.gateStage2Seconds);
     }
 
     bool ChaseAllowed() const {
@@ -302,7 +308,8 @@ private:
         const float dt = frame_.seconds;
         const float rate = FillRate();
         const bool gated = !state_.touching && !GateOpen();
-        const bool capped = gated || !ChaseAllowed();
+        const bool capped = gated || !ChaseAllowed() ||
+            (frame_.learningWindow && frame_.straightMetres > CloseLockOnMetres);
         const float cap = capped ? GateLevel : 1.f;
         if (rate > 0.f) {
             state_.spotting = std::min(cap, state_.spotting + rate * dt);
@@ -326,6 +333,9 @@ private:
                 gateBegan_ = clock_;
                 ++state_.gateHolds;
                 state_.events.gateStarted = true;
+            } else if (!gated && gateHolding_) {
+                // Another cap still holds the meter, but the gate itself is met.
+                EndGate(GateEnd::Met);
             }
             if (capHeld_ > 1.5f && !stareDropped_) {
                 stareDropped_ = true;
@@ -373,7 +383,7 @@ private:
         state_.lastLockOnStage2Seconds = state_.warning.Stage2Seconds();
         state_.lastLockOnTouch = state_.touching;
         state_.lastLockOnHoldSeconds = state_.holdSeconds = LockOnHold(acquiredThisVisit_, frame_.straightMetres);
-        if (!acquiredThisVisit_ && frame_.straightMetres <= 9.f) ++state_.longLockHolds;
+        if (!acquiredThisVisit_ && frame_.straightMetres <= CloseLockOnMetres) ++state_.longLockHolds;
         acquiredThisVisit_ = state_.lockedOn = true;
         state_.spotting = 1.f;
         capHeld_ = 0.f;

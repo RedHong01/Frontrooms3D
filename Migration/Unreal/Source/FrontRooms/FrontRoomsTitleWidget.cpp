@@ -3,6 +3,7 @@
 #include "Brushes/SlateColorBrush.h"
 #include "Engine/Texture2D.h"
 #include "FrontRoomsPhoneText.h"
+#include "FrontRoomsRunRecords.h"
 #include "FrontRoomsTitleLightMaterial.h"
 #include "FrontRoomsTouchDisplay.h"
 #include "Layout/Geometry.h"
@@ -36,6 +37,14 @@ namespace
         const auto* Mode = World ? World->GetAuthGameMode<AFrontRoomsCampaignMode>() : nullptr;
         const auto* Runtime = Mode ? Mode->GetRuntimeWorld() : nullptr;
         return (Runtime ? Runtime : GetDefault<AFrontRoomsProceduralWorld>())->bBodyDoors;
+    }
+
+    bool KeepsRecords(const APlayerController* Player)
+    {
+        const auto* World = Player ? Player->GetWorld() : nullptr;
+        const auto* Mode = World ? World->GetAuthGameMode<AFrontRoomsCampaignMode>() : nullptr;
+        const auto* Runtime = Mode ? Mode->GetRuntimeWorld() : nullptr;
+        return Runtime ? Runtime->Rules.bKeepRecords : FFrontRoomsGameRules::Current().bKeepRecords;
     }
 }
 
@@ -112,7 +121,13 @@ int32 UFrontRoomsTitleWidget::NativePaint(const FPaintArgs& Args, const FGeometr
     }
     else
     {
-        Layer = FrontRoomsTitleControlsLegend::Paint(Geometry, Out, Layer, DesktopLegend, DesktopLegendMotion.Read());
+        const auto& Pose = DesktopLegendMotion.Read();
+        const bool bDoorLesson = !DesktopLegend.Words[1].IsEmpty();
+        // The deepest floor of any run rides under the last line shown.
+        const int32 Record = FrontRoomsTitleControlsLegend::PaintRow(Geometry, Out, Layer,
+            KeepsRecords(Player) ? FrontRoomsRunRecords::DeepestLine(Language) : FString(), DesktopLegend.Font,
+            Pose[bDoorLesson ? 1 : 0], bDoorLesson ? 2 : 1);
+        Layer = FMath::Max(Record, FrontRoomsTitleControlsLegend::Paint(Geometry, Out, Layer, DesktopLegend, Pose));
     }
     if (Wordmark.IsReady())
         return Wordmark.Paint(Geometry, Out, Layer, Stream->GetLogoOpacity(), CurtainAlpha, SlatePerHandheldPoint);

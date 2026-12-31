@@ -27,6 +27,9 @@ struct MapHash final {
     static constexpr int Modules = 67;
     static constexpr int ModulePick = 71;
     static constexpr int ModuleSpot = 73;
+    // 79 and 83 are the EXIT planner's, 89 and 97 the map world's.
+    static constexpr int RoomEast = 101;
+    static constexpr int RoomNorth = 103;
 
     static constexpr uint32 Mix(uint32 h) noexcept {
         h ^= h >> 16;

@@ -72,9 +72,11 @@ struct FFrontRoomsStationEnvironment
     int32 PropsMissing = 0;
 };
 
-/** Builds room props and the riser on top of the streamed shell, plus native visibility-query targets. */
+/** Builds room props and the riser on top of the streamed shell, plus native visibility-query targets.
+ *  GlassCell is the room's cell with the gallery's window in its outer wall. */
 bool BuildFrontRoomsStationEnvironment(AActor& Owner, USceneComponent& Root, const FFrontRoomsStationEnvironmentData& Data,
-    FIntPoint StationSouthWestCell, FFrontRoomsStationEnvironment& State, bool bStartWithLiner = false);
+    FIntPoint StationSouthWestCell, FFrontRoomsStationEnvironment& State, bool bStartWithLiner = false,
+    TOptional<FIntPoint> GlassCell = {});
 
 bool BuildFrontRoomsLowerStationEnvironment(AActor& Owner, USceneComponent& Root, const FFrontRoomsStationEnvironmentData& Data,
     const frontrooms::migration::FloorStationPlan& Plan, FFrontRoomsStationEnvironment& State);

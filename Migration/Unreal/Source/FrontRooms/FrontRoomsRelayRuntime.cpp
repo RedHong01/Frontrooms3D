@@ -49,7 +49,6 @@ namespace
 }
 
 UFrontRoomsRelayRuntimeComponent::UFrontRoomsRelayRuntimeComponent()
-    : Director(Rules)
 {
     // The world calls Advance after its current streamed geometry and rig pose are ready.
     PrimaryComponentTick.bCanEverTick = false;
@@ -65,6 +64,30 @@ void UFrontRoomsRelayRuntimeComponent::BindMap(AActor* Origin, FFrontRoomsRelayM
     Park();
     MapOrigin = Origin;
     Map = MoveTemp(Queries);
+}
+
+void UFrontRoomsRelayRuntimeComponent::BeginRun(Relay::PaceRules Rules)
+{
+    Park();
+    Pace.Begin(Director, Rules);
+}
+
+Relay::PaceFrame UFrontRoomsRelayRuntimeComponent::ReadPaceFrame() const
+{
+    Relay::PaceFrame Frame;
+    Frame.released = IsReleased();
+    Frame.chasing = RigFrame.State == EFrontRoomsRelayRigState::Chase;
+    Frame.breakingDoor = RigFrame.State == EFrontRoomsRelayRigState::BreakDoor;
+    Frame.lockedOn = RigFrame.bLockedOn;
+    Frame.perceived = Sight.IsPerceived();
+    Frame.warningStage = RigFrame.WarnStage;
+    Frame.spotting = RigFrame.Spotting;
+    return Frame;
+}
+
+void UFrontRoomsRelayRuntimeComponent::AdvanceRun(float GameDelta)
+{
+    if (FMath::IsFinite(GameDelta)) Pace.Tick(Director, GameDelta, ReadPaceFrame());
 }
 
 void UFrontRoomsRelayRuntimeComponent::ArmFloor(int32 Tier, bool bHoldFirstCall)
@@ -117,19 +140,8 @@ void UFrontRoomsRelayRuntimeComponent::Advance(float GameDelta, int32 Tier, cons
         PlayerSightTime = PlayerSightPeriod;
     }
 
-    if (IsReleased())
-    {
-        Director.NotifyStage(RigFrame.bLockedOn ? 3 : RigFrame.WarnStage);
-        Director.NotifyAlmostSeen(RigFrame.Spotting >= .5f);
-        Director.NotifyPlayerPerceivesRelay(Sight.IsPerceived());
-    }
-
-    const bool bChasingNow = IsReleased() && (RigFrame.State == EFrontRoomsRelayRigState::Chase ||
-        (RigFrame.State == EFrontRoomsRelayRigState::BreakDoor && bInChase));
-    if (bChasingNow && !bInChase) Director.NotifyChaseStarted();
-    else if (!bChasingNow && bInChase) Director.NotifyChaseEnded();
-    bInChase = bChasingNow;
-    EncounterTiming.Advance(GameDelta, bPresent, bChasingNow, Rules.At(Director.Read().tier));
+    Pace.Observe(Director, ReadPaceFrame());
+    EncounterTiming.Advance(GameDelta, bPresent, Pace.Chasing(), Director.Numbers().At(Director.Read().tier));
     const auto& State = Director.Read();
     if (!bPresent && State.hasQueuedDevice && !State.firstCallHeld &&
         (State.phase == Relay::Phase::Relax || State.phase == Relay::Phase::BuildUp))
@@ -155,7 +167,9 @@ bool UFrontRoomsRelayRuntimeComponent::CommitPlacement(AActor* Actor, const FFro
     UpdateRigVisibility();
     // Dispatch consumes the real scene placement here, before the director's synchronous events.
     Director.SetOnMap(true);
-    return Director.ResolvePending(true, Estimate ? PolicyPoint(*Estimate) : Relay::Point{}, EstimateErrorCells);
+    if (!Director.ResolvePending(true, Estimate ? PolicyPoint(*Estimate) : Relay::Point{}, EstimateErrorCells)) return false;
+    Pace.Placed(Director);
+    return true;
 }
 
 bool UFrontRoomsRelayRuntimeComponent::UpdateRig(const FFrontRoomsRelayRigFrame& Frame)
@@ -194,6 +208,11 @@ void UFrontRoomsRelayRuntimeComponent::NotifyWayOutLook()
 void UFrontRoomsRelayRuntimeComponent::NotifyGaveUp()
 {
     if (IsReleased()) Director.NotifyGaveUp();
+}
+
+void UFrontRoomsRelayRuntimeComponent::NotifyBrownout()
+{
+    if (IsReleased() && Director.Guarantee()) Director.NotePerceived(Relay::Noticed::Brownout);
 }
 
 void UFrontRoomsRelayRuntimeComponent::ReportDisturbance(Relay::Disturbance Kind, FVector Position, Relay::Source Source,
@@ -250,7 +269,7 @@ FFrontRoomsRelayNoise UFrontRoomsRelayRuntimeComponent::ReportNoise(FVector Posi
     Input.sourceCell = Grid(CellOf(Position));
     Input.listener = Grid(CellOf(RigFrame.Feet));
     Input.loudness = LoudnessMetres;
-    Input.hearing = Rules.At(Director.Read().tier).hearing;
+    Input.hearing = Director.Numbers().At(Director.Read().tier).hearing;
     Input.released = true;
     Input.lockingOn = RigFrame.bLockingOn;
     Input.chasing = RigFrame.State == EFrontRoomsRelayRigState::Chase;
@@ -345,7 +364,8 @@ void UFrontRoomsRelayRuntimeComponent::ReleaseRig()
     AActor* Actor = Rig.Get();
     Rig.Reset();
     RigFrame = {};
-    bBoundRig = bInChase = false;
+    bBoundRig = false;
+    Pace.EndVisit();
     EncounterTiming = {};
     Sight = {};
     PlayerSightTime = 0.f;
@@ -374,7 +394,8 @@ bool UFrontRoomsRelayRuntimeComponent::RelaySeesPlayer() const
     const bool bChase = RigFrame.State == EFrontRoomsRelayRigState::Chase;
     const FVector Eye = RigFrame.Feet + FVector::UpVector * EyeHeightCm;
     const FVector To = PlayerFrame.Eye - Eye;
-    const double Range = bChase ? ChaseSightCm : CalmRangeCm;
+    const double Range = bChase ? ChaseSightCm : Pace.ReadRules().encounterPace ?
+        FMath::Max(double(CalmRangeCm), Pace.ReadRules().CalmSightMetres() * CmPerMetre) : CalmRangeCm;
     if (To.SizeSquared() > FMath::Square(Range)) return false;
 
     const double FlatLengthSquared = To.SizeSquared2D();

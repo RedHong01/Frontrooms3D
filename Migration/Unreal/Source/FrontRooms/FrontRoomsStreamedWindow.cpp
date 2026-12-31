@@ -215,7 +215,7 @@ FVector AFrontRoomsStreamedWindow::GlassImpactWorld() const
 
 EFrontRoomsWindowTarget AFrontRoomsStreamedWindow::AimTarget(const UPrimitiveComponent* Hit) const
 {
-    if (!Hit || Rest.IsOpen()) return EFrontRoomsWindowTarget::None;
+    if (!Hit || bSealed || Rest.IsOpen()) return EFrontRoomsWindowTarget::None;
     if (Hit == PaneCollision.Get()) return EFrontRoomsWindowTarget::Pane;
     if (Hit == LatchCollision.Get() && bSashPryEnabled)
         return bFoiledWindow ? EFrontRoomsWindowTarget::FoiledLatch : EFrontRoomsWindowTarget::Latch;

@@ -113,12 +113,13 @@ struct FloorBands final {
     }
 };
 
+// With steady lamps the strong pressure band burns dim throughout: a lamp that is out always means the Relay.
 inline ModuleLamp FloorBandLampMode(std::int32_t seed, GridCoord cell, FloorBand band,
-                                    FloorBandStrength strength = FloorBandStrength::Strong) {
+                                    FloorBandStrength strength = FloorBandStrength::Strong, bool steadyLamps = false) {
     if (band == FloorBand::Calm) return ModuleLamp::Steady;
     if (band != FloorBand::Pressure || strength == FloorBandStrength::Off) return ModuleLamp::Auto;
     const auto pick = MapHash::Hash(seed, cell.x, cell.y, 251);
-    if (strength == FloorBandStrength::Strong) return pick % 4 == 0 ? ModuleLamp::Off : ModuleLamp::Dim;
+    if (strength == FloorBandStrength::Strong) return !steadyLamps && pick % 4 == 0 ? ModuleLamp::Off : ModuleLamp::Dim;
     if (pick % (strength == FloorBandStrength::Medium ? 2 : 4) != 0) return ModuleLamp::Auto;
     return (MapHash::Hash(seed, cell.x, cell.y, 257) & 1) == 0 ? ModuleLamp::Dim : ModuleLamp::Off;
 }
@@ -138,10 +139,10 @@ struct FloorStationPlan final {
     // The station owns its authored lamps. Reserved cells belong to the stair
     // shells. An Auto answer leaves the underlying chunk lamp mode alone.
     ModuleLamp BandLampAt(std::int32_t seed, GridCoord cell, const StairFloorReservation& stair,
-                         FloorBandStrength strength = FloorBandStrength::Strong) const {
+                         FloorBandStrength strength = FloorBandStrength::Strong, bool steadyLamps = false) const {
         if (!bands || layout.InStation(cell) || stair.IsReserved(cell)) return ModuleLamp::Auto;
         if (bands->fork && *bands->fork == cell) return ModuleLamp::Steady;
-        return FloorBandLampMode(seed, cell, bands->At(cell), strength);
+        return FloorBandLampMode(seed, cell, bands->At(cell), strength, steadyLamps);
     }
 };
 

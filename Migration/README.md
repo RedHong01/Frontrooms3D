@@ -11,14 +11,15 @@ before the Unreal Editor is installed.
   future Unreal DataAsset importer.
 - `UnrealCore/` contains engine-independent C++ contracts that can be checked
   against the Python reference before they are wrapped in UE types.
+- `UnrealCore/Goldens/<Unity commit>/` holds what Unity's own code gives for
+  the rules of that revision: maps, floors, the Relay's pace, lamps, arrows,
+  traces and records.
 
-The first C++ check can be run without UE:
+The C++ checks run without Unity or UE, on Windows and on a Mac:
 
 ```bash
-clang++ -std=c++17 -Wall -Wextra -pedantic \
-  Migration/UnrealCore/frontrooms_map_hash_test.cpp \
-  -o /tmp/frontrooms_map_hash_test
-/tmp/frontrooms_map_hash_test
+python3 Tools/UnrealMigration/run_core_tests.py          # all of them
+python3 Tools/UnrealMigration/run_core_tests.py goldens  # the rules against Unity
 ```
 
 The generated contract keeps repository-relative paths and source hashes. It

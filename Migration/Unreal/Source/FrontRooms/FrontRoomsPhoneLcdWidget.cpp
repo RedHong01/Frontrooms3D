@@ -135,6 +135,7 @@ namespace
 
     FString ReaderPlace(const FFrontRoomsPhoneDocument& Document, FStringView Language)
     {
+        if (!Document.Place.IsEmpty()) return Document.Place;
         FString Place = FrontRoomsPhoneText::FloorLabel(Document.Floor, Language);
         if (!Document.RoomName.IsEmpty())
             Place += FString(TEXT(" \u00b7 ")) + FrontRoomsPhoneText::Translate(Document.RoomName, Language);

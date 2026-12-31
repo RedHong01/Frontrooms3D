@@ -38,4 +38,7 @@ namespace FrontRoomsTitleControlsLegend
         const APlayerController* Player = nullptr);
     int32 Paint(const FGeometry& Geometry, FSlateWindowElementList& Elements, int32 Layer,
         const FComposition& Composition, const FMotion::Frame& Pose);
+    /** One line of the legend, Row line heights under the controls. */
+    int32 PaintRow(const FGeometry& Geometry, FSlateWindowElementList& Elements, int32 Layer,
+        const FString& Words, const FSlateFontInfo& Font, const frontrooms::migration::title_prompt::Row& Pose, int32 Row);
 }

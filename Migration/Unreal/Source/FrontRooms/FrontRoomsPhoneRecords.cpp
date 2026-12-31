@@ -246,6 +246,14 @@ void FFrontRoomsPhoneRecords::File(FFrontRoomsPhoneDocument Document)
     ++Revision;
 }
 
+void FFrontRoomsPhoneRecords::Refile(FFrontRoomsPhoneDocument Document, bool bOnTop)
+{
+    const int32 Index = Documents.IndexOfByPredicate([&](const auto& Entry) { return Entry.Id == Document.Id; });
+    if (Index != INDEX_NONE) Documents.RemoveAt(Index);
+    Documents.Insert(MoveTemp(Document), bOnTop ? Documents.Num() : FMath::Max(Index, 0));
+    ++Revision;
+}
+
 void FFrontRoomsPhoneRecords::Happened(FName Condition)
 {
     if (Condition.IsNone() || Conditions.Contains(Condition)) return;

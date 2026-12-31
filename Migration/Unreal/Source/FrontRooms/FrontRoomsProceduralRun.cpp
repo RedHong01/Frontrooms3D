@@ -8,6 +8,7 @@
 #include "FrontRoomsProceduralWorld.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "../../../UnrealCore/FrontRoomsRunRecords.hpp"
 
 using namespace frontrooms::migration;
 namespace RunRooms = frontrooms::migration::run_rooms;
@@ -47,7 +48,7 @@ void FFrontRoomsProceduralRun::FFloor::RefreshBorders()
 
 bool AFrontRoomsProceduralWorld::WantsRunRooms() const
 {
-    return bUseRunRooms || FParse::Param(FCommandLine::Get(), TEXT("FrontRoomsRunRooms"));
+    return Rules.bRunRooms || bUseRunRooms || FParse::Param(FCommandLine::Get(), TEXT("FrontRoomsRunRooms"));
 }
 
 void AFrontRoomsProceduralWorld::PrepareRunRooms(bool bReady)
@@ -57,18 +58,19 @@ void AFrontRoomsProceduralWorld::PrepareRunRooms(bool bReady)
         RuntimeRunRooms.Reset();
         return;
     }
-    if (!RuntimeRunRooms || RuntimeRunRooms->Seed != Seed)
-        RuntimeRunRooms = MakeShared<FFrontRoomsProceduralRun>(Seed);
+    if (!RuntimeRunRooms || RuntimeRunRooms->Seed != Seed || RuntimeRunRooms->bByFloor != Rules.bRunRooms)
+        RuntimeRunRooms = MakeShared<FFrontRoomsProceduralRun>(Seed, Rules.bRunRooms);
 
     auto& Run = *RuntimeRunRooms;
     const int32 Number = GetOpeningFloor();
     const int32 FloorSeed = GetOpeningFloorSeed();
     if (!Run.Floor || Run.Floor->Number != Number || Run.Floor->Generator.Seed() != FloorSeed)
     {
-        RunRooms::PlainSiteRules Rules;
-        Rules.optIn = true;
-        Rules.blocked = [this](GridCoord Cell) { return RunRoomBlocked(Cell); };
-        Rules.movedKey = [this](GridCoord Zone) -> std::optional<GridCoord>
+        RunRooms::PlainSiteRules Sites;
+        Sites.optIn = true;
+        if (Run.bByFloor) Sites.minFloor = RunRooms::PlainSiteRules::ByFloorFrom;
+        Sites.blocked = [this](GridCoord Cell) { return RunRoomBlocked(Cell); };
+        Sites.movedKey = [this](GridCoord Zone) -> std::optional<GridCoord>
         {
             const auto* Carve = Opening ? Opening->ActiveCarve() : nullptr;
             MapCarveKeyMove Move;
@@ -78,12 +80,21 @@ void AFrontRoomsProceduralWorld::PrepareRunRooms(bool bReady)
         MapGenerator Generator = bUseAuthoredModules && ModuleCatalog
             ? MapGenerator(ModuleCatalog->Settings(FloorSeed), ModuleCatalog->Modules) : MapGenerator(FloorSeed);
         Run.Floor = MakeUnique<FFrontRoomsProceduralRun::FFloor>(Number, MoveTemp(Generator), Run.Deck,
-            MoveTemp(Rules), [this](GridCoord Zone) { return DecidedFoilTouches(Zone); });
+            MoveTemp(Sites), [this](GridCoord Zone) { return DecidedFoilTouches(Zone); });
         Run.Floor->Planner.SetFirstSend(Run.bFirstSend);
     }
     if (Opening && bReady)
         Run.Floor->Planner.SetStart(Number == 1 ? Opening->Plan.layout.door : Opening->Reservation.startDoor);
     Run.Floor->Planner.SetReady(bReady);
+    if (Opening && bReady && !Run.Floor->bWayBegun)
+    {
+        Run.Floor->bWayBegun = true;
+        std::optional<GridCoord> Station, Front;
+        if (Opening->FloorStation) Station = Opening->StationBeacon.Get(Opening->FloorStation->layout.e1In);
+        if (const auto& Exit = Opening->Reservation.exit) Front = Exit->front;
+        if (Run.Floor->Planner.BeginWay(RunRooms::FloorWay(Opening->Reservation.startDoor, Station, Front)))
+            Run.Floor->RefreshBorders();
+    }
 }
 
 bool AFrontRoomsProceduralWorld::RunRoomBlocked(GridCoord Cell) const
@@ -156,6 +167,12 @@ bool AFrontRoomsProceduralWorld::RunRoomExcludesRelayEntry(GridCoord Cell) const
     if (!RuntimeRunRooms || !RuntimeRunRooms->Floor) return false;
     const auto* Room = RuntimeRunRooms->Floor->Planner.Room();
     return Room && Room->ExcludesRelayEntry(Cell);
+}
+
+relay::RunGuard AFrontRoomsProceduralWorld::RelayRunGuard(GridCoord Target) const
+{
+    if (!Rules.bRunRooms || !RuntimeRunRooms || !RuntimeRunRooms->Floor) return {};
+    return {RuntimeRunRooms->Floor->Planner.Room(), Target};
 }
 
 void AFrontRoomsProceduralWorld::LatchRunRoomFirstSend(bool bSent)
@@ -316,6 +333,7 @@ void AFrontRoomsProceduralWorld::TickRunRoomAlarm(FVector PlayerFeet)
         [this, &Frame](const RunRooms::AlarmSound& Sound) { EmitRunAlarm(*this, Frame, Sound); });
     UE_LOG(LogTemp, Display, TEXT("FrontRooms Run!: alarm %d on floor %d from the %s at %s."),
         Floor.Alarm.trips, GetOpeningFloor(), Floor.Alarm.fromGoal ? TEXT("goal") : TEXT("entrance"), *Device.ToString());
+    LearnRule(run_records::Rule::RunRoomRingsAlarm);
 }
 
 void AFrontRoomsProceduralWorld::AdvanceRunRoomAlarm(float DeltaSeconds)

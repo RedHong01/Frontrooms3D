@@ -54,7 +54,7 @@ struct WarningLampHold final {
 
 // Uses the same ambient RNG/events and limiter while the held lamp shows Steady or Dim.
 inline float AdvanceWithWarningHold(State& state, float dt, bool reduced, const WarningLampHold* hold) {
-    if (!hold || !hold->active || (state.mode != ModuleLamp::Stutter && state.mode != ModuleLamp::Failing))
+    if (state.steady || !hold || !hold->active || (state.mode != ModuleLamp::Stutter && state.mode != ModuleLamp::Failing))
         return Advance(state, dt, reduced);
 
     state.clock += dt;

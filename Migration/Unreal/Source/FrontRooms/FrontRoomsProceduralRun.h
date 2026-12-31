@@ -7,8 +7,8 @@
 
 struct FFrontRoomsProceduralRun
 {
-    explicit FFrontRoomsProceduralRun(int32 InSeed)
-        : Seed(InSeed), Deck(InSeed) {}
+    FFrontRoomsProceduralRun(int32 InSeed, bool bInByFloor)
+        : Seed(InSeed), bByFloor(bInByFloor), Deck(InSeed, bInByFloor) {}
 
     struct FFloor
     {
@@ -33,11 +33,13 @@ struct FFrontRoomsProceduralRun
         FrontRoomsRunGoalLight::FSpot GoalLight;
         FrontRoomsRunPost::FVolumes Grade;
         std::optional<frontrooms::migration::run_rooms::AlarmPoint> Player;
+        bool bWayBegun = false;
 
         void RefreshBorders();
     };
 
     int32 Seed;
+    bool bByFloor;
     bool bFirstSend = false;
     frontrooms::migration::run_rooms::PlainDeck Deck;
     TUniquePtr<FFloor> Floor;

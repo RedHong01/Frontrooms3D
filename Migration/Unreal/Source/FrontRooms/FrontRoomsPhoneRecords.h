@@ -72,6 +72,8 @@ struct FFrontRoomsPhoneDocument
     bool bPlan = false;
     TOptional<FIntPoint> SourceRoom;
     FString RoomName;
+    /** Said under the title in place of the floor and the room. */
+    FString Place;
 };
 
 /** Actual evidence filed by the gameplay host. Reading a plan never overwrites a cell already walked. */
@@ -84,6 +86,8 @@ public:
     void FileStationPlan(int32 Floor, bool bExitLocked);
     void StoreMapPlan(FFrontRoomsPhoneMapPlan Plan);
     void File(FFrontRoomsPhoneDocument Document);
+    /** Files a page whose words change over the run as it is given: over every page so far, or where it stood (under them all at first). */
+    void Refile(FFrontRoomsPhoneDocument Document, bool bOnTop);
     void FileChargerCard(int32 Floor);
     void EnterMapRoom(int32 Floor, FIntPoint Room, FIntPoint At, TConstArrayView<FFrontRoomsPhoneMapCell> Cells, FString Name);
     bool ToggleMapStamp(int32 Floor, FIntPoint Room, EFrontRoomsPhoneMapStamp Stamp);

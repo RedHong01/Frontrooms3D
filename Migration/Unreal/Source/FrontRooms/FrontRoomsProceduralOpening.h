@@ -65,6 +65,14 @@ struct FFrontRoomsOpeningState
         return Floor == 1 && !bTitleStartAreaReturned && Plan.layout.InStrip(Cell);
     }
 
+    // Floor 1's gallery is seen through the reception's glass; the reception's doors stay its only way out.
+    bool IsSealedPane(FFrontRoomsDoorEdgeKey Edge) const
+    {
+        if (Floor != 1 || !Plan.layout.HasGallery()) return false;
+        const auto Inside = Plan.layout.GalleryWindowIn(), Hall = Plan.layout.Gallery(0);
+        return Edge == FFrontRoomsDoorEdgeKey{{FMath::Min(Inside.x, Hall.x), Inside.y}, false};
+    }
+
     TOptional<frontrooms::migration::StartGroupLayout> StreamingStationLayout() const
     {
         if (Floor == 1)

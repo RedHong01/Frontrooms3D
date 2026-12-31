@@ -399,35 +399,6 @@ constexpr std::int32_t StairFloorSeed(std::int32_t runSeed, std::int32_t floor, 
     return static_cast<std::int32_t>(signedValue);
 }
 
-inline StairFloorSeedPlan PlanStairFloorSeed(MapSettings settings, const std::vector<RoomModuleData>& modules,
-                                            std::int32_t runSeed, std::int32_t floor, GridCoord exit, std::int32_t tier) {
-    using namespace stair_floor_detail;
-    constexpr auto SeedTries = 256;
-    const auto door = Add(exit, {0, -1});
-    const CellRect area{exit.x, exit.y, 1, 2};
-    std::optional<StairFloorSeedPlan> standardOnly, nonStandard;
-    for (auto k = 0; k < SeedTries; ++k) {
-        const auto seed = StairFloorSeed(runSeed, floor, k);
-        settings.seed = seed;
-        MapGenerator probe(settings, modules);
-        const auto zone = probe.ZoneOf(door);
-        const auto standard = zone.height == ZoneHeight::Standard && zone.theme == ZoneTheme::Level0;
-        if (!standard && (nonStandard || standardOnly)) continue;
-        Chunks chunks{probe, nullptr, std::max(tier, 1), {}};
-        if (!LeadsIntoMaze(chunks, door, area) || chunks.KeyCell(exit) || chunks.KeyCell(Add(exit, {0, 1}))) continue;
-        const auto east = Add(door, {1, 0});
-        const auto placard = standard && chunks.Edge(door, east) == EdgeKind::Open
-            && chunks.Edge(east, Add(east, {0, 1})) == EdgeKind::Wall;
-        const StairFloorSeedPlan result{seed, k + 1, standard, true, placard};
-        if (placard) return result;
-        if (!standard) nonStandard = result;
-        else if (!standardOnly) standardOnly = result;
-    }
-    if (standardOnly) return *standardOnly;
-    if (nonStandard) return *nonStandard;
-    return {StairFloorSeed(runSeed, floor, 0), SeedTries, false, false, false};
-}
-
 // Door actions, streaming readiness and game-state eligibility come from the
 // engine. The phase clock and spatial gates mirror the Unity walkable route.
 enum class StairPhase : std::uint8_t {

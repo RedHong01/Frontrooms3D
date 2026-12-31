@@ -144,6 +144,8 @@ public:
     TOptional<frontrooms::migration::phoneEvents::Date> GetPhoneEventDate(frontrooms::migration::phoneEvents::Cue Event) const;
     void StoreMapPlan(FFrontRoomsPhoneMapPlan Plan, FFrontRoomsPhoneDocument Document = {});
     void FilePhoneDocument(FFrontRoomsPhoneDocument Document);
+    /** False while the phone takes no pages. */
+    bool FileRulesPage(FFrontRoomsPhoneDocument Document, bool bOnTop);
     void AddMapMark(int32 Floor, EFrontRoomsPhoneMapMark Kind, FIntPoint Address);
     bool ToggleMapStamp(int32 Floor, FIntPoint Room, EFrontRoomsPhoneMapStamp Stamp);
     void MarkStairKeyTaken(int32 Floor);

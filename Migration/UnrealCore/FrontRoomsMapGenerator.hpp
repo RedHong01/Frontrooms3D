@@ -31,6 +31,14 @@ struct MapSettings final {
     float officeShare = .30f;
     float moduleChance = .30f;
     std::int32_t moduleTier = 0;
+
+    // Rooms that end at doorways (FrontRoomsMapRooms.hpp). Off, the map is
+    // the one Unity made before c6fbf18f.
+    bool doorRooms = false;
+    std::int32_t roomCells = 54, roomMinCells = 8;
+    float roomBridges = .7f;
+    std::int32_t doorsPerPair = 2;
+    float roomIdleWall = .5f;
 };
 
 // Port of FrontRoomsMapGenerator with optional authored rooms. Floor carves,
@@ -227,12 +235,7 @@ public:
             const auto forced = pool_->borders.find(key);
             if (forced != pool_->borders.end()) return forced->second;
         }
-        const auto chunk = ChunkOf(cell);
-        const auto local = east ? cell.y - chunk.y * N : cell.x - chunk.x * N;
-        const auto gate = static_cast<std::int32_t>(
-            Hash(chunk, east ? MapHash::GateEast : MapHash::GateNorth) % N);
-        const auto other = east ? GridCoord{cell.x + 1, cell.y} : GridCoord{cell.x, cell.y + 1};
-        return Resolve(cell, other, local == gate, false, Roll(cell, east ? MapHash::EdgeEast : MapHash::EdgeNorth));
+        return settings_.doorRooms ? BorderRoomEdge(cell, east) : BorderRoll(cell, east);
     }
 
     ChunkSnapshot Generate(GridCoord coord, std::int32_t revision = 0, std::int32_t tier = 1) {
@@ -275,6 +278,7 @@ public:
 
         PlaceColumns(chunk);
         PlaceModules(chunk);
+        CloseRooms(chunk);
         PlaceKey(chunk);
         PlaceKeySpot(chunk);
         return chunk;
@@ -409,11 +413,23 @@ private:
         std::int32_t count, min, max;
     };
 
+    // One chunk border under the room rule, as bits over its eight edges.
+    struct RoomBorderPlan final {
+        std::uint8_t bridge = 0, doorways = 0;
+    };
+
+    // What the two cells of a border edge are to each other: rooms that may
+    // join, one Tall hall, or another height or theme.
+    enum class RoomSide : std::uint8_t { Rooms, Hall, Other };
+
+    struct RoomWork;
+
     MapSettings settings_;
     std::vector<std::array<std::optional<RoomModuleData>, 4>> modules_;
     std::unordered_map<GridCoord, ZoneInfo, CoordHash> zones_;
     std::unordered_map<GridCoord, GridCoord, CoordHash> cellZones_;
     std::unordered_map<GridCoord, ExitEdge, CoordHash> tallExits_;
+    std::array<std::unordered_map<GridCoord, RoomBorderPlan, CoordHash>, 2> roomBorders_; // east, north
     BorderOverrides borderOverrides_, runBorderOverrides_;
     std::shared_ptr<const PoolOverrides> pool_;
 
@@ -503,6 +519,32 @@ private:
         return roll < grammar.wall + grammar.arch ? EdgeKind::Arch : EdgeKind::Open;
     }
 
+    // The map's own roll for a border edge. The gate is always a passage.
+    EdgeKind BorderRoll(GridCoord cell, bool east) {
+        const auto chunk = ChunkOf(cell);
+        const auto local = east ? cell.y - chunk.y * N : cell.x - chunk.x * N;
+        const auto other = east ? GridCoord{cell.x + 1, cell.y} : GridCoord{cell.x, cell.y + 1};
+        return Resolve(cell, other, local == BorderGate(chunk, east), false, Roll(cell, east ? MapHash::EdgeEast : MapHash::EdgeNorth));
+    }
+
+    std::int32_t BorderGate(GridCoord chunk, bool east) const {
+        return static_cast<std::int32_t>(Hash(chunk, east ? MapHash::GateEast : MapHash::GateNorth) % N);
+    }
+
+    // Defined in FrontRoomsMapRooms.hpp.
+    EdgeKind BorderRoomEdge(GridCoord cell, bool east);
+    RoomSide RoomSides(GridCoord cell, bool east);
+    RoomBorderPlan RoomBorder(GridCoord chunk, bool east);
+    std::uint8_t BridgeOf(GridCoord chunk, std::int32_t side);
+    void StepOffBridges(GridCoord chunk, CellRect& room);
+    void CloseRooms(ChunkSnapshot& chunk);
+    static std::int32_t RoomLink(const ChunkSnapshot& chunk, std::int32_t i, std::int32_t j, std::int32_t d, EdgeKind kind, bool zoneBorder);
+    static bool InOneRoom(const ChunkSnapshot& chunk, std::int32_t i, std::int32_t j, std::int32_t d);
+
+    static constexpr std::int32_t BridgeCell(std::int32_t side, std::int32_t k) noexcept {
+        return side == 1 ? LocalIndex(N - 1, k) : side == 2 ? LocalIndex(k, N - 1) : side == 3 ? LocalIndex(0, k) : LocalIndex(k, 0);
+    }
+
     static void CarveTree(uint32 rng, std::array<bool, Count>& east, std::array<bool, Count>& north) {
         std::array<std::int32_t, Count> stack{};
         std::array<bool, Count> visited{};
@@ -545,7 +587,7 @@ private:
         return sizes;
     }
 
-    std::array<std::uint8_t, Count> CarveRooms(ChunkSnapshot& chunk) const {
+    std::array<std::uint8_t, Count> CarveRooms(ChunkSnapshot& chunk) {
         std::array<std::uint8_t, Count> roomIds{};
         const auto sizes = Rooms(chunk.ownZone.height);
         auto rng = Hash(chunk.coord, MapHash::Rooms, chunk.revision) | 1u;
@@ -554,9 +596,11 @@ private:
             const auto h = sizes.min + static_cast<std::int32_t>(MapHash::Next(rng) % (sizes.max - sizes.min + 1));
             const auto x0 = static_cast<std::int32_t>(MapHash::Next(rng) % (N - w + 1));
             const auto y0 = static_cast<std::int32_t>(MapHash::Next(rng) % (N - h + 1));
-            chunk.rooms.push_back({x0, y0, w, h});
-            for (auto y = y0; y < y0 + h; ++y) {
-                for (auto x = x0; x < x0 + w; ++x) {
+            CellRect room{x0, y0, w, h};
+            StepOffBridges(chunk.coord, room);
+            chunk.rooms.push_back(room);
+            for (auto y = room.y; y < room.y + h; ++y) {
+                for (auto x = room.x; x < room.x + w; ++x) {
                     roomIds[LocalIndex(x, y)] = static_cast<std::uint8_t>(r);
                 }
             }
@@ -806,3 +850,5 @@ private:
 };
 
 }  // namespace frontrooms::migration
+
+#include "FrontRoomsMapRooms.hpp"

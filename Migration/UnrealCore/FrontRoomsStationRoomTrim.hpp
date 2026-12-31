@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -32,6 +33,10 @@ namespace frontrooms::station_room_trim
         std::vector<Triangle> triangles;
     };
 
+    // The gallery's window in the west or the east wall (c6fbf18f): that wall's inner face, and the window's middle along it.
+    struct Glass { float face, middle; };
+    inline constexpr float GlassCasingHalf = .775f;
+
     struct Room
     {
         float west, east, south, north;
@@ -39,6 +44,7 @@ namespace frontrooms::station_room_trim
         float d0, d1, e1x0, e1x1, e2z0, e2z1;
         float wallHalf;
         bool doors;
+        std::optional<Glass> glass{};
     };
 
     struct Trim { Mesh rail, base, border; };
@@ -180,6 +186,18 @@ namespace frontrooms::station_room_trim
         }
     }
 
+    // The rail stops at the window's casing on both sides; the base runs on below its sill. Both walls' runs go north.
+    inline void AddRail(Mesh& mesh, const Run& run, const std::optional<Glass>& glass)
+    {
+        if (!glass || std::abs(run.start.x - glass->face) >= .01f || std::abs(run.end.x - glass->face) >= .01f)
+            return AddRun(mesh, run, RailProfile);
+        Run south = run, north = run;
+        south.end.z = std::min(run.end.z, glass->middle - GlassCasingHalf);
+        north.start.z = std::max(run.start.z, glass->middle + GlassCasingHalf);
+        if (south.end.z > run.start.z) AddRun(mesh, south, RailProfile);
+        if (north.start.z < run.end.z) AddRun(mesh, north, RailProfile);
+    }
+
     struct Rect { float x0, z0, x1, z1; };
 
     inline std::array<Rect, 7> Border(const Room& r, float southFace)
@@ -201,7 +219,7 @@ namespace frontrooms::station_room_trim
     inline Trim Build(const Room& room, float southFace)
     {
         Trim result;
-        for (const auto& run : Runs(room, southFace, RailProud)) AddRun(result.rail, run, RailProfile);
+        for (const auto& run : Runs(room, southFace, RailProud)) AddRail(result.rail, run, room.glass);
         for (const auto& run : Runs(room, southFace, BaseProud)) AddRun(result.base, run, BaseProfile);
         for (const auto& rect : Border(room, southFace))
             if (rect.x1 - rect.x0 >= .001f && rect.z1 - rect.z0 >= .001f)

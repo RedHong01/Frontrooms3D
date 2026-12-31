@@ -1,0 +1,62 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "FrontRoomsGameRules.generated.h"
+
+/**
+ * What Unity changed in the rules between revisions 37b356f8 and c6fbf18f, one switch for each.
+ * A plain world plays the older floors; the title's slot and the game modes play Current().
+ * Set the switches before the world plans its opening or builds its first chunk.
+ */
+USTRUCT(BlueprintType)
+struct FRONTROOMS_API FFrontRoomsGameRules
+{
+    GENERATED_BODY()
+
+    /** Rooms stop at doorways instead of running on into the next one. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FrontRooms|Rules")
+    bool bDoorRooms = false;
+
+    /** A floor is taken only when its EXIT can be reached on foot, through no window. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FrontRooms|Rules")
+    bool bExitOnFoot = false;
+
+    /** Floor 1 has the lit hall behind a sealed pane of the reception. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FrontRooms|Rules")
+    bool bStartGallery = false;
+
+    /** Run! corridors stand from floor 2 on, near the way to the EXIT, whatever the tier. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FrontRooms|Rules")
+    bool bRunRooms = false;
+
+    /** The Relay comes after 60 s, rests 70 to 45 s, passes nearer and sees 15 m; its warning before a lock-on is shorter. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FrontRooms|Rules")
+    bool bEncounterPace = false;
+
+    /** A visit that nobody noticed costs no rest and brings the next sweep nearer. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FrontRooms|Rules")
+    bool bGuaranteedEncounter = false;
+
+    /** Until the run's second warning the Relay passes close by, but locks on only within 9 m. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FrontRooms|Rules")
+    bool bGentleFirstMeeting = false;
+
+    /** Lamps hold steady while the Relay is away and dead ones burn dim, so a flicker always means it. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FrontRooms|Rules")
+    bool bSteadyLamps = false;
+
+    /** Wall arrows near the Relay turn to point at it. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FrontRooms|Rules")
+    bool bArrowsToRelay = false;
+
+    /** The walls keep the mark of where the Relay has stayed. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FrontRooms|Rules")
+    bool bRelayTraces = false;
+
+    /** The deepest floor and the rules learned stay from one run to the next. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FrontRooms|Rules")
+    bool bKeepRecords = false;
+
+    /** Every rule of c6fbf18f, less those named in -FrontRoomsRulesOff=DoorRooms+RunRooms, or all of them with =all. */
+    static FFrontRoomsGameRules Current();
+};

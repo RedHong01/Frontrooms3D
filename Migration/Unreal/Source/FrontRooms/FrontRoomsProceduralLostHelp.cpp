@@ -635,7 +635,7 @@ FFrontRoomsLostHelpCallbacks AFrontRoomsProceduralWorld::LostBindings()
             return Fixture.Cell == Cell;
         });
         Mode = Lamp ? Lamp->State.mode : ModuleLamp::Off;
-        Level = Lamp ? Lamp->State.level * Lamp->WarningGain : 0.f;
+        Level = Lamp ? Lamp->LampLevel() : 0.f;
         return true;
     };
     Bindings.PrepareReplan = [this](GridCoord Player, int32 Count, float OldMetres)
@@ -714,7 +714,7 @@ void AFrontRoomsProceduralWorld::TickLostHelpForPlayer(APlayerController* Player
     Frame.Controller = Player;
     Frame.Phone = Phone;
     Frame.PlayerCell = At(PlayerCell);
-    Frame.Eligibility = {State.Floor, bLostReplan, true, bHasExit, false, bUseFoiledWindows, false, false};
+    Frame.Eligibility = {State.Floor, bLostReplan, true, bHasExit, WantsRunRooms(), bUseFoiledWindows, false, false};
     if (Goal) Frame.Play.goal = *Goal;
     Frame.Play.now = GetWorld()->GetTimeSeconds();
     Frame.Play.dt = Seconds;
@@ -1302,7 +1302,7 @@ bool AFrontRoomsProceduralWorld::FinishLostReplan(ReplanProposal& Proposal, Grid
             for (const auto Cell : Cells)
             {
                 const auto Band = State.FloorStation->bands->At(Cell);
-                const auto Mode = State.FloorStation->BandLampAt(LoadedSeed, Cell, State.Reservation, Strength);
+                const auto Mode = State.FloorStation->BandLampAt(LoadedSeed, Cell, State.Reservation, Strength, Rules.bSteadyLamps);
                 if (Mode != ModuleLamp::Auto && Found != LostState->Records.end())
                     LostState->HeldBands.Add(At(Cell), {Found->second.revision, Mode});
                 if (Band == FloorBand::Pressure) LostState->RetiredPressure.insert(Chunk);

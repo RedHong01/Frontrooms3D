@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "FrontRoomsChunkRoomMarkers.h"
+#include "FrontRoomsGameRules.h"
 #include "FrontRoomsGrade.h"
 #include "FrontRoomsWallRows.h"
 #include "FrontRoomsProceduralLighting.h"
@@ -33,6 +34,13 @@ class UFrontRoomsOfficeTerminalComponent;
 struct FFrontRoomsPhoneMapCell;
 namespace frontrooms::migration::terminal { class Deck; }
 namespace frontrooms::migration { class TriggerDeviceBudget; struct MapCarveArch; }
+namespace frontrooms::migration::lamps { struct LampNow; }
+namespace frontrooms::migration::way_cue { class WarnSquares; }
+namespace frontrooms::migration::run_records
+{
+    enum class Rule : std::uint8_t;
+    class RunRecords;
+}
 class UFrontRoomsPhoneVisualsComponent;
 class UFrontRoomsPhoneChargerShotComponent;
 class UFrontRoomsRelayRuntimeComponent;
@@ -49,6 +57,10 @@ namespace frontrooms::migration::relay
     struct PerceptionMap;
     struct Call;
     struct PlacementQueries;
+    class RelayWay;
+    class RunGuard;
+    class Traces;
+    struct TraceEvent;
     struct SweepMap;
     enum class DeviceRedirect;
     enum class NoiseKind : std::uint8_t;
@@ -234,6 +246,9 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FrontRooms|Procedural")
     bool bUseRunRooms = false;
 
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FrontRooms|Procedural")
+    FFrontRoomsGameRules Rules;
+
     void ReportWindowEvents(const AFrontRoomsStreamedWindow& Window, const FFrontRoomsWindowAdvance& Work);
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FrontRooms|Procedural|Lost Help")
@@ -282,6 +297,27 @@ public:
     }
     TOptional<frontrooms::migration::EdgeKind> TryRuntimeEdge(FIntPoint CellA, FIntPoint CellB) const;
     FFrontRoomsLoadedLighting GetLoadedLighting() const;
+    /** The lamp over a cell now: the kind it was dealt, what it tells the player and how bright it is (LampMeaning::None: none is loaded there). */
+    frontrooms::migration::lamps::LampNow GetLampNow(FIntPoint Cell) const;
+    /**
+     * The Relay's own way to a cell in metres, infinite while it is away or the cell is out of its reach. bAhead leans it
+     * ahead of a walking Relay, as the lamps and the black and white squares take it.
+     */
+    float RelayWayMetres(FIntPoint Cell, bool bAhead = true) const;
+    /** The same way whole (FrontRoomsRelayWay.hpp), null while the Relay is away. */
+    const frontrooms::migration::relay::RelayWay* ReadRelayWay() const;
+    /** The squares round the Relay whose wall arrows point at it (FrontRoomsWayCueToward.hpp): none while it is away, null where no wallpaper is drawn. */
+    const frontrooms::migration::way_cue::WarnSquares* GetWarnSquares() const;
+    /** Where the Relay has lingered on this floor and whether it is near in the player's own open space (FrontRoomsRelayTraces.hpp); null by the older rules. */
+    const frontrooms::migration::relay::Traces* GetRelayTraces() const;
+    /** A trace left, aged or removed, and the walls beginning to change near the Relay: once each, for what draws and sounds them. */
+    TMulticastDelegate<void(const frontrooms::migration::relay::TraceEvent&)> OnRelayTrace;
+    /** What the player keeps from run to run: the deepest floor and the rules lived through (FrontRoomsRunRecords.hpp); null by the older rules. */
+    const frontrooms::migration::run_records::RunRecords* GetRunRecords() const;
+    /** The player has just lived through a rule: kept at once, named at the next landing or on the caught card. */
+    void LearnRule(frontrooms::migration::run_records::Rule Rule);
+    /** The rule the caught card names. */
+    TOptional<frontrooms::migration::run_records::Rule> GetCaughtRule() const;
     TArray<FFrontRoomsRoomMarkerPlacement> GetLoadedRoomMarkers() const;
     void SetTitleRoomToneMask(const frontrooms::migration::TitleLightGate& Gate);
     void SetTitleAirFrame(TSharedPtr<const FrontRoomsAirAnalytic::FTitleFrame> Frame) { Air.SetTitleAirFrame(MoveTemp(Frame)); }
@@ -356,6 +392,7 @@ private:
     TSharedPtr<FRuntimeRelay> RelayRun;
     frontrooms::migration::campaign_stats::Run CampaignRunStats;
     void BindRelay();
+    void BeginRelayRun();
     void ResetRelay(bool bNewRun);
     void TickRelay(APawn& Pawn, float DeltaSeconds);
     void ReportRelayStationTake(FVector At);
@@ -406,6 +443,11 @@ private:
     bool RelaySanctuary(FIntPoint Cell) const;
     float RelayCeiling(FIntPoint Cell) const;
     frontrooms::migration::relay::AcousticPassage RelayPassage(FIntPoint A, FIntPoint B) const;
+    // With Rules.bSteadyLamps: what deals the floor's lamps (null without it), what the Relay's way does to those near it,
+    // and whether a cell is dark because of that.
+    frontrooms::migration::lamps::SteadyDealer* LampDealer();
+    void TickLampsNearRelay(float DeltaSeconds);
+    bool IsDarkFromRelay(FIntPoint Cell) const;
     bool CanSeeRelayPoint(const struct FFrontRoomsRelayPlayerFrame& Player, FVector Target) const;
 
     UPROPERTY(Transient)
@@ -472,6 +514,7 @@ private:
         frontrooms::migration::MapCarveArch& Span) const;
     bool RunRoomCalmTouches(frontrooms::migration::GridCoord A, frontrooms::migration::GridCoord B) const;
     bool RunRoomExcludesRelayEntry(frontrooms::migration::GridCoord Cell) const;
+    frontrooms::migration::relay::RunGuard RelayRunGuard(frontrooms::migration::GridCoord Target) const;
     void LatchRunRoomFirstSend(bool bSent);
     void MarkRunRoomMet(frontrooms::migration::GridCoord Cell);
     bool IsRunRoomBuilt() const;
@@ -515,9 +558,18 @@ private:
     int32 LoadedTier = 0;
     int32 LoadedRadius = 0;
     TMap<FIntPoint, int32> ChunkGenerationTiers;
+    TSharedPtr<struct FFrontRoomsSteadyLamps> SteadyLamps;
+    TSharedPtr<struct FFrontRoomsRunRecords> RunRecords;
+    void BeginRunRecords();
+    void TickRunRecords(float DeltaSeconds, bool bRelayTookNoise);
+    void CatchRunRecords(bool bCalledByNoise);
+    TSharedPtr<struct FFrontRoomsRelayTraces> RelayTraces;
+    void TickRelayTraces(FVector PlayerFeet, float DeltaSeconds);
 
     TSharedPtr<struct FFrontRoomsProceduralWayfinding> WayfindingState;
     const struct FFrontRoomsWayfindingFrame* RefreshWayfinding(FVector PlayerFeet);
+    /** The arrows' field as last refreshed, while it is this floor's. */
+    const FFrontRoomsWayfindingFrame* ReadWayfinding() const;
     bool ReadStationBeacon(FVector Listener, FFrontRoomsStationBeaconPath& Result) const;
     void ResetWayfinding();
     TSharedPtr<struct FFrontRoomsCampaignWallpaper> Wallpaper;

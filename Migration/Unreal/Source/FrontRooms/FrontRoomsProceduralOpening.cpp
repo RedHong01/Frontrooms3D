@@ -67,7 +67,10 @@ bool AFrontRoomsProceduralWorld::EnsureModuleCatalog()
         const TSharedRef<FFrontRoomsModuleCatalog> Loaded = MakeShared<FFrontRoomsModuleCatalog>();
         FString Error;
         if (FFrontRoomsModuleCatalog::Load(FFrontRoomsModuleCatalog::DefaultPath(), *Loaded, Error))
+        {
+            Loaded->Generation.doorRooms = Rules.bDoorRooms;
             ModuleCatalog = Loaded;
+        }
         else
             UE_LOG(LogTemp, Error, TEXT("%s"), *Error);
     }
@@ -178,7 +181,7 @@ bool AFrontRoomsProceduralWorld::PrepareOpening()
     MapGenerator Generator(ModuleCatalog->Settings(Seed), ModuleCatalog->Modules);
     PlanningZoneVisits Visits;
     PlanningZoneVisits* Trace = WantsRunRooms() ? &Visits : nullptr;
-    auto Plan = PlanStartGroup(Generator, *StationTemplate, TerminalDoorWorldCell, 20, Trace);
+    auto Plan = PlanStartGroup(Generator, *StationTemplate, TerminalDoorWorldCell, 20, Trace, Rules.bStartGallery);
     if (!Plan || (Data.bReceptionDoors && !Plan->SetReceptionDoors(true)))
     {
         UE_LOG(LogTemp, Error, TEXT("No usable Floor 1 start group for seed %d."), Seed);
@@ -215,8 +218,10 @@ bool AFrontRoomsProceduralWorld::PrepareOpening()
     State->ExitEdge = OpeningEdge(Layout.front, Layout.exit);
 
     Phone->StartPhoneRun();
+    const GridCoord Glass = Layout.GalleryWindowIn();
     if (!BuildFrontRoomsStationEnvironment(*this, *SceneRoot, Data,
-            FIntPoint(Layout.station.x, Layout.station.y), State->Station, TitleEntrance.IsSet()) ||
+            FIntPoint(Layout.station.x, Layout.station.y), State->Station, TitleEntrance.IsSet(),
+            Layout.HasGallery() ? TOptional<FIntPoint>(FIntPoint(Glass.x, Glass.y)) : TOptional<FIntPoint>()) ||
         !State->Entrance.Build(*this, *SceneRoot, LocalDoorPoint(Layout.door)) ||
         (Data.bReceptionDoors && !Reception->StartReception(State->ReceptionEdges[0], State->ReceptionEdges[1],
             Data.bReceptionReadGate && !FParse::Param(FCommandLine::Get(), TEXT("readGateOff")),
@@ -797,7 +802,7 @@ void AFrontRoomsProceduralWorld::UpdateWalkableStair(APawn& Player, float DeltaS
         Door->SealForTransition();
         State.Transition.OnSealRequested(true);
         State.NextFloor = PlanStairFloorSeed(ModuleCatalog->Settings(State.Seed), ModuleCatalog->Modules, State.Seed,
-            State.Floor + 1, State.StairExit->exit, Tier);
+            State.Floor + 1, State.StairExit->exit, Tier, Rules.bExitOnFoot);
     }
     if (Door && Door->GetDoorMotion() == EFrontRoomsDoorMotion::Rest && Door->GetDoorOpenAngle() < 0.5f)
         State.Transition.OnExitLatched();
@@ -877,7 +882,7 @@ void AFrontRoomsProceduralWorld::ChangeFloorFromVestibule(APawn& Player)
     auto& State = *Opening;
     const auto Exit = *State.Reservation.exit;
     const auto Next = PlanVestibuleFloorSeed(ModuleCatalog->Settings(State.Seed), ModuleCatalog->Modules,
-        State.Seed, State.Floor + 1, Exit.exit, Tier);
+        State.Seed, State.Floor + 1, Exit.exit, Tier, Rules.bExitOnFoot);
     if (State.Incoming) State.Incoming->Scene.Destroy(*this);
     if (State.IncomingVestibule) State.IncomingVestibule->Scene.Destroy(*this);
     State.Incoming.reset();

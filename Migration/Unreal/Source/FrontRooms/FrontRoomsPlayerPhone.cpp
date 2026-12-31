@@ -577,6 +577,13 @@ void UFrontRoomsPlayerPhoneComponent::FilePhoneDocument(FFrontRoomsPhoneDocument
     Records.File(MoveTemp(Document));
 }
 
+bool UFrontRoomsPlayerPhoneComponent::FileRulesPage(FFrontRoomsPhoneDocument Document, bool bOnTop)
+{
+    if (!bActive || !CanMutate()) return false;
+    Records.Refile(MoveTemp(Document), bOnTop);
+    return true;
+}
+
 void UFrontRoomsPlayerPhoneComponent::AddMapMark(int32 Floor, EFrontRoomsPhoneMapMark Kind, FIntPoint Address)
 {
     if (bActive && CanMutate()) Records.AddMapMark(Floor, Kind, Address);

@@ -346,6 +346,12 @@ const FFrontRoomsWayfindingFrame* AFrontRoomsProceduralWorld::RefreshWayfinding(
     return &Frame;
 }
 
+const FFrontRoomsWayfindingFrame* AFrontRoomsProceduralWorld::ReadWayfinding() const
+{
+    return WayfindingState && WayfindingState->Run.Pin() == Opening && WayfindingState->Frame.Floor == LoadedFloor &&
+        WayfindingState->Frame.Seed == LoadedSeed ? &WayfindingState->Frame : nullptr;
+}
+
 bool AFrontRoomsProceduralWorld::ReadStationBeacon(FVector Listener, FFrontRoomsStationBeaconPath& Result) const
 {
     if (!WayfindingState || WayfindingState->Run.Pin() != Opening ||

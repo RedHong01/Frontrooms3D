@@ -111,12 +111,36 @@ struct StartGroupLayout final {
     GridCoord front, exit;
     CellRect strip;
 
+    // Floor 1's hall behind glass (c6fbf18f): a straight row of cells out of the
+    // station's west (side -1) or east (+1) wall at one of its rows, glazed to
+    // the station, walled but for one arch on the far cell. Side 0 is none.
+    std::int32_t gallerySide = 0, galleryRow = 0, galleryLength = 0, galleryArchSide = 0;
+
     GridCoord Corridor(std::int32_t i) const { return {door.x, station.y + station.h - 1 + i}; }
     bool InStation(GridCoord cell) const { return station.Contains(cell.x, cell.y); }
     bool InStrip(GridCoord cell) const { return strip.Contains(cell.x, cell.y); }
-    bool Protected(GridCoord cell) const {
-        return InStation(cell) || cell == exit || (cell.x == front.x && cell.y >= e1Out.y && cell.y <= front.y);
+    bool InCorridor(GridCoord cell) const {
+        return corridor > 0 && cell.x == door.x && cell.y > station.y + station.h - 1 && cell.y <= front.y;
     }
+    bool Protected(GridCoord cell) const {
+        return InStation(cell) || InCorridor(cell) || cell == exit || InGallery(cell);
+    }
+
+    bool HasGallery() const { return gallerySide != 0 && galleryLength > 0; }
+    GridCoord GalleryWindowIn() const {
+        return {gallerySide < 0 ? station.x : station.x + station.w - 1, station.y + galleryRow};
+    }
+    GridCoord Gallery(std::int32_t i) const {
+        const auto glass = GalleryWindowIn();
+        return {glass.x + gallerySide * (1 + i), glass.y};
+    }
+    bool InGallery(GridCoord cell) const {
+        if (!HasGallery() || cell.y != station.y + galleryRow) return false;
+        const auto i = (cell.x - GalleryWindowIn().x) * gallerySide - 1;
+        return i >= 0 && i < galleryLength;
+    }
+    GridCoord GalleryArchIn() const { return Gallery(galleryLength - 1); }
+    GridCoord GalleryArchOut() const { return {GalleryArchIn().x, GalleryArchIn().y + galleryArchSide}; }
 };
 
 struct StartGroupPlan final {
@@ -539,6 +563,21 @@ inline void DropRoomsAndMoveKeys(ChunkCache& raw, Candidate& candidate) {
     }
 }
 
+inline void ForceGallery(Candidate& candidate) {
+    const auto& layout = candidate.plan.layout;
+    const auto n = layout.galleryLength;
+    candidate.Force(layout.GalleryWindowIn(), layout.Gallery(0), EdgeKind::Window);
+    for (auto i = 0; i < n; ++i) {
+        const auto cell = layout.Gallery(i);
+        if (i + 1 < n) candidate.Force(cell, layout.Gallery(i + 1), EdgeKind::Open);
+        for (const auto side : {1, -1}) {
+            candidate.Force(cell, Add(cell, {0, side}),
+                            i == n - 1 && side == layout.galleryArchSide ? EdgeKind::Arch : EdgeKind::Wall);
+        }
+    }
+    candidate.Force(layout.GalleryArchIn(), Add(layout.GalleryArchIn(), {layout.gallerySide, 0}), EdgeKind::Wall);
+}
+
 inline Candidate BuildCarve(ChunkCache& raw, const StartGroupTemplate& station, StartGroupPlan plan) {
     Candidate result;
     result.plan = std::move(plan);
@@ -562,9 +601,14 @@ inline Candidate BuildCarve(ChunkCache& raw, const StartGroupTemplate& station, 
         }
     }
 
+    if (layout.HasGallery()) ForceGallery(result);
+
     std::vector<GridCoord> protectedCells;
     EachCell(layout.station, [&](GridCoord cell) { protectedCells.push_back(cell); });
     for (auto i = 1; i <= layout.corridor; ++i) protectedCells.push_back(layout.Corridor(i));
+    if (layout.HasGallery()) {
+        for (auto i = 0; i < layout.galleryLength; ++i) protectedCells.push_back(layout.Gallery(i));
+    }
     protectedCells.push_back(layout.exit);
     std::set<GridCoord, CoordLess> pins;
     for (const auto cell : protectedCells) {
@@ -636,6 +680,9 @@ inline void FinishCarve(MapGenerator& generator, const StartGroupTemplate& stati
         plan.carve.AddLamp(cell, station.LampAt(cell.x - layout.station.x, cell.y - layout.station.y));
     });
     plan.carve.AddLamp(layout.e1Out, ModuleLamp::Steady);
+    if (layout.HasGallery()) {
+        for (auto i = 0; i < layout.galleryLength; ++i) plan.carve.AddLamp(layout.Gallery(i), ModuleLamp::Steady);
+    }
     for (const auto& move : candidate.keyMoves) {
         plan.carve.MoveKey(move);
         addCoord(move.zone);
@@ -740,9 +787,7 @@ inline std::int32_t ExitDistance(ChunkCache& final, const StartGroupLayout& layo
     return front == seen.end() ? -1 : front->second + 1;
 }
 
-inline bool ValidateFinal(MapGenerator& generator, StartGroupPlan& plan, PlanningZoneVisits* visits) {
-    plan.carve.InstallBorders(generator);
-    ChunkCache final{generator, &plan.carve, {}, visits};
+inline bool PassesRules(ChunkCache& final, StartGroupPlan& plan) {
     const auto& layout = plan.layout;
     const auto edge = [&](GridCoord a, GridCoord b) { return final.Edge(a, b); };
     if (LeadsOn(layout, layout.e2Out, edge) != plan.leadsOnE2 || LeadsOn(layout, layout.e1Out, edge) != plan.leadsOnC1
@@ -757,13 +802,95 @@ inline bool ValidateFinal(MapGenerator& generator, StartGroupPlan& plan, Plannin
     return plan.distance >= 0;
 }
 
+inline bool ValidateFinal(MapGenerator& generator, StartGroupPlan& plan, PlanningZoneVisits* visits) {
+    plan.carve.InstallBorders(generator);
+    ChunkCache final{generator, &plan.carve, {}, visits};
+    return PassesRules(final, plan);
+}
+
+inline bool GalleryZonesFit(ChunkCache& raw, const StartGroupLayout& layout) {
+    const auto strip = layout.strip;
+    const CellRect ring{strip.x - 1, strip.y - 1, strip.w + 2, strip.h + 2};
+    for (auto i = -1; i < layout.galleryLength; ++i) {
+        const auto cell = i < 0 ? layout.GalleryArchOut() : layout.Gallery(i);
+        const auto zone = raw.ZoneOf(cell);
+        if (zone.height != ZoneHeight::Standard || (zone.theme != ZoneTheme::Level0 && zone.theme != ZoneTheme::Office)
+            || (strip.w > 0 && strip.h > 0 && ring.Contains(cell.x, cell.y))
+            || layout.InStation(cell) || layout.InCorridor(cell) || cell == layout.exit
+            || (std::abs(cell.x - layout.exit.x) <= 2 && std::abs(cell.y - layout.exit.y) <= 2)) return false;
+    }
+    return true;
+}
+
+template <class Edge>
+bool GalleryLeadsOn(const StartGroupLayout& layout, Edge edge) {
+    const auto start = layout.GalleryArchOut();
+    std::set<GridCoord, CoordLess> seen{start};
+    std::queue<GridCoord> queue;
+    queue.push(start);
+    while (!queue.empty()) {
+        const auto cell = queue.front();
+        queue.pop();
+        for (const auto step : Steps) {
+            const auto next = Add(cell, step);
+            if (seen.count(next) || layout.InGallery(next) || layout.InStrip(next) || layout.InStation(next)
+                || next == layout.exit || !Walkable(edge(cell, next))) continue;
+            seen.insert(next);
+            if (seen.size() >= LeadsOnCells) return true;
+            queue.push(next);
+        }
+    }
+    return false;
+}
+
+// FrontRoomsStartGroup.TryGallery, on a plan that already passed every rule: the
+// first wall, length and arch side that leave each of the plan's answers as it
+// was. The plan is never moved for the hall, and stays plain when none fits.
+inline std::optional<Candidate> TryGallery(ChunkCache& raw, const StartGroupTemplate& station, const StartGroupPlan& plain) {
+    struct GalleryWall final { std::int32_t side, row; };
+    for (const auto wall : {GalleryWall{-1, 2}, GalleryWall{-1, 3}, GalleryWall{1, 1}}) {
+        for (const auto length : {8, 7, 6}) {
+            for (const auto arch : {1, -1}) {
+                StartGroupPlan plan;
+                plan.root = plain.root;
+                plan.rootIndex = plain.rootIndex;
+                plan.ring = plain.ring;
+                plan.layout = plain.layout;
+                auto& layout = plan.layout;
+                layout.gallerySide = wall.side;
+                layout.galleryRow = wall.row;
+                layout.galleryLength = length;
+                layout.galleryArchSide = arch;
+                if (wall.row >= layout.station.h || (wall.side < 0 && layout.station.y + wall.row == layout.e2In.y)
+                    || !GalleryZonesFit(raw, layout)) continue;
+
+                auto candidate = BuildCarve(raw, station, std::move(plan));
+                auto& fit = candidate.plan;
+                const auto edge = [&](GridCoord from, GridCoord to) { return candidate.Edge(raw, from, to); };
+                fit.leadsOnE2 = plain.leadsOnE2;
+                fit.leadsOnC1 = plain.leadsOnC1;
+                if (LeadsOn(fit.layout, fit.layout.e2Out, edge) != plain.leadsOnE2
+                    || LeadsOn(fit.layout, fit.layout.e1Out, edge) != plain.leadsOnC1
+                    || fit.windowJoins != plain.windowJoins || fit.repairFailures != plain.repairFailures) continue;
+                FinishCarve(raw.generator, station, candidate);
+                // The carve on chunks generated without its borders: what the planner's overlay reads.
+                ChunkCache overlay{raw.generator, &fit.carve, {}, raw.visits};
+                if (!PassesRules(overlay, fit) || fit.distance != plain.distance || !GalleryLeadsOn(fit.layout, edge)) continue;
+                return candidate;
+            }
+        }
+    }
+    return {};
+}
+
 }  // namespace start_group_detail
 
 // Recreate the Unity floor-1 plan from an untouched revision-zero map. The
 // caller can install the returned carve into its own generator and cache.
+// gallery adds c6fbf18f's hall behind the station's glass where one fits.
 inline std::optional<StartGroupPlan> PlanStartGroup(MapGenerator& generator, const StartGroupTemplate& station,
                                                    GridCoord doorWorldCell, std::int32_t stripRows = 20,
-                                                   PlanningZoneVisits* visits = nullptr) {
+                                                   PlanningZoneVisits* visits = nullptr, bool gallery = false) {
     using namespace start_group_detail;
     if (!station.Valid() || stripRows < 0) return {};
     constexpr auto Margin = (RootRings + 8) * PeriodCells;
@@ -806,6 +933,15 @@ inline std::optional<StartGroupPlan> PlanStartGroup(MapGenerator& generator, con
     plan.zoneRoots = tried;
     plan.leadsOnRetries = tried - 1;
     if (!ValidateFinal(planningGenerator, plan, visits)) return {};
+    if (gallery) {
+        planningGenerator.SetBorderOverrides({});
+        if (auto withGallery = TryGallery(raw, station, plan)) {
+            auto& fit = withGallery->plan;
+            fit.zoneRoots = plan.zoneRoots;
+            fit.leadsOnRetries = plan.leadsOnRetries;
+            if (ValidateFinal(planningGenerator, fit, visits)) return std::move(fit);
+        }
+    }
     return std::move(plan);
 }
 

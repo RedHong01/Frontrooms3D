@@ -144,6 +144,7 @@ void AFrontRoomsTitleCamera::BuildWarmupSlot()
     World->bUseAuthoredModules = true;
     World->bUseReceptionOpening = true;
     World->bUseExitSequence = true;
+    World->Rules = FFrontRoomsGameRules::Current();
     World->bFollowPlayer = false;
     World->Tags.AddUnique(FName(TEXT("FrontRooms.TitleWarmLamps")));
     const FVector StandIn(North - 300., TitleEast, Eye);

@@ -18,7 +18,7 @@ namespace frontrooms::migration
     struct ChunkSnapshot;
     struct StairFloorReservation;
     struct StartGroupLayout;
-    namespace lamps { struct WarningLampHold; }
+    namespace lamps { struct WarningLampHold; class SteadyDealer; }
 }
 
 namespace FrontRoomsWallRows { struct FDesktopFixture; }
@@ -38,10 +38,17 @@ namespace FrontRoomsProceduralLighting
         float Range = 0.f;
         float DistanceFade = 0.f;
         float WarningGain = 1.f;
+        /** What the Relay's nearness leaves of the light and of the lens; bLook while it holds the lamp. */
+        float LookLight = 1.f;
+        float LookLens = 1.f;
+        bool bLook = false;
         TSharedPtr<frontrooms::migration::lamps::WarningLampHold> WarningHold;
         uint8 StartGroup = 0;
         float StartGain = 1.f;
-        float Level() const { return State.level * WarningGain * StartGain; }
+        /** The lamp's own level with what the Relay does to it; Level takes the start and exit rooms' share as well. */
+        float LampLevel() const { return State.level * WarningGain * LookLight; }
+        float Level() const { return LampLevel() * StartGain; }
+        float LensLevel() const { return State.level * WarningGain * LookLens * StartGain; }
         bool bSelected = false;
         TWeakObjectPtr<USpotLightComponent> Light;
         TWeakObjectPtr<USpotLightComponent> SoftFill;
@@ -102,7 +109,8 @@ namespace FrontRoomsProceduralLighting
     void BuildChunk(AActor& Owner, USceneComponent& Root, const frontrooms::migration::ChunkSnapshot& Chunk,
         frontrooms::migration::MapGenerator& Generator, FChunk& Output,
         const frontrooms::migration::StairFloorReservation* Reservation = nullptr,
-        const frontrooms::migration::StartGroupLayout* Layout = nullptr);
+        const frontrooms::migration::StartGroupLayout* Layout = nullptr,
+        frontrooms::migration::lamps::SteadyDealer* Dealer = nullptr);
 
     /** Re-evaluate distance fade and near-light allocation when the loaded chunks or focus move. */
     void RefreshNearLights(AActor& Owner, USceneComponent& Root, const FVector& FocusWorld,

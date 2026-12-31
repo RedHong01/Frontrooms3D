@@ -61,6 +61,8 @@ public:
     float PaneHoldSeconds() const { return Rest.paneHold; }
     FVector LastStrikeDirection() const { return StrikeDirection; }
 
+    // Glass that stands for good: no strike, no latch.
+    void Seal() { bSealed = true; }
     EFrontRoomsWindowTarget AimTarget(const UPrimitiveComponent* Hit) const;
     bool BeginInteraction(EFrontRoomsWindowTarget Target, FVector WorldHit, FVector Eye, FVector Strike);
     FFrontRoomsWindowAdvance AdvanceInteraction(EFrontRoomsWindowTarget Target, float Seconds);
@@ -158,6 +160,7 @@ private:
     FVector StrikeDirection = FVector::ZeroVector;
     bool bSashPryEnabled = false;
     bool bFoiledWindow = false;
+    bool bSealed = false;
     bool bShatteredLive = false;
     float RiseSeconds = -1.f;
 

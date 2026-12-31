@@ -12,6 +12,7 @@
 #include "SceneView.h"
 #include "ConvexVolume.h"
 #include "FrontRoomsProceduralOpening.h"
+#include "FrontRoomsProceduralWayfinding.h"
 #include "FrontRoomsRelayActor.h"
 #include "FrontRoomsRelayBody.h"
 #include "FrontRoomsRelayAudio.h"
@@ -31,6 +32,9 @@
 #include "../../../UnrealCore/FrontRoomsWarningLampHold.hpp"
 #include "Algo/Reverse.h"
 #include "../../../UnrealCore/FrontRoomsRelaySweep.hpp"
+#include "../../../UnrealCore/FrontRoomsRelayWay.hpp"
+#include "../../../UnrealCore/FrontRoomsRunRecords.hpp"
+#include "../../../UnrealCore/FrontRoomsWayCueToward.hpp"
 
 namespace
 {
@@ -111,6 +115,7 @@ struct AFrontRoomsProceduralWorld::FRuntimeRelay
     Relay::Point SweepHeading;
     float SweepLeft = 0.f;
     int32 SweepWaypoint = INDEX_NONE;
+    float SweepLegWarning = 0.f;
     bool bSweepOpenLicenses = false;
     Relay::Pursuit Pursuit;
     Relay::Perception Perception;
@@ -132,6 +137,14 @@ struct AFrontRoomsProceduralWorld::FRuntimeRelay
     float SafeDoorWallMuffle = 0.f;
     double SightLiteRayAt = 0.;
     float SightLiteCost = 0.f;
+    Relay::RelayWay Way;
+    FVector WayAt = FVector::ZeroVector;
+    float WayBuiltAt = -Relay::Unreachable;
+    bool bWayMoving = false;
+    bool bMoving = false;
+    // Why this visit came, and whether it hunted a frame ago.
+    TOptional<Relay::Cause> VisitCause;
+    bool bHunted = false;
     TOptional<FIntPoint> FieldRoot;
     TOptional<FIntPoint> LastSeenCell;
     TOptional<FVector> LastSeenWorld;
@@ -301,6 +314,34 @@ Relay::AcousticPassage AFrontRoomsProceduralWorld::RelayPassage(FIntPoint A, FIn
     }
 }
 
+const Relay::RelayWay* AFrontRoomsProceduralWorld::ReadRelayWay() const
+{
+    if (!RelayRun || !RelayLayer || !RelayLayer->IsReleased() || !RelayRun->Actor.IsValid()) return nullptr;
+    auto& Run = *RelayRun;
+    const FVector Feet = Run.Actor->GetActorLocation();
+    // A door it goes through or leaves behind changes the way without a step of its own.
+    constexpr float DoorsReadEvery = .25f;
+    if (FVector::DistSquared2D(Feet, Run.WayAt) > FMath::Square(25.) || Run.bMoving != Run.bWayMoving ||
+        Run.HunterClock - Run.WayBuiltAt >= DoorsReadEvery || Run.HunterClock < Run.WayBuiltAt)
+    {
+        Run.WayAt = Feet;
+        Run.bWayMoving = Run.bMoving;
+        Run.WayBuiltAt = Run.HunterClock;
+        const FTransform& Transform = GetActorTransform();
+        Run.Way.Build(ToRelay(Transform.InverseTransformPosition(Feet)), Run.bMoving,
+            ToRelay(Transform.InverseTransformVectorNoScale(Run.Actor->GetActorForwardVector()) * CmPerMetre),
+            [this](GridCoord At) { return RelayCellLoaded(Point(At)); },
+            [this](GridCoord A, GridCoord B) { return RelayPassage(Point(A), Point(B)); });
+    }
+    return &Run.Way;
+}
+
+float AFrontRoomsProceduralWorld::RelayWayMetres(FIntPoint Cell, bool bAhead) const
+{
+    const auto* Way = ReadRelayWay();
+    return !Way ? Relay::Unreachable : bAhead ? Way->Ahead(Grid(Cell)) : Way->Body(Grid(Cell));
+}
+
 float AFrontRoomsProceduralWorld::RelayCeiling(FIntPoint Cell) const
 {
     const ChunkSnapshot* Chunk = LoadedChunkSnapshot(Cell);
@@ -335,7 +376,12 @@ void AFrontRoomsProceduralWorld::BindRelay()
         const FVector Threshold = GetActorTransform().TransformPosition(CellCenter(Front) + FVector(Tile * .5, 0, 0));
         return FFrontRoomsRelayExitLine{Front, Threshold, X};
     };
-    Query.LampLevel = [this](FIntPoint Cell) { return RelayLampLevel(Cell); };
+    // Under a lamp that it has put out itself the Relay still shows.
+    Query.LampLevel = [this](FIntPoint Cell)
+    {
+        return IsDarkFromRelay(Cell) && Cell == CellOf(GetActorTransform().InverseTransformPosition(RelayLayer->ReadRigFrame().Feet)) ?
+            1.f : RelayLampLevel(Cell);
+    };
     Query.IsNonPhysicalCollider = [](const FHitResult& Hit)
     {
         return Hit.GetComponent() && Hit.GetComponent()->GetCollisionResponseToChannel(ECC_Pawn) == ECR_Ignore &&
@@ -356,11 +402,26 @@ void AFrontRoomsProceduralWorld::BindRelay()
         }
         ResetRunRoomAlarm();
     });
+    RelayLayer->OnPolicyEvent.AddWeakLambda(this, [this](const Relay::Event& Event)
+    {
+        if (!RelayRun) return;
+        if (Event.kind == Relay::EventKind::DispatchRequested && Event.call) RelayRun->VisitCause = Event.call->cause;
+        else if (Event.kind == Relay::EventKind::Perceived && RelayRun->VisitCause == Relay::Cause::Sweep)
+            LearnRule(run_records::Rule::MakesItsRounds);
+    });
     RelayLayer->OnRigParked.AddLambda([this](AActor* Actor)
     {
         if (IsValid(Actor)) Actor->Destroy();
         UFrontRoomsRelayAudioSubsystem::Reset(GetWorld());
     });
+}
+
+void AFrontRoomsProceduralWorld::BeginRelayRun()
+{
+    if (RelayRun) return;
+    RelayRun = MakeShared<FRuntimeRelay>();
+    RelayLayer->BeginRun({Rules.bEncounterPace, Rules.bGuaranteedEncounter, Rules.bGentleFirstMeeting});
+    BeginRunRecords();
 }
 
 void AFrontRoomsProceduralWorld::ResetRelay(bool bNewRun)
@@ -503,10 +564,16 @@ bool AFrontRoomsProceduralWorld::TryRelayArrival(bool bRelaxed, bool bRepick, co
         Opening->FloorStation ? &Opening->FloorStation->layout : nullptr;
 
     auto Map = RelayDeviceGraph();
+    Map.runGuard = [this](GridCoord Target) { return RelayRunGuard(Target); };
     Map.nearStation = [Layout](GridCoord Cell) { return Layout && InAreaOrRing(Layout->station, Point(Cell)); };
     Map.firstSendProtected = [this](GridCoord Cell)
     {
-        return Opening->Floor == 1 && (Opening->InFirstFloorStartStrip(Cell) || Opening->Plan.layout.Protected(Cell));
+        return Opening->Floor == 1 ? Relay::NearFirstFloorWalk(Opening->Plan.layout, Cell) :
+            Opening->FloorStation && Relay::NearWalk(Opening->FloorStation->walk, Cell);
+    };
+    Map.stairwell = [this](GridCoord Cell)
+    {
+        return Opening->Reservation.IsExit(Cell) || (Opening->Floor > 1 && Opening->Reservation.IsStart(Cell));
     };
     Map.fitsUnseen = [this, &Transform, &Player](Relay::Point P)
     {
@@ -541,9 +608,16 @@ bool AFrontRoomsProceduralWorld::TryRelayArrival(bool bRelaxed, bool bRepick, co
         Request.flowAnchor = Opening->Plan.layout.front;
     else if (Opening->Reservation.exit)
     {
-        Request.flowAnchor = Opening->FloorStation && !Run.StationTake ?
-            Opening->FloorStation->layout.e1In : Opening->Reservation.exit->front;
+        const bool bToStation = Opening->FloorStation && !Run.StationTake;
+        Request.flowAnchor = bToStation ? Opening->StationBeacon.Get(Opening->FloorStation->layout.e1In) : Opening->Reservation.exit->front;
         Request.useDynamicFlowRoute = true;
+        const auto* Arrows = Rules.bEncounterPace ? ReadWayfinding() : nullptr;
+        if (Arrows && Arrows->Calm.Target() && Arrows->Calm.TargetIsStation() == bToStation)
+        {
+            Request.flowAnchor = Arrows->Calm.Target();
+            Request.arrowsWay = way_cue::ArrowsWay(Arrows->Calm, Request.playerCell,
+                [this](GridCoord At) { return RelayCellLoaded(Point(At)); });
+        }
     }
 
     const bool bSweepCall = Call->cause == Relay::Cause::Sweep;
@@ -563,7 +637,7 @@ bool AFrontRoomsProceduralWorld::TryRelayArrival(bool bRelaxed, bool bRepick, co
                 if (SafeRegion)
                     RequestAtWaypoint.sweepRegion = [SafeRegion](GridCoord Cell) { return SafeRegion->Find(Cell) != nullptr; };
                 return Relay::ChooseArrival(Map, RequestAtWaypoint, Run.Rng);
-            });
+            }, RelayLayer->ReadSweepRules());
         if (Sweep) Placement = Sweep->placement;
     }
     else
@@ -714,8 +788,9 @@ void AFrontRoomsProceduralWorld::TickRelay(APawn& Pawn, float DeltaSeconds)
 {
     if (!Opening || DeltaSeconds <= 0.f || (RelayRun && RelayRun->bCaught)) return;
     const bool bFloorStartSealed = Opening->Floor == 1 ? IsEntranceSealed() : Opening->bArrivalDoorSealed;
-    if (!RelayRun) RelayRun = MakeShared<FRuntimeRelay>();
+    BeginRelayRun();
     if (RelayRun->Floor != Opening->Floor && RelayRun->Floor != 0) ResetRelay(false);
+    RelayLayer->AdvanceRun(DeltaSeconds);
     auto& Run = *RelayRun;
     const auto* Capsule = Pawn.FindComponentByClass<UCapsuleComponent>();
     const auto* Camera = Pawn.FindComponentByClass<UCameraComponent>();
@@ -729,6 +804,14 @@ void AFrontRoomsProceduralWorld::TickRelay(APawn& Pawn, float DeltaSeconds)
     Run.Player.ReferenceFarCm = 100.f * (FMath::Max(1, LoadedRadius) * MapConstants::ChunkSizeMeters - 2.f);
     const FIntPoint PlayerCell = CellOf(GetActorTransform().InverseTransformPosition(Run.Player.Feet));
     Run.Player.bInSanctuary = RelaySanctuary(PlayerCell);
+    {
+        using enum Relay::HeardResponse;
+        const bool bHunts = RelayLayer->IsReleased() && RelayLayer->ReadRigFrame().State == EFrontRoomsRelayRigState::Hunt;
+        const auto Heard = Run.Perception.Read().lastHeard;
+        TickRunRecords(DeltaSeconds, bHunts && !Run.bHunted &&
+            (Heard == Linked || Heard == Retargeted || Heard == Repeat || Heard == RepeatHeld));
+        Run.bHunted = bHunts;
+    }
     const bool bFloorOne = Opening->Floor == 1;
     const bool bInFirstStation = bFloorOne && Opening->Plan.layout.InStation(Grid(PlayerCell));
     if (!Phone->IsReaderOpen() && !Reception->IsCloseUpOpen())
@@ -789,7 +872,8 @@ void AFrontRoomsProceduralWorld::TickRelay(APawn& Pawn, float DeltaSeconds)
     Run.ArmTime += DeltaSeconds;
     Run.PlayerHeading.Sample(DeltaSeconds, ToRelay(GetActorTransform().InverseTransformPosition(Run.Player.Feet)));
     const float OnboardingTime = Reception->IsActive() ? Reception->GetOnboardingSeconds() : Run.ArmTime;
-    if (RelayLayer->ReadDirector().firstCallHeld && (Run.ExploredFloor.Num() >= 150 || OnboardingTime >= 180.f))
+    if (RelayLayer->ReadDirector().firstCallHeld && (Run.ExploredFloor.Num() >= 150 ||
+        OnboardingTime >= RelayLayer->ReadPace().ReadRules().FirstSendSeconds()))
     {
         const FVector Station = Run.StationTake.Get(Opening->Station.TakePoint(GetActorLocation().Z));
         RelayLayer->HoldFirstCall(false);
@@ -830,7 +914,7 @@ void AFrontRoomsProceduralWorld::TickRelay(APawn& Pawn, float DeltaSeconds)
 
 void AFrontRoomsProceduralWorld::ReportRelayStationTake(FVector At)
 {
-    if (!RelayRun) RelayRun = MakeShared<FRuntimeRelay>();
+    BeginRelayRun();
     RelayRun->StationTake = At;
     RelayLayer->ReportNoise(At, Relay::NoiseKind::Device);
     RelayLayer->ReportDevice(At, TEXT("station"));
@@ -914,12 +998,13 @@ void AFrontRoomsProceduralWorld::LicenseRelayArrival()
     const FIntPoint Start = CellOf(Transform.InverseTransformPosition(Run.Actor->GetActorLocation()));
     const FIntPoint Goal = CellOf(Transform.InverseTransformPosition(Run.ArrivalGoal));
     if (Start == Goal) return;
+    const auto Guard = RelayRunGuard(Grid(Goal));
     const auto Build = [&](bool bAnyDoor)
     {
         return WalkRelayCells(Start, 64, [&](FIntPoint A, FIntPoint B)
         {
             const Relay::AcousticPassage Edge = RelayPassage(A, B);
-            if (!std::isfinite(Edge.cost)) return false;
+            if (!std::isfinite(Edge.cost) || Guard.Shuts(Grid(A), Grid(B))) return false;
             if (Edge.kind == EdgeKind::Window) return bSashPry && Edge.cost == 0.f;
             if (Edge.kind != EdgeKind::Door || Edge.cost < Relay::ShutOpening) return true;
             const AFrontRoomsStreamedDoor* Door = FindLoadedDoor(EdgeKey(A, B));
@@ -946,7 +1031,7 @@ void AFrontRoomsProceduralWorld::LicenseRelayArrival()
         Relay::PathField Field(Relay::PlayerFieldCap);
         Relay::placement_detail::BuildField(Field, Map, Grid(CellOf(ToLocal(PlayerFeet))));
         const auto Safe = Relay::WalkSweep(SweepMap, Grid(Start), 64, Relay::SweepDoors::Openable,
-            Field, PlayerFeet, Relay::SweepMinWarning);
+            Field, PlayerFeet, Run.Sweep->firstLegWarning);
         auto* Visit = Safe.Find(Grid(Goal));
         while (Visit && Visit->steps > 0)
         {
@@ -990,7 +1075,7 @@ bool AFrontRoomsProceduralWorld::PlanRelaySweepLeg(FIntPoint Goal, bool bOpenLic
     Relay::PathField Field(Relay::PlayerFieldCap);
     Relay::placement_detail::BuildField(Field, Map, Grid(CellOf(ToLocal(Feet))));
     const auto Walk = Relay::WalkSweep(RelaySweepGraph(Map), From, 64,
-        bOpenLicenses ? Relay::SweepDoors::Licensed : Relay::SweepDoors::None, Field, Feet, Relay::SweepMinWarning);
+        bOpenLicenses ? Relay::SweepDoors::Licensed : Relay::SweepDoors::None, Field, Feet, Run.SweepLegWarning);
     const auto* Visit = Walk.Find(Grid(Goal));
     if (!Visit || (bStartLeg && Visit->steps == 0)) return false;
 
@@ -1016,6 +1101,8 @@ bool AFrontRoomsProceduralWorld::NextRelaySweepLeg(bool bFirst)
     for (int32 Offset = 1; Offset <= Count; ++Offset)
     {
         const int32 Index = (Run.SweepWaypoint + Offset) % Count;
+        // The leg and its replans keep one distance: the legs into and out of the first waypoint may pass nearer.
+        Run.SweepLegWarning = Index == 0 || Run.SweepWaypoint == 0 ? Run.Sweep->firstLegWarning : Run.Sweep->legWarning;
         if (!PlanRelaySweepLeg(Point(Waypoints[Index]), bFirst && Index == 0, true)) continue;
         Run.SweepWaypoint = Index;
         return true;
@@ -1031,12 +1118,17 @@ bool AFrontRoomsProceduralWorld::PlanRelayRoute(FVector Goal, bool bUseLicenses)
     const FIntPoint Target = CellOf(Transform.InverseTransformPosition(Goal));
     if (Run.Sweep && Run.Actor->GetState() == EFrontRoomsRelayRigState::Wander)
         return PlanRelaySweepLeg(Target, Run.bSweepOpenLicenses, false);
+    // It follows the player it chases through any door; any other walk keeps off the door a runner heads for.
+    const auto State = Run.Actor->GetState();
+    const bool bAfterPlayer = State == EFrontRoomsRelayRigState::Chase || State == EFrontRoomsRelayRigState::BreakDoor ||
+        Run.Pursuit.Read().LockingOn();
+    auto Guard = bAfterPlayer ? Relay::RunGuard{} : RelayRunGuard(Grid(Target));
     const auto Build = [&](bool bThroughUnlicensed)
     {
         return WalkRelayCells(Start, 64, [&](FIntPoint A, FIntPoint B)
         {
             const auto Edge = RelayPassage(A, B);
-            if (!std::isfinite(Edge.cost)) return false;
+            if (!std::isfinite(Edge.cost) || Guard.Shuts(Grid(A), Grid(B))) return false;
             if (Edge.kind == EdgeKind::Window) return bSashPry && Edge.cost == 0.f;
             if (Edge.kind != EdgeKind::Door || Edge.cost < Relay::ShutOpening) return true;
             if (!bUseLicenses) return false;
@@ -1045,6 +1137,13 @@ bool AFrontRoomsProceduralWorld::PlanRelayRoute(FVector Goal, bool bUseLicenses)
         });
     };
     Run.Route = TraceRelayRoute(Build(bUseLicenses), Target);
+    if (Guard && Run.Route.IsEmpty() && Start != Target)
+    {
+        // No way round: the shortest one after all.
+        const auto Kept = std::exchange(Guard, {});
+        Run.Route = TraceRelayRoute(Build(bUseLicenses), Target);
+        Guard = Kept;
+    }
     if (bUseLicenses && !Run.Route.IsEmpty())
     {
         FIntPoint At = Start;
@@ -1160,6 +1259,7 @@ bool AFrontRoomsProceduralWorld::FollowRelayRoute(float SpeedCm, float Seconds)
                 }
                 else Run.OpenLicenses.Remove(Key);
                 Run.NoProgress = 0.f;
+                if (RelayLayer->ReadSight().bPlayerSeesRelay) LearnRule(run_records::Rule::CloseDoors);
                 return false;
             }
             if (!Run.ListeningDoor || *Run.ListeningDoor != Key)
@@ -1647,6 +1747,8 @@ void AFrontRoomsProceduralWorld::AdvanceReleasedRelay(float DeltaSeconds)
         }
     }
 
+    // Unity only marks its hunter as away. Here the body is gone at once, so the frame ends with it.
+    if (!Run.Actor.IsValid()) return;
     if (Run.Perception.IsQueued() && Actor->GetState() != State::BreakDoor)
     {
         Run.Perception.Flush(ReadRelaySenseFrame(), MakeRelaySenseMap());
@@ -1661,7 +1763,7 @@ void AFrontRoomsProceduralWorld::AdvanceReleasedRelay(float DeltaSeconds)
     Pose.DeltaSeconds = DeltaSeconds;
     Pose.CeilingCm = RelayCeiling(At);
     Pose.State = Actor->GetState();
-    Pose.bMoving = FVector::DistSquared2D(Before, Actor->GetActorLocation()) > .01;
+    Pose.bMoving = Run.bMoving = FVector::DistSquared2D(Before, Actor->GetActorLocation()) > .01;
     Pose.bRunning = Pose.State == State::Chase;
     if (Pose.State == State::BreakDoor)
     {
@@ -1846,6 +1948,10 @@ void AFrontRoomsProceduralWorld::BeginRelayPursuit(float DeltaSeconds, FIntPoint
     Input.exitArea = Opening->Reservation.IsExit(Grid(PlayerCell));
     Input.atSafeDoor = Run.SafeDoor.Active();
     Input.windowStepping = Run.WindowTime >= 0.f;
+    const auto& Pace = RelayLayer->ReadPace();
+    Input.gateWarningSeconds = Pace.ReadRules().GateWarningSeconds();
+    Input.gateStage2Seconds = Pace.ReadRules().GateStage2Seconds();
+    Input.learningWindow = Pace.Window().IsOpen();
     const auto& Director = RelayLayer->ReadDirector();
     const auto& EncounterTiming = RelayLayer->ReadEncounterTiming();
     Input.hardEnd = EncounterTiming.HardEnded();
@@ -1976,6 +2082,7 @@ bool AFrontRoomsProceduralWorld::CommitRelayCatch()
     Reception->FinishDoorKeyPickup();
     ExitInteraction->FinishStairKeyPickup();
     CampaignRunStats.FreezeAtCatch(Run.Floor);
+    CatchRunRecords(Run.VisitCause == Relay::Cause::Attention);
     FrontRoomsMobileHaptics::Play(GetWorld(), FrontRoomsMobileHaptics::FMoment::Caught);
     UFrontRoomsRelayAudioSubsystem::Caught(GetWorld());
     if (auto* Walker = Cast<AFrontRoomsSliceCharacter>(Run.Player.Actor.Get()))
@@ -2029,7 +2136,10 @@ void AFrontRoomsProceduralWorld::ReportRelayDoorBodyContact(AFrontRoomsStreamedD
         return;
     }
     if (bBodyDoors && Door.RelayMayBreak() && RelayRun->Actor->GetState() != EFrontRoomsRelayRigState::BreakDoor)
+    {
         RelayRun->PendingBracedDoor = &Door;
+        LearnRule(run_records::Rule::CloseDoors);
+    }
 }
 
 void AFrontRoomsProceduralWorld::BeginRelayDoorBreak(AFrontRoomsStreamedDoor& Door, FVector Crossing, bool bBraced)
@@ -2247,7 +2357,7 @@ void AFrontRoomsProceduralWorld::UpdateRelayWarningLights(float DeltaSeconds)
 {
     if (!RelayRun || DeltaSeconds <= 0.f) return;
     auto& Run = *RelayRun;
-    if (!Run.WarningLights) Run.WarningLights.Emplace(Seed);
+    if (!Run.WarningLights) Run.WarningLights.Emplace(Seed, Rules.bSteadyLamps);
     using Fixture = FrontRoomsProceduralLighting::FFixture;
     const auto FindFixture = [this](GridCoord At) -> Fixture*
     {
@@ -2321,6 +2431,7 @@ void AFrontRoomsProceduralWorld::UpdateRelayWarningLights(float DeltaSeconds)
     const bool bReduced = FrontRoomsProceduralLighting::GetReduceFlashing();
     Lights.Tick(DeltaSeconds, Stage, Perception.lockedOn, bReduced, Player, RelayCell, Map);
     if (RuntimeRunRooms && Lights.Events().burst) WarnRunRoom(Player, Stage, bReduced);
+    if (Lights.Events().burst && Lights.Events().burst->lampCount > 0) RelayLayer->NotifyBrownout();
     Lights.AdvanceOverrides(DeltaSeconds);
     for (auto It = Run.WarningHolds.CreateIterator(); It; ++It)
     {
@@ -2340,7 +2451,7 @@ void AFrontRoomsProceduralWorld::UpdateRelayWarningLights(float DeltaSeconds)
         {
             FrontRoomsFmodRuntime::FEventInfo Info;
             if (FrontRoomsFmodRuntime::InspectEvent(TEXT("event:/Ambience/HumBed"), Info))
-                FrontRoomsCaptions::Post(GetWorld(), Lights.Events().burst->lampCount > 0 ?
+                FrontRoomsCaptions::Post(GetWorld(), Lights.Events().burst->lampCount > 0 && !Rules.bSteadyLamps ?
                     TEXT("[LIGHTS DIP]") : TEXT("[HUM DROPS]"), {}, 2.f);
         }
     }

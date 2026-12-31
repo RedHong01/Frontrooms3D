@@ -1,3 +1,4 @@
+#include "FrontRoomsRelayPace.hpp"
 #include "FrontRoomsRelayPursuit.hpp"
 
 #include <cmath>
@@ -96,10 +97,13 @@ void BoundaryChecks(Checks& checks) {
 
 bool Compare(const char* path, Checks& checks) {
     std::ifstream stream(path, std::ios::binary);
-    if (Read<std::uint32_t>(stream) != 0x46525031u) return false;
+    // 0x46525032 is the revision with the encounter pace: a shorter gate, and four sequences in the learning window.
+    const auto version = Read<std::uint32_t>(stream);
+    const bool paced = version == 0x46525032u;
+    if (!paced && version != 0x46525031u) return false;
     const auto scenarioCount = Read<std::int32_t>(stream);
     const auto frameCount = Read<std::int32_t>(stream);
-    if (scenarioCount != 8 || frameCount != 360) return false;
+    if (scenarioCount != (paced ? 12 : 8) || frameCount != 360) return false;
     int acquisitions = 0, starts = 0, losses = 0, exits = 0, almosts = 0;
     for (checks.scenario = 0; checks.scenario < scenarioCount; ++checks.scenario) {
         Pursuit pursuit;
@@ -128,6 +132,10 @@ bool Compare(const char* path, Checks& checks) {
             input.gateOpenForTools = Yes(flags, 128);
             input.fullSightSearch = Yes(flags, 256);
             input.cautiousAlreadyUsed = Yes(flags, 512);
+            input.learningWindow = Yes(flags, 2048);
+            const PaceRules pace{paced, paced, paced};
+            input.gateWarningSeconds = pace.GateWarningSeconds();
+            input.gateStage2Seconds = pace.GateStage2Seconds();
             const auto sourceStage = Read<std::int32_t>(stream);
             const auto sourceWarnings = Read<float>(stream);
             const auto sourceStage2 = Read<float>(stream);

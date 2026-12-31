@@ -8,6 +8,7 @@
 #include "Misc/App.h"
 #include "../../../UnrealCore/FrontRoomsPrintTiming.hpp"
 #include "../../../UnrealCore/FrontRoomsWayCueTiming.hpp"
+#include "../../../UnrealCore/FrontRoomsWayCueToward.hpp"
 
 DEFINE_LOG_CATEGORY_STATIC(LogFrontRoomsWallpaper, Log, All);
 
@@ -15,6 +16,7 @@ namespace Way = frontrooms::migration::wayfinding;
 namespace Cue = frontrooms::migration::way_cue;
 namespace Print = frontrooms::migration::print_timing;
 using frontrooms::migration::CellRect;
+using frontrooms::migration::EdgeKind;
 using frontrooms::migration::GridCoord;
 using frontrooms::migration::MapGenerator;
 
@@ -35,6 +37,15 @@ struct FFrontRoomsCampaignWallpaper
     TArray<FColor> Pixels;
     bool bStarted = false;
     EFrontRoomsRelayRigState LastRelayState = EFrontRoomsRelayRigState::Dormant;
+
+    // Round the Relay the arrows point at it, over whatever the cue shows there.
+    Cue::WarnSquares Squares;
+    Cue::TowardLayer Toward;
+    std::array<Cue::Texel, Cue::Slots> Shown;
+    uint64 SquaresTopology = 0;
+    float TowardClock = 0.f, ChooseAt = 0.f;
+
+    bool HoldsPrint() const { return Cues.HoldPrint() || (Cues.Enabled() && Toward.Active()); }
 
     void Publish(FVector Origin)
     {
@@ -106,6 +117,8 @@ void AFrontRoomsProceduralWorld::TickWallpaper(FVector PlayerFeet, float DeltaSe
     {
         State.Cues.ResetForFloor(View);
         State.LastRelayState = EFrontRoomsRelayRigState::Dormant;
+        State.Squares.Clear();
+        State.Toward.Drop();
     }
 
     if (Frame->bCaught)
@@ -146,7 +159,7 @@ void AFrontRoomsProceduralWorld::TickWallpaper(FVector PlayerFeet, float DeltaSe
         ApplyRelayState(Frame->RelayState);
     }
     State.Ink.SetPaused(false);
-    State.Ink.SetHold(Print::HoldReason::Cue, State.Cues.HoldPrint());
+    State.Ink.SetHold(Print::HoldReason::Cue, State.HoldsPrint());
     State.Ink.Tick(DeltaSeconds, View.turnOnly);
     View.wallOnK00 = State.Ink.State().frame == 0.0;
     const bool bCapWasReached = State.Cues.ReachedK00Cap();
@@ -154,16 +167,55 @@ void AFrontRoomsProceduralWorld::TickWallpaper(FVector PlayerFeet, float DeltaSe
     if (!bCapWasReached && State.Cues.ReachedK00Cap())
         UE_LOG(LogFrontRoomsWallpaper, Warning, TEXT("The waypoint cue reached its 2-second wait for wallpaper K00."));
 
-    State.Pixels.Reset();
-    if (State.Cues.HoldPrint())
+    if (Rules.bArrowsToRelay)
     {
-        const auto Values = State.Cues.Texels();
-        State.Pixels.Reserve(static_cast<int32>(Values.size()));
-        for (const auto& Pixel : Values)
+        State.TowardClock += DeltaSeconds;
+        const auto* RelayWay = ReadRelayWay();
+        if (!RelayWay || !Frame->Relay) State.Squares.Clear();
+        else
+        {
+            const FVector Feet = GetActorTransform().InverseTransformPosition(RelayLayer->ReadRigFrame().Feet) / 100.;
+            State.Squares.Refresh({float(Feet.Y), 0.f, float(Feet.X)}, RelayWay->AheadCell(), State.SquaresTopology != Frame->TopologyRevision,
+                State.TowardClock, Frame->Map.isBuilt,
+                [this](GridCoord A, GridCoord B) { return RelayPassage({A.x, A.y}, {B.x, B.y}); });
+        }
+        State.SquaresTopology = Frame->TopologyRevision;
+        if (State.TowardClock >= State.ChooseAt)
+        {
+            State.ChooseAt = State.TowardClock + Cue::TowardLayer::EverySeconds;
+            std::vector<Cue::TowardArrow> Arrows;
+            if (RelayWay && Frame->Relay)
+                Arrows = Cue::ChooseTowardArrows(*Frame->Relay, Frame->Player, State.Squares,
+                    [RelayWay](GridCoord Cell) { return RelayWay->Body(Cell); }, [RelayWay](GridCoord Cell) { return RelayWay->Ahead(Cell); },
+                    [Frame](GridCoord From, GridCoord To)
+                    {
+                        const auto Edge = Frame->Map.isBuilt(To) ? Frame->Map.edge(From, To) : EdgeKind::Wall;
+                        return Edge != EdgeKind::Wall && Edge != EdgeKind::Window;
+                    },
+                    [&State](GridCoord Cell) { return State.Toward.DirectionOf(Cell); });
+            std::erase_if(Arrows, [Frame](const Cue::TowardArrow& Arrow) { return !Frame->Map.isBuilt(Arrow.cell); });
+            State.Toward.Tell(Arrows, State.Cues.Texels());
+        }
+        State.Toward.Tick(DeltaSeconds, State.Cues.Frozen(), View.turnOnly, View.wallOnK00, Frame->Map.isBuilt, State.Cues.Texels());
+    }
+
+    State.Pixels.Reset();
+    if (State.HoldsPrint())
+    {
+        const auto Own = State.Cues.Texels();
+        std::copy(Own.begin(), Own.end(), State.Shown.begin());
+        State.Toward.Paint(State.Shown);
+        State.Pixels.Reserve(static_cast<int32>(State.Shown.size()));
+        for (const auto& Pixel : State.Shown)
             State.Pixels.Emplace(Pixel.from, Pixel.to, Pixel.blend, Pixel.alpha);
     }
-    State.Ink.SetHold(Print::HoldReason::Cue, State.Cues.HoldPrint());
+    State.Ink.SetHold(Print::HoldReason::Cue, State.HoldsPrint());
     State.Publish(GetActorLocation());
+}
+
+const Cue::WarnSquares* AFrontRoomsProceduralWorld::GetWarnSquares() const
+{
+    return Wallpaper ? &Wallpaper->Squares : nullptr;
 }
 
 void AFrontRoomsProceduralWorld::UpdatePausedWallpaper()

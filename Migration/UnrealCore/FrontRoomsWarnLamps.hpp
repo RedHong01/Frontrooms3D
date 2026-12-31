@@ -45,8 +45,11 @@ struct WarningEvents final {
 
 class WarnLamps final {
 public:
-    explicit WarnLamps(std::int32_t seed)
-        : rng_(static_cast<std::uint32_t>(seed) ^ 0x9e3779b9u),
+    // With the lamps taken each of them answers the Relay by itself (FrontRoomsWarnLookLamps.hpp). A burst is then one sag
+    // of the whole room, all or none, of which only the time, the event and the count of live lamps are left: no lamp dips
+    // and none is held.
+    explicit WarnLamps(std::int32_t seed, bool lampsTaken = false)
+        : lampsTaken_(lampsTaken), rng_(static_cast<std::uint32_t>(seed) ^ 0x9e3779b9u),
           restoreRng_(static_cast<std::uint32_t>(seed) ^ 0x85ebca6bu) {
         if (!rng_) rng_ = 1;
         if (!restoreRng_) restoreRng_ = 1;
@@ -149,6 +152,7 @@ private:
     };
     struct WalkStep { GridCoord cell; int depth; };
 
+    bool lampsTaken_;
     std::uint32_t rng_, restoreRng_;
     float clock_ = 0.f, nextBurst_ = Infinity, lastBurstEnd_ = -Infinity, burstEnd_ = -Infinity;
     int stage_ = 0, bursts_ = 0;
@@ -205,9 +209,12 @@ private:
             return;
         }
 
-        const int dips = stage_ == 1 ? (Next(rng_) % 2u == 0 ? 2 : 3) : 2;
+        const int dips = lampsTaken_ ? 0 : stage_ == 1 ? (Next(rng_) % 2u == 0 ? 2 : 3) : 2;
         float last = clock_;
-        if (reduced) {
+        if (lampsTaken_) {
+            if (!reduced) Next(rng_);  // The sag's depth.
+            last = clock_ + 2.f * Jitter + (reduced ? .6f + 1.f + .6f : .08f + Range(rng_, 1.f, 1.5f) + .5f);
+        } else if (reduced) {
             for (const auto cell : live_)
                 pending_.push_back({cell, clock_ + CellJitter(cell), .7f, 0.f, .6f, .6f, 0.f});
             last = clock_ + 2.f * Jitter + 2.f * .6f;
@@ -256,7 +263,7 @@ private:
     }
 
     void HoldRoom(GridCoord player, bool reduced, const WarningLampMap& map) {
-        if (holdFor_ && player == *holdFor_) return;
+        if (lampsTaken_ || (holdFor_ && player == *holdFor_)) return;
         holdFor_ = player;
         RoomOf(player, holdRoom_, map);
         for (const auto cell : held_)
@@ -317,11 +324,11 @@ private:
         const auto collect = [&](const std::vector<GridCoord>& cells) {
             live_.clear();
             for (const auto cell : cells) {
-                if (std::max(std::abs(cell.x - relay.x), std::abs(cell.y - relay.y)) <= 2
-                    || (relayRoom && relayRoom->Contains(cell.x, cell.y))) continue;
+                if (!lampsTaken_ && (std::max(std::abs(cell.x - relay.x), std::abs(cell.y - relay.y)) <= 2
+                    || (relayRoom && relayRoom->Contains(cell.x, cell.y)))) continue;
                 const auto mode = map.lamp(cell);
                 if (!mode || *mode == ModuleLamp::Dead || *mode == ModuleLamp::Off) continue;
-                if ((*mode == ModuleLamp::Failing || *mode == ModuleLamp::Stutter) &&
+                if (!lampsTaken_ && (*mode == ModuleLamp::Failing || *mode == ModuleLamp::Stutter) &&
                     std::none_of(joins_.begin(), joins_.end(), [&](const Join& join) { return join.cell == cell; })) continue;
                 const auto p = map.center(cell);
                 const float x = p.x - centre.x, y = p.y - centre.y, z = p.z - centre.z;
@@ -329,9 +336,12 @@ private:
             }
         };
         collect(room_);
-        if (live_.size() >= 2) return;
-        Walk(player, 3, 12, true, wide_, map);
-        collect(wide_);
+        const bool wide = live_.size() < 2;
+        if (wide) {
+            Walk(player, 3, 12, true, wide_, map);
+            collect(wide_);
+        }
+        if (lampsTaken_ && Contains(wide ? wide_ : room_, relay)) live_.clear();
     }
 
     static void RoomOf(GridCoord player, std::vector<GridCoord>& output, const WarningLampMap& map) {

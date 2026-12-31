@@ -1,6 +1,6 @@
 #pragma once
 
-#include "FrontRoomsWalkableStair.hpp"
+#include "FrontRoomsStairExitPlanner.hpp"
 
 namespace frontrooms::migration {
 
@@ -12,7 +12,7 @@ struct VestibuleFloorSeedPlan final {
 namespace vestibule_seed_detail {
 
 inline constexpr int MaxSeedTries = 256;
-struct Candidate { bool standard = false, leadsOn = false, placardWest = false; };
+struct Candidate { bool standard = false, leadsOn = false, placardWest = false, exitOnFoot = true; };
 
 template<class Edges>
 bool LeadsPastNorthDoor(Edges& edges, GridCoord door, GridCoord vestibule) {
@@ -47,7 +47,7 @@ VestibuleFloorSeedPlan Choose(std::int32_t runSeed, std::int32_t floor, Probe&& 
         if (!candidate.leadsOn) continue;
 
         const VestibuleFloorSeedPlan result{seed, attempt + 1, candidate.standard, true, candidate.placardWest};
-        if (candidate.standard && candidate.placardWest) return result;
+        if (candidate.standard && candidate.placardWest && candidate.exitOnFoot) return result;
         if (!candidate.standard && acceptNonstandard) leadsOnly = result;
         else if (candidate.standard && !standardOnly) standardOnly = result;
     }
@@ -58,9 +58,10 @@ VestibuleFloorSeedPlan Choose(std::int32_t runSeed, std::int32_t floor, Probe&& 
 
 } // namespace vestibule_seed_detail
 
-// FrontRoomsExitPlanner.SeedFor for a one-cell C22 vestibule.
+// FrontRoomsExitPlanner.SeedFor for a one-cell C22 vestibule. exitOnFoot is
+// the test c6fbf18f added: the floor has an EXIT reached without glass.
 inline VestibuleFloorSeedPlan PlanVestibuleFloorSeed(MapSettings settings, const std::vector<RoomModuleData>& modules,
-    std::int32_t runSeed, std::int32_t floor, GridCoord exitCell, std::int32_t tier) {
+    std::int32_t runSeed, std::int32_t floor, GridCoord exitCell, std::int32_t tier, bool exitOnFoot = false) {
     using namespace stair_floor_detail;
     using namespace vestibule_seed_detail;
     const auto door = Add(exitCell, {0, 1});
@@ -76,7 +77,8 @@ inline VestibuleFloorSeedPlan PlanVestibuleFloorSeed(MapSettings settings, const
         const auto west = Add(door, {-1, 0});
         const bool placard = standard && chunks.Edge(door, west) == EdgeKind::Open &&
             chunks.Edge(west, Add(west, {0, -1})) == EdgeKind::Wall;
-        return Candidate{standard, true, placard};
+        return Candidate{standard, true, placard, !exitOnFoot || !placard
+            || stair_exit_detail::ExitOnFoot(chunks, {exitCell.x, exitCell.y, 1, 1}, door, seed, false)};
     });
 }
 

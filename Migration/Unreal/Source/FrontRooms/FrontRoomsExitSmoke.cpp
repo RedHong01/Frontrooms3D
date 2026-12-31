@@ -4,12 +4,14 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Dom/JsonObject.h"
+#include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "FileHelpers.h"
 #include "FrontRoomsExitEnvironment.h"
 #include "FrontRoomsExitInteraction.h"
 #include "FrontRoomsProceduralWorld.h"
 #include "FrontRoomsProceduralOpening.h"
+#include "FrontRoomsProceduralRun.h"
 #include "FrontRoomsPlayerPhone.h"
 #include "FrontRoomsReception.h"
 #include "FrontRoomsRelayRuntime.h"
@@ -18,12 +20,18 @@
 #include "GameFramework/WorldSettings.h"
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
+#include "Misc/ScopeExit.h"
 #include "Serialization/JsonSerializer.h"
 
 struct FFrontRoomsExitSmokeAccess
 {
     static void BindRelay(AFrontRoomsProceduralWorld& Runtime) { Runtime.BindRelay(); }
     static void TickRelay(AFrontRoomsProceduralWorld& Runtime, APawn& Pawn) { Runtime.TickRelay(Pawn, .02f); }
+    static void SendRelayOnce(AFrontRoomsProceduralWorld& Runtime) { Runtime.LatchRunRoomFirstSend(true); }
+    static const frontrooms::migration::run_rooms::PlainCorridor* RunRoom(const AFrontRoomsProceduralWorld& Runtime)
+    {
+        return Runtime.RuntimeRunRooms && Runtime.RuntimeRunRooms->Floor ? Runtime.RuntimeRunRooms->Floor->Planner.Room() : nullptr;
+    }
     static const FFrontRoomsProceduralChunkShell* ChunkHolding(const AFrontRoomsProceduralWorld& Runtime,
         frontrooms::migration::GridCoord Cell)
     {
@@ -292,6 +300,7 @@ namespace
         const auto* Phone = Runtime.GetPhone();
         const auto* Exit = Runtime.GetExitEnvironment();
         if (!Outgoing || !Gate || !Phone || !Exit) return false;
+        const bool bCharger = Phone->HasCharger();
 
         const bool bRamps = RampCollides(World, *Outgoing, Runtime);
         bool bFreshLock = !Gate->HasStairKey() && (Gate->IsUnlocked() != Gate->HasFloorKeyRule());
@@ -338,7 +347,7 @@ namespace
         const FVector Offset = Pawn.GetActorLocation() - Before;
         const bool bRebased = Runtime.GetOpeningFloor() == OldFloor + 1 &&
             Offset.Equals(FVector(0, 0, 350), .01) && Runtime.GetLoadedChunkCount() == 9 &&
-            !Gate->HasStairKey() && Phone->HasCharger();
+            !Gate->HasStairKey() && Phone->HasCharger() == bCharger;
         Report.SetBoolField(TEXT("sealsPastThresholdAndWaitsAtLatch"), bBelowThreshold && bSealed && bWaited);
         const bool bRelayParked = !Runtime.GetRelay()->ReadDirector().armed;
         Report.SetBoolField(TEXT("rebasesAndRetainsTheCharger"), bRebased);
@@ -724,5 +733,86 @@ bool TestFrontRoomsVestibule(const FString& FloorOraclePath, FJsonObject& Report
     }
     Report.SetArrayField(TEXT("laterWalkableFloors"), MoveTemp(Later));
     return bLater;
+}
+
+bool TestFrontRoomsDescent(const FString& GoldenFolder, int32 RunSeed, int32 LastFloor, FJsonObject& Report)
+{
+    // The run at one tier all the way down, with the reception's gallery.
+    const auto ReadRun = [&](const TCHAR* Name, int32 Columns, TFunctionRef<void(int32 Floor, const TArray<FString>& Words)> Use)
+    {
+        TArray<FString> Lines, Words;
+        FFileHelper::LoadFileToStringArray(Lines, *(GoldenFolder / Name));
+        for (const FString& Line : Lines)
+            if (Line.ParseIntoArrayWS(Words) == Columns && Words[0] == TEXT("0") && FCString::Atoi(*Words[1]) == RunSeed &&
+                FCString::Atoi(*Words[2]) <= LastFloor) Use(FCString::Atoi(*Words[2]), Words);
+    };
+    const auto CellAt = [](const TArray<FString>& Words, int32 Column)
+    {
+        return FIntPoint(FCString::Atoi(*Words[Column]), FCString::Atoi(*Words[Column + 1]));
+    };
+    TArray<FOracleFloor> Floors;
+    ReadRun(TEXT("floors.txt"), 32, [&](int32 Floor, const TArray<FString>& Words)
+    {
+        if (Floor == 1 && Words[4] == TEXT("0")) return;
+        Floors.Add({Floor, FCString::Atoi(*Words[5]), CellAt(Words, 16) - FIntPoint(0, 1), Words[15] == TEXT("1"),
+            Words[18] == TEXT("1"), Words[27] == TEXT("1"), Words[31] == TEXT("-") ? FString() : Words[31]});
+    });
+    // A room that Unity found no place for when the floor began waits for the chunks that the player meets.
+    TMap<int32, TArray<FString>> Rooms;
+    ReadRun(TEXT("runs.txt"), 30, [&](int32 Floor, const TArray<FString>& Words)
+    {
+        if (Words[13] == TEXT("1") || Words[10] == TEXT("0")) Rooms.Add(Floor, Words);
+    });
+    if (Floors.Num() != LastFloor) return false;
+
+    // A world of its own: a new map in the editor stops it if any test before this one left a world behind.
+    UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+    if (!World) return false;
+    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+    ON_SCOPE_EXIT
+    {
+        World->DestroyWorld(false);
+        GEngine->DestroyWorldContext(World);
+    };
+    FActorSpawnParameters Spawn;
+    Spawn.ObjectFlags |= RF_Transient;
+    auto* Runtime = World->SpawnActor<AFrontRoomsProceduralWorld>(Spawn);
+    auto* Pawn = World->SpawnActor<AFrontRoomsProceduralPreviewCharacter>(Spawn);
+    if (!Runtime || !Pawn) return false;
+    Runtime->Rules = FFrontRoomsGameRules::Current();
+    Runtime->Seed = RunSeed;
+    Runtime->bFollowPlayer = false;
+    Runtime->bUseAuthoredModules = true;
+    Runtime->bUseReceptionOpening = true;
+    Runtime->bUseExitSequence = true;
+    FFrontRoomsExitSmokeAccess::BindRelay(*Runtime);
+    bool bPassed = Runtime->PrepareOpening() && Runtime->RefreshAtWorldLocation(Runtime->GetPreviewSpawnWorldLocation());
+    FFrontRoomsExitSmokeAccess::SendRelayOnce(*Runtime);
+
+    const auto SameRunRoom = [&](FJsonObject& Case)
+    {
+        const auto* Unity = Rooms.Find(Runtime->GetOpeningFloor());
+        if (!Unity) return true;
+        const auto* Room = FFrontRoomsExitSmokeAccess::RunRoom(*Runtime);
+        const auto Is = [&](GridCoord Cell, int32 Column) { return FIntPoint(Cell.x, Cell.y) == CellAt(*Unity, Column); };
+        const int32 Cells = FCString::Atoi(*(*Unity)[10]);
+        const bool bSame = !Cells ? !Room : Room && int32(Room->cells.size()) == Cells && Is(Room->zone, 17) && Is(Room->axis, 19) &&
+            Is(Room->cells.front(), 21) && Is(Room->outside, 23) && Is(Room->beyond, 25);
+        Case.SetNumberField(TEXT("runRoomCells"), Room ? int32(Room->cells.size()) : 0);
+        Case.SetBoolField(TEXT("unityRunRoomMatches"), bSame);
+        if (!bSame) UE_LOG(LogTemp, Error, TEXT("Floor %d has another Run! room than Unity's %d cells."), Runtime->GetOpeningFloor(), Cells);
+        return bSame;
+    };
+    TArray<TSharedPtr<FJsonValue>> Cases;
+    for (int32 Index = 0; bPassed && Index < Floors.Num(); ++Index)
+    {
+        const auto Case = MakeShared<FJsonObject>();
+        Cases.Add(MakeShared<FJsonValueObject>(Case));
+        bPassed = CompareFloor(*Runtime, Floors[Index], *Case) && SameRunRoom(*Case) &&
+            (Index == 0 || ArriveOnFloor(*Runtime, *Pawn, false, *Case)) &&
+            (Index + 1 == Floors.Num() || DescendFloor(*World, *Runtime, *Pawn, *Case));
+    }
+    Report.SetArrayField(TEXT("floors"), MoveTemp(Cases));
+    return bPassed;
 }
 #endif

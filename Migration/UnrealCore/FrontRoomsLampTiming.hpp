@@ -112,6 +112,8 @@ struct State final {
     bool strikeShown = false, ambientHold = false;
     float lastStrike = NegativeInfinity;
     FlashTrack flash;
+    // Dealt by the rule under which only the Relay makes a lamp flicker: it keeps SteadyLevel and plays no event of its own.
+    bool steady = false;
 };
 
 inline float Rand(uint32& state) {
@@ -119,12 +121,17 @@ inline float Rand(uint32& state) {
     return static_cast<float>(MapHash::Next(state) & 0x00ffffffu) * (1.f / 16777216.f);
 }
 
-inline ModuleLamp AutoMode(float roll, int tier) {
+// The odds of an Auto lamp by tier: steady, stutter, failing, dead; the rest are dim. With steady lamps most of them burn.
+inline ModuleLamp AutoMode(float roll, int tier, bool steadyLamps = false) {
     constexpr float rawOdds[5][4] = {
         { .62f, .20f, .10f, .05f }, { .57f, .21f, .12f, .06f }, { .52f, .22f, .14f, .08f },
         { .46f, .24f, .16f, .10f }, { .40f, .25f, .18f, .12f },
     };
-    const auto& odds = rawOdds[std::clamp(tier, 1, 5) - 1];
+    constexpr float steadyOdds[5][4] = {
+        { .84f, .05f, .04f, .03f }, { .80f, .06f, .05f, .04f }, { .75f, .08f, .06f, .06f },
+        { .70f, .10f, .08f, .07f }, { .64f, .12f, .10f, .09f },
+    };
+    const auto& odds = (steadyLamps ? steadyOdds : rawOdds)[std::clamp(tier, 1, 5) - 1];
     const float steady = odds[0] + std::max(0.f, odds[1] - .20f) + std::max(0.f, odds[2] - .12f);
     const float stutter = steady + std::min(odds[1], .20f);
     const float failing = stutter + std::min(odds[2], .12f);
@@ -149,14 +156,21 @@ inline float BaseWave(ModuleLamp mode, float time) {
     }
 }
 
-inline State Roll(std::int32_t seed, GridCoord cell, int tier, ModuleLamp authored) {
+// FrontRoomsMapWorld.SteadyLevel: a lamp without its temper. A dead one burns dim too: only the Relay puts lamps out.
+inline float SteadyLevel(ModuleLamp mode) {
+    if (mode == ModuleLamp::Off) return 0.f;
+    return mode == ModuleLamp::Dead || mode == ModuleLamp::Dim ? .42f : 1.f;
+}
+
+inline State Roll(std::int32_t seed, GridCoord cell, int tier, ModuleLamp authored, bool steadyLamps = false) {
     State state;
     state.rng = MapHash::Hash(seed, cell.x, cell.y, 211) | 1u;
-    const ModuleLamp rolled = AutoMode(Rand(state.rng), tier);
+    const ModuleLamp rolled = AutoMode(Rand(state.rng), tier, steadyLamps);
     state.mode = authored == ModuleLamp::Auto ? rolled : authored;
     state.phase = Rand(state.rng) * 50.f;
     state.nextEvent = 2.f + Rand(state.rng) * 14.f;
-    state.level = BaseWave(state.mode, state.phase);
+    state.steady = steadyLamps;
+    state.level = steadyLamps ? SteadyLevel(state.mode) : BaseWave(state.mode, state.phase);
     return state;
 }
 
@@ -262,6 +276,7 @@ inline float DeadBlink(State& state, bool reduceFlashing) {
 // FrontRoomsMapWorld.Level.
 inline float Advance(State& state, float deltaSeconds, bool reduceFlashing) {
     state.clock += deltaSeconds;
+    if (state.steady) return state.level = SteadyLevel(state.mode);
     const float time = state.clock + state.phase;
     const float base = BaseWave(state.mode, time);
     switch (state.mode) {
