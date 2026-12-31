@@ -97,10 +97,13 @@ namespace
                     Player->InputKey(FInputKeyEventArgs(Viewport->Viewport, Device, EKeys::MouseX, 3.f,
                         1.f / 60.f, 1, FPlatformTime::Cycles64()));
                 }
+                AimSeconds = 0.;
                 Stage = EStage::Observe;
                 return false;
             case EStage::Observe:
-                if (Now - StageAt < .28) return false;
+                // The assist takes a fifth of a second. Of one frame it counts a tenth at most, however long that frame was.
+                AimSeconds += FMath::Min(World->GetDeltaSeconds(), .1f);
+                if (AimSeconds < .28) return false;
                 const auto View = Player->GetControlRotation();
                 if (Cases[Index].bCancelByMouse)
                 {
@@ -210,7 +213,7 @@ namespace
         float SavedMotion = 1.f;
         EStage Stage = EStage::Prepare;
         int32 Index = 0;
-        double StageAt = 0.;
+        double StageAt = 0., AimSeconds = 0.;
         double ExpectedPitch = 0.;
         FRotator Planned = FRotator::ZeroRotator;
         FRotator BeforeMouse = FRotator::ZeroRotator;
