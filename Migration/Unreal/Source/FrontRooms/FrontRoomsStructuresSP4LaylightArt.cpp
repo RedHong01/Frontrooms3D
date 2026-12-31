@@ -6,6 +6,7 @@
 #include "Engine/CollisionProfile.h"
 #include "Engine/StaticMesh.h"
 #include "FrontRoomsStructuresSP4LaylightArtData.inl"
+#include "FrontRoomsLumenShell.h"
 #include "FrontRoomsSurfaceBinding.h"
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInterface.h"
@@ -148,10 +149,9 @@ bool Build(AActor& Owner,USceneComponent& Root,FParts& Out)
         }
     }
 
-    auto* Canopy=MakeRenderPart<UDynamicMeshComponent>(Owner,Root);
-    Canopy->ConfigureMaterialSet(TArray<UMaterialInterface*>{Wall});
+    auto* Canopy=MakeRenderPart<UFrontRoomsShellComponent>(Owner,Root);
     Canopy->SetTangentsType(EDynamicMeshComponentTangentsMode::AutoCalculated);
-    Canopy->SetMesh(CanopyMesh());
+    FrontRoomsLumenShell::FillWhole(*Canopy,CanopyMesh(),{Wall});
     Canopy->RegisterComponent();
     Out.Canopy=Canopy;
 

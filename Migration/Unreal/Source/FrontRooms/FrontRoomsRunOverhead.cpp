@@ -5,6 +5,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/CollisionProfile.h"
 #include "Engine/StaticMesh.h"
+#include "FrontRoomsLumenShell.h"
 #include "FrontRoomsRunD9.h"
 #include "FrontRoomsRuntimeMesh.h"
 #include "FrontRoomsSurfaceBinding.h"
@@ -139,6 +140,7 @@ namespace FrontRoomsRunOverhead
             Params.bCommitMeshDescription = false;
             Params.bMarkPackageDirty = false;
             if (!Mesh->BuildFromMeshDescriptions({&Description},Params)) return nullptr;
+            FrontRoomsLumenShell::GiveCards(*Mesh,Description);
             Mesh->GetBodySetup()->bNeverNeedsCookedCollisionData = true;
             return Mesh;
         }
@@ -246,7 +248,7 @@ namespace FrontRoomsRunOverhead
         auto* Package = Existing ? Existing->GetOutermost() : CreatePackage(NylonPackage);
         if (!Package) return false;
         const FName Key(TEXT("FrontRoomsRunOverheadNylon"));
-        constexpr TCHAR Revision[] = TEXT("58356626-fbx-ivory");
+        constexpr TCHAR Revision[] = TEXT("58356626-fbx-ivory-instanced");
         if (Existing && FString(Revision) == Package->GetMetaData().GetValue(Existing,Key) && !Package->IsDirty()) return true;
         auto* Material = Existing ? Existing : NewObject<UMaterial>(Package,FName(NylonName),RF_Public | RF_Standalone);
         if (!Material) return false;
@@ -273,6 +275,7 @@ namespace FrontRoomsRunOverhead
         Inputs.Roughness.Connect(0,Scalar(.45f));
         Inputs.Metallic.Connect(0,Scalar(0.f));
         Inputs.Specular.Connect(0,Scalar(.5f));
+        Material->SetUsageByFlag(MATUSAGE_InstancedStaticMeshes,true);   // the junction boxes are drawn as instances
         Material->PostEditChange();
 
         Package->GetMetaData().SetValue(Material,Key,Revision);

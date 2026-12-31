@@ -5,6 +5,8 @@
 #include "FrontRoomsDoorLeakMaterial.h"
 #include "FrontRoomsLampLensMaterial.h"
 #include "FrontRoomsLampSpecialMaterials.h"
+#include "FrontRoomsPanelLight.h"
+#include "FrontRoomsTracedLight.h"
 #include "CollisionQueryParams.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/SceneComponent.h"
@@ -338,8 +340,11 @@ bool FState::Build(AActor& Owner,USceneComponent& DistrictRoot,int32 FirstShadow
         Lamp.PolicyState.spec={!bNearBudget,false,bNoShadow,false,bModed,1.f};
         Lamp.PolicyState.ordinal=Lamp.ShadowOrdinal;
         Lamp.PolicyState.mode=Policy::Roll(SourceWorld(At),!bModed,2);
-        auto& Light=*Attach.template operator()<USpotLightComponent>(At,Aim.Rotation().Quaternion());
+        auto& Light=*Attach.template operator()<UFrontRoomsPanelLightComponent>(At,Aim.Rotation().Quaternion());
         Lamp.Light=&Light;
+        // A wall box throws its light up past its lens, so that one stays a plain spot.
+        if (const auto* Seen=Lamp.Lens.Get(); Seen && Lamp.Fit!=EFit::WallBox)
+            Light.SetLens(Seen->GetStaticMesh()->GetBoundingBox().TransformBy(Seen->GetRelativeTransform()));
         Light.SetUseInverseSquaredFalloff(true);
         Light.SetIntensityUnits(ELightUnits::Candelas);
         Lamp.Peak=Lamp.Source.unityIntensity*CandelaPerUnityIntensity;
@@ -387,6 +392,7 @@ bool FState::Build(AActor& Owner,USceneComponent& DistrictRoot,int32 FirstShadow
                 Lamp.Glow->SetTranslucentSortPriority(-10);
                 Lamp.GlowDrive=Lamp.Glow->CreateDynamicMaterialInstance(GlowSlot,GlowMaterial);
                 Lamp.Glow->RegisterComponent();
+                FrontRoomsPanelLight::StandIn(*Lamp.Glow);
                 bReady&=Lamp.GlowDrive.IsValid();
             }
             Spot(Lamp,Box.Face+Box.Inward*16.+Up*22.,Box.Inward*.5+Up*.8660254037844386,110.f,70.f,false,true,false);
@@ -405,6 +411,7 @@ bool FState::Build(AActor& Owner,USceneComponent& DistrictRoot,int32 FirstShadow
                 WriteLens(Lamp.LensDrive.Get(),Lamp.AuthoredLens);
             }
             Spot(Lamp,At-Up*5.,-Up,150.f,110.f,false,Lamp.Fit!=EFit::Flush,false);
+            if (Lamp.Fit!=EFit::Flush) FrontRoomsPanelLight::StandIn(*Lamp.Light);
         }
         else
         {
@@ -480,7 +487,7 @@ namespace
         const bool bOn=Direct>.001f;
         if (Light.IsVisible()!=bOn) Light.SetVisibility(bOn);
         if (bOn && Light.Intensity!=Lamp.Peak*Direct) Light.SetIntensity(Lamp.Peak*Direct);
-        const bool bShadow=bOn && Lamp.PolicyState.output.shadow;
+        const bool bShadow=bOn && (Lamp.PolicyState.output.shadow || FrontRoomsTracedLight::IsLive());
         if (Light.CastShadows!=bShadow) Light.SetCastShadows(bShadow);
     }
 }
@@ -494,13 +501,15 @@ void FState::Tick(float DeltaSeconds,FVector Eye,const FDrive& Drive)
     bLastCurrent=Drive.bCurrent;
     bLastForce=Drive.bForceCapture;
     const float Mains=FMath::IsFinite(Drive.PoolMains)?FMath::Clamp(Drive.PoolMains,0.f,1.f):1.f;
+    const bool bTraced=FrontRoomsTracedLight::IsLive();
     for (auto& Lamp:Fixtures)
     {
         auto* Light=Lamp.Light.Get();
         if (!Light) continue;
         auto& State=Lamp.PolicyState;
         if (bBudget)
-            State.RefreshBudget(float(FVector::Distance(Eye,Light->GetComponentLocation())*.01),Drive.bCurrent,Drive.bForceCapture);
+            State.RefreshBudget(FrontRoomsPanelLight::FadeDistance(float(FVector::Distance(Eye,Light->GetComponentLocation())*.01),bTraced),
+                Drive.bCurrent,Drive.bForceCapture);
         const bool bWall=Lamp.Fit==EFit::WallBox;
         const bool bFollowing=Lamp.Fit==EFit::Follow;
         if (Drive.bCurrent && (bWall || bFollowing))
@@ -590,6 +599,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrontRoomsWellLowerFixtureTest,"FrontRooms.Str
 bool FFrontRoomsWellLowerFixtureTest::RunTest(const FString&)
 {
     using namespace FrontRoomsStructuresWellLowerFixtures;
+    const FrontRoomsTracedLight::FPaintedForTest Painted; // It reads the source's shadow turns.
     UWorld* World=UWorld::CreateWorld(EWorldType::Game,false);
     if (!TestNotNull(TEXT("SP2 test world"),World)) return false;
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);

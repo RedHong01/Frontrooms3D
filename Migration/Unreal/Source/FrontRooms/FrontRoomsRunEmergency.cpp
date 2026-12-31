@@ -1,4 +1,5 @@
 #include "FrontRoomsRunEmergency.h"
+#include "FrontRoomsPanelLight.h"
 #include "FrontRoomsTracedLight.h"
 
 #include "Components/SceneComponent.h"
@@ -179,6 +180,8 @@ namespace FrontRoomsRunEmergency
 
     void FState::Update(const FAlarmLayout& Layout, const FAlarm& Alarm, const std::optional<FAlarmPoint>& Viewer)
     {
+        // The source has no bounce here. Where the light is traced the corridor gives it back by itself.
+        const float Bounce = FrontRoomsPanelLight::Bounce(FrontRoomsTracedLight::IsLive());
         for (int32 I = 0; I < Units.Num(); ++I)
         {
             const auto& Unit = Units[I];
@@ -205,6 +208,7 @@ namespace FrontRoomsRunEmergency
                     const float Cull = Viewer && !Optic.goal ?
                         Source::EmergencyCull(Layout,*Viewer,{float(Local.Y*.01),float(Local.Z*.01),float(Local.X*.01)}) : 1.f;
                     Light->SetIntensity(Optic.sourceIntensity*Level*Cull*CandelaPerSourceUnit);
+                    Light->SetIndirectLightingIntensity(Bounce);
                     Light->SetVisibility(bOn && Cull > 0.f);
                 }
             }

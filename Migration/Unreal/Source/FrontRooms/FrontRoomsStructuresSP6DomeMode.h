@@ -43,6 +43,7 @@ class FRONTROOMS_API AFrontRoomsStructuresSP6DomeWalker : public AFrontRoomsStru
     GENERATED_BODY()
 
 public:
+    AFrontRoomsStructuresSP6DomeWalker();
     FVector Feet() const;
     int32 SourceStop() const { return Index; }
     void ReturnToGalleryEntry() { StopAt(0); }

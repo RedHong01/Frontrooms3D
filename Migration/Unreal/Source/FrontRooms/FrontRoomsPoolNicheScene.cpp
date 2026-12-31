@@ -1,8 +1,10 @@
 #include "FrontRoomsPoolNicheScene.h"
 
+#include "FrontRoomsPanelLight.h"
 #include "FrontRoomsPhotometry.h"
 #include "FrontRoomsPoolRoutePlan.h"
 #include "FrontRoomsProceduralLighting.h"
+#include "FrontRoomsTracedLight.h"
 #include "Components/SceneComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -216,7 +218,7 @@ namespace FrontRoomsPoolNicheScene
             Light->SetOuterConeAngle(55.f);
             Light->SetAttenuationRadius(Placement.Range * Metre);
             Light->SetLightColor(Placement.Tint, false);
-            Light->SetCastShadows(false); // Unity's niches have nonzero salts and do not spend the fixture shadow budget.
+            Light->SetCastShadows(false); // Painted, they stay outside the source's shadow budget: its niches have nonzero salts.
             Light->SetIndirectLightingIntensity(0.f);
             Light->SetVolumetricScatteringIntensity(0.f);
             Light->SetIntensity(0.f);
@@ -233,6 +235,7 @@ namespace FrontRoomsPoolNicheScene
     {
         const float Dt = FMath::IsFinite(DeltaSeconds) ? FMath::Max(0.f, DeltaSeconds) : 0.f;
         const bool bFlashingReduced = FrontRoomsProceduralLighting::GetReduceFlashing();
+        const bool bTraced = FrontRoomsTracedLight::IsLive();
         for (auto& Fixture : Fixtures)
         {
             const float Level = Lamps::Advance(Fixture.Lamp, Dt, bFlashingReduced);
@@ -242,12 +245,13 @@ namespace FrontRoomsPoolNicheScene
 
             auto* Light = Fixture.Light.Get();
             const float Distance = Light && Listener ? static_cast<float>(FVector::Dist2D(Light->GetComponentLocation(), *Listener)) : 0.f;
-            const float Fade = FMath::Clamp((LightRadius - Distance) / LightFade, 0.f, 1.f);
+            const float Fade = FMath::Clamp((LightRadius - FrontRoomsPanelLight::FadeDistance(Distance, bTraced)) / LightFade, 0.f, 1.f);
             const bool bLit = Light && Fade > 0.f && Level > .01f;
             const float Live = bLit ? Fade * Level : 0.f;
             if (Light)
             {
                 Light->SetVisibility(bLit);
+                FrontRoomsPanelLight::Trace(Light, bTraced);
                 Light->SetIntensity(FrontRoomsPhotometry::CandelaPerUnityIntensity * Placement.Power * Live);
             }
             Fixture.ThrownRadiance = Placement.Thrown * Live;

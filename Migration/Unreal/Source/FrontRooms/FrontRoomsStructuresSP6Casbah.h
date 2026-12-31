@@ -13,7 +13,7 @@ namespace FrontRoomsStructuresSP6Casbah
 
     struct FParts
     {
-        TWeakObjectPtr<UDynamicMeshComponent> Draw;
+        TArray<TWeakObjectPtr<UDynamicMeshComponent>> Draws;
         TArray<TWeakObjectPtr<UBoxComponent>> Solids;
         FString Error;
     };

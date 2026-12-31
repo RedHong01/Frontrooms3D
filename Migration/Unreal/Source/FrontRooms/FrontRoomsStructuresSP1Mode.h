@@ -12,6 +12,7 @@ class FRONTROOMS_API AFrontRoomsStructuresSP1Walker : public AFrontRoomsStructur
     GENERATED_BODY()
 
 public:
+    AFrontRoomsStructuresSP1Walker();
     void GoToStop(int32 Index);
     void UseSlide();
     void ToggleRelayBody();

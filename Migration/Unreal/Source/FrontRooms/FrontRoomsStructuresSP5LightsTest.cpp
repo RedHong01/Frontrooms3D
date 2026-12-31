@@ -34,7 +34,7 @@ namespace
             int32 Index=0;
             bool bGood=true;
             const auto Slots=Fixtures.GetSlots();
-            if (!Test.TestEqual(TEXT("All source SP5 emitters, no extra twin-head flood"),Slots.Num(),33)) return false;
+            if (!Test.TestEqual(TEXT("All source SP5 emitters, no extra twin-head flood"),Slots.Num(),36)) return false;
             LightSource::Layout([&](LightSource::Lamp Source)
             {
                 const auto& Entry=Slots[Index++];

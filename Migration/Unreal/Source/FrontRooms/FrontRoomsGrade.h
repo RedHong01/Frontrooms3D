@@ -8,7 +8,8 @@
 // The original's zone looks (Assets/Resources/Rendering/FrontRoomsPost*.asset) in Unreal's camera controls.
 namespace FrontRoomsGrade
 {
-    enum class EZone : uint8 { Level0, Office, PoolClub, PoolHall, PoolLevel, PoolDark, Run, Count };
+    // The last two are the grade of the display rooms' own pools (FrontRoomsStructuresLook), seen outside their rooms' looks.
+    enum class EZone : uint8 { Level0, Office, PoolClub, PoolHall, PoolLevel, PoolDark, Run, DisplayPool, DisplayPoolDark, Count };
 
     struct FLook
     {

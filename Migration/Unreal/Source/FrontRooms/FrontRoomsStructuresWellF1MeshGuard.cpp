@@ -136,6 +136,8 @@ bool Build(AActor& Owner,USceneComponent& Root,FParts& Out)
     Draw->SetTangentsType(EDynamicMeshComponentTangentsMode::AutoCalculated);
     Draw->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
     Draw->SetCanEverAffectNavigation(false);
+    // Rays would take its wire panels for solid boards (see FrontRoomsLumenShell::IsWire).
+    Draw->SetVisibleInRayTracing(false);
     Draw->SetMesh(MoveTemp(Geometry));
     Draw->RegisterComponent();
     Out.Draw=Draw;

@@ -83,6 +83,8 @@ namespace
                                 auto* Material = Primitive->GetMaterial(Id++);
                                 const FString Expected = FString(TEXT("M_")) + UTF8_TO_TCHAR(Name.data());
                                 Test.TestTrue(TEXT("SP1 slot points to its authored surface package"), Material && Material->GetName() == Expected);
+                                Test.TestEqual(TEXT("Light comes through the milky sections alone"),
+                                    Material && Material->GetShadingModels().HasShadingModel(MSM_TwoSidedFoliage), Name.starts_with("Prop_Gelcoat_SLA_"));
                             }
                         }
                     }

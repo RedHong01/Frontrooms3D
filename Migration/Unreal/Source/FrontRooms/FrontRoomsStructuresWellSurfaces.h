@@ -14,7 +14,7 @@ namespace FrontRoomsStructuresWellSurfaces
     {
         int32 Storey;
         bool bGlazing;
-        TObjectPtr<UDynamicMeshComponent> Mesh;
+        TArray<TObjectPtr<UDynamicMeshComponent>> Pieces;
     };
 
     struct FParts

@@ -23,6 +23,7 @@
 #include "FrontRoomsPoolNicheScene.h"
 #include "FrontRoomsPoolValanceScene.h"
 #include "FrontRoomsStreamedDoor.h"
+#include "FrontRoomsTracedLight.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/WorldSettings.h"
 #include "HAL/FileManager.h"
@@ -191,7 +192,7 @@ namespace
             const auto* Lens = Fixture.Lens.Get();
             if (Light && Light->IsRegistered() && Housing && Housing->IsRegistered() && Lens && Lens->IsRegistered() &&
                 Fixture.LensDrive.IsValid() && Housing->GetRelativeLocation().Equals(Spec.Ring, .01) &&
-                Light->GetRelativeLocation().Equals(Spec.Source, .01) && !Light->CastShadows &&
+                Light->GetRelativeLocation().Equals(Spec.Source, .01) && Light->CastShadows == FrontRoomsTracedLight::IsLive() &&
                 Light->GetForwardVector().Equals(Route.GetActorTransform().TransformVectorNoScale(Spec.Aim), .001) &&
                 FMath::IsNearlyEqual(Light->AttenuationRadius, Spec.Range * 100.f, .01f))
                 ++Mounted;
@@ -205,7 +206,7 @@ namespace
     }
 
     void CheckNosingRaster(FAutomationTestBase& Test, AFrontRoomsPoolRouteWorld& Route,
-        UDynamicMeshComponent& Component, FVector Edge, FVector Descent, int32 Variant)
+        TConstArrayView<USceneComponent*> Pieces, FVector Edge, FVector Descent, int32 Variant)
     {
         if (!GDynamicRHI || RHIGetInterfaceType() != ERHIInterfaceType::D3D12) return;
         const FTransform Transform = Route.GetActorTransform();
@@ -219,7 +220,7 @@ namespace
         Capture->ProjectionType = ECameraProjectionMode::Perspective;
         Capture->FOVAngle = 32.f;
         Capture->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList;
-        Capture->ShowOnlyComponent(&Component);
+        for (auto* Piece : Pieces) Capture->ShowOnlyComponent(Cast<UPrimitiveComponent>(Piece));
         Capture->ShowFlags.SetAntiAliasing(false);
         Capture->ShowFlags.SetScreenPercentage(false);
         Capture->ShowFlags.SetPostProcessing(false);
@@ -282,6 +283,9 @@ namespace
         const auto* Nosing = FrontRoomsPoolRouteMaterials::Load(FrontRoomsPoolRouteMaterials::EFinish::Nosing);
         if (!Test.TestNotNull(TEXT("The built route has its rendered architecture and original plain nosing material"),
             Surface && Nosing ? Surface : nullptr)) return;
+        TArray<USceneComponent*> Pieces;
+        Surface->GetChildrenComponents(false, Pieces);
+        Test.TestTrue(TEXT("The whole architecture is drawn in its pieces"), Pieces.Num() > 1 && !Surface->GetMesh()->TriangleCount());
         int32 Rounded = 0, Flat = 0;
         TArray<FVector> ExpectedRoundMidpoints;
         TOptional<FVector> CameraEdge;
@@ -318,14 +322,16 @@ namespace
 
         int32 ActualTriangles = 0, SourceUVTriangles = 0;
         TBitArray<> Found(false, ExpectedRoundMidpoints.Num());
-        Surface->ProcessMesh([&](const UE::Geometry::FDynamicMesh3& Mesh)
+        for (auto* Entry : Pieces)
+        if (auto* Piece = Cast<UDynamicMeshComponent>(Entry))
+        Piece->ProcessMesh([&](const UE::Geometry::FDynamicMesh3& Mesh)
         {
             const auto& Attr = *Mesh.Attributes();
             const auto& Normals = *Attr.PrimaryNormals();
             const auto& UVs = *Attr.PrimaryUV();
             for (const int32 Id : Mesh.TriangleIndicesItr())
             {
-                if (Surface->GetMaterial(Attr.GetMaterialID()->GetValue(Id)) != Nosing) continue;
+                if (Piece->GetMaterial(Attr.GetMaterialID()->GetValue(Id)) != Nosing) continue;
                 ++ActualTriangles;
                 const auto Vertices = Mesh.GetTriangle(Id);
                 const auto UV = UVs.GetTriangle(Id);
@@ -351,7 +357,7 @@ namespace
         Test.TestEqual(TEXT("Every rounded nose follows the original 2 mm proud, six-segment shell in place"), MatchedRounds, Rounded);
         Test.TestEqual(TEXT("The rounded and flat nosing triangles match the original ribbon, rims and caps"), ActualTriangles, 52 * Rounded + 24 * Flat);
         Test.TestEqual(TEXT("Every rendered nosing triangle uses the original absolute metre face projection"), SourceUVTriangles, ActualTriangles);
-        if (CameraEdge.IsSet()) CheckNosingRaster(Test, Route, *Surface, CameraEdge.GetValue(), CameraDescent, Plan->Variant);
+        if (CameraEdge.IsSet()) CheckNosingRaster(Test, Route, Pieces, CameraEdge.GetValue(), CameraDescent, Plan->Variant);
     }
 
     void CheckWaterGeometry(FAutomationTestBase& Test, AFrontRoomsPoolRouteWorld& Route)

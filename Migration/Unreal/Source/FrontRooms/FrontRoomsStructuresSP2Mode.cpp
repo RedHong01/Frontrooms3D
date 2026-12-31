@@ -17,7 +17,9 @@
 #include "../../../UnrealCore/FrontRoomsStructuresWellUpperDetails.hpp"
 
 #include <type_traits>
+#include "FrontRoomsPoolLook.h"
 #include "FrontRoomsProceduralLighting.h"
+#include "FrontRoomsRoomAmbient.h"
 #include "Engine/LocalPlayer.h"
 #include "Kismet/GameplayStatics.h"
 #include "SceneView.h"
@@ -191,6 +193,15 @@ void AFrontRoomsStructuresSP2Mode::InitGame(const FString& MapName,const FString
     Root->RegisterComponent();
     Root->SetWorldLocation(Cm(Source::Site));
 
+    // Every floor has its own look. The pool's reaches up to the service floor, so it shows only from below.
+    const auto FloorLook=[&](const TCHAR* Name,FrontRoomsGrade::EZone Zone,Well::Point Centre,Well::Point Size)
+    {
+        UFrontRoomsGradeVolume::Attach(*District,*Root,Name,Zone,FTransform(Cm(Centre)),Cm(Size)*.5,250.f,1.f);
+    };
+    FloorLook(TEXT("OfficeLook"),FrontRoomsGrade::EZone::Office,{12.f,Source::F2+1.6f,10.5f},{24.f,3.4f,21.f});
+    FloorLook(TEXT("RunLook"),FrontRoomsGrade::EZone::Run,{12.f,Source::F1+1.45f,10.5f},{24.f,3.1f,21.f});
+    PoolLook=FrontRoomsPoolLook::Hang(*District,*Root,FrontRoomsGrade::EZone::PoolLevel,{0.,0.,24.,21.,0.,Source::Lid0});
+
     FrontRoomsStructuresWellSurfaces::FParts Shell;
     FrontRoomsStructuresWellArcadeArt::FParts Arcade;
     FrontRoomsStructuresWellB3Art::FParts Core;
@@ -356,6 +367,12 @@ void AFrontRoomsStructuresSP2Mode::Tick(float DeltaSeconds)
     {
         const double Feet=Walker->GetActorLocation().Z-Walker->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight();
         if(Feet<(Source::Site.up-1.12-3.)*100.)Visit(*Walker,0);
+        const bool bPool=Feet<=(Source::Site.up+Source::F1-.3)*100.;
+        if(PoolLook.IsValid())PoolLook->SetVisibility(bPool && FrontRoomsPoolLook::RoomLooksOn());
+        Walker->BaseLook->SetLook(bPool?FrontRoomsGrade::EZone::DisplayPool:FrontRoomsGrade::EZone::Level0);
+        using FrontRoomsRoomAmbient::ESet;
+        const bool bRun=Feet<=(Source::Site.up+Source::F2-.3)*100.;
+        FrontRoomsRoomAmbient::Want(GetWorld(),bPool?ESet::DisplayPool:bRun?ESet::Run:ESet::Level0);
         FSceneViewProjectionData Projection;
         FConvexVolume Frustum;
         const auto* Local=Player->GetLocalPlayer();

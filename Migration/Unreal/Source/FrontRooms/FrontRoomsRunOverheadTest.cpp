@@ -118,6 +118,11 @@ bool FFrontRoomsRunOverheadNativeMount::RunTest(const FString&)
             {
                 return Material && Material->GetFName() == TEXT("M_Prop_PlasticPutty");
             }));
+        TestFalse(TEXT("Every finish of the junction fixture may be drawn as instances, so none falls back to the grey default"),
+            Materials.ContainsByPredicate([](const UMaterialInterface* Material)
+            {
+                return !Material || !Material->GetUsageByFlag(MATUSAGE_InstancedStaticMeshes);
+            }));
     }
     return true;
 }

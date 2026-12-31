@@ -46,15 +46,16 @@ bool FFrontRoomsSP2UpperSurfaces::RunTest(const FString&)
     for(const FBatch& Draw:Actual.Batches)
     {
         if(!TestTrue(TEXT("Each dry shell section uses the physics-only source collision paired at runtime"),
-            Draw.Mesh->GetCollisionEnabled()==ECollisionEnabled::NoCollision))return false;
+            !Draw.Pieces.IsEmpty() && !Draw.Pieces.ContainsByPredicate([](const UDynamicMeshComponent* Piece)
+                {return Piece->GetCollisionEnabled()!=ECollisionEnabled::NoCollision;})))return false;
         TSet<FString> Used;
-        Draw.Mesh->GetDynamicMesh()->ProcessMesh([&](const UE::Geometry::FDynamicMesh3& Mesh)
+        for(const UDynamicMeshComponent* Piece:Draw.Pieces)Piece->ProcessMesh([&](const UE::Geometry::FDynamicMesh3& Mesh)
         {
             if(!Mesh.HasAttributes() || !Mesh.Attributes()->GetMaterialID())return;
             for(int32 Triangle:Mesh.TriangleIndicesItr())
             {
                 const int32 Slot=Mesh.Attributes()->GetMaterialID()->GetValue(Triangle);
-                if(const auto* Material=Draw.Mesh->GetMaterial(Slot))Used.Add(Material->GetName());
+                if(const auto* Material=Piece->GetMaterial(Slot))Used.Add(Material->GetName());
             }
         });
         if(Draw.Storey==0)

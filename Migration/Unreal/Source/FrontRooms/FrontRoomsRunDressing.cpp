@@ -8,6 +8,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/CollisionProfile.h"
 #include "Engine/StaticMesh.h"
+#include "FrontRoomsLumenShell.h"
 #include "FrontRoomsRuntimeMesh.h"
 #include "FrontRoomsSurfaceBinding.h"
 #include "GameFramework/Actor.h"
@@ -131,6 +132,7 @@ namespace FrontRoomsRunDressing
             Params.bMarkPackageDirty = false;
             FrontRoomsRuntimeMesh::PrepareStreaming(*Mesh, {&Description});
             if (!Mesh->BuildFromMeshDescriptions({&Description}, Params)) return nullptr;
+            FrontRoomsLumenShell::GiveCards(*Mesh, Description);
             Mesh->GetBodySetup()->bNeverNeedsCookedCollisionData = true;
             return Mesh;
         }

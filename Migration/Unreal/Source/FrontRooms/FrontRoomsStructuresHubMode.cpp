@@ -15,8 +15,10 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "FrontRoomsLampLensMaterial.h"
+#include "FrontRoomsPanelLight.h"
 #include "FrontRoomsPhotometry.h"
 #include "FrontRoomsProceduralLighting.h"
+#include "FrontRoomsRoomAmbient.h"
 #include "FrontRoomsStructuresGalleryTravel.h"
 #include "FrontRoomsStructuresHubSigns.h"
 #include "FrontRoomsSurfaceBinding.h"
@@ -195,6 +197,7 @@ bool AFrontRoomsStructuresHubMode::Build()
     auto& Root=Part<USceneComponent>(*Hall,nullptr,TEXT("StructuresHub"));
     Hall->SetRootComponent(&Root);
     Root.RegisterComponent();
+    FrontRoomsRoomAmbient::Want(GetWorld(),FrontRoomsRoomAmbient::ESet::Level0);
 
     for(const auto& Slab:Source::Shell)
         Shape(*Hall,Root,*Cube,*Room[static_cast<int32>(Slab.finish)],TEXT("StructuresHubShell"),Cm(Slab.center),Cm(Slab.size),true);
@@ -217,12 +220,13 @@ bool AFrontRoomsStructuresHubMode::Build()
         const FTransform Hung(At-FVector(0,0,Hang));
         HousingBatch.AddInstance(Hung);
         const int32 Index=LensBatch.AddInstance(Hung);
-        auto& Lamp=Part<USpotLightComponent>(*Hall,&Root,TEXT("StructuresHubL03"));
+        auto& Lamp=Part<UFrontRoomsPanelLightComponent>(*Hall,&Root,TEXT("StructuresHubL03"));
+        Lamp.SetLens(Lens->GetBoundingBox().TransformBy(Hung));
         Lamp.SetRelativeLocation(At-FVector(0,0,Source::EmitterDrop*100.f));
         Lamp.SetRelativeRotation(FVector::DownVector.Rotation());
         Lamp.SetIntensityUnits(ELightUnits::Candelas);
         Lamp.SetIntensity(5.f*FrontRoomsPhotometry::CandelaPerUnityIntensity);
-        Lamp.SetLightColor(FrontRoomsLampLens::LinearPropertyBlockEmission(FLinearColor(1.f,.96f,.88f)),false);
+        Lamp.SetLightColor(FrontRoomsLampLens::LinearPropertyBlockEmission(FLinearColor(1.f,.96f,.88f)));
         Lamp.SetAttenuationRadius(1000.f);
         Lamp.SetInnerConeAngle(48.f);
         Lamp.SetOuterConeAngle(81.f);

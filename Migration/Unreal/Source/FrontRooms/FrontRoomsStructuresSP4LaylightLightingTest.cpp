@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "FrontRoomsStructuresSP4LaylightLighting.h"
+#include "FrontRoomsTracedLight.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SpotLightComponent.h"
@@ -17,6 +18,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSP4LaylightLighting,"FrontRooms.Structures.SP4
 
 bool FSP4LaylightLighting::RunTest(const FString&)
 {
+    const FrontRoomsTracedLight::FPaintedForTest Painted; // It reads the source's shadow turns.
     namespace Original=frontrooms::structures::sp4::laylight;
     if (!GEngine) return false;
     auto* World=UWorld::CreateWorld(EWorldType::Game,false);

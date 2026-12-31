@@ -2,6 +2,7 @@
 
 #include "FrontRoomsPoolRouteWorld.h"
 #include "FrontRoomsSurfaceBinding.h"
+#include "FrontRoomsTracedLight.h"
 
 #include "Components/MeshComponent.h"
 #include "DynamicRHI.h"
@@ -31,6 +32,8 @@ namespace FrontRoomsPoolPlanarRoute
 
         Tier ActiveTier()
         {
+            // Traced reflections show the whole pool in the water, so it needs no second picture.
+            if (FrontRoomsTracedLight::IsLive()) return Tier::Probe;
             const auto* Quality = UGameUserSettings::GetGameUserSettings();
             const int32 Overall = Quality ? Quality->GetOverallScalabilityLevel() : INDEX_NONE;
             const int32 Detail = Overall >= 0 ? Overall : Quality ? Quality->GetReflectionQuality() : 0;

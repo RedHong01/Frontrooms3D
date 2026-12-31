@@ -3,6 +3,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "FrontRoomsLampLensMaterial.h"
+#include "FrontRoomsPanelLight.h"
 #include "FrontRoomsPhotometry.h"
 #include "FrontRoomsStructuresSP4LaylightArt.h"
 #include "FrontRoomsSurfaceBinding.h"
@@ -34,7 +35,7 @@ namespace FrontRoomsStructuresSP4LaylightLighting
 
         USpotLightComponent& Mount(AActor& Owner,USceneComponent& Root,int32 Index)
         {
-            auto* Lamp=NewObject<USpotLightComponent>(&Owner,NAME_None,RF_Transient);
+            auto* Lamp=NewObject<UFrontRoomsPanelLightComponent>(&Owner,NAME_None,RF_Transient);
             Owner.AddInstanceComponent(Lamp);
             Lamp->SetupAttachment(&Root);
             Lamp->SetMobility(EComponentMobility::Movable);
@@ -46,9 +47,11 @@ namespace FrontRoomsStructuresSP4LaylightLighting
             Lamp->SetIntensityUnits(ELightUnits::Candelas);
             Lamp->SetIntensity(PeakCandela);
             const auto Tint=Original::Tint;
-            Lamp->SetLightColor(FrontRoomsLampLens::LinearPropertyBlockEmission(FLinearColor(Tint.x,Tint.y,Tint.z)),false);
+            Lamp->SetLightColor(FrontRoomsLampLens::LinearPropertyBlockEmission(FLinearColor(Tint.x,Tint.y,Tint.z)));
             Lamp->SetCastShadows(false);
             Lamp->SetAffectReflection(true);
+            // Each lamp stands for its share of the panels: twelve cover the 15 m by 12 m of the void.
+            Lamp->SetLens(375.,400.);
             Lamp->RegisterComponent();
             return *Lamp;
         }

@@ -5,6 +5,7 @@
 #include "Engine/CollisionProfile.h"
 #include "FrontRoomsStructuresWellSpiralArtData.inl"
 #include "FrontRoomsStructuresWellSpiralTodayData.inl"
+#include "FrontRoomsLumenShell.h"
 #include "FrontRoomsSurfaceBinding.h"
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInterface.h"
@@ -106,7 +107,7 @@ namespace
 bool Build(AActor& Owner,USceneComponent& Root,FParts& Out,bool bToday)
 {
     Out.Error.Reset();
-    auto* Draw=Out.Draw.Get();
+    auto* Draw=Cast<UFrontRoomsShellComponent>(Out.Draw.Get());
     if (Draw)
     {
         if (Draw->GetOwner()!=&Owner || Draw->GetAttachParent()!=&Root)
@@ -145,7 +146,7 @@ bool Build(AActor& Owner,USceneComponent& Root,FParts& Out,bool bToday)
 
     if (!Draw)
     {
-        Draw=NewObject<UDynamicMeshComponent>(&Owner,NAME_None,RF_Transient);
+        Draw=NewObject<UFrontRoomsShellComponent>(&Owner,NAME_None,RF_Transient);
         Owner.AddInstanceComponent(Draw);
         Draw->SetupAttachment(&Root);
         Draw->SetMobility(EComponentMobility::Movable);
@@ -153,8 +154,7 @@ bool Build(AActor& Owner,USceneComponent& Root,FParts& Out,bool bToday)
         Draw->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
         Draw->SetCanEverAffectNavigation(false);
     }
-    Draw->ConfigureMaterialSet(Materials);
-    Draw->SetMesh(MoveTemp(Geometry));
+    FrontRoomsLumenShell::FillWhole(*Draw,MoveTemp(Geometry),Materials);
     if (!Draw->IsRegistered()) Draw->RegisterComponent();
     Out.Draw=Draw;
     Out.bToday=bToday;

@@ -1,8 +1,10 @@
 #include "FrontRoomsPoolValanceScene.h"
 
+#include "FrontRoomsPanelLight.h"
 #include "FrontRoomsPhotometry.h"
 #include "FrontRoomsPoolRoutePlan.h"
 #include "FrontRoomsProceduralLighting.h"
+#include "FrontRoomsTracedLight.h"
 #include "Components/SceneComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -180,9 +182,9 @@ namespace FrontRoomsPoolValanceScene
         }
 
         USpotLightComponent* MakeSpot(USceneComponent& Root, const FVector& Position, const FVector& Direction,
-            float Outer, float Inner, float Range)
+            float Outer, float Inner, float Range, const FBox& Lens = FBox(ForceInit))
         {
-            auto* Light = MakePart<USpotLightComponent>(Root, Position);
+            auto* Light = MakePart<UFrontRoomsPanelLightComponent>(Root, Position);
             Light->SetRelativeRotation(Direction.Rotation());
             Light->SetOuterConeAngle(Outer * .5f);
             Light->SetInnerConeAngle(Inner * .5f);
@@ -194,6 +196,7 @@ namespace FrontRoomsPoolValanceScene
             Light->SetIndirectLightingIntensity(0.f);
             Light->SetVolumetricScatteringIntensity(0.f);
             Light->SetVisibility(false);
+            Light->SetLens(Lens);
             Light->RegisterComponent();
             return Light;
         }
@@ -212,14 +215,13 @@ namespace FrontRoomsPoolValanceScene
         }
 
         void TickSpot(USpotLightComponent* Light, Lamps::State& Drive, float DeltaSeconds, bool bReduceFlashing,
-            float SourcePower, const TOptional<FVector>& Listener)
+            float SourcePower, const TOptional<FVector>& Listener, bool bTraced)
         {
             const float Level = Lamps::Advance(Drive, DeltaSeconds, bReduceFlashing);
             if (!Light) return;
-            const float Fade = Listener.IsSet() ? FMath::Clamp(
-                (LightRadius - static_cast<float>(FVector::Dist2D(Light->GetComponentLocation(), Listener.GetValue()))) / 300.f,
-                0.f, 1.f) : 1.f;
-            const bool bOn = Fade > 0.f && Level > .01f;
+            const float Distance = Listener.IsSet() ? static_cast<float>(FVector::Dist2D(Light->GetComponentLocation(), Listener.GetValue())) : 0.f;
+            const float Fade = FMath::Clamp((LightRadius - FrontRoomsPanelLight::FadeDistance(Distance, bTraced)) / 300.f, 0.f, 1.f);
+            const bool bOn = SourcePower * Fade > 0.f && Level > .01f;
             Light->SetIntensity(bOn ? FrontRoomsPhotometry::CandelaPerUnityIntensity * SourcePower * Level * Fade : 0.f);
             Light->SetVisibility(bOn);
         }
@@ -307,7 +309,8 @@ namespace FrontRoomsPoolValanceScene
             Fixture.Strip = MakeBox(RouteRoot, *Cube, *Strip, Entry.Center + FVector::UpVector * 6.5, StripSize);
             Fixture.UpDrive = Roll(Source.Seed, Entry.LampCell, 1 + Entry.Wall, Tier, Entry.Lamp);
             Fixture.BounceDrive = Roll(Source.Seed, Entry.LampCell, 3 + Entry.Wall, Tier, Entry.Lamp);
-            Fixture.Up = MakeSpot(RouteRoot, Entry.Center + FVector::UpVector * 10., FVector::UpVector, 150.f, 100.f, 3.6f);
+            Fixture.Up = MakeSpot(RouteRoot, Entry.Center + FVector::UpVector * 10., FVector::UpVector, 150.f, 100.f, 3.6f,
+                FBox::BuildAABB(Entry.Center + FVector::UpVector * 6.5, StripSize * .5));
             Fixture.Bounce = MakeSpot(RouteRoot, Entry.Center + FVector::DownVector * 10., FVector::DownVector, 170.f, 130.f, 4.2f);
         }
         Tick(0.f);
@@ -317,10 +320,12 @@ namespace FrontRoomsPoolValanceScene
     void FState::Tick(float DeltaSeconds, TOptional<FVector> Listener)
     {
         const bool bReduceFlashing = FrontRoomsProceduralLighting::GetReduceFlashing();
+        const bool bTraced = FrontRoomsTracedLight::IsLive();
         for (auto& Fixture : Fixtures)
         {
-            TickSpot(Fixture.Up.Get(), Fixture.UpDrive, DeltaSeconds, bReduceFlashing, 3.06f, Listener);
-            TickSpot(Fixture.Bounce.Get(), Fixture.BounceDrive, DeltaSeconds, bReduceFlashing, 1.63f, Listener);
+            TickSpot(Fixture.Up.Get(), Fixture.UpDrive, DeltaSeconds, bReduceFlashing, 3.06f, Listener, bTraced);
+            // The spot below stands in for what the ceiling throws back.
+            TickSpot(Fixture.Bounce.Get(), Fixture.BounceDrive, DeltaSeconds, bReduceFlashing, bTraced ? 0.f : 1.63f, Listener, bTraced);
         }
     }
 

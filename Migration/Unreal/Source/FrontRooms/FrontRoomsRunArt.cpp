@@ -1,6 +1,7 @@
 #include "FrontRoomsRunArt.h"
 #include "FrontRoomsAlarmZoneCardArt.h"
 #include "FrontRoomsPhoneText.h"
+#include "FrontRoomsPanelLight.h"
 #include "FrontRoomsPhotometry.h"
 
 #include "Components/SceneComponent.h"
@@ -14,6 +15,7 @@
 #include "FrontRoomsRunD9.h"
 #include "FrontRoomsRunSideLite.h"
 #include "FrontRoomsSurfaceBinding.h"
+#include "FrontRoomsTracedLight.h"
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
@@ -194,6 +196,7 @@ namespace FrontRoomsRunArt
             Spot->SetCastShadows(true);
             Spot->SetIntensity(FrontRoomsPhotometry::SpotLumens(5.5f, Spot->OuterConeAngle));
             Spot->RegisterComponent();
+            FrontRoomsPanelLight::Share(*Spot);
             const FHalo Halo = HaloMesh ? AttachHalo(Owner,Parent,*HaloMesh,*HaloMaterial,At,Facing,Parts) : FHalo{};
             Strips.Add({Spot, WhiteTube->CreateDynamicMaterialInstance(0, WhiteMaterial),
                 RedTube->CreateDynamicMaterialInstance(0, RedMaterial), Halo});
@@ -231,11 +234,13 @@ namespace FrontRoomsRunArt
         const FLinearColor RedLight = FrontRoomsLampLens::LinearPropertyBlockEmission(RedTyped);
         const FName Emission(EmissionParameter);
         TArray<FrontRoomsRunSideLite::FStripLight,TInlineAllocator<14>> LiteStripLights;
+        // The halo on the soffit stands in for light that comes back up from the floor.
+        const float PaintedHalo = FrontRoomsTracedLight::IsLive() ? 0.f : 1.f;
         for (int32 I = 0; I < Strips.Num(); ++I)
         {
             FStrip& Strip = Strips[I];
             const Run::StripDrive Drive = Run::RunStrip(Layout, Alarm, Armed, I, bReduceFlashing);
-            Strip.Halo.Update(Drive.white,Drive.red);
+            Strip.Halo.Update(Drive.white * PaintedHalo,Drive.red * PaintedHalo);
             if (Strip.White.IsValid())
                 Strip.White->SetVectorParameterValue(Emission, FrontRoomsLampLens::LinearPropertyBlockEmission(WhiteTyped * (2.6f * Drive.whiteLens)));
             if (Strip.Red.IsValid())

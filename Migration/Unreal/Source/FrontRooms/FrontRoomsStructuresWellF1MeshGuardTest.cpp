@@ -44,6 +44,7 @@ bool FSP2WellF1MeshGuard::RunTest(const FString&)
     if (!TestTrue(TEXT("The mesh guard preserves the existing physical strip"),
         Draw && Draw->GetAttachParent()==Root && Draw->GetCollisionEnabled()==ECollisionEnabled::NoCollision))
         return false;
+    TestTrue(TEXT("Rays pass its wire panels, which they would take for boards"),Draw->bVisibleInRayTracing==0);
     const FName Materials[]={TEXT("M_Prop_StainlessSatin"),TEXT("M_Prop_WireMesh")};
     bool bOk=TestEqual(TEXT("Opaque frame and cutout wire occupy two original slots"),
         Draw->GetNumMaterials(), static_cast<int32>(UE_ARRAY_COUNT(Materials)));

@@ -84,6 +84,7 @@ private:
 
     UPROPERTY(Transient)
     TObjectPtr<AActor> District;
+    TWeakObjectPtr<UFrontRoomsGradeVolume> PoolLook;
     FrontRoomsStructuresWellCollision::FParts Collision;
     FrontRoomsStructuresWellUpperFixtures::FState UpperFixtures;
     FrontRoomsStructuresWellLowerFixtures::FState LowerFixtures;

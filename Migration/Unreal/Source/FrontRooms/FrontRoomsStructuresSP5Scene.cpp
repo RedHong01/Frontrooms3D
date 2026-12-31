@@ -1,5 +1,8 @@
 #include "FrontRoomsStructuresSP5Scene.h"
 
+#include "FrontRoomsGrade.h"
+#include "FrontRoomsLumenShell.h"
+#include "FrontRoomsRoomAmbient.h"
 #include "FrontRoomsSurfaceBinding.h"
 #include "FrontRoomsStructuresWellRelayWitness.h"
 #include "FrontRoomsStructuresSP5SignHardware.h"
@@ -9,7 +12,6 @@
 #include "../../../UnrealCore/FrontRoomsSP5TodayArt.hpp"
 
 #include "Components/BoxComponent.h"
-#include "Components/DynamicMeshComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "DynamicMesh/DynamicMesh3.h"
@@ -159,14 +161,11 @@ namespace FrontRoomsStructuresSP5
                 bool bShadows, const TCHAR* Label, bool bMoving = false)
             {
                 if (Mesh.TriangleCount() == 0) return;
-                auto& Component = Attach<UDynamicMeshComponent>(Actor, Parent, Label);
-                Component.SetMobility(bMoving ? EComponentMobility::Movable : EComponentMobility::Static);
-                Component.SetCollisionEnabled(ECollisionEnabled::NoCollision);
-                Component.SetCanEverAffectNavigation(false);
-                Component.SetCastShadow(bShadows);
-                for (int32 I = 0; I < Materials.Num(); ++I) Component.SetMaterial(I, Materials[I]);
-                Component.SetMesh(MoveTemp(Mesh));
-                Component.RegisterComponent();
+                FrontRoomsLumenShell::Mount(Parent, Mesh, Materials, Label, [=](UFrontRoomsShellComponent& Piece)
+                {
+                    Piece.SetMobility(bMoving ? EComponentMobility::Movable : EComponentMobility::Static);
+                    Piece.SetCastShadow(bShadows);
+                });
             }
 
         private:
@@ -237,6 +236,8 @@ namespace FrontRoomsStructuresSP5
         Actor->SetRootComponent(Root);
         Root->SetMobility(EComponentMobility::Static);
         Root->RegisterComponent();
+        UFrontRoomsGradeVolume::Attach(*Actor, *Root, TEXT("RunLook"), FrontRoomsGrade::EZone::Run,
+            FTransform(FVector(2200., 150., -60.)), FVector(2300., 600., 400.), 250.f, 1.f);
 
         // Actual solid topology is separate from decorative render faces and from kit UStaticMesh body setups.
         auto MountBody = [&](const Source::Box& Body)
@@ -308,6 +309,8 @@ namespace FrontRoomsStructuresSP5
                     Group->SetMobility(EComponentMobility::Static);
                     Group->SetStaticMesh(Meshes[Kit.asset]);
                     Group->SetCastShadow(Kit.shadows);
+                    // The steel round the wire goes with it: a mesh is in the rays' scene whole or not at all.
+                    if (FrontRoomsLumenShell::HasWire(*Meshes[Kit.asset])) Group->SetVisibleInRayTracing(false);
                     Group->SetCollisionEnabled(ECollisionEnabled::NoCollision);
                     Group->SetCanEverAffectNavigation(false);
                 }
@@ -410,6 +413,9 @@ namespace FrontRoomsStructuresSP5
     void FScene::Tick(float LongitudinalMetres,float DeltaSeconds,const FVector& Eye,bool bGameModes)
     {
         State.Tick(LongitudinalMetres,IsBuilt());
+        using FrontRoomsRoomAmbient::ESet;
+        if (const auto* Actor=Owner.Get())
+            FrontRoomsRoomAmbient::Want(Actor->GetWorld(),State.Tripped()?ESet::RunTripped:ESet::Run);
         Lamps.Tick(State,DeltaSeconds,Eye,FrontRoomsProceduralLighting::GetReduceFlashing(),bGameModes);
     }
 

@@ -2,9 +2,11 @@
 
 #include "FrontRoomsDoorLeakMaterial.h"
 #include "FrontRoomsLampLensMaterial.h"
+#include "FrontRoomsPanelLight.h"
 #include "FrontRoomsPhotometry.h"
 #include "FrontRoomsRunArtMaterials.h"
 #include "FrontRoomsSurfaceBinding.h"
+#include "FrontRoomsTracedLight.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/CollisionProfile.h"
@@ -220,16 +222,24 @@ namespace FrontRoomsStructuresSP5
                 }
             }
 
-            auto& Spot=Part<USpotLightComponent>(Owner,Root,Parts,
+            auto& Spot=Part<UFrontRoomsPanelLightComponent>(Owner,Root,Parts,
                 FTransform(Convert(Authored.aim).Rotation(),Cm(Authored.emitter)));
             Spot.SetInnerConeAngle(Authored.inner*.5f);
             Spot.SetOuterConeAngle(Authored.outer*.5f);
             Spot.SetAttenuationRadius(Authored.range*100.f);
             Spot.SetIntensityUnits(ELightUnits::Candelas);
             Entry.PeakIntensity=FrontRoomsPhotometry::CandelaPerUnityIntensity*Authored.intensity;
-            Spot.SetLightColor(TypedDrive(Authored.tint),false);
+            Spot.SetLightColor(TypedDrive(Authored.tint));
             Spot.SetCastShadows(false);
             Spot.SetVisibility(false);
+            if (bStrip || Authored.circuit==Circuit::Closet)
+            {
+                FBox Seen=Fixture->Lens->GetBoundingBox().TransformBy(Pose(Authored.mount));
+                // The strip in the riser shaft reaches into the wall beside it, which would shade that part of its light.
+                constexpr double ShaftWall=142.;
+                if (Authored.circuit==Circuit::CorridorStrip) Seen.Max.Y=FMath::Min(Seen.Max.Y,ShaftWall);
+                Spot.SetLens(Seen);
+            }
             Spot.RegisterComponent();
             Entry.Light=&Spot;
         });
@@ -263,6 +273,7 @@ namespace FrontRoomsStructuresSP5
     {
         const bool bTripChanged=!PreviousTrip.IsSet() || PreviousTrip.GetValue()!=Run.Tripped();
         PreviousTrip=Run.Tripped();
+        const bool bTraced=FrontRoomsTracedLight::IsLive();
         for (auto& Entry:Slots)
         {
             auto* Light=Entry.Light.Get();
@@ -271,13 +282,15 @@ namespace FrontRoomsStructuresSP5
             State.spec.scale=Source::CircuitOn(Entry.Circuit,Run)?1.f:0.f;
             const bool bPowerChanged=Entry.LastPower!=State.spec.scale;
             Entry.LastPower=State.spec.scale;
-            State.RefreshBudget(float(FVector::Distance(Eye,Light->GetComponentLocation())*.01),true,false);
+            State.RefreshBudget(FrontRoomsPanelLight::FadeDistance(float(FVector::Distance(Eye,Light->GetComponentLocation())*.01),bTraced),
+                true,false);
             State.TickMode(DeltaSeconds,true,true,bReduceFlashing,bGameModes);
             const auto& Drive=State.output;
             const float Peak=Entry.PeakIntensity*Drive.direct;
             if (Light->Intensity!=Peak) Light->SetIntensity(Peak);
             if (Light->IsVisible()!=Drive.visible) Light->SetVisibility(Drive.visible);
-            if (Light->CastShadows!=Drive.shadow) Light->SetCastShadows(Drive.shadow);
+            const bool bShadow=Drive.shadow || (bTraced && Drive.visible);
+            if (Light->CastShadows!=bShadow) Light->SetCastShadows(bShadow);
             const bool bBattery=Entry.Circuit==Circuit::Battery;
             const bool bStrip=Entry.Circuit==Circuit::CorridorStrip || Entry.Circuit==Circuit::DockStrip;
             if (bPowerChanged || (bStrip && Drive.writeLens))

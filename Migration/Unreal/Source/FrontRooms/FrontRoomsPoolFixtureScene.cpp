@@ -1,6 +1,8 @@
 #include "FrontRoomsPoolFixtureScene.h"
+#include "FrontRoomsPanelLight.h"
 #include "FrontRoomsPhotometry.h"
 #include "FrontRoomsRuntimeMesh.h"
+#include "FrontRoomsTracedLight.h"
 
 #include "FrontRoomsLampLensMaterial.h"
 #include "FrontRoomsLampSpecialMaterials.h"
@@ -226,15 +228,16 @@ namespace FrontRoomsPoolFixtureScene
             return Part;
         }
 
-        ULocalLightComponent* MakeLight(USceneComponent& Root, const FPlacement& Placement, bool bShadow)
+        ULocalLightComponent* MakeLight(USceneComponent& Root, const FPlacement& Placement, bool bShadow, const FBox& Lens = FBox(ForceInit))
         {
             ULocalLightComponent* Light = nullptr;
             if (Placement.Outer > 0.f)
             {
-                auto* Spot = MakePart<USpotLightComponent>(Root, Placement.LightPosition);
+                auto* Spot = MakePart<UFrontRoomsPanelLightComponent>(Root, Placement.LightPosition);
                 Spot->SetOuterConeAngle(Placement.Outer * .5f);
                 Spot->SetInnerConeAngle(Placement.Inner * .5f);
                 Spot->SetRelativeRotation(FVector::DownVector.Rotation());
+                Spot->SetLens(Lens);
                 Light = Spot;
             }
             else Light = MakePart<UPointLightComponent>(Root, Placement.LightPosition);
@@ -431,13 +434,7 @@ namespace FrontRoomsPoolFixtureScene
             }
             Fixture.Lens = Batch;
             Fixture.LensInstance = Batch->AddInstance(FTransform(FQuat::Identity, LensAt));
-            if (bDriven)
-            {
-                const auto Color = LensEmission(Placement, Fixture.State.level);
-                const float RGB[] = {Color.R, Color.G, Color.B};
-                Batch->SetCustomData(Fixture.LensInstance, MakeArrayView(RGB));
-            }
-            Fixture.Light = MakeLight(InRoot, Placement, false);
+            Fixture.Light = MakeLight(InRoot, Placement, false, Mesh->GetBoundingBox().ShiftBy(LensAt));
         }
         for (const auto& Batch : Lenses)
             if (auto* Mesh = Batch.Get()) Mesh->RegisterComponent();
@@ -452,6 +449,7 @@ namespace FrontRoomsPoolFixtureScene
         const float Dt = FMath::Max(0.f, DeltaSeconds);
         Clock += Dt;
         const bool bReduceFlashing = FrontRoomsProceduralLighting::GetReduceFlashing();
+        const bool bTraced = FrontRoomsTracedLight::IsLive();
 
         struct FCandidate
         {
@@ -461,7 +459,6 @@ namespace FrontRoomsPoolFixtureScene
         TArray<FCandidate> Candidates;
         TArray<int32> Leaving;
         TBitArray<> Seen(false, Fixtures.Num());
-        TSet<UInstancedStaticMeshComponent*> UpdatedLenses;
         for (int32 Index = 0; Index < Fixtures.Num(); ++Index)
         {
             auto& Fixture = Fixtures[Index];
@@ -469,21 +466,22 @@ namespace FrontRoomsPoolFixtureScene
             const float Level = Lamps::Advance(Fixture.State, Dt, bReduceFlashing);
             const FVector World = Anchor->GetComponentTransform().TransformPosition(Placement.LightPosition);
             const float Distance = Listener ? static_cast<float>(FVector::Dist2D(World, Listener.GetValue())) : 0.f;
-            const float Fade = FMath::Clamp((LightRadius - Distance) / LightFade, 0.f, 1.f);
+            const float Fade = FMath::Clamp((LightRadius - FrontRoomsPanelLight::FadeDistance(Distance, bTraced)) / LightFade, 0.f, 1.f);
             const bool bLit = Fade > 0.f && Level > .01f;
             Fixture.Intensity = bLit ? FrontRoomsPhotometry::CandelaPerUnityIntensity * Placement.Power * Level * Fade : 0.f;
             if (Listener && bLit) Fixture.LastLitAt = Clock;
-            if (Listener && Placement.bCanShadow && Distance < ShadowRadius && Clock - Fixture.LastLitAt < ShadowKeep)
+            const bool bPanel = Placement.Kind != EKind::Fire && Placement.Kind != EKind::LockerGlobe;
+            if (!bPanel) FrontRoomsPanelLight::Trace(Fixture.Light.Get(), bTraced);
+            if (!bTraced && Listener && Placement.bCanShadow && Distance < ShadowRadius && Clock - Fixture.LastLitAt < ShadowKeep)
             {
                 Candidates.Add({Index, Distance - (Fixture.bWantsShadow ? ShadowHold : 0.f)});
                 Seen[Index] = true;
             }
-            if (auto* Lens = Fixture.Lens.Get(); Lens && (Placement.Kind != EKind::Fire && Placement.Kind != EKind::LockerGlobe))
+            if (auto* Lens = Fixture.Lens.Get(); Lens && bPanel && Level != Fixture.LensLevel)
             {
                 const auto Color = LensEmission(Placement, Level);
                 const float RGB[] = {Color.R, Color.G, Color.B};
-                Lens->SetCustomData(Fixture.LensInstance, MakeArrayView(RGB));
-                UpdatedLenses.Add(Lens);
+                if (Lens->SetCustomData(Fixture.LensInstance, MakeArrayView(RGB))) Fixture.LensLevel = Level;
             }
             if (auto* Housing = Fixture.Housing.Get())
             {
@@ -494,7 +492,6 @@ namespace FrontRoomsPoolFixtureScene
                     Soil->SetVisibility(LensDistance < Special::TrofferSoilCullCm);
             }
         }
-        for (auto* Lens : UpdatedLenses) Lens->MarkRenderStateDirty();
 
         for (const int32 Index : PreviousShadows)
         {

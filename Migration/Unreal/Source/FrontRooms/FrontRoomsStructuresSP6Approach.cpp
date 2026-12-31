@@ -2,6 +2,7 @@
 
 #include "FrontRoomsStructuresSP6DomeMode.h"
 #include "FrontRoomsStructuresSP6ApproachData.inl"
+#include "FrontRoomsLumenShell.h"
 #include "FrontRoomsSurfaceBinding.h"
 
 #include "Components/BoxComponent.h"
@@ -163,13 +164,9 @@ namespace FrontRoomsStructuresSP6Approach
                 Face(Shape.centre-Z,X,Y,-Shape.forward,Side);
             }
 
-            void MountDraw(AActor& Owner,USceneComponent& Root,const TArray<UMaterialInterface*>& Palette,const TCHAR* Label)
+            void MountDraw(USceneComponent& Root,const TArray<UMaterialInterface*>& Palette,const TCHAR* Label)
             {
-                auto& Draw=Attach<UDynamicMeshComponent>(Owner,Root,Label);
-                Draw.SetCollisionEnabled(ECollisionEnabled::NoCollision);
-                for(int32 I=0;I<Palette.Num();++I) Draw.SetMaterial(I,Palette[I]);
-                Draw.SetMesh(MoveTemp(Mesh));
-                Draw.RegisterComponent();
+                FrontRoomsLumenShell::Mount(Root,Mesh,Palette,Label);
             }
 
         private:
@@ -234,7 +231,7 @@ namespace FrontRoomsStructuresSP6Approach
             }
             for (uint32 I=0;I<Meshes;++I)
                 if (!ArtDraw.Batch(Reader,Palette.Num())) return false;
-            ArtDraw.MountDraw(Owner,Root,Palette,Label);
+            ArtDraw.MountDraw(Root,Palette,Label);
         }
         if (Reader.Position!=Reader.Data.Num()) return false;
         UE_LOG(LogTemp,Display,TEXT("SP6 dry approach mounted five source rooms with %d colliders and %d authored tile roles"),TotalColliders,Palette.Num());

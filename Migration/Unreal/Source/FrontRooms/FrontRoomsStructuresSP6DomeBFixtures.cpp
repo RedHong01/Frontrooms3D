@@ -2,7 +2,9 @@
 
 #include "FrontRoomsDoorLeakMaterial.h"
 #include "FrontRoomsLampLensMaterial.h"
+#include "FrontRoomsPanelLight.h"
 #include "FrontRoomsPhotometry.h"
+#include "FrontRoomsTracedLight.h"
 #include "FrontRoomsStructuresSP6DryFixtures.h"
 #include "FrontRoomsStructuresSP6PoolFixtures.h"
 #include "Components/PointLightComponent.h"
@@ -113,12 +115,18 @@ bool FState::Build(AActor& Owner,USceneComponent& Root,int32 FirstShadowOrdinal)
         UPointLightComponent* Light=nullptr;
         if (Plan.form==Source::Form::Spot)
         {
-            auto* Spot=Attach.template operator()<USpotLightComponent>(LightAt,Frame.ToQuat());
+            auto* Spot=Attach.template operator()<UFrontRoomsPanelLightComponent>(LightAt,Frame.ToQuat());
+            // A square as large as the round lens.
+            if (Plan.diameter>0.f) Spot->SetLens(Plan.diameter*88.6,Plan.diameter*88.6);
             Spot->SetOuterConeAngle(Plan.outer*.5f);
             Spot->SetInnerConeAngle(Plan.inner*.5f);
             Light=Spot;
         }
-        else Light=Attach.template operator()<UPointLightComponent>(LightAt,Frame.ToQuat());
+        else
+        {
+            Light=Attach.template operator()<UPointLightComponent>(LightAt,Frame.ToQuat());
+            FrontRoomsPanelLight::Share(*Light);
+        }
 
         Lamp.Light=Light;
         Light->SetIntensityUnits(ELightUnits::Candelas);
@@ -171,17 +179,18 @@ void FState::Tick(float DeltaSeconds,FVector Eye,bool bCurrent,bool bForceCaptur
     bLastForce=bForceCapture;
     if (!Clock.BudgetDue(DeltaSeconds,bRefresh)) return;
 
+    const bool bTraced=FrontRoomsTracedLight::IsLive();
     for (const auto& Lamp:Lamps)
     {
         auto* Light=Lamp.Light.Get();
         if (!Light) continue;
-        const float Distance=float(FVector::Distance(Eye,Light->GetComponentLocation())*.01);
+        const float Distance=FrontRoomsPanelLight::FadeDistance(float(FVector::Distance(Eye,Light->GetComponentLocation())*.01),bTraced);
         const auto& Plan=Lamp.SourceLamp;
         const float Gain=bEnabled?Policy::Budget(Distance,bCurrent,false,Plan.view,bForceCapture,1.f):0.f;
         const bool bOn=Gain>.001f;
         if (Light->IsVisible()!=bOn) Light->SetVisibility(bOn);
         if (bOn && Light->Intensity!=Lamp.PeakCandela*Gain) Light->SetIntensity(Lamp.PeakCandela*Gain);
-        const bool bShadow=bOn && (Plan.forcedShadow || (Distance<9.f && Policy::MayShadow(Lamp.ShadowOrdinal,false)));
+        const bool bShadow=bOn && (bTraced || Plan.forcedShadow || (Distance<9.f && Policy::MayShadow(Lamp.ShadowOrdinal,false)));
         if (Light->CastShadows!=bShadow) Light->SetCastShadows(bShadow);
     }
 }

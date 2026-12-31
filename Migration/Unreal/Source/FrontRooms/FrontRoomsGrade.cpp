@@ -45,6 +45,10 @@ namespace
             1.05f, .55f, {1.f, .93f, .78f}, .444f, {.01f, .02f, .022f}, .22f, .06f},
         /* Run       */ {-.1f, 12.f, -10.f, {5985.f, 0.f}, One, One, 0.f, {.97f, 1.f, .94f}, {1.f, .99f, .93f},
             1.f, .6f, One, .368f, FVector3f::ZeroVector, .22f, .06f},
+        /* DisplayPool     */ {.6f, -4.f, 2.f, {5989.f, -.0172f}, One, {1.f, .99f, .94f}, .035f, {.97f, 1.f, .94f}, {1.f, .99f, .93f},
+            1.05f, .55f, {1.f, .93f, .78f}, .444f, {.05f, .045f, .03f}, .22f, .06f},
+        /* DisplayPoolDark */ {.6f, -4.f, 6.f, {5306.f, -.0171f}, One, {1.f, .99f, .94f}, .035f, {.97f, 1.f, .94f}, {1.f, .99f, .93f},
+            1.05f, .55f, {1.f, .93f, .78f}, .444f, {.05f, .045f, .03f}, .22f, .06f},
     };
     static_assert(UE_ARRAY_COUNT(Profiles) == int32(EZone::Count));
 

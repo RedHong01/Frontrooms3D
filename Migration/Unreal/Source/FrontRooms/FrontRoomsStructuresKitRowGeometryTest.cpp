@@ -53,15 +53,21 @@ bool FFrontRoomsKitRowDryGeometry::RunTest(const FString&)
     for (auto* Component:Draw)
     {
         TestTrue(TEXT("Draw batches keep collision on exclusive physical shapes"),Component->GetCollisionEnabled()==ECollisionEnabled::NoCollision);
+        bool bWire=false;
         Component->GetDynamicMesh()->ProcessMesh([&](const UE::Geometry::FDynamicMesh3& Mesh)
         {
             if (!Mesh.HasAttributes()||!Mesh.Attributes()->GetMaterialID()) return;
             for (int32 Id:Mesh.TriangleIndicesItr())
             {
                 const int32 Slot=Mesh.Attributes()->GetMaterialID()->GetValue(Id);
-                if (const auto* Material=Component->GetMaterial(Slot)) Used.Add(Material->GetName());
+                if (const auto* Material=Component->GetMaterial(Slot))
+                {
+                    Used.Add(Material->GetName());
+                    bWire|=Material->GetFName()==TEXT("M_Prop_WireMesh");
+                }
             }
         });
+        TestEqual(TEXT("Wire mesh, and nothing else, stays out of the rays, which would take it for a board"),Component->bVisibleInRayTracing==0,bWire);
     }
     for (const TCHAR* Required:{TEXT("M_L0_Wallpaper"),TEXT("M_L0_Carpet"),TEXT("M_L0_Ceiling"),
         TEXT("M_Prop_PoolTile_FieldMesh"),TEXT("M_Prop_PoolTile_Nosing"),TEXT("M_Glass_Window"),TEXT("M_Prop_WireMesh"),

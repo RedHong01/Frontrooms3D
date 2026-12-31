@@ -180,7 +180,7 @@ namespace
                     FMath::IsNearlyEqual(Spot->Intensity, Power * CandelaPerUnityIntensity) &&
                     FMath::IsNearlyEqual(Spot->AttenuationRadius, Range * 100.f) &&
                     FMath::IsNearlyEqual(Spot->InnerConeAngle, Inner) && FMath::IsNearlyEqual(Spot->OuterConeAngle, Outer) &&
-                    Spot->LightColor == FrontRoomsLampLens::LinearPropertyBlockEmission(Color).ToFColor(false) &&
+                    Spot->LightColor == FrontRoomsLampLens::LinearPropertyBlockEmission(Color).ToFColor(true) &&
                     Spot->ComponentHasTag(HallTag));
             };
             for (int32 I = 0; I < int32(Night::TrofferMounts.size()); ++I)
@@ -221,7 +221,7 @@ namespace
                 const FLinearColor Tint(Night::LineColor.x, Night::LineColor.y, Night::LineColor.z);
                 if (!Test.TestTrue(TEXT("Each real SL-A point matches its source mid-frame, aqua and radius"),
                     Found && (*Found)->GetRelativeLocation().Equals(FrontRoomsStructuresSP1::ToWorld(P), .01) &&
-                    (*Found)->LightColor == FrontRoomsLampLens::LinearPropertyBlockEmission(Tint).ToFColor(false) &&
+                    (*Found)->LightColor == FrontRoomsLampLens::LinearPropertyBlockEmission(Tint).ToFColor(true) &&
                     FMath::IsNearlyEqual((*Found)->AttenuationRadius, Night::LineRange * 100.f)))
                 {
                     bLines = false;

@@ -17,6 +17,8 @@ namespace FrontRoomsSurfaceBinding
 namespace FrontRoomsSurfaceBinding
 {
     bool GenerateSP4Laylight(const TArray<TSharedPtr<FJsonValue>>& Profiles);
+    /** The slide's milky tube and the well's glass pavers: light from behind comes through them. */
+    bool GenerateThinLaminates(const TArray<TSharedPtr<FJsonValue>>& Profiles);
     bool GeneratePlacardLens(const TArray<TSharedPtr<FJsonValue>>& Profiles);
     bool GenerateGlass(const TArray<TSharedPtr<FJsonValue>>& Profiles);
     bool GenerateReceptionDamage(const TArray<TSharedPtr<FJsonValue>>& Profiles, TArray<UMaterialInterface*>& Out);

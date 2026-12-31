@@ -1,6 +1,10 @@
 #include "FrontRoomsStructuresSP1Scene.h"
 
+#include "FrontRoomsLumenShell.h"
+#include "FrontRoomsPanelLight.h"
 #include "FrontRoomsPhotometry.h"
+#include "FrontRoomsPoolLook.h"
+#include "FrontRoomsRoomAmbient.h"
 #include "FrontRoomsStructuresSP1WallBoxes.h"
 
 #include "FrontRoomsStructuresSP3Flight.hpp"
@@ -352,12 +356,10 @@ namespace FrontRoomsStructuresSP1
 
             void Finish()
             {
-                auto& Skin = Attach<UDynamicMeshComponent>(Owner, Root, TEXT("SP1DistrictShell"));
-                Skin.SetCollisionEnabled(ECollisionEnabled::NoCollision);
-                Skin.SetTangentsType(EDynamicMeshComponentTangentsMode::AutoCalculated);
-                Skin.SetMesh(MoveTemp(Visible));
-                Skin.ConfigureMaterialSet(Mats);
-                Skin.RegisterComponent();
+                FrontRoomsLumenShell::Mount(Root, Visible, Mats, TEXT("SP1DistrictShell"), [](UFrontRoomsShellComponent& Skin)
+                {
+                    Skin.SetTangentsType(EDynamicMeshComponentTangentsMode::AutoCalculated);
+                });
 
                 auto& Walk = Attach<UDynamicMeshComponent>(Owner, Root, TEXT("SP1UpperWalkTop"));
                 Walk.SetVisibility(false);
@@ -509,6 +511,18 @@ namespace FrontRoomsStructuresSP1
         Owner->AddInstanceComponent(Root);
         Owner->SetRootComponent(Root);
         Root->RegisterComponent();
+        const auto Tower = Source::TowerCentre;
+        const FrontRoomsPoolLook::FRoom Looks[] = {
+            {-10.5, 0., 10.5, 21., 0., Lid},
+            {-10.5, 0., 4.5, 6., Upper, UpperLid},
+            {4.5, 0., 10.5, 3., Upper, UpperLid},
+            {Tower.x - 1.8, Tower.z - 1.8, Tower.x + 1.8, Tower.z + 1.8, 0., UpperLid},
+            {10.5, 0., 13.5, 9., 0., UpperLid},
+            {-19.5, 0., -10.5, 21., -.15, 6.6},
+            {-19.5, 21., -4.5, 30., 0., 4.5},
+        };
+        for (const auto& Look : Looks) FrontRoomsPoolLook::Hang(*Owner, *Root, FrontRoomsGrade::EZone::PoolLevel, Look);
+        FrontRoomsRoomAmbient::Want(&World, FrontRoomsRoomAmbient::ESet::DisplayPool);
         FRoomBuilder Room(*Owner, *Root);
         Room.Mats = {Deck, Field, Block};
 
@@ -693,16 +707,16 @@ namespace FrontRoomsStructuresSP1
 
         // Source emitter requests in BuildLamps, in the same native candela convention used by gallery SP3.
         // P1-A lamp/ceiling kit fitting, bounce pairing, temperament and CCT/exposure are a subsequent optical slice.
-        const auto Spot = [&](Vec3 Position, Vec3 Direction, float Inner, float Outer, float Intensity, float Range, FLinearColor Typed) -> USpotLightComponent&
+        const auto Spot = [&](Vec3 Position, Vec3 Direction, float Inner, float Outer, float Intensity, float Range, FLinearColor Typed) -> UFrontRoomsPanelLightComponent&
         {
-            auto& Light = Attach<USpotLightComponent>(*Owner, *Root, TEXT("SP1SourceEmitter"));
+            auto& Light = Attach<UFrontRoomsPanelLightComponent>(*Owner, *Root, TEXT("SP1SourceEmitter"));
             Light.SetRelativeLocationAndRotation(ToWorld(Position), ToWorld(Direction).Rotation());
             Light.SetInnerConeAngle(Inner);
             Light.SetOuterConeAngle(Outer);
             Light.SetAttenuationRadius(Range * 100.f);
             Light.SetIntensityUnits(ELightUnits::Candelas);
             Light.SetIntensity(Intensity * CandelaPerUnityIntensity);
-            Light.SetLightColor(FrontRoomsLampLens::LinearPropertyBlockEmission(Typed), false);
+            Light.SetLightColor(FrontRoomsLampLens::LinearPropertyBlockEmission(Typed));
             Light.SetCastShadows(false);
             Light.RegisterComponent();
             return Light;
@@ -713,10 +727,16 @@ namespace FrontRoomsStructuresSP1
             auto& Light = Spot(Position + Outward * .14f, Up, 35.f, 55.f, Intensity, Range, FLinearColor(.9f, .97f, 1.f));
             if (WallIndex < Night::HallWallCount) Light.ComponentTags.Add(HallLightTag);
             WallBoxes.BindSpot(WallIndex++, Light);
+            FrontRoomsPanelLight::Follow(Light);
         };
+        const auto Fill = [&](float X, float H, float Z, float Intensity, float Range) -> auto&
+        {
+            return Spot({X, H, Z}, -Up, 55.f, 75.f, Intensity, Range, FLinearColor(.92f, .98f, 1.f));
+        };
+        // Under a lid without wall boxes the source hangs a small flush lamp.
         const auto Down = [&](float X, float H, float Z, float Intensity, float Range)
         {
-            return &Spot({X, H, Z}, -Up, 55.f, 75.f, Intensity, Range, FLinearColor(.92f, .98f, 1.f));
+            Fill(X, H, Z, Intensity, Range).SetLens(30., 30.);
         };
         Wash({-1.5f, 5.4f, .15f}, {0.f, 0.f, 1.f}, 10.f, 15.f);
         Wash({4.5f, 5.4f, .15f}, {0.f, 0.f, 1.f}, 10.f, 15.f);
@@ -735,7 +755,12 @@ namespace FrontRoomsStructuresSP1
         };
         for (const FVector2f P : {FVector2f(-1.5f, 4.5f), {4.5f, 4.5f}, {-7.5f, 10.5f}, {-1.5f, 10.5f},
             {4.5f, 10.5f}, {-7.5f, 16.5f}, {-1.5f, 16.5f}, {4.5f, 16.5f}})
-            TrackHall(*Down(P.X, Lid - .07f, P.Y, 4.f, 14.f));
+        {
+            // What the hall's lid throws back from the wall boxes.
+            auto& Light = Fill(P.X, Lid - .07f, P.Y, 4.f, 14.f);
+            FrontRoomsPanelLight::StandIn(Light);
+            TrackHall(Light);
+        }
         Down(-2.5f, UpperLid - .07f, 5.2f, 1.6f, 6.f);
         Down(3.f, UpperLid - .07f, 1.f, 1.6f, 6.f);
         Down(7.5f, UpperLid - .07f, 1.5f, 1.4f, 6.f);
@@ -748,6 +773,7 @@ namespace FrontRoomsStructuresSP1
             const auto C = Night::TrofferColor;
             auto& Light = Spot(Night::TrofferEmitter(Night::TrofferMounts[I]), -Up, 48.f, 81.f,
                 Night::TrofferIntensity, Night::TrofferRange, FLinearColor(C.x, C.y, C.z));
+            Light.SetLens(56., 116.);
             Light.ComponentTags.Add(FName(*FString::Printf(TEXT("SP1GridTroffer%d"), I)));
             TrackHall(Light);
         }
@@ -756,6 +782,7 @@ namespace FrontRoomsStructuresSP1
             const auto C = Night::BounceColor;
             auto& Light = Spot(Night::BounceEmitter(Night::BounceOrigins[I]), Up, 55.f, 75.f,
                 Night::BounceIntensity, Night::BounceRange, FLinearColor(C.x, C.y, C.z));
+            FrontRoomsPanelLight::StandIn(Light);
             Light.ComponentTags.Add(FName(*FString::Printf(TEXT("SP1GridBounce%d"), I)));
             TrackHall(Light);
         }
@@ -765,13 +792,14 @@ namespace FrontRoomsStructuresSP1
             Light.ComponentTags.Add(FName(*FString::Printf(TEXT("SP1SLANightLine%d"), Index)));
             Light.SetRelativeLocation(ToWorld(Position));
             Light.SetLightColor(FrontRoomsLampLens::LinearPropertyBlockEmission(
-                FLinearColor(Night::LineColor.x, Night::LineColor.y, Night::LineColor.z)), false);
+                FLinearColor(Night::LineColor.x, Night::LineColor.y, Night::LineColor.z)));
             Light.SetIntensityUnits(ELightUnits::Candelas);
             Light.SetAttenuationRadius(Night::LineRange * 100.f);
             Light.SetIntensity(0.f);
             Light.SetCastShadows(false);
             Light.SetVisibility(false);
             Light.RegisterComponent();
+            FrontRoomsPanelLight::Share(Light);
             NightLights.Add(&Light);
         });
 
@@ -780,11 +808,10 @@ namespace FrontRoomsStructuresSP1
             auto& Draw = ShellDraws.AddDefaulted_GetRef();
             for (int32 Lod = 0; Lod < 3; ++Lod)
             {
-                auto& Shell = Attach<UDynamicMeshComponent>(*Owner, *Root, TEXT("SP1GelcoatShell"));
+                auto& Shell = Attach<UFrontRoomsShellComponent>(*Owner, *Root, TEXT("SP1GelcoatShell"));
                 Shell.SetCollisionEnabled(ECollisionEnabled::NoCollision);
                 Shell.SetTangentsType(EDynamicMeshComponentTangentsMode::AutoCalculated);
-                Shell.SetMesh(ConvertFlume(Cluster.lods[Lod], Draw.Bounds));
-                Shell.ConfigureMaterialSet(Palette);
+                FrontRoomsLumenShell::FillWhole(Shell, ConvertFlume(Cluster.lods[Lod], Draw.Bounds), Palette);
                 Shell.SetVisibility(Lod == 0);
                 Shell.RegisterComponent();
                 Draw.Lods[Lod] = &Shell;
@@ -837,6 +864,9 @@ namespace FrontRoomsStructuresSP1
     {
         if (bNight == bEnabled) return;
         bNight = bEnabled;
+        using FrontRoomsRoomAmbient::ESet;
+        if (const auto* Owner = Site.Get())
+            FrontRoomsRoomAmbient::Want(Owner->GetWorld(), bNight ? ESet::DisplayPoolNight : ESet::DisplayPool);
         const float Scale = bNight ? Night::HallNightScale : 1.f;
         WallBoxes.SetHallScale(Scale);
         for (const auto& Lamp : HallLights)

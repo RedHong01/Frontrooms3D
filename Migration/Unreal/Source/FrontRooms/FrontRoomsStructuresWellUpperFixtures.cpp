@@ -3,6 +3,7 @@
 #include "../../../UnrealCore/FrontRoomsStructuresWellUpperDetails.hpp"
 #include "FrontRoomsLampLensMaterial.h"
 #include "FrontRoomsLampSpecialMaterials.h"
+#include "FrontRoomsPanelLight.h"
 #include "FrontRoomsPhotometry.h"
 #include "FrontRoomsSurfaceBinding.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -52,17 +53,17 @@ namespace FrontRoomsStructuresWellUpperFixtures
             return Part;
         }
 
-        USpotLightComponent& Spot(AActor& Owner,USceneComponent& Root,FVector Position,FVector Direction,
+        UFrontRoomsPanelLightComponent& Spot(AActor& Owner,USceneComponent& Root,FVector Position,FVector Direction,
             float Intensity,float Range,float Outer,float Inner,FLinearColor SourceColor)
         {
-            auto& Light=*Add<USpotLightComponent>(Owner,Root);
+            auto& Light=*Add<UFrontRoomsPanelLightComponent>(Owner,Root);
             Light.SetRelativeLocationAndRotation(Position,Direction.Rotation());
             Light.SetOuterConeAngle(Outer*.5f);
             Light.SetInnerConeAngle(Inner*.5f);
             Light.SetAttenuationRadius(Range*100.f);
             Light.SetIntensityUnits(ELightUnits::Candelas);
             Light.SetIntensity(Intensity*CandelaPerUnityIntensity);
-            Light.SetLightColor(FrontRoomsLampLens::LinearPropertyBlockEmission(SourceColor),false);
+            Light.SetLightColor(FrontRoomsLampLens::LinearPropertyBlockEmission(SourceColor));
             Light.SetCastShadows(false);
             Light.RegisterComponent();
             return Light;
@@ -115,6 +116,7 @@ namespace FrontRoomsStructuresWellUpperFixtures
             const FVector Emit=Mount-FVector(0.,0.,6.);
             const auto Tint=bOffice?FLinearColor(.90f,.96f,1.f):FLinearColor(1.f,.96f,.88f);
             auto& Light=Spot(Owner,Root,Emit,FVector::DownVector,bOffice?6.f:5.f,10.f,162.f,96.f,Tint);
+            Light.SetLens(LensMesh->GetBoundingBox().TransformBy(Hung));
             Policy::Spec Spec;
             Spec.view=bView;
             Lighting->Add(Light,Emit,Spec,&Lenses,Index,bOffice?&OfficeDrive:&Level0Drive);

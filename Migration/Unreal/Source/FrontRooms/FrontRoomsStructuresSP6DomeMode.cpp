@@ -2,6 +2,9 @@
 #include "FrontRoomsStructuresGalleryTravel.h"
 #include "FrontRoomsStructuresDryHidSession.h"
 
+#include "FrontRoomsLumenShell.h"
+#include "FrontRoomsPoolLook.h"
+#include "FrontRoomsRoomAmbient.h"
 #include "FrontRoomsSurfaceBinding.h"
 #include "FrontRoomsStructuresSP6Approach.h"
 #include "FrontRoomsStructuresSP6C8.h"
@@ -236,6 +239,20 @@ namespace FrontRoomsStructuresSP6
         Actor->SetRootComponent(Root);
         Actor->AddInstanceComponent(Root);
         Root->RegisterComponent();
+        constexpr double Std=2.9, Tall=5.4, DomeDeck=-1.8, DeepFloor=-3., WadeFloor=-1.2;
+        const FrontRoomsPoolLook::FRoom Looks[]={
+            {3.,-3.,6.,6.,0.,Std},
+            {0.,6.,12.,21.,0.,Tall},
+            {-6.,21.,9.,36.,0.,Tall},
+            {3.,30.,6.,36.,0.,Std},
+            {9.,24.,21.,42.,0.,Tall},
+            {-3.,36.,9.,48.,DomeDeck,6.},
+            {-3.,48.,3.,60.3,DeepFloor,-.6},
+            {-18.,3.,0.,21.,WadeFloor,Tall},
+            {6.,-3.,15.,3.,0.,Std},
+        };
+        for (const auto& Look:Looks) FrontRoomsPoolLook::Hang(*Actor,*Root,FrontRoomsGrade::EZone::PoolLevel,Look);
+        FrontRoomsRoomAmbient::Want(&World,FrontRoomsRoomAmbient::ESet::DisplayPool);
         if(bWithApproach)
         {
             FrontRoomsStructuresSP6C8::FParts C8;
@@ -280,12 +297,7 @@ namespace FrontRoomsStructuresSP6
         DrawRelayStandIn(Visible);
         for (const auto& Quad:Plan.solidQuads) Walk.Face(Quad,Up,0);
 
-        auto& Draw=Attach<UDynamicMeshComponent>(*Actor,*Root,TEXT("DomeAuthoredTile"));
-        Draw.SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        Draw.SetCanEverAffectNavigation(false);
-        for (int32 I=0;I<Palette.Num();++I) Draw.SetMaterial(I,Palette[I]);
-        Draw.SetMesh(MoveTemp(Visible.Mesh));
-        Draw.RegisterComponent();
+        FrontRoomsLumenShell::Mount(*Root,Visible.Mesh,Palette,TEXT("DomeAuthoredTile"));
 
         auto& Ramp=Attach<UDynamicMeshComponent>(*Actor,*Root,TEXT("B4MWalkTop"));
         Ramp.SetVisibility(false);
@@ -367,6 +379,11 @@ namespace
         return Player.WasInputKeyJustPressed(EKeys::Home) && !Player.IsInputKeyDown(EKeys::LeftShift) &&
             !Player.IsInputKeyDown(EKeys::RightShift);
     }
+}
+
+AFrontRoomsStructuresSP6DomeWalker::AFrontRoomsStructuresSP6DomeWalker()
+{
+    BaseLook->SetLook(FrontRoomsGrade::EZone::DisplayPool);
 }
 
 void AFrontRoomsStructuresSP6DomeWalker::SetupPlayerInputComponent(UInputComponent* Input)

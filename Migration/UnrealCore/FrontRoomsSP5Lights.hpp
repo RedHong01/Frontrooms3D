@@ -56,16 +56,18 @@ namespace frontrooms::migration::sp5_lights
 
     inline HeadHardware HeadArt(Vec3 at,Vec3 aim,bool twin)
     {
-        const auto planar=Unit(Vec3{aim.x,0.f,aim.z});
+        // One that hangs from a lid and looks straight down has no side to face: it stands square to the corridor.
+        const bool down=aim.x*aim.x+aim.z*aim.z<=1e-6f;
+        const Vec3 planar=down?Ahead:Unit(Vec3{aim.x,0.f,aim.z});
         const Vec3 direction=HeadDirection(aim);
         const Vec3 right=Cross(Up,planar);
-        const Pose base{twin?at-Up*.1f:at-Up*.286f-planar*.04f,planar,Up};
+        const Pose base{twin?at-Up*.1f:at-Up*.286f-planar*(down?0.f:.04f),planar,Up};
         HeadHardware parts{base,{},{},at-Up*.09f+Unit(aim)*.07f};
         for (int i=0;i<2;++i)
         {
             const Vec3 yoke=base.at+right*(i==0?.112f:-.112f)+Up*.201f+planar*.059f;
             parts.yokes[i]={yoke,planar,Up};
-            parts.sealedBeams[i]={yoke+Up*.085f,direction,Up};
+            parts.sealedBeams[i]={yoke+Up*.085f,direction,down?planar:Up};
         }
         return parts;
     }
@@ -117,6 +119,11 @@ namespace frontrooms::migration::sp5_lights
         head({4.5f,Dock+2.45f,27.15f},Ahead,true);
         head({7.35f,Bay+2.45f,35.6f},{0.f,-.6f,-1.f},false);
         head({2.2f,Bay+2.45f,34.3f},{-1.f,-.6f,-.2f},false);
+
+        // BuildShaft hangs these before all the others. They stand last so that every other lamp keeps its number.
+        out(Strip(Circuit::CorridorStrip,{1.38f,4.2f,13.5f},0.f,5.f,10.f,true,false));
+        head({-1.38f,4.3f,13.5f},East,false);
+        head({0.f,6.45f,13.5f},-Up,false);
     }
 
     inline bool CircuitOn(Circuit circuit,const State& state)

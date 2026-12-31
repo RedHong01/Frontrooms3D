@@ -138,6 +138,7 @@ private:
     void SetGoalOpen(bool bOpen);
     void UpdateLookBackKnock();
     void UpdateLookBackGrit(const FTransform& Corridor);
+    void UpdateAmbient() const;
     frontrooms::migration::run_recede::look_back::PulseEase LookBackPulse;
     TWeakObjectPtr<USceneComponent> ShortRoomRoot,GoalCabinet;
     TWeakObjectPtr<UStaticMeshComponent> LookBackPanicBar;

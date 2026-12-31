@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "FrontRoomsStructuresSP6C8.h"
+#include "FrontRoomsLumenShell.h"
 #include "FrontRoomsStructuresSP6DomeMode.h"
 #include "FrontRoomsStructuresSP6Approach.h"
 #include "../../../UnrealCore/FrontRoomsStructuresSP6C8.hpp"
@@ -145,12 +146,12 @@ bool FFrontRoomsSP6C8Geometry::RunTest(const FString&)
         if (!Room.Error.IsEmpty()) AddError(Room.Error);
         return false;
     }
+    const FrontRoomsLumenShell::FPiecesForTest Drawn(*Owner,*DrawTag.ToString());
     if (!TestEqual(TEXT("98 actual source-shaped query colliders"),Room.Solids.Num(),98) ||
         !TestEqual(TEXT("12 original braced flanges and 12 real saddles"),Room.Fittings.Num(),24) ||
         !TestTrue(TEXT("Source surfaces retain all four opaque materials and 15,188 authored triangles"),
-            Room.Draw.IsValid() && Room.Draw->GetDynamicMesh()->GetTriangleCount()==15188 &&
-            Room.Draw->GetNumMaterials()==4 && Room.Draw->GetMaterial(0)->GetFName()==TEXT("M_Prop_AccessFloor") &&
-            Room.Draw->GetCollisionEnabled()==ECollisionEnabled::NoCollision)) return false;
+            Room.Draws.Num()==Drawn.Parts.Num() && Drawn.Triangles==15188 &&
+            Drawn.Draws(4,{{0,TEXT("M_Prop_AccessFloor")}}))) return false;
 
     int32 RailColliders=0,Flanges=0,Saddles=0;
     for (const auto& Part:Room.Solids)

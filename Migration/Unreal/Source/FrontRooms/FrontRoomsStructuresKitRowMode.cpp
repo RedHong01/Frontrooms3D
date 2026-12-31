@@ -1,6 +1,8 @@
 #include "FrontRoomsStructuresKitRowMode.h"
+#include "FrontRoomsGrade.h"
 #include "FrontRoomsStructuresGalleryTravel.h"
 #include "FrontRoomsProceduralLighting.h"
+#include "FrontRoomsRoomAmbient.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
 #include "Kismet/GameplayStatics.h"
@@ -84,6 +86,11 @@ void AFrontRoomsStructuresKitRowWalker::Tick(float DeltaSeconds)
     const float Half=GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight();
     const auto Feet=Kit::ToLocal(GetActorLocation()-FVector(0.,0.,Half));
     if(Feet.y<Source::BelowY(Source::Hall::Tile)-3.f)GoToStop(0);
+    // Halfway through the gap between the halls.
+    const bool bPool=Feet.z>=12.f;
+    BaseLook->SetLook(bPool?FrontRoomsGrade::EZone::DisplayPool:FrontRoomsGrade::EZone::Level0);
+    using FrontRoomsRoomAmbient::ESet;
+    FrontRoomsRoomAmbient::Want(GetWorld(),bPool?ESet::DisplayPool:ESet::Level0);
 }
 
 bool AFrontRoomsStructuresKitRowWalker::IsRelayBody() const

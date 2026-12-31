@@ -1,6 +1,8 @@
 #include "FrontRoomsStructuresSP4.h"
 #include "FrontRoomsGlassPane.h"
 #include "FrontRoomsPhotometry.h"
+#include "FrontRoomsPanelLight.h"
+#include "FrontRoomsTracedLight.h"
 #include "FrontRoomsStructuresSP4BladeField.h"
 #include "FrontRoomsStructuresSP4LaylightArt.h"
 #include "FrontRoomsStructuresSP4LaylightLighting.h"
@@ -25,6 +27,7 @@
 #include "Engine/StaticMesh.h"
 #include "FrontRoomsDoorLeakMaterial.h"
 #include "FrontRoomsLampLensMaterial.h"
+#include "FrontRoomsLumenShell.h"
 #include "FrontRoomsSurfaceBinding.h"
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -137,6 +140,7 @@ namespace FrontRoomsStructuresSP4
         void Tick(float Delta,FVector Eye,bool bCurrent,bool bForced,bool bReduceFlashing,bool bGameModes)
         {
             const bool bBudget=Clock.BudgetDue(Delta,bInitial || bCurrent!=bPreviousCurrent || bForced!=bPreviousForced);
+            const bool bTraced=FrontRoomsTracedLight::IsLive();
             bInitial=false;
             bPreviousCurrent=bCurrent;
             bPreviousForced=bForced;
@@ -146,7 +150,8 @@ namespace FrontRoomsStructuresSP4
                 if (!Light) continue;
                 auto& State=Entry.PolicyState;
                 if (bBudget)
-                    State.RefreshBudget(float(FVector::Distance(Eye,Light->GetComponentLocation())*.01),bCurrent,bForced);
+                    State.RefreshBudget(FrontRoomsPanelLight::FadeDistance(float(FVector::Distance(Eye,Light->GetComponentLocation())*.01),bTraced),
+                        bCurrent,bForced);
                 State.TickMode(Delta,bCurrent,true,bReduceFlashing,bGameModes);
                 const auto& Output=State.output;
                 if (Light->IsVisible()!=Output.visible) Light->SetVisibility(Output.visible);
@@ -265,6 +270,13 @@ namespace FrontRoomsStructuresSP4
                 Draw.SetVisibility(bVisible);
                 Draw.RegisterComponent();
                 return &Draw;
+            }
+
+            // Rooms go out in pieces that Lumen can light. Small parts that are swapped as one stay one component.
+            void FinishShellBatch()
+            {
+                FrontRoomsGlassPane::Frame(Mesh,Glass);
+                for (auto* Piece:FrontRoomsLumenShell::Mount(Root,Mesh,Materials)) Out.Components.Add(Piece);
             }
 
             void Face(TConstArrayView<FVector> Points,FVector Normal,EFinish Material,
@@ -420,10 +432,10 @@ namespace FrontRoomsStructuresSP4
                 Batch(Asset).AddInstance(FTransform(Along.Rotation(),Position));
             }
 
-            USpotLightComponent& Spot(Source::V Emitter,float Intensity,float Range,float Inner,float Outer,
+            UFrontRoomsPanelLightComponent& Spot(Source::V Emitter,float Intensity,float Range,float Inner,float Outer,
                 FLinearColor AuthoredColor)
             {
-                auto& Light=AddComponent<USpotLightComponent>();
+                auto& Light=AddComponent<UFrontRoomsPanelLightComponent>();
                 Light.SetRelativeLocation(ToUnreal(Emitter));
                 Light.SetRelativeRotation(FVector::DownVector.Rotation());
                 Light.SetInnerConeAngle(Inner*.5f);
@@ -431,7 +443,7 @@ namespace FrontRoomsStructuresSP4
                 Light.SetAttenuationRadius(Range*100.f);
                 Light.SetIntensityUnits(ELightUnits::Candelas);
                 Light.SetIntensity(Intensity*CandelaPerUnityIntensity);
-                Light.SetLightColor(FrontRoomsLampLens::LinearPropertyBlockEmission(AuthoredColor),false);
+                Light.SetLightColor(FrontRoomsLampLens::LinearPropertyBlockEmission(AuthoredColor));
                 Light.SetCastShadows(false);
                 Light.RegisterComponent();
                 return Light;
@@ -525,7 +537,7 @@ namespace FrontRoomsStructuresSP4
                 if (bFullPlate)
                 {
                     Source::FullPlates(*this);
-                    FinishRenderBatch();
+                    FinishShellBatch();
                     BeginRenderBatch();
                     Source::PitAndRaisedWays(*this);
                 }
@@ -534,13 +546,13 @@ namespace FrontRoomsStructuresSP4
                     Source::AdjoiningPlate(*this);
                     Source::SlotConnections(*this);
                 }
-                FinishRenderBatch();
+                FinishShellBatch();
                 BeginRenderBatch();
                 Source::Build(Source::Route::Slot,*this);
-                FinishRenderBatch();
+                FinishShellBatch();
                 BeginRenderBatch();
                 Source::Build(Source::Route::Core,*this);
-                FinishRenderBatch();
+                FinishShellBatch();
                 BeginRenderBatch();
                 for (const Source::Spot& Fixture : LandingFixtures) RenderLandingFixture(Fixture);
                 FinishRenderBatch(false);
@@ -551,7 +563,7 @@ namespace FrontRoomsStructuresSP4
             void operator()(Source::PlateBoundary Stop)
             {
                 if (Stop.level==0) return;
-                FinishRenderBatch();
+                FinishShellBatch();
                 BeginRenderBatch();
             }
             void operator()(Source::Shell) {}
@@ -789,6 +801,7 @@ namespace FrontRoomsStructuresSP4
                 const Source::V Position=SourceSpot.position-Source::Up*.05f;
                 auto& Light=Spot(Position,SourceSpot.intensity,SourceSpot.range,SourceSpot.inner,SourceSpot.outer,
                     FLinearColor(.96f,.97f,1.f));
+                Light.SetLens(SourceSpot.fixture.x*86.,SourceSpot.fixture.y*80.);
                 Out.Lighting->Add(Light,Position,SourceSpot.view);
                 ++Out.LandingSpots;
             }
@@ -802,6 +815,7 @@ namespace FrontRoomsStructuresSP4
                 const int32 Index=Lenses.AddInstance(FTransform(Hang));
                 const Source::V Position=SourceTroffer.position-Source::Up*.06f;
                 auto& Light=Spot(Position,6.f*SourceTroffer.scale,SourceTroffer.range,96.f,162.f,FLinearColor(.90f,.96f,1.f));
+                Light.SetLens(TrofferLens->GetBoundingBox().ShiftBy(Hang));
                 Out.Lighting->Add(Light,Position,SourceTroffer.view,&Lenses,Index);
                 ++Out.Troffers;
             }

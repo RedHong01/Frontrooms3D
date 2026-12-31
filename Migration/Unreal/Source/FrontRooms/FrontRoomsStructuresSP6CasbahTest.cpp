@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "FrontRoomsStructuresSP6Casbah.h"
+#include "FrontRoomsLumenShell.h"
 #include "FrontRoomsStructuresSP6Approach.h"
 #include "FrontRoomsStructuresSP6DomeMode.h"
 #include "../../../UnrealCore/FrontRoomsStructuresSP6Casbah.hpp"
@@ -167,13 +168,11 @@ bool FFrontRoomsSP6CasbahGeometry::RunTest(const FString&)
         return false;
     }
     bool bGood=TestEqual(TEXT("The actual original Casbah collision records are used exactly once"),Room.Solids.Num(),88);
+    const FrontRoomsLumenShell::FPiecesForTest Drawn(*Owner,*DrawTag.ToString());
     bGood&=TestTrue(TEXT("The render mesh keeps its three original surface materials, 10,046 triangles and no duplicate collision"),
-        Room.Draw.IsValid() && Room.Draw->GetNumMaterials()==3 &&
-        Room.Draw->GetMaterial(0)->GetFName()==TEXT("M_Prop_PoolTile_Field108Mesh") &&
-        Room.Draw->GetMaterial(1)->GetFName()==TEXT("M_Prop_PoolTile_FieldMesh") &&
-        Room.Draw->GetMaterial(2)->GetFName()==TEXT("M_Prop_PoolTile_Nosing") &&
-        Room.Draw->GetDynamicMesh()->GetTriangleCount()==10046 &&
-        Room.Draw->GetCollisionEnabled()==ECollisionEnabled::NoCollision);
+        Room.Draws.Num()==Drawn.Parts.Num() && Drawn.Triangles==10046 &&
+        Drawn.Draws(3,{{0,TEXT("M_Prop_PoolTile_Field108Mesh")},{1,TEXT("M_Prop_PoolTile_FieldMesh")},
+            {2,TEXT("M_Prop_PoolTile_Nosing")}}));
     const auto Floor=[&](const TCHAR* Label,Casbah::Vec3 Position,float Expected)
     {
         FHitResult Hit;

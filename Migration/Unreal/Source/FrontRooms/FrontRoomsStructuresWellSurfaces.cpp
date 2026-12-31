@@ -9,6 +9,7 @@
 #include "DynamicMesh/DynamicMesh3.h"
 #include "DynamicMeshEditor.h"
 #include "Engine/CollisionProfile.h"
+#include "FrontRoomsLumenShell.h"
 #include "FrontRoomsSurfaceBinding.h"
 #include "GameFramework/Actor.h"
 #include "Generators/MinimalBoxMeshGenerator.h"
@@ -202,18 +203,13 @@ namespace
                 {
                     auto& Draw=Meshes[Level][Role];
                     if(Draw.TriangleCount()==0)continue;
-                    auto* Component=NewObject<UDynamicMeshComponent>(&Owner,NAME_None,RF_Transient);
-                    Owner.AddInstanceComponent(Component);
-                    Component->SetupAttachment(&Root);
-                    Component->SetCanEverAffectNavigation(false);
-                    Component->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
-                    Component->SetCastShadow(Role==0);
-                    Component->SetAffectDynamicIndirectLighting(Role==0);
-                    Component->ConfigureMaterialSet(Materials);
                     FrontRoomsGlassPane::Frame(Draw,Glazing);
-                    Component->SetMesh(MoveTemp(Draw));
-                    Component->RegisterComponent();
-                    Parts.Batches.Add({Level,Role==1,Component});
+                    FBatch& Batch=Parts.Batches.Add_GetRef({Level,Role==1});
+                    Batch.Pieces.Append(FrontRoomsLumenShell::Mount(Root,Draw,Materials,TEXT("WellShell"),[=](UFrontRoomsShellComponent& Piece)
+                    {
+                        Piece.SetCastShadow(Role==0);
+                        Piece.SetAffectDynamicIndirectLighting(Role==0);
+                    }));
                 }
         }
 

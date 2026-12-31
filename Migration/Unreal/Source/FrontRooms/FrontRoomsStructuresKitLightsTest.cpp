@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "FrontRoomsStructuresKitLights.h"
+#include "FrontRoomsTracedLight.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SpotLightComponent.h"
@@ -18,6 +19,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrontRoomsKitRowDryFixtures,"FrontRooms.Struct
 
 bool FFrontRoomsKitRowDryFixtures::RunTest(const FString&)
 {
+    const FrontRoomsTracedLight::FPaintedForTest Painted; // It reads the source's shadow turns.
     using namespace FrontRoomsStructuresKitLights;
     auto* World=UWorld::CreateWorld(EWorldType::Game,false);
     if (!TestNotNull(TEXT("Isolated world mounts the normal KIT fixture state"),World)) return false;

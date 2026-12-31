@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "FrontRoomsStructuresSP1Mode.h"
+#include "FrontRoomsLumenShell.h"
 #include "FrontRoomsViewportAudit.h"
 
 #include "Components/DynamicMeshComponent.h"
@@ -127,19 +128,15 @@ namespace
             if (!Primitive || !Primitive->GetOwner())
                 return Test.TestTrue(TEXT("The authored flume scene also owns the dry tower"),false);
             TInlineComponentArray<UDynamicMeshComponent*> Parts(Primitive->GetOwner());
-            const auto Draw=Parts.FindByPredicate([](const UDynamicMeshComponent* Part)
-                { return Part->GetName().StartsWith(TEXT("SP1TowerAuthoredTile")); });
+            const FrontRoomsLumenShell::FPiecesForTest Draw(*Primitive->GetOwner(),TEXT("SP1TowerAuthoredTile"));
             const auto Solid=Parts.FindByPredicate([](const UDynamicMeshComponent* Part)
                 { return Part->GetName().StartsWith(TEXT("SP1TowerWalkAndWalls")); });
-            if (!Draw || !Solid || !(*Draw)->GetMesh() || !(*Solid)->GetMesh())
+            if (Draw.Parts.IsEmpty() || !Solid || !(*Solid)->GetMesh())
                 return Test.TestTrue(TEXT("The mounted tower contributes its own dry art and real Chaos geometry"),false);
             bool Ok=Test.TestTrue(TEXT("The source tower triangle roles use the actual tile, mosaic, nosing and stainless surfaces"),
-                (*Draw)->GetMesh()->TriangleCount()==14504 && (*Draw)->GetNumMaterials()==6 &&
-                (*Draw)->GetMaterial(1) && (*Draw)->GetMaterial(1)->GetFName()==TEXT("M_Prop_PoolTile_Field75Mesh") &&
-                (*Draw)->GetMaterial(2) && (*Draw)->GetMaterial(2)->GetFName()==TEXT("M_Prop_PoolTile_MosaicMesh") &&
-                (*Draw)->GetMaterial(3) && (*Draw)->GetMaterial(3)->GetFName()==TEXT("M_Prop_PoolTile_Nosing") &&
-                (*Draw)->GetMaterial(4) && (*Draw)->GetMaterial(4)->GetFName()==TEXT("M_Prop_StainlessSatin") &&
-                (*Draw)->GetCollisionEnabled()==ECollisionEnabled::NoCollision &&
+                Draw.Triangles==14504 &&
+                Draw.Draws(6,{{1,TEXT("M_Prop_PoolTile_Field75Mesh")},{2,TEXT("M_Prop_PoolTile_MosaicMesh")},
+                    {3,TEXT("M_Prop_PoolTile_Nosing")},{4,TEXT("M_Prop_StainlessSatin")}}) &&
                 (*Solid)->GetMesh()->TriangleCount()==4728 && (*Solid)->GetCollisionResponseToChannel(ECC_Pawn)==ECR_Block);
             TInlineComponentArray<UStaticMeshComponent*> Kits(Primitive->GetOwner());
             Ok &= Test.TestEqual(TEXT("All five real wall rail brackets render independently of the walk collision"),

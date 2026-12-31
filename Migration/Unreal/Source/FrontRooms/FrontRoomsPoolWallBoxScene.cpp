@@ -2,7 +2,9 @@
 
 #include "FrontRoomsLampLensMaterial.h"
 #include "FrontRoomsLampSpecialMaterials.h"
+#include "FrontRoomsPanelLight.h"
 #include "FrontRoomsPhotometry.h"
+#include "FrontRoomsTracedLight.h"
 #include "../../../UnrealCore/FrontRoomsMapGenerator.hpp"
 #include "Components/LocalLightComponent.h"
 #include "Components/SceneComponent.h"
@@ -87,7 +89,7 @@ namespace FrontRoomsPoolWallBoxScene
             Light->SetInnerConeAngle(Spot.fullInnerConeDegrees * .5f);
             Light->SetAttenuationRadius(Spot.range * 100.f);
             Light->SetCastShadows(false); // Both source spots have nonzero salts.
-            Light->SetIndirectLightingIntensity(0.f); // The room's real second spot supplies the ceiling bounce.
+            Light->SetIndirectLightingIntensity(0.f); // The second spot paints the ceiling bounce where the light is not traced.
             Light->SetVolumetricScatteringIntensity(0.f);
             Light->RegisterComponent();
             return Light;
@@ -105,16 +107,16 @@ namespace FrontRoomsPoolWallBoxScene
             return FMath::IsFinite(Value) ? FMath::Clamp(Value, 0.f, 1.f) : 0.f;
         }
 
-        float ListenerFade(const USpotLightComponent& Light, TOptional<FVector> Listener)
+        float ListenerFade(const USpotLightComponent& Light, TOptional<FVector> Listener, bool bTraced)
         {
-            constexpr double LightRadiusCm = 1600.;
-            constexpr double FadeLengthCm = 300.;
-            const double Distance = Listener ? FVector::Dist2D(Light.GetComponentLocation(), Listener.GetValue()) : 0.;
-            return static_cast<float>(FMath::Clamp((LightRadiusCm - Distance) / FadeLengthCm, 0., 1.));
+            constexpr float LightRadiusCm = 1600.f;
+            constexpr float FadeLengthCm = 300.f;
+            const float Distance = Listener ? static_cast<float>(FVector::Dist2D(Light.GetComponentLocation(), Listener.GetValue())) : 0.f;
+            return FMath::Clamp((LightRadiusCm - FrontRoomsPanelLight::FadeDistance(Distance, bTraced)) / FadeLengthCm, 0.f, 1.f);
         }
 
         FLinearColor UpdateSpot(FSpot& Fixture, const Source::Spotlight& Spot, const FDrive& Drive, float Seconds,
-            TOptional<FVector> Listener)
+            TOptional<FVector> Listener, bool bTraced, bool bPainted)
         {
             Fixture.Output = Source::Advance(Fixture.Hid, Drive.ModeOverride.Get(Fixture.Mode), Gain(Drive.Mains), Seconds);
             const float Held = Gain(Drive.Held);
@@ -122,7 +124,8 @@ namespace FrontRoomsPoolWallBoxScene
             const FLinearColor Tint = ColorOf(Fixture.Output.tint);
             if (auto* Light = Fixture.Light.Get())
             {
-                const float Fade = Held * Gain(Drive.LightFade) * ListenerFade(*Light, Listener);
+                const float Fade = bPainted && bTraced ? 0.f : Held * Gain(Drive.LightFade) * ListenerFade(*Light, Listener, bTraced);
+                FrontRoomsPanelLight::Trace(Light, bTraced);
                 const bool bOn = Fade > 0.f && Fixture.Output.level > .01f;
                 Light->SetIntensity(bOn ? CandelaPerUnityIntensity * Spot.intensity * Fixture.Output.level * Fade : 0.f);
                 // Preserve the authored sRGB value; UE decodes it when submitting the direct light.
@@ -208,11 +211,13 @@ namespace FrontRoomsPoolWallBoxScene
     void FState::Tick(float Seconds, TFunctionRef<FDrive(GridCoord)> ReadDrive, TOptional<FVector> Listener)
     {
         if (!FMath::IsFinite(Seconds) || Seconds < 0.f) return;
+        const bool bTraced = FrontRoomsTracedLight::IsLive();
         for (auto& Fixture : Fixtures)
         {
             const FDrive Drive = ReadDrive(Fixture.Placement.cell);
-            const auto UpEmission = UpdateSpot(Fixture.Up, Fixture.Placement.up, Drive, Seconds, Listener);
-            const auto BounceEmission = UpdateSpot(Fixture.Bounce, Fixture.Placement.bounce, Drive, Seconds, Listener);
+            const auto UpEmission = UpdateSpot(Fixture.Up, Fixture.Placement.up, Drive, Seconds, Listener, bTraced, false);
+            const auto BounceEmission = UpdateSpot(Fixture.Bounce, Fixture.Placement.bounce, Drive, Seconds, Listener, bTraced, true);
+            if (auto* Glow = Fixture.Glow.Get()) Glow->SetVisibility(!bTraced);
             // The two source fixtures share the lens. The up fixture owns the separate ceiling glow.
             if (auto* Material = Fixture.GlowDrive.Get())
                 FrontRoomsLampSpecialMaterials::SetGlowDrive(*Material, GlowPart, UpEmission);

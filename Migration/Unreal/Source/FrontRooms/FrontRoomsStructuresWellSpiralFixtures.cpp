@@ -2,7 +2,9 @@
 
 #include "FrontRoomsDoorLeakMaterial.h"
 #include "FrontRoomsLampLensMaterial.h"
+#include "FrontRoomsPanelLight.h"
 #include "FrontRoomsPhotometry.h"
+#include "FrontRoomsTracedLight.h"
 #include "Components/SceneComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -99,8 +101,11 @@ bool FState::Build(AActor& Owner,USceneComponent& Root,int32 FirstShadowOrdinal)
         }
         // The common Unity Kit.Lamp offsets the real emitter 50 mm along the fixture.
         // The laylight's emitter ends below the panel at 9.15 m, so the diffuser never occludes it.
-        auto* Spot=Attach.template operator()<USpotLightComponent>(At+Aim*5.,Frame.ToQuat());
+        auto* Spot=Attach.template operator()<UFrontRoomsPanelLightComponent>(At+Aim*5.,Frame.ToQuat());
         Fixture.Light=Spot;
+        const FVector Laylight=Cm(Original::DiffuserHigh)-Cm(Original::DiffuserLow);
+        if (Source.kind==Original::Kind::Laylight) Spot->SetLens(Laylight.Y,Laylight.X);
+        else Spot->SetLens(Source.fixtureSize.east*86.,Source.fixtureSize.up*80.);
         Fixture.PeakCandela=Source.intensity*CandelaPerSource;
         Spot->SetIntensityUnits(ELightUnits::Candelas);
         Spot->SetUseInverseSquaredFalloff(true);
@@ -147,11 +152,12 @@ void FState::Tick(float DeltaSeconds,FVector Eye,bool bCurrent,bool bForceCaptur
     bLastCapture=bForceCapture;
     if (!BudgetClock.BudgetDue(DeltaSeconds,bRefresh)) return;
 
+    const bool bTraced=FrontRoomsTracedLight::IsLive();
     for (const auto& Fixture:Lamps)
     {
         auto* Light=Fixture.Light.Get();
         if (!Light) continue;
-        const float Distance=float(FVector::Distance(Eye,Light->GetComponentLocation())*.01);
+        const float Distance=FrontRoomsPanelLight::FadeDistance(float(FVector::Distance(Eye,Light->GetComponentLocation())*.01),bTraced);
         const float Gain=Policy::Budget(Distance,bCurrent,false,Fixture.Source.view,bForceCapture,1.f);
         const bool bLit=Gain>.001f;
         if (Light->IsVisible()!=bLit) Light->SetVisibility(bLit);
@@ -189,6 +195,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrontRoomsWellSpiralFixturesTest,"FrontRooms.S
 
 bool FFrontRoomsWellSpiralFixturesTest::RunTest(const FString&)
 {
+    const FrontRoomsTracedLight::FPaintedForTest Painted; // It reads the source's shadow turns.
     using namespace FrontRoomsStructuresWellSpiralFixtures;
     auto* World=UWorld::CreateWorld(EWorldType::Game,false);
     if (!TestNotNull(TEXT("An independent game world for B4-L fixtures"),World)) return false;

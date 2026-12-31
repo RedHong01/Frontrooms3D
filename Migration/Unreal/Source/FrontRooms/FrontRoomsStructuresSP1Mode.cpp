@@ -1,4 +1,5 @@
 #include "FrontRoomsStructuresSP1Mode.h"
+#include "FrontRoomsGrade.h"
 #include "FrontRoomsStructuresDryHidSession.h"
 #include "FrontRoomsStructuresGalleryTravel.h"
 
@@ -22,6 +23,11 @@ namespace
     {
         return Actor.GetWorld() ? Actor.GetWorld()->GetAuthGameMode<AFrontRoomsStructuresSP1Mode>() : nullptr;
     }
+}
+
+AFrontRoomsStructuresSP1Walker::AFrontRoomsStructuresSP1Walker()
+{
+    BaseLook->SetLook(FrontRoomsGrade::EZone::DisplayPool);
 }
 
 void AFrontRoomsStructuresSP1Walker::SetupPlayerInputComponent(UInputComponent* Input)

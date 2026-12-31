@@ -188,7 +188,7 @@ namespace
                     const auto* Run=World->GetAuthGameMode<AFrontRoomsStructuresSP5Mode>();
                     if(!Test.TestTrue(TEXT("The real 5 key enters the original Run and selects the authored fixture circuits"),
                         Run && Run->GetScene().IsBuilt() && World->URL.HasOption(TEXT("SP5AuthoredLights")) &&
-                        Run->GetScene().GetLamps().GetSlots().Num()==33))return true;
+                        Run->GetScene().GetLamps().GetSlots().Num()==36))return true;
                     if(!Capture.Ready(Test,*Viewport,TEXT("structures-sp5-arrival"),0))return false;
                     Key(EKeys::Zero);
                     break;

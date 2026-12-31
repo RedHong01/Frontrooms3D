@@ -2,6 +2,7 @@
 
 #include "FrontRoomsPoolPlanarRoute.h"
 #include "FrontRoomsPoolRouteWorld.h"
+#include "FrontRoomsTracedLight.h"
 #include "FrontRoomsViewportAudit.h"
 
 #include "Components/BoxReflectionCaptureComponent.h"
@@ -27,7 +28,7 @@ namespace
     using FrontRoomsPoolPlanarCapture::FPublishedPlane;
     using FrontRoomsPoolPlanarCapture::FWaterSheet;
     namespace Rules = frontrooms::migration::pool_planar;
-    enum class EStep : uint8 { Start, HallA, DualUltra, High, HallB, ProbeLow, ProbeMedium };
+    enum class EStep : uint8 { Start, Traced, HallA, DualUltra, High, HallB, ProbeLow, ProbeMedium };
 
     bool Retired(TConstArrayView<TWeakObjectPtr<USceneCaptureComponent2D>> Before)
     {
@@ -108,7 +109,7 @@ namespace
                     { return Focus.Name == TEXT("Hall from the SW deck"); });
                 if (!Test.TestTrue(TEXT("The accepted source route opens on A and has the authored wet hall focus"),
                     Plan.Variant == 0 && HallDeck != INDEX_NONE && Route->StandAt(*Player, HallDeck))) return true;
-                Step = EStep::HallA;
+                Step = EStep::Traced;
                 return false;
             }
 
@@ -116,6 +117,18 @@ namespace
             const auto Sheets = Current->Selected();
             LastPlanes = Planes.Num();
             LastSheets = Sheets.Num();
+            if (Step == EStep::Traced)
+            {
+                if (FrontRoomsTracedLight::IsLive())
+                {
+                    if (++Warmup < 8) return false;
+                    Test.TestTrue(TEXT("Traced reflections need no mirror of the pool"), Planes.IsEmpty());
+                    Warmup = 0;
+                }
+                Painted.Emplace();
+                Step = EStep::HallA;
+                return false;
+            }
             if (Step == EStep::ProbeLow || Step == EStep::ProbeMedium)
             {
                 if (!Planes.IsEmpty()) return false;
@@ -263,6 +276,7 @@ namespace
         }
 
         FAutomationTestBase& Test;
+        TOptional<FrontRoomsTracedLight::FPaintedForTest> Painted;
         FrontRoomsViewportAudit::FFrame Audit;
         const double Deadline;
         TArray<TWeakObjectPtr<USceneCaptureComponent2D>> ComponentsA, LastComponents;

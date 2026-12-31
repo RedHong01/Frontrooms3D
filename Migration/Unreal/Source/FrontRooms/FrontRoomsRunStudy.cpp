@@ -1,4 +1,5 @@
 #include "FrontRoomsRunStudy.h"
+#include "FrontRoomsPanelLight.h"
 #include "FrontRoomsPhotometry.h"
 #include "FrontRoomsStructuresGalleryWalkerBody.h"
 #include "FrontRoomsStructuresGalleryTravel.h"
@@ -21,6 +22,7 @@
 #include "FrontRoomsRunLookBackHardware.h"
 #include "FrontRoomsRunLightLeavesVisuals.h"
 #include "FrontRoomsRunPost.h"
+#include "FrontRoomsRoomAmbient.h"
 #include "FrontRoomsSurfaceBinding.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -212,7 +214,10 @@ bool AFrontRoomsRunStudyMode::BuildStudy(bool bPhoneStrips,bool bLookBack,bool b
         LookBackPulse.Reset(-1.f,false);
         UpdateShortRoom(0.f,false);
     });
-    FrontRoomsRunPost::Attach(StudyActor, Root, FTransform::Identity, 4200.f, 70.f);
+    // The source has one box over the whole district, its hall included.
+    if (bFarShore || bDreamRun) FrontRoomsRunPost::Attach(StudyActor, Root, FTransform::Identity, 4200.f, 70.f);
+    else UFrontRoomsGradeVolume::Attach(StudyActor, Root, TEXT("RunLook"), FrontRoomsGrade::EZone::Run,
+        FTransform(FVector(2565., 300., 270.)), FVector(2535., 450., 270.), 100.f, 1.f);
     TArray<FrontRoomsRunFarShore::FLining> Lining;
     TArray<UPrimitiveComponent*> LivingStock,LivingCove;
     const auto Box = [&](UMaterialInterface& Material,FVector A,FVector B,bool bLining=false,bool bLivingStock=false)
@@ -381,6 +386,7 @@ bool AFrontRoomsRunStudyMode::BuildStudy(bool bPhoneStrips,bool bLookBack,bool b
         Spot->SetLightColor(FLinearColor(.7874f, .8900f, 1.f));
         if (bDreamRun) DreamOptics.Attach(Root,*Spot,At,bHall?EDreamFixture::Hall:EDreamFixture::Corridor);
         Spot->RegisterComponent();
+        if (!bDreamRun && !bFarShore) FrontRoomsPanelLight::Share(*Spot);
         if (bHall && bDreamRun)
             if (auto* MID=White->CreateDynamicMaterialInstance(0,WhiteLensFinish))
                 MID->SetVectorParameterValue(FName(FrontRoomsRunArt::EmissionParameter),
@@ -501,6 +507,7 @@ bool AFrontRoomsRunStudyMode::BuildShortRoom(UStaticMesh& Cube,UStaticMesh& Hous
     Spot->SetVisibility(false);
     if (bDreamRun) DreamOptics.Attach(*Root,*Spot,StripAt,FrontRoomsRunDreamRun::FOptics::EFixture::ShortRoom);
     Spot->RegisterComponent();
+    if (!bDreamRun) FrontRoomsPanelLight::Share(*Spot);
     ShortRoomSpot=Spot;
     auto* Fill=Part<UPointLightComponent>(StudyActor,*Root,{162.,0.,130.});
     Fill->SetAttenuationRadius(240.f);
@@ -510,6 +517,7 @@ bool AFrontRoomsRunStudyMode::BuildShortRoom(UStaticMesh& Cube,UStaticMesh& Hous
     Fill->SetIntensity(0.f);
     Fill->SetVisibility(false);
     Fill->RegisterComponent();
+    if (!bDreamRun) FrontRoomsPanelLight::StandIn(*Fill);
     ShortRoomFill=Fill;
     return true;
 }
@@ -580,9 +588,34 @@ void AFrontRoomsRunStudyMode::UpdateLookBackKnock()
     }
 }
 
+void AFrontRoomsRunStudyMode::UpdateAmbient() const
+{
+    // Far Shore and Dream Run light their rooms with a pass of their own.
+    if (!Mechanism || FarShore.GetCycle() || DreamRun.IsReady()) return;
+    const auto* Player=GetWorld()->GetFirstPlayerController();
+    const APawn* Walker=Player?Player->GetPawn():nullptr;
+    if (!Walker) return;
+    namespace Authored=frontrooms::migration::dream_run;
+    using FrontRoomsRoomAmbient::ESet;
+    const FVector Feet=Walker->GetActorLocation()-FVector(0.,0.,Walker->GetSimpleCollisionHalfHeight());
+    const auto InShortRoom=[&]
+    {
+        if (!IsShortRoomVisible()) return false;
+        const FVector In=ShortRoomRoot->GetComponentTransform().InverseTransformPosition(Feet)*.01;
+        return In.X>Authored::HeadWallHalf && In.X<Authored::ShortDepth && FMath::Abs(In.Y)<Authored::HalfWidth && In.Z>-.5 && In.Z<2.9;
+    };
+    const FVector At=Mechanism->GetActorTransform().InverseTransformPosition(Feet)*.01;
+    const auto& Alarm=Mechanism->GetStudyAlarm();
+    const auto Shown=InShortRoom()?Authored::Ambient::Armed:Authored::PresetAt(static_cast<Authored::Alarm>(Alarm.Current()),Alarm.Clock(),
+        static_cast<Authored::fixed_alarm::Look>(FrameChoices.EffectiveLook()),float(At.Y),float(At.Z),float(At.X),false);
+    FrontRoomsRoomAmbient::Want(GetWorld(),
+        Shown==Authored::Ambient::Red?ESet::RunRed:Shown==Authored::Ambient::Tripped?ESet::RunTripped:ESet::Run);
+}
+
 void AFrontRoomsRunStudyMode::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    UpdateAmbient();
     if (Mechanism && Mechanism->GetLightLeaves())
     {
         const bool bReduce=IsReducingFlashes();
@@ -700,7 +733,7 @@ void AFrontRoomsRunStudyMode::Tick(float DeltaSeconds)
                     Eye=Current.Location;
                 }
     Emergency.Update(bResetting?0.f:LightClock,HeadLine,Revealed,Open,bReduce,Eye,AuthoredLight);
-    const FLinearColor White(.7874f, .89f, 1.f), Alarm(1.f, .00490f, .00598f);
+    const FLinearColor White(.7874f, .89f, 1.f), Alarm(1.f, 0.f, .004f);
     for (int32 I = 0; I < Strips.Num(); ++I)
     {
         auto& Strip = Strips[I];

@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "FrontRoomsStructuresSP1Mode.h"
+#include "FrontRoomsLumenShell.h"
 #include "FrontRoomsViewportAudit.h"
 
 #include "Components/DynamicMeshComponent.h"
@@ -148,15 +149,13 @@ namespace
                 return Parts.FindByPredicate([&](const UDynamicMeshComponent* Part)
                     { return Part->GetName().StartsWith(Prefix); });
             };
-            const auto* Draw=Find(TEXT("SP1EastCourtAuthoredTile"));
+            const FrontRoomsLumenShell::FPiecesForTest Draw(*Shared->GetOwner(),TEXT("SP1EastCourtAuthoredTile"));
             const auto* Solid=Find(TEXT("SP1EastCourtDryCollision"));
             if (!Test.TestTrue(TEXT("The original court mesh and dry collider are mounted independently"),
-                Draw && Solid && (*Draw)->GetMesh() && (*Solid)->GetMesh())) return false;
+                Draw.Parts.Num() && Solid && (*Solid)->GetMesh())) return false;
             bool Ok=Test.TestTrue(TEXT("The source tiled court, stair nosings and dry weir moulding use their native assets"),
-                (*Draw)->GetMesh()->TriangleCount()==3070 && (*Draw)->GetNumMaterials()==4 &&
-                (*Draw)->GetMaterial(0) && (*Draw)->GetMaterial(0)->GetFName()==TEXT("M_Prop_PoolTile_WeirLip") &&
-                (*Draw)->GetMaterial(1) && (*Draw)->GetMaterial(1)->GetFName()==TEXT("M_Prop_PoolTile_Nosing") &&
-                (*Draw)->GetCollisionEnabled()==ECollisionEnabled::NoCollision &&
+                Draw.Triangles==3070 &&
+                Draw.Draws(4,{{0,TEXT("M_Prop_PoolTile_WeirLip")},{1,TEXT("M_Prop_PoolTile_Nosing")}}) &&
                 (*Solid)->GetMesh()->TriangleCount()==180 && (*Solid)->GetCollisionResponseToChannel(ECC_Pawn)==ECR_Block);
             const auto Hit=[&](Source::Vec3 Start,Source::Vec3 End,FHitResult& Result)
             {

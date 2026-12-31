@@ -813,6 +813,12 @@ int32 UFrontRoomsMaterialFactoryCommandlet::Main(const FString& Params)
         return Root->TryGetArrayField(TEXT("materials"),Profiles) && Profiles &&
             FrontRoomsSurfaceBinding::GenerateSP4Laylight(*Profiles) ? 0 : 3;
     }
+    if (FParse::Param(*Params, TEXT("ThinLaminatesOnly")))
+    {
+        const TArray<TSharedPtr<FJsonValue>>* Profiles = nullptr;
+        return Root->TryGetArrayField(TEXT("materials"), Profiles) && Profiles &&
+            FrontRoomsSurfaceBinding::GenerateThinLaminates(*Profiles) ? 0 : 3;
+    }
     if (FParse::Param(*Params, TEXT("ReceptionDoorDamageOnly")))
     {
         const TArray<TSharedPtr<FJsonValue>>* Profiles=nullptr;

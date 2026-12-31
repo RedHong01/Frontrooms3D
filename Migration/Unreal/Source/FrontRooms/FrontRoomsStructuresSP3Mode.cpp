@@ -3,6 +3,7 @@
 
 #include "FrontRoomsAuthoredReflection.h"
 #include "FrontRoomsProceduralLighting.h"
+#include "FrontRoomsRoomAmbient.h"
 #include "../../../UnrealCore/FrontRoomsStructuresSP3Background.hpp"
 #include "FrontRoomsStructuresSP3Lighting.h"
 #include "Camera/CameraComponent.h"
@@ -148,6 +149,7 @@ void AFrontRoomsStructuresSP3Mode::InitGame(const FString& Map, const FString& O
         District = nullptr;
         return;
     }
+    FrontRoomsRoomAmbient::Want(GetWorld(),FrontRoomsRoomAmbient::ESet::Level0);
     if (UGameplayStatics::GetIntOption(Options,TEXT("SP3AuthoredReflection"),0)==1) BindAuthoredBackground(*Root);
 }
 

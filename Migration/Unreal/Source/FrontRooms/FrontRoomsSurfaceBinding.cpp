@@ -85,6 +85,7 @@ UStaticMesh* FrontRoomsSurfaceBinding::PrepareMeshForDraw(UStaticMesh* Mesh)
 #include "Materials/MaterialExpressionConstant3Vector.h"
 #include "Materials/MaterialExpressionConstant4Vector.h"
 #include "Materials/MaterialExpressionCustom.h"
+#include "Materials/MaterialExpressionIsOrthographic.h"
 #include "Materials/MaterialExpressionLinearInterpolate.h"
 #include "Materials/MaterialExpressionMultiply.h"
 #include "Materials/MaterialExpressionNormalize.h"
@@ -229,6 +230,8 @@ namespace
         bool bMasked = false;
         bool bPackedCavity = false;
         bool bPackedMetallic = false;
+        bool bThinLaminate = false;
+        FLinearColor Transmission = FLinearColor::Black;
         bool bPrintedPaper = false;
         bool bMeshUv = false;
         bool bDreamRunDatum = false;
@@ -403,6 +406,16 @@ namespace
             Profile.bLampField = Number(Scalars, TEXT("_UseLampField"), 0.f) > .5f;
             if (Profile.bLampField) Profile.LampWeights = Color(Colors, TEXT("_LampField"), Profile.LampWeights);
             Profile.bPackedMetallic = Profile.Metallic > 0.f && Number(Scalars, TEXT("_UseSheen"), 0.f) > .5f;
+            Profile.bThinLaminate = Number(Scalars, TEXT("_UseTranslucent"), 0.f) > .5f;
+            if (Profile.bThinLaminate)
+            {
+                // Light from straight behind leaves the source's sheet as amount * (1 + 2 * glow / (power + 2)) of the tint.
+                // Unreal's two-sided lobe passes on two thirds of its subsurface colour there.
+                const FLinearColor Sheet = Color(Colors, TEXT("_TransParams"), FLinearColor(.6f, .35f, .25f, 4.f));
+                Profile.Transmission = LinearSurfaceColor(Color(Colors, TEXT("_TransTint"), FLinearColor(.55f, .85f, .82f))) *
+                    (1.5f * Sheet.R * (1.f + 2.f * Sheet.B / (Sheet.A + 2.f)));
+                Profile.Transmission.A = 1.f;
+            }
             Profile.TileSize = Color(Colors, TEXT("_TileSize"), Profile.TileSize);
             Profile.bMeshUv = Number(Scalars, TEXT("_MeshUV"), 0.0f) > 0.5f;
             auto& Tile = Profile.PoolTile;
@@ -675,6 +688,7 @@ namespace
         if (Profile.bLampField) Serialized += TEXT("Exit sign two mains lamps and battery transmission version 2\n");
         if (Profile.bPlacardLens) Serialized += TEXT("Non-glare placard lens premultiplied transmission version 1\n");
         if (Profile.bPackedMetallic) Serialized += TEXT("Authored masked metallic version 1\n");
+        if (Profile.bThinLaminate) Serialized += TEXT("Thin laminate transmission version 1\n");
         if (Profile.DryDetail.IsPaintedBlock()) Serialized += TEXT("Painted concrete block detail version 1\n");
         if (Profile.DryDetail.IsDrywallOrVct()) Serialized += TEXT("Drywall and VCT detail version 1\n");
         if (Profile.DryDetail.IsCarpetOrCeiling()) Serialized += TEXT("Carpet and suspended ceiling detail version 1\n");
@@ -1936,9 +1950,10 @@ return lerp(SourceColor * (1.0 - 0.35 * wear.r), ChipColor, wear.a);
         Data->EmissiveColor = FColorMaterialInput();
         Data->Opacity = FScalarMaterialInput();
         Data->OpacityMask = FScalarMaterialInput();
+        Data->SubsurfaceColor = FColorMaterialInput();
         Material.MaterialDomain = MD_Surface;
         Material.BlendMode = Profile.bGlass ? BLEND_Translucent : (Profile.bMasked ? BLEND_Masked : BLEND_Opaque);
-        Material.SetShadingModel(MSM_DefaultLit);
+        Material.SetShadingModel(Profile.bThinLaminate ? MSM_TwoSidedFoliage : MSM_DefaultLit);
         Material.TranslucencyLightingMode = TLM_SurfacePerPixelLighting;
         Material.OpacityMaskClipValue = Profile.Cutoff;
         Material.TwoSided = Profile.bGlass;
@@ -2209,6 +2224,14 @@ return lerp(SourceColor * (1.0 - 0.35 * wear.r), ChipColor, wear.a);
         if (Profile.bPackedMetallic && Mask)
             Metallic = Multiply(Material, Mask, Metallic, -350, 1230, 3);
         Data->Metallic.Connect(0, Metallic);
+        if (Profile.bThinLaminate)
+        {
+            // Lumen records a surface through a parallel camera and adds its transmission to what it reflects. Together they
+            // send back more light than arrives, so there the sheet only reflects.
+            auto* Eye = Node<UMaterialExpressionOneMinus>(Material, -690, 1370);
+            Eye->Input.Connect(0, Node<UMaterialExpressionIsOrthographic>(Material, -870, 1370));
+            Data->SubsurfaceColor.Connect(0, Multiply(Material, Constant(Material, Profile.Transmission, -690, 1290), Eye, -510, 1290));
+        }
 
         if (Profile.bFixtureLens || Profile.bRelayLens || Profile.bPlacard ||
             FrontRoomsRunArt::HasFixtureEmissionDrive(Profile.Name) || !Profile.Emission.Equals(FLinearColor::Black))
@@ -2470,6 +2493,29 @@ bool GenerateSP4Laylight(const TArray<TSharedPtr<FJsonValue>>& Profiles)
     }
     UE_LOG(LogTemp, Display, TEXT("SP4 live laylight diffuser material validated (updated=%s)."),bChanged?TEXT("yes"):TEXT("no"));
     return true;
+}
+
+bool GenerateThinLaminates(const TArray<TSharedPtr<FJsonValue>>& Profiles)
+{
+    int32 Found = 0, Changed = 0;
+    for (const auto& Value : Profiles)
+    {
+        const TSharedPtr<FJsonObject>* Record = nullptr;
+        if (!Value || !Value->TryGetObject(Record) || !Record || !Record->IsValid() ||
+            Number(ObjectField(**Record, TEXT("scalarParameters")), TEXT("_UseTranslucent"), 0.f) <= .5f) continue;
+        FProfileInputs Profile;
+        FString Error;
+        bool bChanged = false;
+        if (!ReadInputs(Record->ToSharedRef(), Profile, Error) || !CreateMaterial(Profile, bChanged, Error))
+        {
+            UE_LOG(LogTemp, Error, TEXT("Thin laminate %s was not saved: %s"), *Profile.Name, *Error);
+            return false;
+        }
+        ++Found;
+        Changed += bChanged;
+    }
+    UE_LOG(LogTemp, Display, TEXT("Thin laminates that pass light: %d, updated: %d."), Found, Changed);
+    return Found > 0;
 }
 
 bool GenerateReceptionDamage(const TArray<TSharedPtr<FJsonValue>>& Profiles, TArray<UMaterialInterface*>& Out)

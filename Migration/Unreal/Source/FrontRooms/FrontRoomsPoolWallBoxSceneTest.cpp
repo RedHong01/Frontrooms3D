@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "FrontRoomsLampSpecialMaterials.h"
+#include "FrontRoomsTracedLight.h"
 #include "Components/SceneComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -43,6 +44,7 @@ bool FFrontRoomsPoolWallBoxSceneTest::RunTest(const FString& Parameters)
     RoomRoot->SetWorldLocationAndRotation(FVector(8050., -730., -190.), FRotator(0., 90., 0.));
     RoomRoot->RegisterComponent();
     const int32 InitialParts = Owner->GetInstanceComponents().Num();
+    TOptional<FrontRoomsTracedLight::FPaintedForTest> Painted(InPlace);
     FState State;
     TArray<GridCoord> OwnerReads;
     const auto ReadCellLamp = [&OwnerReads](GridCoord Cell)
@@ -116,6 +118,16 @@ bool FFrontRoomsPoolWallBoxSceneTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Coming back in range brings both spots back without a restrike"),
         First.Up.Hid.arc && First.Bounce.Hid.arc && FMath::IsNearlyEqual(Up->Intensity, SteadyIntensity) &&
         FMath::IsNearlyEqual(Bounce->Intensity, SteadyBounce));
+
+    Painted.Reset();
+    if (FrontRoomsTracedLight::IsLive())
+    {
+        State.Tick(0.f, Steady, Reference);
+        TestTrue(TEXT("Traced light: the up beam has its own shadow and bounce, and the painted bounce and patch are dark"),
+            Up->CastShadows && Up->IndirectLightingIntensity == 1.f && FMath::IsNearlyEqual(Up->Intensity, SteadyIntensity) &&
+            Bounce->Intensity == 0.f && !First.Glow->IsVisible() && First.Bounce.Hid.arc);
+    }
+    Painted.Emplace();
 
     State.Tick(1.f, [](GridCoord)
     {

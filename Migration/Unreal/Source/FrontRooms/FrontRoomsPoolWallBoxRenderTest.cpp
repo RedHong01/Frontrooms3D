@@ -8,6 +8,7 @@
 #include "Materials/MaterialExpressionConstant.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "FrontRoomsSurfaceReadbackTest.h"
+#include "FrontRoomsTracedLight.h"
 
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SpotLightComponent.h"
@@ -154,6 +155,7 @@ namespace
             ProofQuarter = NativeCount, ProofHalf, ProofOne, UpBefore, UpOn, UpAfter, DownBefore, DownOn, DownAfter, Count
         };
         FAutomationTestBase& Test;
+        const FrontRoomsTracedLight::FPaintedForTest Painted;
         UWorld& World;
         USceneCaptureComponent2D& Capture;
         UStaticMeshComponent& Receiver;
@@ -369,6 +371,7 @@ bool FFrontRoomsPoolWallBoxRenderTest::RunTest(const FString&)
         {Source::StandInKind::Beam, 7.5f, 12.f, 0.f, 15.f},
         {Source::StandInKind::Beam, 7.5f, 18.f, 0.f, 15.f}
     };
+    const FrontRoomsTracedLight::FPaintedForTest Painted;
     auto State = MakeUnique<FState>();
     if (!TestTrue(TEXT("Use the real eight WallBox lenses, ceiling overlays and light pairs"),
         State->Build(*Root, Hall, StandIns, 20261001, 3, [](GridCoord) { return ModuleLamp::Off; }) &&
@@ -449,6 +452,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrontRoomsPoolWallBoxLiveTest, "FrontRooms.Poo
 
 bool FFrontRoomsPoolWallBoxLiveTest::RunTest(const FString&)
 {
+    const FrontRoomsTracedLight::FPaintedForTest Painted;
     FString Map = TEXT("/Game/FrontRooms/PoolRoute/Scene4_Live");
     FParse::Value(FCommandLine::Get(), TEXT("PoolRouteMap="), Map);
     const FString Asset = Map + TEXT(".") + FPackageName::GetShortName(Map);

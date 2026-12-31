@@ -1,6 +1,7 @@
 #include "FrontRoomsStructuresSP3.h"
 #include "FrontRoomsGlassPane.h"
 #include "FrontRoomsPhotometry.h"
+#include "FrontRoomsPanelLight.h"
 #include "FrontRoomsStructuresSP3Field.hpp"
 #include "FrontRoomsStructuresSP3Flight.hpp"
 #include "FrontRoomsStructuresSP3Computer.hpp"
@@ -17,6 +18,7 @@
 
 #include "FrontRoomsLampLensMaterial.h"
 #include "FrontRoomsLampSpecialMaterials.h"
+#include "FrontRoomsLumenShell.h"
 #include "FrontRoomsSurfaceBinding.h"
 #include "FrontRoomsStructuresWellRelayWitness.h"
 #include "Components/BoxComponent.h"
@@ -230,10 +232,10 @@ namespace
             return Batch->AddInstance(FTransform(Rotation, Position));
         }
 
-        USpotLightComponent& Spot(FVector Position, FVector Direction, float Intensity, float Range, float Inner, float Outer,
+        UFrontRoomsPanelLightComponent& Spot(FVector Position, FVector Direction, float Intensity, float Range, float Inner, float Outer,
             FLinearColor AuthoredColor)
         {
-            auto& Lamp = Component<USpotLightComponent>();
+            auto& Lamp = Component<UFrontRoomsPanelLightComponent>();
             Lamp.SetRelativeLocation(Position);
             Lamp.SetRelativeRotation(Direction.Rotation());
             Lamp.SetInnerConeAngle(Inner);
@@ -241,7 +243,7 @@ namespace
             Lamp.SetAttenuationRadius(Range);
             Lamp.SetIntensityUnits(ELightUnits::Candelas);
             Lamp.SetIntensity(CandelaPerUnityIntensity * Intensity);
-            Lamp.SetLightColor(FrontRoomsLampLens::LinearPropertyBlockEmission(AuthoredColor), false);
+            Lamp.SetLightColor(FrontRoomsLampLens::LinearPropertyBlockEmission(AuthoredColor));
             Lamp.SetCastShadows(false);
             Lamp.RegisterComponent();
             return Lamp;
@@ -259,6 +261,7 @@ namespace
             const int32 Index = Place(*TrofferLens, HungMount);
             const FVector Position = CeilingMount - FVector(0, 0, 6);
             auto& Lamp = Spot(Position, FVector::DownVector, 5.f * Gain, Range, Inner, Outer, FLinearColor(1.f,.96f,.88f));
+            Lamp.SetLens(TrofferLens->GetBoundingBox().ShiftBy(HungMount));
             LightingPolicy::Spec Spec;
             Spec.view = bView;
             Out.Lighting->Add(Lamp, Position, Spec, Batches.FindChecked(TrofferLens), Index);
@@ -306,6 +309,7 @@ namespace
                 const FVector Position=ToUE(Tall::Emitter(Fixture));
                 auto& Lamp=Spot(Position,ToUE(Fixture.direction),Fixture.intensity,Fixture.range,Fixture.inner*.5f,
                     Fixture.outer*.5f,FLinearColor(Fixture.red,Fixture.green,Fixture.blue));
+                if (Fixture.noShadow) FrontRoomsPanelLight::StandIn(Lamp); // The source calls these its grid's bounce.
                 LightingPolicy::Spec Spec;
                 Spec.view=Fixture.view;
                 Spec.outside=Fixture.outsideShadowOrder;
@@ -1449,13 +1453,8 @@ namespace
                 }
             }
             else if (bEast) EasternTrainingBowl(nullptr,false,nullptr);
-            auto& Draw=Component<UDynamicMeshComponent>();
-            Draw.ConfigureMaterialSet(Materials);
             FrontRoomsGlassPane::Frame(Mesh,int32(EFinish::Glass));
-            Draw.SetMesh(MoveTemp(Mesh));
-            Draw.SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
-            Draw.SetCanEverAffectNavigation(false);
-            Draw.RegisterComponent();
+            for (auto* Piece : FrontRoomsLumenShell::Mount(Root,Mesh,Materials)) Out.Components.Add(Piece);
             return true;
         }
     };

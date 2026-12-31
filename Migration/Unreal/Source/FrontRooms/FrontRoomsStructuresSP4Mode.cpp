@@ -4,6 +4,7 @@
 #include "../../../UnrealCore/FrontRoomsStructuresSP4Controls.hpp"
 #include "FrontRoomsGrade.h"
 #include "FrontRoomsProceduralLighting.h"
+#include "FrontRoomsRoomAmbient.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InputComponent.h"
@@ -128,6 +129,7 @@ void AFrontRoomsStructuresSP4Mode::InitGame(const FString& Map,const FString& Op
         return;
     }
     Scene.SetAssetsToday(FrontRoomsStructuresGallery::AssetsToday(*GetWorld()));
+    FrontRoomsRoomAmbient::Want(GetWorld(),FrontRoomsRoomAmbient::ESet::Level0);
 }
 
 void AFrontRoomsStructuresSP4Mode::RestartPlayer(AController* Player)

@@ -5,6 +5,7 @@
 #include "../../../UnrealCore/FrontRoomsSP1Night.hpp"
 #include "FrontRoomsLampLensMaterial.h"
 #include "FrontRoomsLampSpecialMaterials.h"
+#include "FrontRoomsTracedLight.h"
 #include "Components/DynamicMeshComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -45,6 +46,7 @@ namespace FrontRoomsSP1HomeDipTests
 
     class FSP1HomeDip final : public IAutomationLatentCommand
     {
+        const FrontRoomsTracedLight::FPaintedForTest Painted; // It reads the source's shadow turns.
         FAutomationTestBase& Test;
         const bool bOldFixed = FApp::UseFixedTimeStep();
         const double OldDelta = FApp::GetFixedDeltaTime();
@@ -130,7 +132,7 @@ namespace FrontRoomsSP1HomeDipTests
                 {
                     if (!Test.TestTrue(TEXT("TODAY restores stock emitter color and intensity"),
                         FMath::IsNearlyEqual(Spot->Intensity,Stock) && Spot->GetVisibleFlag() &&
-                        Spot->LightColor==FrontRoomsLampLens::LinearPropertyBlockEmission(White).ToFColor(false))) return false;
+                        Spot->LightColor==FrontRoomsLampLens::LinearPropertyBlockEmission(White).ToFColor(true))) return false;
                     continue;
                 }
                 const auto& Out = State.Output(I);
@@ -140,7 +142,7 @@ namespace FrontRoomsSP1HomeDipTests
                 const auto Glow = Special::RelativeGlowDrive(WallGlow, Emission);
                 if (!Test.TestTrue(TEXT("A single original arc sample drives its real spot, lens and present ceiling receiver"),
                     FMath::IsNearlyEqual(Spot->Intensity,Stock*Out.level,.17f) && Spot->GetVisibleFlag() &&
-                    Close(Spot->LightColor,LampColor.ToFColor(false)) && Reads(Fixture.Lens.Get(),LensParam,Emission) &&
+                    Close(Spot->LightColor,LampColor.ToFColor(true)) && Reads(Fixture.Lens.Get(),LensParam,Emission) &&
                     (!Fixture.Glow.IsValid() || Reads(Fixture.Glow.Get(),GlowParam,Glow)))) return false;
             }
             return true;

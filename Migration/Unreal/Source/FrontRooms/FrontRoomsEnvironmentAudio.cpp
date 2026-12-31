@@ -243,12 +243,8 @@ void UFrontRoomsEnvironmentAudioSubsystem::Tick(float DeltaSeconds)
         Stop();
         return;
     }
-    if (Sources.IsEmpty() && Windows.IsEmpty())
-    {
-        StopRoomTone();
-        return;
-    }
 
+    // The ears follow the camera in every map: steps and other placed sounds need them even where no lamp or window is heard.
     const FVector Listener = Camera->GetCameraLocation();
     const FVector Displacement = Listener - LastListener;
     // Title rebases and floor swaps are discontinuities, so do not send a Doppler spike.
@@ -256,12 +252,13 @@ void UFrontRoomsEnvironmentAudioSubsystem::Tick(float DeltaSeconds)
         ? Displacement / DeltaSeconds : FVector::ZeroVector;
     bLastListenerValid = true;
     LastListener = Listener;
-    if (!FrontRoomsAudioBridge::SetListener(&World, { Listener, Camera->GetCameraRotation().Quaternion(), Velocity })) return;
+    const bool bPlaced = FrontRoomsAudioBridge::SetListener(&World, { Listener, Camera->GetCameraRotation().Quaternion(), Velocity });
     if (Sources.IsEmpty())
     {
         StopRoomTone();
         return;
     }
+    if (!bPlaced) return;
 
     if (Now >= NextToneCheck)
     {

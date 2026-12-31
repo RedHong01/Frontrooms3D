@@ -4,6 +4,7 @@
 #include "DynamicMesh/DynamicMeshAttributeSet.h"
 #include "Engine/CollisionProfile.h"
 #include "FrontRoomsStructuresWellB3ArtData.inl"
+#include "FrontRoomsLumenShell.h"
 #include "FrontRoomsSurfaceBinding.h"
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInterface.h"
@@ -128,15 +129,14 @@ bool Build(AActor& Owner,USceneComponent& Root,FParts& Out)
         return false;
     }
 
-    auto* Draw=NewObject<UDynamicMeshComponent>(&Owner,NAME_None,RF_Transient);
+    auto* Draw=NewObject<UFrontRoomsShellComponent>(&Owner,NAME_None,RF_Transient);
     Owner.AddInstanceComponent(Draw);
     Draw->SetupAttachment(&Root);
     Draw->SetMobility(EComponentMobility::Movable);
-    Draw->ConfigureMaterialSet(Materials);
     Draw->SetTangentsType(EDynamicMeshComponentTangentsMode::AutoCalculated);
     Draw->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
     Draw->SetCanEverAffectNavigation(false);
-    Draw->SetMesh(MoveTemp(Geometry));
+    FrontRoomsLumenShell::FillWhole(*Draw,MoveTemp(Geometry),Materials);
     Draw->RegisterComponent();
     Out.Draw=Draw;
     return true;

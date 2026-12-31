@@ -1,4 +1,5 @@
 #include "FrontRoomsRunStudyEmergency.h"
+#include "FrontRoomsPanelLight.h"
 #include "FrontRoomsTracedLight.h"
 
 #include "FrontRoomsLampLensMaterial.h"
@@ -180,6 +181,8 @@ namespace FrontRoomsRunStudyEmergency
         TOptional<FVector> Eye, const frontrooms::migration::run_recede::far_shore::IslandAlarm* IslandAlarm,
         const FHeadDrive& Drive)
     {
+        // An ending with a plan of its own for the heads also keeps the light that plan was drawn for.
+        const bool bTraced = !IslandAlarm && !Drive && FrontRoomsTracedLight::IsLive();
         struct FCandidate { USpotLightComponent* Light; double DistanceSquared; };
         TArray<FCandidate, TInlineAllocator<14>> CandidateShadows;
         const auto PilotColor = FrontRoomsLampLens::LinearPropertyBlockEmission(FLinearColor(2.6f, .20f, .10f));
@@ -213,6 +216,7 @@ namespace FrontRoomsRunStudyEmergency
                     const bool bOn = Intensity > .0005f;
                     Light->SetIntensity(Intensity * FrontRoomsPhotometry::CandelaPerUnityIntensity);
                     Light->SetVisibility(bOn);
+                    Light->SetIndirectLightingIntensity(FrontRoomsPanelLight::Bounce(bTraced));
                     if (!bCarried && bOn && Eye.IsSet())
                         CandidateShadows.Add({Light, FVector::DistSquared(Light->GetComponentLocation(), Eye.GetValue())});
                     else if (Light->CastShadows != (bCarried && bOn))
@@ -224,7 +228,8 @@ namespace FrontRoomsRunStudyEmergency
         for (int32 I = 0; I < CandidateShadows.Num(); ++I)
         {
             auto* Light = CandidateShadows[I].Light;
-            if (Light->CastShadows != (I < 3)) Light->SetCastShadows(I < 3);
+            const bool bShadow = bTraced || I < 3;
+            if (Light->CastShadows != bShadow) Light->SetCastShadows(bShadow);
         }
     }
 

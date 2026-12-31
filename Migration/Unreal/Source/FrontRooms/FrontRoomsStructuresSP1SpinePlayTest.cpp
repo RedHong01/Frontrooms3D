@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "FrontRoomsStructuresSP1Mode.h"
+#include "FrontRoomsLumenShell.h"
 #include "FrontRoomsViewportAudit.h"
 
 #include "Components/DynamicMeshComponent.h"
@@ -84,14 +85,12 @@ namespace
             {
                 return Parts.FindByPredicate([&](const UDynamicMeshComponent* Part) { return Part->GetName().StartsWith(Prefix); });
             };
-            auto* Draw=Get(TEXT("SP1SpineAuthoredTile"));
+            const FrontRoomsLumenShell::FPiecesForTest Draw(*Flume->GetOwner(),TEXT("SP1SpineAuthoredTile"));
             auto* Solid=Get(TEXT("SP1SpineArchCollision"));
             if (!Test.TestTrue(TEXT("The world mounts authored walls and separate collision with the SP1 flume"),
-                Draw && Solid && (*Draw)->GetMesh() && (*Solid)->GetMesh())) return false;
+                Draw.Parts.Num() && Solid && (*Solid)->GetMesh())) return false;
             bool Ok=Test.TestTrue(TEXT("The original tiled faces and rubber seats are bound, with separate exact source collision"),
-                (*Draw)->GetMesh()->TriangleCount()==69570 && (*Draw)->GetNumMaterials()==11 &&
-                (*Draw)->GetMaterial(2) && (*Draw)->GetMaterial(2)->GetFName()==TEXT("M_Prop_Rubber") &&
-                (*Draw)->GetCollisionEnabled()==ECollisionEnabled::NoCollision &&
+                Draw.Triangles==69570 && Draw.Draws(11,{{2,TEXT("M_Prop_Rubber")}}) &&
                 (*Solid)->GetMesh()->TriangleCount()==23400 && (*Solid)->GetCollisionResponseToChannel(ECC_Pawn)==ECR_Block);
             Ok &= Test.TestEqual(TEXT("The four original low-flume blocks remain separately installed only once"),
                 Scene.LowPrisms().Num(),4);

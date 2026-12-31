@@ -1,6 +1,7 @@
 #include "FrontRoomsStructuresSP6C8.h"
 
 #include "FrontRoomsStructuresSP6C8Data.inl"
+#include "FrontRoomsLumenShell.h"
 #include "FrontRoomsSurfaceBinding.h"
 #include "Components/BoxComponent.h"
 #include "Components/DynamicMeshComponent.h"
@@ -118,7 +119,7 @@ namespace
 
 bool Mount(AActor& Owner,USceneComponent& Root,FParts& Out)
 {
-    if (auto* Draw=Out.Draw.Get()) return Draw->GetOwner()==&Owner && Draw->GetAttachParent()==&Root;
+    if (auto* Draw=Out.Draws.IsEmpty()?nullptr:Out.Draws[0].Get()) return Draw->GetOwner()==&Owner && Draw->GetAttachParent()==&Root;
     Out={};
     if (Root.GetOwner()!=&Owner || !Root.IsRegistered() || Root.Mobility!=EComponentMobility::Static)
     {
@@ -156,12 +157,11 @@ bool Mount(AActor& Owner,USceneComponent& Root,FParts& Out)
         Out.Error=TEXT("The pinned C8 dry construction data could not be decoded.");
         return false;
     }
-    Out.Draw=Attach<UDynamicMeshComponent>(Owner,Root,DrawTag);
-    Out.Draw->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
-    Out.Draw->ConfigureMaterialSet(Materials);
-    Out.Draw->SetTangentsType(EDynamicMeshComponentTangentsMode::AutoCalculated);
-    Out.Draw->SetMesh(MoveTemp(Surface));
-    Out.Draw->RegisterComponent();
+    Out.Draws.Append(FrontRoomsLumenShell::Mount(Root,Surface,Materials,TEXT("C8Shell"),[](UFrontRoomsShellComponent& Draw)
+    {
+        Draw.ComponentTags.Add(DrawTag);
+        Draw.SetTangentsType(EDynamicMeshComponentTangentsMode::AutoCalculated);
+    }));
     for (const auto& Shape:SolidShapes)
     {
         const auto Rotation=FRotationMatrix::MakeFromXZ(Axes(Shape.Forward),Axes(Shape.Up)).ToQuat();

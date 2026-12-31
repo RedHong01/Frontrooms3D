@@ -2,6 +2,7 @@
 
 #include "FrontRoomsStructuresSP6B4MData.inl"
 #include "FrontRoomsStructuresSP6B4MTodayData.inl"
+#include "FrontRoomsLumenShell.h"
 #include "FrontRoomsSurfaceBinding.h"
 
 #include "Components/DynamicMeshComponent.h"
@@ -89,16 +90,15 @@ namespace FrontRoomsStructuresSP6B4M
             FDynamicMesh3 Geometry;
             if (!Decode(Geometry,bToday,Slots.Num())) return nullptr;
             const FName Name=bToday ? TEXT("B4MTodayTreadsAndRibbons") : TEXT("B4MOriginalTreadsAndRibbons");
-            auto* Draw=NewObject<UDynamicMeshComponent>(&Owner,Name,RF_Transient);
+            auto* Draw=NewObject<UFrontRoomsShellComponent>(&Owner,Name,RF_Transient);
             Owner.AddInstanceComponent(Draw);
             Draw->SetMobility(EComponentMobility::Static);
             Draw->SetupAttachment(&Root);
             Draw->SetCanEverAffectNavigation(false);
             Draw->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
             Draw->SetVisibility(!bToday);
-            Draw->ConfigureMaterialSet(Palette);
             Draw->SetTangentsType(EDynamicMeshComponentTangentsMode::AutoCalculated);
-            Draw->SetMesh(MoveTemp(Geometry));
+            FrontRoomsLumenShell::FillWhole(*Draw,MoveTemp(Geometry),Palette);
             Draw->RegisterComponent();
             return Draw;
         }

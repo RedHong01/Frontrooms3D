@@ -3,6 +3,7 @@
 #include "FrontRoomsStructuresSP1TowerData.inl"
 #include "FrontRoomsStructuresSP1SpineData.inl"
 #include "FrontRoomsStructuresSP1EastCourtData.inl"
+#include "FrontRoomsLumenShell.h"
 #include "FrontRoomsSurfaceBinding.h"
 
 #include "Components/DynamicMeshComponent.h"
@@ -147,14 +148,12 @@ namespace FrontRoomsStructuresSP1Tower
         }
 
         void Publish(AActor& Owner,USceneComponent& Root,FDynamicMesh3& Draw,FDynamicMesh3& Body,
-            TConstArrayView<UMaterialInterface*> Materials,const TCHAR* SurfaceLabel,const TCHAR* BodyLabel)
+            const TArray<UMaterialInterface*>& Materials,const TCHAR* SurfaceLabel,const TCHAR* BodyLabel)
         {
-            auto& Skin=Attach<UDynamicMeshComponent>(Owner,Root,SurfaceLabel);
-            Skin.SetCollisionEnabled(ECollisionEnabled::NoCollision);
-            Skin.SetTangentsType(EDynamicMeshComponentTangentsMode::AutoCalculated);
-            for (int32 I=0;I<Materials.Num();++I) Skin.SetMaterial(I,Materials[I]);
-            Skin.SetMesh(MoveTemp(Draw));
-            Skin.RegisterComponent();
+            FrontRoomsLumenShell::Mount(Root,Draw,Materials,SurfaceLabel,[](UFrontRoomsShellComponent& Skin)
+            {
+                Skin.SetTangentsType(EDynamicMeshComponentTangentsMode::AutoCalculated);
+            });
 
             auto& Solid=Attach<UDynamicMeshComponent>(Owner,Root,BodyLabel);
             Solid.SetVisibility(false);

@@ -49,6 +49,7 @@ namespace FrontRoomsPoolFixtureScene
         float ShadowShare = 0.f;
         float LastLitAt = -TNumericLimits<float>::Max();
         float Intensity = 0.f;
+        float LensLevel = -1.f;
         bool bPreviouslyLit = false;
         bool bWantsShadow = false;
     };

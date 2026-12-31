@@ -2,6 +2,7 @@
 #include "FrontRoomsGlassPane.h"
 
 #include "FrontRoomsStructuresKitRowProfiles.inl"
+#include "FrontRoomsLumenShell.h"
 #include "FrontRoomsSurfaceBinding.h"
 #include "../../../UnrealCore/FrontRoomsStructuresKitRowPhysical.hpp"
 
@@ -183,14 +184,10 @@ namespace FrontRoomsStructuresKitRow
                     Triangle(V[Shape.indices[I]],V[Shape.indices[I+2]],V[Shape.indices[I+1]],S);
             }
 
-            void Publish(AActor& Owner,USceneComponent& Root,const TArray<UMaterialInterface*>& Materials,const TCHAR* Label)
+            void Publish(USceneComponent& Root,const TArray<UMaterialInterface*>& Materials,const TCHAR* Label)
             {
-                auto& Draw=Attach<UDynamicMeshComponent>(Owner,Root,Label);
-                Draw.SetCollisionEnabled(ECollisionEnabled::NoCollision);
-                for (int32 I=0;I<Materials.Num();++I) Draw.SetMaterial(I,Materials[I]);
                 FrontRoomsGlassPane::Frame(Mesh,int32(Surface::Glass));
-                Draw.SetMesh(MoveTemp(Mesh));
-                Draw.RegisterComponent();
+                FrontRoomsLumenShell::Mount(Root,Mesh,Materials,Label);
             }
         };
 
@@ -513,7 +510,7 @@ namespace FrontRoomsStructuresKitRow
             for (const auto& Part:Source::LowerRoomAndHeld(Which))
                 if (Part.visible) HallArt.Paint.Box(Part.shape,Part.finish);
             HallArt.FinishRails();
-            HallArt.Paint.Publish(*Actor,*Root,Palette,Which==Source::Hall::Tile?TEXT("OriginalTileHall"):TEXT("OriginalLevel0Hall"));
+            HallArt.Paint.Publish(*Root,Palette,Which==Source::Hall::Tile?TEXT("OriginalTileHall"):TEXT("OriginalLevel0Hall"));
         }
         UE_LOG(LogTemp,Display,TEXT("KIT mounted both authored dry Module Row halls with %d physical pieces."),Count);
         return true;

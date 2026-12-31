@@ -2,6 +2,7 @@
 
 #include "FrontRoomsStructuresSP3.h"
 #include "FrontRoomsStructuresSP3Lighting.h"
+#include "FrontRoomsTracedLight.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/SpotLightComponent.h"
@@ -17,6 +18,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrontRoomsSP3LightingTest, "FrontRooms.Structu
 
 bool FFrontRoomsSP3LightingTest::RunTest(const FString& Parameters)
 {
+    const FrontRoomsTracedLight::FPaintedForTest Painted; // It reads the source's shadow turns.
     UWorld* World=UWorld::CreateWorld(EWorldType::Game,false);
     if (!TestNotNull(TEXT("Transient native lighting world"),World)) return false;
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);

@@ -160,7 +160,7 @@ namespace
                 {
                     const bool bConnector = Pair.Key->ComponentHasTag(TEXT("SP1WallBox8")) ||
                         Pair.Key->ComponentHasTag(TEXT("SP1WallBox9"));
-                    const FColor Stock = FrontRoomsLampLens::LinearPropertyBlockEmission(FLinearColor(.9f,.97f,1.f)).ToFColor(false);
+                    const FColor Stock = FrontRoomsLampLens::LinearPropertyBlockEmission(FLinearColor(.9f,.97f,1.f)).ToFColor(true);
                     bSame &= Pair.Value.Color == Stock && Pair.Value.bVisible &&
                         FMath::IsNearlyEqual(Pair.Value.Intensity, (bConnector ? 4.f : 10.f) * 2.984f);
                 }

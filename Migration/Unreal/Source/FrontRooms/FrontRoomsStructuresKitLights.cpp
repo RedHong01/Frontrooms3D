@@ -2,6 +2,7 @@
 
 #include "FrontRoomsLampLensMaterial.h"
 #include "FrontRoomsLampSpecialMaterials.h"
+#include "FrontRoomsPanelLight.h"
 #include "FrontRoomsSurfaceBinding.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SpotLightComponent.h"
@@ -77,9 +78,9 @@ namespace FrontRoomsStructuresKitLights
             return Draw;
         }
 
-        USpotLightComponent& Emit(AActor& Owner,USceneComponent& Root,const Source::Fixture& F)
+        UFrontRoomsPanelLightComponent& Emit(AActor& Owner,USceneComponent& Root,const Source::Fixture& F)
         {
-            auto& Lamp=Add<USpotLightComponent>(Owner,Root,TEXT("KitRowSourceSpot"));
+            auto& Lamp=Add<UFrontRoomsPanelLightComponent>(Owner,Root,TEXT("KitRowSourceSpot"));
             Lamp.SetMobility(EComponentMobility::Movable);
             Lamp.SetRelativeLocationAndRotation(Cm(F.emitter),Axis(F.aim).Rotation());
             Lamp.SetOuterConeAngle(F.outer*.5f);
@@ -87,8 +88,9 @@ namespace FrontRoomsStructuresKitLights
             Lamp.SetAttenuationRadius(F.range*100.f);
             Lamp.SetIntensityUnits(ELightUnits::Candelas);
             Lamp.SetIntensity(F.intensity*CandelaPerUnityIntensity);
-            Lamp.SetLightColor(FrontRoomsLampLens::LinearPropertyBlockEmission(Colour(F.lightTint)),false);
+            Lamp.SetLightColor(FrontRoomsLampLens::LinearPropertyBlockEmission(Colour(F.lightTint)));
             Lamp.SetCastShadows(false);
+            if (F.kind==Source::Kind::DownFill) Lamp.SetLens(F.lensSize.x*100.,F.lensSize.y*100.);
             Lamp.RegisterComponent();
             return Lamp;
         }
@@ -182,6 +184,7 @@ namespace FrontRoomsStructuresKitLights
             {
                 const FTransform Hung(Cm(F.mount)-FVector(0.,0.,Hang));
                 Entry.LensInstance=Batch.AddInstance(Hung);
+                Light.SetLens(LensMesh->GetBoundingBox().TransformBy(Hung));
                 Entry.NearHousing=&Part(*Actor,*Root,*Housing0,Hung,TEXT("L03Housing0"));
                 Entry.FarHousing=&Part(*Actor,*Root,*Housing1,Hung,TEXT("L03Housing1"));
                 Entry.FarHousing->SetVisibility(false);

@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "FrontRoomsStructuresSP6DomeBFixtures.h"
+#include "FrontRoomsTracedLight.h"
 
 #include "Components/LocalLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -132,6 +133,7 @@ namespace
             return Test.TestTrue(TEXT("Original oculus, B2, and B4-M retain their own native power and shadow state throughout L"),bOkay);
         }
 
+        const FrontRoomsTracedLight::FPaintedForTest Painted; // It reads the source's shadow turns.
         FAutomationTestBase& Test;
         double Deadline,WaitUntil=0.;
         int32 Step=0,Settle=0;

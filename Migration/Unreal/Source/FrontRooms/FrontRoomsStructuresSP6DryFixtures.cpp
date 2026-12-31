@@ -1,9 +1,11 @@
 #include "FrontRoomsStructuresSP6DryFixtures.h"
 
 #include "FrontRoomsDoorLeakMaterial.h"
+#include "FrontRoomsPanelLight.h"
 #include "FrontRoomsPhotometry.h"
 #include "FrontRoomsStructuresSP6DomeBFixtures.h"
 #include "FrontRoomsLampLensMaterial.h"
+#include "FrontRoomsTracedLight.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/SpotLightComponent.h"
@@ -110,12 +112,17 @@ bool FState::Build(AActor& Owner,USceneComponent& Root,bool bWithApproach,int32 
         UPointLightComponent* Light=nullptr;
         if (Source.form==Original::Form::Spot)
         {
-            auto* Spot=Attach.template operator()<USpotLightComponent>(LightAt,Frame.ToQuat());
+            auto* Spot=Attach.template operator()<UFrontRoomsPanelLightComponent>(LightAt,Frame.ToQuat());
+            if (Source.size.x>0.f) Spot->SetLens(Source.size.x*86.,Source.size.y*80.);
             Spot->SetOuterConeAngle(Source.outer*.5f);
             Spot->SetInnerConeAngle(Source.inner*.5f);
             Light=Spot;
         }
-        else Light=Attach.template operator()<UPointLightComponent>(LightAt,Frame.ToQuat());
+        else
+        {
+            Light=Attach.template operator()<UPointLightComponent>(LightAt,Frame.ToQuat());
+            FrontRoomsPanelLight::Share(*Light);
+        }
         Fixture.Light=Light;
         if (FrontRoomsStructuresSP6DomeBFixtures::Source::ASoffit(Source.ordinal))
         {
@@ -155,18 +162,19 @@ void FState::Tick(float DeltaSeconds,FVector Eye,bool bCurrent,bool bForceCaptur
     bLastCurrent=bCurrent;
     bLastCapture=bForceCapture;
     if (!BudgetClock.BudgetDue(DeltaSeconds,bRefresh)) return;
+    const bool bTraced=FrontRoomsTracedLight::IsLive();
     for (auto& Fixture:Lamps)
     {
         auto* Light=Fixture.Light.Get();
         if (!Light) continue;
-        const float Distance=float(FVector::Distance(Eye,Light->GetComponentLocation())*.01);
+        const float Distance=FrontRoomsPanelLight::FadeDistance(float(FVector::Distance(Eye,Light->GetComponentLocation())*.01),bTraced);
         const float Gain=Policy::Budget(Distance,bCurrent,false,Fixture.Source.view,bForceCapture,1.f);
         Fixture.Budget=Gain;
         const bool bSuppressed=!bDomeAEnabled && FrontRoomsStructuresSP6DomeBFixtures::Source::ASoffit(Fixture.Source.ordinal);
         const bool bOn=Gain>.001f && !bSuppressed;
         if (Light->IsVisible()!=bOn) Light->SetVisibility(bOn);
         if (bOn && Light->Intensity!=Fixture.PeakCandela*Gain) Light->SetIntensity(Fixture.PeakCandela*Gain);
-        const bool bShadow=bOn && Distance<9.f && Policy::MayShadow(Fixture.ShadowOrdinal,false);
+        const bool bShadow=bOn && (bTraced || (Distance<9.f && Policy::MayShadow(Fixture.ShadowOrdinal,false)));
         if (Light->CastShadows!=bShadow) Light->SetCastShadows(bShadow);
     }
 }

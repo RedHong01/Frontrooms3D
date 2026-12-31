@@ -20,14 +20,19 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "FrontRoomsExitEnvironment.h"
+#include "FrontRoomsLumenShell.h"
+#include "FrontRoomsPanelLight.h"
+#include "FrontRoomsPoolLook.h"
 #include "FrontRoomsPoolRouteMaterials.h"
 #include "FrontRoomsPoolRouteWater.h"
+#include "FrontRoomsRoomAmbient.h"
 #include "FrontRoomsPoolReflectionBinding.h"
 #include "FrontRoomsPoolPlanarRoute.h"
 #include "FrontRoomsPoolRouteLive.h"
 #include "FrontRoomsPoolRouteStandIns.h"
 #include "FrontRoomsPoolFixtureScene.h"
 #include "FrontRoomsPoolNicheScene.h"
+#include "FrontRoomsTracedLight.h"
 #include "FrontRoomsPoolNicheThrow.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/App.h"
@@ -487,8 +492,13 @@ namespace
         switch (Room.LampKit)
         {
         case Pool::LampKit::Troffer:
-            Out.Fixtures.Add({P, FLinearColor(.93f, .97f, 1.f), 7.5f, 5.f, 70.f, 40.f});
+        {
+            // The maze round the pools has its own zones' lamps, and stronger ones under a tall ceiling.
+            const bool bOffice = Room.Theme == ZoneTheme::Office, bTall = Room.CeilingY - Room.BaseY > 4.f;
+            Out.Fixtures.Add({P, bOffice ? FLinearColor(.90f, .96f, 1.f) : FLinearColor(1.f, .96f, .88f), bTall ? 12.f : 10.f,
+                (bOffice ? 6.f : 5.f) * (bTall ? 1.6f : 1.f), 81.f, 48.f});
             break;
+        }
         case Pool::LampKit::Flush:
             Out.Fixtures.Add({P, FLinearColor(.86f, .96f, 1.f), 7.5f, 6.1f, 70.f, 40.f});
             break;
@@ -926,6 +936,22 @@ namespace
         return LoadObject<UMaterialInterface>(nullptr, *Path, nullptr, LOAD_NoWarn);
     }
 
+    /** The shell in pieces that Lumen can light, under the component that saved maps know. */
+    void PublishArchitecture(UDynamicMeshComponent& Shell, const FDynamicMesh3& Mesh, const TArray<UMaterialInterface*>& Materials)
+    {
+        AActor& Owner = *Shell.GetOwner();
+        TArray<USceneComponent*> Old;
+        Shell.GetChildrenComponents(false, Old);
+        for (auto* Piece : Old)
+        {
+            Owner.RemoveInstanceComponent(Piece);
+            Piece->DestroyComponent();
+        }
+        // A saved map carries the whole shell here and would draw it a second time.
+        if (Shell.GetMesh()->TriangleCount() > 0) Shell.SetMesh(FDynamicMesh3());
+        FrontRoomsLumenShell::Mount(Shell, Mesh, Materials);
+    }
+
     bool SameRouteVariants(const FPlan& A, const FPlan& B)
     {
         return A.Variant == 0 && B.Variant == 1 && A.Seed == B.Seed && A.Floor == B.Floor &&
@@ -1239,8 +1265,8 @@ bool AFrontRoomsPoolRouteWorld::BuildVariant(int32 Variant, FString& Error, TOpt
         RouteLights.Add(Light);
     }
     PlanarRoute.Reset();
-    SurfaceMesh->ConfigureMaterialSet(Materials);
-    SurfaceMesh->SetMesh(MoveTemp(Build.Surface.Mesh));
+    PublishArchitecture(*SurfaceMesh, Build.Surface.Mesh, Materials);
+    FrontRoomsPoolLook::HangRoute(*this, *RouteRoot, *Next);
     WaterMesh->ConfigureMaterialSet(Materials);
     FrontRoomsGlassPane::Frame(Build.WaterSurface.Mesh, Glass);
     WaterMesh->SetMesh(MoveTemp(Build.WaterSurface.Mesh));
@@ -1423,6 +1449,8 @@ void AFrontRoomsPoolRouteWorld::Tick(float DeltaSeconds)
     const bool bReduceMotion = Motion && Motion->GetFloat() <= 0.f;
     if (const auto* Walker = Cast<AFrontRoomsPoolRouteWalker>(Pawn))
         TickWaterRipples(*Controller, *Walker, DeltaSeconds, bReduceMotion);
+    for (const auto& Entry : RouteLights)
+        FrontRoomsPanelLight::Trace(Cast<ULocalLightComponent>(Entry.Get()), FrontRoomsTracedLight::IsLive());
     if (Valances) Valances->Tick(DeltaSeconds, Listener);
     if (Fixtures) Fixtures->Tick(DeltaSeconds, Listener);
     if (Niches)
@@ -1583,6 +1611,16 @@ void AFrontRoomsPoolRouteWalker::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     const auto* Player = Cast<APlayerController>(GetController());
     AdvanceAuthoredMovement(DeltaSeconds, false, Player && Player->IsMoveInputIgnored(), false);
+    if (const auto* Route = PlayerRoute(Player); Route && Route->CurrentPlan())
+    {
+        using FrontRoomsGrade::EZone;
+        using FrontRoomsRoomAmbient::ESet;
+        const EZone Look = FrontRoomsPoolLook::OwnLook(*Route->CurrentPlan(),
+            Route->GetActorTransform().InverseTransformPosition(GetActorLocation() - FVector::UpVector * GetSimpleCollisionHalfHeight()));
+        BaseLook->SetLook(Look);
+        FrontRoomsRoomAmbient::Want(GetWorld(),
+            Look == EZone::DisplayPool ? ESet::DisplayPool : Look == EZone::DisplayPoolDark ? ESet::DisplayPoolDark : ESet::Level0);
+    }
     if (!Player || !Player->IsLocalController() || Player->IsLookInputIgnored()) return;
 
     const FVector2D Look(Player->GetInputAnalogKeyState(EKeys::Gamepad_RightX),

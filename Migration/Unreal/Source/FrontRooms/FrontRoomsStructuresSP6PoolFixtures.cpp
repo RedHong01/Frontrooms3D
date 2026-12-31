@@ -6,6 +6,8 @@
 #include "FrontRoomsLampLensMaterial.h"
 #include "FrontRoomsStructuresSP6DomeBFixtures.h"
 #include "FrontRoomsLampSpecialMaterials.h"
+#include "FrontRoomsPanelLight.h"
+#include "FrontRoomsTracedLight.h"
 #include "Algo/Count.h"
 #include "CollisionQueryParams.h"
 #include "Components/PrimitiveComponent.h"
@@ -232,8 +234,11 @@ bool FState::Build(AActor& Owner,USceneComponent& Root,bool bWithApproach,int32 
     };
     const auto Spot=[&](FFixture& Lamp,FVector At,FVector Aim,float Outer,float Inner,float Intensity,float Range)
     {
-        auto* Light=Attach.template operator()<USpotLightComponent>(At,Aim.Rotation().Quaternion());
+        auto* Light=Attach.template operator()<UFrontRoomsPanelLightComponent>(At,Aim.Rotation().Quaternion());
         Lamp.Light=Light;
+        // A wall box throws its light up past its lens, so that one stays a plain spot.
+        if (const auto* Seen=Lamp.Lens.Get(); Seen && !Lamp.bWallBox)
+            Light->SetLens(Seen->GetStaticMesh()->GetBoundingBox().TransformBy(Seen->GetRelativeTransform()));
         Lamp.Peak=Intensity*CandelaPerSource;
         Light->SetIntensityUnits(ELightUnits::Candelas);
         Light->SetUseInverseSquaredFalloff(true);
@@ -279,6 +284,7 @@ bool FState::Build(AActor& Owner,USceneComponent& Root,bool bWithApproach,int32 
             Lamp.Glow->SetTranslucentSortPriority(-10);
             Lamp.GlowDrive=Lamp.Glow->CreateDynamicMaterialInstance(GlowSlot,GlowMaterial);
             Lamp.Glow->RegisterComponent();
+            FrontRoomsPanelLight::StandIn(*Lamp.Glow);
             bReady&=Lamp.GlowDrive.IsValid();
         }
         const FVector Aim=Source::Length(Request.aim)>1.e-3f?Mapped(Request.aim).GetSafeNormal():Inward*.5+Up*.8660254037844386;
@@ -309,6 +315,7 @@ bool FState::Build(AActor& Owner,USceneComponent& Root,bool bWithApproach,int32 
             WriteLens(Lamp.LensDrive.Get(),FillTint*.9f);
         }
         Spot(Lamp,Cm(Request.mount)-Up*5.,-Up,150.f,110.f,Request.intensity,Request.range);
+        if (Fit.kind!=Source::FillKind::Flush) FrontRoomsPanelLight::StandIn(*Lamp.Light);
     }
     if (!bReady)
     {
@@ -330,6 +337,7 @@ void FState::Tick(float DeltaSeconds,FVector Eye,const FDrive& Drive)
     bLastCurrent=Drive.bCurrent;
     bLastForce=Drive.bForceCapture;
     const float Mains=FMath::IsFinite(Drive.PoolMains)?FMath::Clamp(Drive.PoolMains,0.f,1.f):1.f;
+    const bool bTraced=FrontRoomsTracedLight::IsLive();
     for (auto& Lamp:Lamps)
     {
         auto* Light=Lamp.Light.Get();
@@ -337,7 +345,7 @@ void FState::Tick(float DeltaSeconds,FVector Eye,const FDrive& Drive)
         float Distance=0.f;
         if (bBudget)
         {
-            Distance=float(FVector::Distance(Eye,Light->GetComponentLocation())*.01);
+            Distance=FrontRoomsPanelLight::FadeDistance(float(FVector::Distance(Eye,Light->GetComponentLocation())*.01),bTraced);
             Lamp.Budget=Policy::Budget(Distance,Drive.bCurrent,false,Lamp.bView,Drive.bForceCapture,1.f);
         }
         const bool bFollowing=Lamp.Leader!=INDEX_NONE;
@@ -357,7 +365,7 @@ void FState::Tick(float DeltaSeconds,FVector Eye,const FDrive& Drive)
         if (bLit && Lamp.Peak*Level!=Light->Intensity) Light->SetIntensity(Lamp.Peak*Level);
         if (bBudget)
         {
-            const bool bShadow=bLit && !Lamp.bNoShadow && Distance<9.f && Policy::MayShadow(Lamp.ShadowOrdinal,false);
+            const bool bShadow=bLit && (bTraced || (!Lamp.bNoShadow && Distance<9.f && Policy::MayShadow(Lamp.ShadowOrdinal,false)));
             if (Light->CastShadows!=bShadow) Light->SetCastShadows(bShadow);
         }
     }
@@ -454,6 +462,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrontRoomsSP6PoolFixturesTest,"FrontRooms.Stru
 
 bool FFrontRoomsSP6PoolFixturesTest::RunTest(const FString&)
 {
+    const FrontRoomsTracedLight::FPaintedForTest Painted; // It reads the source's shadow turns.
     using namespace FrontRoomsStructuresSP6PoolFixtures;
     auto* World=UWorld::CreateWorld(EWorldType::Game,false);
     if (!TestNotNull(TEXT("SP6 native fitting world"),World)) return false;

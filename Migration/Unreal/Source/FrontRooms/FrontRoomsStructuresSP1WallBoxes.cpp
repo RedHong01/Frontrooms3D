@@ -10,6 +10,7 @@
 #include "FrontRoomsDoorLeakMaterial.h"
 #include "FrontRoomsLampLensMaterial.h"
 #include "FrontRoomsLampSpecialMaterials.h"
+#include "FrontRoomsPanelLight.h"
 #include "FrontRoomsSurfaceBinding.h"
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -153,6 +154,7 @@ bool FState::Mount(AActor& Owner, USceneComponent& Root, TArray<TWeakObjectPtr<U
         const FName IndexTag(*FString::Printf(TEXT("SP1WallBox%d"), Patch.Fixture));
         auto& Draw = Place(Owner, Root, *GlowMesh, *Drive, GlowSlot, Patch.Pose, TEXT("SP1NewWallBoxCeilingGlow"), IndexTag);
         Draw.RegisterComponent();
+        FrontRoomsPanelLight::StandIn(Draw);
         New.Add(&Draw);
     }
     return true;
@@ -249,7 +251,7 @@ void FState::Publish(int32 Fixture, bool bForce)
     const FLinearColor Emission = FrontRoomsLampLens::LinearPropertyBlockEmission(AuthoredColor * (1.65f * Level));
     if (auto* Spot = Lamp.Spot.Get())
     {
-        Spot->SetLightColor(FrontRoomsLampLens::LinearPropertyBlockEmission(AuthoredColor), false);
+        Spot->SetLightColor(FrontRoomsLampLens::LinearPropertyBlockEmission(AuthoredColor));
         Spot->SetIntensity(Lamp.TodayIntensity * Level);
         Spot->SetVisibility(Level > .001f);
     }

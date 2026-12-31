@@ -3,6 +3,7 @@
 #include "FrontRoomsStructuresSP1Mode.h"
 #include "FrontRoomsStructuresGalleryTravel.h"
 #include "FrontRoomsLampSpecialMaterials.h"
+#include "FrontRoomsTracedLight.h"
 #include "Components/DynamicMeshComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/StaticMeshComponent.h"
@@ -110,6 +111,7 @@ namespace
 
     class FSP1CeilingGlowPlay final : public IAutomationLatentCommand
     {
+        const FrontRoomsTracedLight::FPaintedForTest Painted; // The glow stands in for bounced light.
         FAutomationTestBase& Test;
         const double Deadline = FPlatformTime::Seconds()+95.;
         uint64 NextFrame = 0;

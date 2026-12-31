@@ -5,6 +5,7 @@
 #include "Engine/CollisionProfile.h"
 #include "FrontRoomsStructuresSP6DomeVaultData.inl"
 #include "FrontRoomsStructuresSP6DomeTodayData.inl"
+#include "FrontRoomsLumenShell.h"
 #include "FrontRoomsSurfaceBinding.h"
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInterface.h"
@@ -162,15 +163,14 @@ bool Build(AActor& Owner,USceneComponent& Root,FParts& Out)
 
     const auto MountDraw=[&](UE::Geometry::FDynamicMesh3& Mesh,bool bToday)
     {
-        auto* Draw=NewObject<UDynamicMeshComponent>(&Owner,NAME_None,RF_Transient);
+        auto* Draw=NewObject<UFrontRoomsShellComponent>(&Owner,NAME_None,RF_Transient);
         Owner.AddInstanceComponent(Draw);
         Draw->SetupAttachment(&Root);
         Draw->SetMobility(Root.Mobility);
-        Draw->ConfigureMaterialSet(bToday?TArray<UMaterialInterface*>{Materials[0]}:Materials);
         Draw->SetTangentsType(EDynamicMeshComponentTangentsMode::AutoCalculated);
         Draw->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
         Draw->SetCanEverAffectNavigation(false);
-        Draw->SetMesh(MoveTemp(Mesh));
+        FrontRoomsLumenShell::FillWhole(*Draw,MoveTemp(Mesh),bToday?TArray<UMaterialInterface*>{Materials[0]}:Materials);
         Draw->SetVisibility(!bToday);
         Draw->RegisterComponent();
         return Draw;

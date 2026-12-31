@@ -1,6 +1,8 @@
 #include "FrontRoomsStructuresSP3Lighting.h"
 
 #include "FrontRoomsLampLensMaterial.h"
+#include "FrontRoomsPanelLight.h"
+#include "FrontRoomsTracedLight.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SpotLightComponent.h"
 
@@ -51,6 +53,7 @@ namespace FrontRoomsStructuresSP3
         bHasTicked = true;
         bPreviousForced = bForceCapture;
         bPreviousCurrent = bCurrent;
+        const bool bTraced = FrontRoomsTracedLight::IsLive();
         for (auto& Entry : Lamps)
         {
             auto* Light = Entry.Light.Get();
@@ -58,7 +61,7 @@ namespace FrontRoomsStructuresSP3
             const FVector Position = Light->GetComponentLocation();
             auto& State = Entry.State;
             if (bBudget)
-                State.RefreshBudget(float(FVector::Distance(Eye, Position) * .01), bCurrent, bForceCapture);
+                State.RefreshBudget(FrontRoomsPanelLight::FadeDistance(float(FVector::Distance(Eye, Position) * .01), bTraced), bCurrent, bForceCapture);
             auto* Lens = Entry.Lens.Get();
             State.TickMode(Seconds, bCurrent, !Lens || IsLensVisible(Position), bReduceFlashing, bGameModes);
             const auto& Desired = State.output;
@@ -68,7 +71,8 @@ namespace FrontRoomsStructuresSP3
                 const float Intensity = Entry.PeakIntensity * Desired.direct;
                 if (Light->Intensity != Intensity) Light->SetIntensity(Intensity);
             }
-            if (bBudget && Light->CastShadows != Desired.shadow) Light->SetCastShadows(Desired.shadow);
+            const bool bShadow = Desired.shadow || (bTraced && Desired.visible && !State.spec.noShadow);
+            if (bBudget && Light->CastShadows != bShadow) Light->SetCastShadows(bShadow);
             if (Lens && Desired.writeLens) WriteLens(*Lens, Entry.LensIndex, Entry.LensDrive, Desired.lens);
         }
     }

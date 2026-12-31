@@ -15,7 +15,7 @@ namespace FrontRoomsStructuresSP6C8
 
     struct FParts
     {
-        TWeakObjectPtr<UDynamicMeshComponent> Draw;
+        TArray<TWeakObjectPtr<UDynamicMeshComponent>> Draws;
         TArray<TWeakObjectPtr<UBoxComponent>> Solids;
         TArray<TWeakObjectPtr<UStaticMeshComponent>> Fittings;
         FString Error;
