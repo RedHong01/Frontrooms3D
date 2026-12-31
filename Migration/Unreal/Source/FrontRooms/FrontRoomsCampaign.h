@@ -54,6 +54,7 @@ public:
 protected:
     void SetupInputComponent() override;
     void PlayerTick(float DeltaSeconds) override;
+    void UpdateForceFeedback(IInputInterface* Input, const int32 ControllerId) override;
     void UpdateRotation(float DeltaSeconds) override;
     void EndPlay(const EEndPlayReason::Type Reason) override;
 
@@ -288,11 +289,14 @@ private:
     FrontRoomsCaptions::FQueue SoundCaptions;
     bool bSoundCaptions = false;
     bool bCampaignPaused = false;
+    bool bWindowWasAway = false;
     int32 PauseTab = 0;
 
     void LoadPlayerPreferences();
     void LoadCameraMotionPreference();
     void ShowPauseOverlay(APlayerController& Player, int32 Tab, int32 Direction = 0);
     void RemovePauseOverlay();
+    /** Pauses the run while another program is in front, and gives the sheet its keys back afterwards. */
+    void FollowWindow();
     void UpdateRelayReadout();
 };

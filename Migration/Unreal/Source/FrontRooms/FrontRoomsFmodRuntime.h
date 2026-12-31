@@ -42,6 +42,10 @@ namespace FrontRoomsFmodRuntime
         bool bOneShot = false;
     };
 
+    /** The player's volumes. They belong to no world, and a start of the sound engine that comes later takes them too. */
+    enum class EVolume : uint8 { Master, Effects, Ambience, Music };
+    FRONTROOMS_API void SetVolume(EVolume Which, float Volume);
+
     FRONTROOMS_API const TCHAR* ResolveEvent(const TCHAR* Name);
     FRONTROOMS_API bool Emit(UWorld* World, const TCHAR* Name, const FPlayOptions& Options = {});
     FRONTROOMS_API FVoice StartVoice(UWorld* World, const TCHAR* Name, const FPlayOptions& Options = {});
@@ -61,6 +65,22 @@ namespace FrontRoomsFmodRuntime
     FRONTROOMS_API bool SetBusPaused(UWorld* World, const TCHAR* BusPath, bool bPaused);
     FRONTROOMS_API bool SetBusVolume(UWorld* World, const TCHAR* BusPath, float Volume);
     FRONTROOMS_API bool StopBusEvents(UWorld* World, const TCHAR* BusPath, bool bImmediate = true);
+#if WITH_DEV_AUTOMATION_TESTS
+    struct FEngineProbe
+    {
+        bool bReady = false;
+        bool bSilenced = false;
+        int32 FailedStarts = 0;
+        int32 Voices = 0;
+        /** Seconds until a failed start is tried again. */
+        double Wait = 0.;
+        /** Master, effects, ambience and music, as the sound engine itself reports them. */
+        float Volumes[4] = {-1.f, -1.f, -1.f, -1.f};
+    };
+    FEngineProbe ReadEngineForTest();
+    /** Stops the sound engine and makes its next starts fail, as a missing or busy output device does. */
+    void FailStartsForTest(int32 Count);
+#endif
 #if PLATFORM_WINDOWS && WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
     bool ReadBusMixForTest(UWorld& World, const TCHAR* BusPath, bool& bPaused, float& Volume);
 

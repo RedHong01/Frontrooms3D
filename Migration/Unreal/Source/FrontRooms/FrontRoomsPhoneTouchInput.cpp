@@ -1,5 +1,6 @@
 #include "FrontRoomsCampaign.h"
 #include "FrontRoomsDesktopPadBinding.h"
+#include "FrontRoomsLookPreferences.h"
 #include "FrontRoomsMobileHapticsSubsystem.h"
 #include "FrontRoomsTouchDisplay.h"
 #include "FrontRoomsLandingTranscript.h"
@@ -1435,10 +1436,9 @@ void AFrontRoomsProceduralPreviewCharacter::TurnWithStick()
     const auto* Player = Cast<APlayerController>(GetController());
     const UPlayerInput* Input = Player ? Player->PlayerInput.Get() : nullptr;
     if (!Input) return;
-    // The original's stick: a round dead zone, then a squared response, 160 degrees a second across and 110 up and down.
-    const FVector2D Tilt(Input->GetRawKeyValue(EKeys::Gamepad_RightX), Input->GetRawKeyValue(EKeys::Gamepad_RightY));
-    const double Reach = FMath::Clamp((Tilt.Size() - .125) / (.925 - .125), 0., 1.);
-    if (Reach > 0.) AddTouchLook(Tilt.GetSafeNormal() * FVector2D(160., 110.) * (Reach * Reach * FApp::GetDeltaTime()));
+    const FVector2D Turn = FrontRoomsLookPreferences::StickTurn(
+        {Input->GetRawKeyValue(EKeys::Gamepad_RightX), Input->GetRawKeyValue(EKeys::Gamepad_RightY)});
+    if (!Turn.IsZero()) AddTouchLook(Turn * FApp::GetDeltaTime());
 }
 
 void AFrontRoomsProceduralPreviewCharacter::AddTouchLook(FVector2D Degrees)

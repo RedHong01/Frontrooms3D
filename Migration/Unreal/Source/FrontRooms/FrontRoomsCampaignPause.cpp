@@ -5,6 +5,7 @@
 #include "FrontRoomsDesktopSettingsPreview.h"
 #include "FrontRoomsDesktopSettingsPrompt.h"
 #include "FrontRoomsDesktopSettingsRows.h"
+#include "FrontRoomsDisplaySettings.h"
 #include "FrontRoomsCampaign.h"
 
 #include "Brushes/SlateNoResource.h"
@@ -13,6 +14,8 @@
 #include "FrontRoomsEnvironmentAudio.h"
 #include "FrontRoomsLanguageSettings.h"
 #include "FrontRoomsLanguagePreview.h"
+#include "FrontRoomsLookPreferences.h"
+#include "FrontRoomsLookSettings.h"
 #include "FrontRoomsMobileHapticsSubsystem.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Framework/Application/SlateUser.h"
@@ -27,7 +30,9 @@
 #include "FrontRoomsProceduralAir.h"
 #include "FrontRoomsThreatReadout.h"
 #include "FrontRoomsSettingsPhonePreview.h"
+#include "FrontRoomsSoundSettings.h"
 #include "FrontRoomsTouchDisplay.h"
+#include "FrontRoomsWindowFocus.h"
 #include "../../../UnrealCore/FrontRoomsTouchGameplay.hpp"
 #include "FrontRoomsTitleHandheldPrompt.h"
 #include "FrontRoomsHandheldSettingsFrame.h"
@@ -202,6 +207,13 @@ public:
         CornerResume = Resume;
     }
 
+    /** Gives the keys back to the first row, unless something on the sheet still has them. */
+    void TakeFocus()
+    {
+        if (bDesktopDeal && Incoming.Panel && !Incoming.Panel->HasFocusedDescendants() && FocusedCorner() == ECorner::None)
+            bFocusDesktopSetting = true;
+    }
+
     ECorner FocusedCorner(TOptional<uint32> User = {}) const
     {
         if (!Incoming.Panel || bFocusDesktopSetting) return ECorner::None;
@@ -250,10 +262,18 @@ public:
         return true;
     }
 
+    /** While GRAPHICS asks whether to keep a new screen, nothing else on the sheet answers. */
+    bool HoldsDisplayQuestion() const { return Incoming.bGraphicsPicture && FrontRoomsDisplaySettings::IsAsking(); }
+
     FrontRoomsDesktopSettingsPrompt::FState DesktopPrompt() const
     {
         using namespace FrontRoomsDesktopControlsSettings;
         FrontRoomsDesktopSettingsPrompt::FState State;
+        if (HoldsDisplayQuestion())
+        {
+            FrontRoomsDisplaySettings::ReadPrompt(State);
+            return State;
+        }
         State.Corner = FocusedCorner();
         if (State.Corner != ECorner::None) return State;
         if (const auto Board = ActiveControlBoard())
@@ -517,6 +537,7 @@ public:
     {
         SCompoundWidget::Tick(Geometry, Now, Delta);
         FollowFocus(Now);
+        if (!bTimerActive) FocusDesktopSetting();
         if (bDesktopDeal) AnimateDesktopDetail(FPlatformTime::Seconds());
     }
 
@@ -963,7 +984,9 @@ private:
         if (!bFocusDesktopSetting || !FSlateApplication::IsInitialized()) return;
         for (const auto& Row : Incoming.Rows)
         {
-            if (Row.Content && (Row.Content->GetTag() == TEXT("FrontRooms.Pause.Row.Setting") ||
+            // The first row may be hidden, as MONITOR is with one screen, and then it cannot take the focus.
+            if (Row.Content && Row.Content->GetVisibility().IsVisible() &&
+                (Row.Content->GetTag() == TEXT("FrontRooms.Pause.Row.Setting") ||
                 Row.Content->GetTag() == TEXT("FrontRooms.Pause.Row.Page") ||
                 Row.Content->GetTag() == TEXT("FrontRooms.Pause.Row.Language")))
             {
@@ -1186,6 +1209,11 @@ public:
         if (!DesktopPhonePad || !Pages || !Local || bPeeking || Motion.IsClosing()) return;
         auto& Slate = FSlateApplication::Get();
         const uint32 User = Slate.GetUserIndexForPlatformUser(Local->GetPlatformUserId()).Get(0);
+        if (Pages->HoldsDisplayQuestion())
+        {
+            FrontRoomsDisplaySettings::HoldFocus(User);
+            return;
+        }
         const FIntPoint Move = DesktopPhonePad->Read(User, FPlatformTime::Seconds(), Slate.IsActive() && HasUserFocusedDescendants(User));
         if (Move != FIntPoint::ZeroValue) Pages->MoveDesktopCorner(User, Move);
     }
@@ -1194,6 +1222,8 @@ public:
     {
         if (!bPeeking && !Motion.IsClosing())
         {
+            const FReply Answer = OnDisplayQuestionKey(Event);
+            if (Answer.IsEventHandled()) return Answer;
             const FReply Corner = OnDesktopCornerKey(Geometry, Event);
             if (Corner.IsEventHandled()) return Corner;
         }
@@ -1271,6 +1301,14 @@ public:
         }
         if (OnDesktopBackKey.IsBound()) return OnDesktopBackKey.Execute(Geometry, Event);
         return SCompoundWidget::OnKeyDown(Geometry, Event);
+    }
+
+    FReply OnPreviewMouseButtonDown(const FGeometry& Geometry, const FPointerEvent& Event) override
+    {
+        const auto Pages = DesktopSettingsPages.Pin();
+        const bool bHeld = Pages && !Motion.IsClosing() && Pages->HoldsDisplayQuestion();
+        return bHeld && !FrontRoomsDisplaySettings::AllowsClick(Event) ? FReply::Handled() :
+            SCompoundWidget::OnPreviewMouseButtonDown(Geometry, Event);
     }
 
     FReply OnTouchStarted(const FGeometry& Geometry, const FPointerEvent& Event) override
@@ -1492,6 +1530,26 @@ private:
         SetHandheldPhoneColumnOpacity(bFullscreenOwnsPhone ? 0.f : 1.f - FMath::Pow(1.f - T, 3.f));
     }
 
+    FReply OnDisplayQuestionKey(const FKeyEvent& Event)
+    {
+        const auto Pages = DesktopSettingsPages.Pin();
+        if (!Pages || !Pages->HoldsDisplayQuestion()) return FReply::Unhandled();
+        const FKey Key = Event.GetKey();
+        const bool bNintendo = FrontRoomsTitleDevice(DesktopPreviewPlayer.Get(), EFrontRoomsTitleInput::Gamepad) ==
+            FrontRoomsTitleControlsLegend::EInputDevice::Nintendo;
+        const auto Use = FrontRoomsDisplaySettings::UseKey(Event,
+            bNintendo ? EKeys::Gamepad_FaceButton_Right : EKeys::Gamepad_FaceButton_Bottom,
+            bNintendo ? EKeys::Gamepad_FaceButton_Bottom : EKeys::Gamepad_FaceButton_Right);
+        if (Use == FrontRoomsDisplaySettings::EKeyUse::ClosesSheet)
+        {
+            if (Key.IsGamepadKey())
+                if (auto* Controller = Cast<AFrontRoomsCampaignController>(DesktopPreviewPlayer.Get()))
+                    Controller->SuppressSettingsPadRelease(Key);
+            if (DesktopCornerResume.IsBound()) DesktopCornerResume.Execute();
+        }
+        return FReply::Handled();
+    }
+
     FReply OnDesktopCornerKey(const FGeometry& Geometry, const FKeyEvent& Event)
     {
         using ECorner = SFrontRoomsPauseSettingsPages::ECorner;
@@ -1644,6 +1702,13 @@ void AFrontRoomsCampaignController::NextSettingsTab()
     if (auto* Mode = GetWorld()->GetAuthGameMode<AFrontRoomsCampaignMode>()) Mode->StepSettingsTab(*this, 1);
 }
 
+void AFrontRoomsCampaignController::UpdateForceFeedback(IInputInterface* Input, const int32 ControllerId)
+{
+    // Being caught pauses the world, which stops the engine's own effects; the game's pulses run on, as in the original.
+    FrontRoomsMobileHaptics::DrivePad(GetWorld(), ForceFeedbackValues);
+    Super::UpdateForceFeedback(Input, ControllerId);
+}
+
 void AFrontRoomsCampaignMode::StepSettingsTab(APlayerController& Player, int32 Direction)
 {
     const auto Overlay = StaticCastSharedPtr<SFrontRoomsPauseOverlay>(PauseOverlay);
@@ -1665,8 +1730,14 @@ void AFrontRoomsCampaignMode::LoadPlayerPreferences()
     SetSoundCaptions(ReadBool(Assist, TEXT("Captions")));
     if (auto* Player = GetWorld()->GetFirstPlayerController())
         if (auto* Walker = Cast<AFrontRoomsProceduralPreviewCharacter>(Player->GetPawn()))
-            Walker->ApplyControlPreferences(ReadLookScale(), ReadBool(Controls, TEXT("InvertLook")),
+        {
+            // A finger keeps its own speed and direction; the desktop's rows name the device they turn.
+            using namespace FrontRoomsLookPreferences;
+            const bool bTouch = FrontRoomsTouchDisplay::WantsTouchControls();
+            Walker->ApplyControlPreferences(bTouch ? ReadLookScale() : MouseScale(),
+                bTouch ? ReadBool(Controls, TEXT("InvertLook")) : Get(EChoice::InvertMouse) != 0,
                 ReadBool(Comfort, TEXT("TapToBreak")));
+        }
     if (auto* Runtime = GetRuntimeWorld())
     {
         auto& Handset = *Runtime->GetPhone();
@@ -1743,7 +1814,10 @@ void AFrontRoomsCampaignMode::ToggleCampaignPause(APlayerController& Player)
             Overlay->SetPeek(false);
             return;
         }
-        if (PauseSettingsPages && (PauseSettingsPages->HasDesktopControlBoard(true) || PauseSettingsPages->HasExpandedDesktopRow(true))) return;
+        // An open question about the screen never folds. Closing the sheet answers it.
+        if (PauseSettingsPages && !PauseSettingsPages->HoldsDisplayQuestion() &&
+            (PauseSettingsPages->HasDesktopControlBoard(true) || PauseSettingsPages->HasExpandedDesktopRow(true))) return;
+        FrontRoomsDisplaySettings::CloseSheet();
         bCampaignPaused = false;
         if (Overlay && PauseSettingsPages)
         {
@@ -1776,8 +1850,25 @@ void AFrontRoomsCampaignMode::ToggleCampaignPause(APlayerController& Player)
     ShowPauseOverlay(Player, PauseTab);
 }
 
+void AFrontRoomsCampaignMode::FollowWindow()
+{
+    auto* Player = GetWorld()->GetFirstPlayerController();
+    if (!Player) return;
+    const bool bAway = FrontRoomsWindowFocus::IsAway();
+    // As in the original, another program in front pauses the run. A close-up holds the world by itself and stays open.
+    if (bAway && bStarted && !bCaught && !bCampaignPaused) ToggleCampaignPause(*Player);
+    // With the window the game's viewport takes back the mouse and the keys that it had, although the sheet lies over it now.
+    if (bWindowWasAway && !bAway && bCampaignPaused && PauseSettingsPages)
+    {
+        Player->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false));
+        PauseSettingsPages->TakeFocus();
+    }
+    bWindowWasAway = bAway;
+}
+
 void AFrontRoomsCampaignMode::RemovePauseOverlay()
 {
+    FrontRoomsDisplaySettings::CloseSheet();
     if (PauseOverlay && GEngine && GEngine->GameViewport)
         GEngine->GameViewport->RemoveViewportWidgetContent(PauseOverlay.ToSharedRef());
     PauseOverlay.Reset();
@@ -1807,6 +1898,7 @@ void AFrontRoomsCampaignMode::ShowPauseOverlay(APlayerController& Player, int32 
     const auto Existing = StaticCastSharedPtr<SFrontRoomsPauseOverlay>(PauseOverlay);
     const bool bReopening = Existing && Existing->IsClosing();
     if (PauseSettingsPages && Tab == PauseTab && !bReopening) return;
+    if (!Existing || bReopening) FrontRoomsDisplaySettings::OpenSheet();
     const int32 Side = Direction != 0 ? Direction : Tab - PauseTab;
     PauseTab = Tab;
     TWeakObjectPtr<APlayerController> PausedPlayer(&Player);
@@ -1831,10 +1923,6 @@ void AFrontRoomsCampaignMode::ShowPauseOverlay(APlayerController& Player, int32 
         FrontRoomsHandheldGraphics::Append(Player, *Quality, SettingsRows, HandheldChildBack);
     else if (Tab == 0 && Quality)
     {
-#if PLATFORM_WINDOWS
-        const auto GraphicsLabel = [](const FText& Text) { return Label(Text); };
-        FrontRoomsDesktopGraphics::AppendQualityRows(*Quality, SettingsRows, GraphicsLabel);
-#else
         AddRow(Label(NSLOCTEXT("FrontRooms", "GraphicsQuality", "QUALITY")));
         static const FText Names[] = {
             NSLOCTEXT("FrontRooms", "QualityLow", "LOW"), NSLOCTEXT("FrontRooms", "QualityMedium", "MEDIUM"),
@@ -1858,7 +1946,6 @@ void AFrontRoomsCampaignMode::ShowPauseOverlay(APlayerController& Player, int32 
             ];
         }
         AddRow(Choices);
-#endif
         AddRow(Label(NSLOCTEXT("FrontRooms", "MazeAirQuality", "VOLUMETRIC LIGHT")));
         const FText AirNames[] = {NSLOCTEXT("FrontRooms", "MazeAirLow", "LOW"),
             NSLOCTEXT("FrontRooms", "MazeAirHigh", "HIGH")};
@@ -1879,9 +1966,6 @@ void AFrontRoomsCampaignMode::ShowPauseOverlay(APlayerController& Player, int32 
             ];
         }
         AddRow(AirChoices);
-#if PLATFORM_WINDOWS
-        FrontRoomsDesktopGraphics::AppendPresentationRows(*Quality, SettingsRows, GraphicsLabel);
-#else
         AddRow(Label(NSLOCTEXT("FrontRooms", "FrameRate", "FRAME RATE")));
         TSharedRef<SHorizontalBox> Rates = SNew(SHorizontalBox);
         for (const int32 Limit : {30, 60, 120, 0})
@@ -1901,7 +1985,6 @@ void AFrontRoomsCampaignMode::ShowPauseOverlay(APlayerController& Player, int32 
             ];
         }
         AddRow(Rates);
-#endif
         if (IsHDRAllowed() && Quality->SupportsHDRDisplayOutput())
         {
             const TWeakObjectPtr<UGameUserSettings> Display(Quality);
@@ -2082,6 +2165,8 @@ void AFrontRoomsCampaignMode::ShowPauseOverlay(APlayerController& Player, int32 
             W(TEXT("Lamp strobes become soft dips, dead tubes stop blinking and the phone's low warning dims smoothly. It reduces flashing; some bright changes remain.")),
             TEXT("FrontRooms.Pause.ReduceFlashing"), TAttribute<bool>::CreateLambda([] { return FrontRoomsProceduralLighting::GetReduceFlashing(); }),
             FrontRoomsProceduralLighting::SetReduceFlashing, false, W(TEXT("STROBES")), W(TEXT("SOFT DIPS"))));
+
+        FrontRoomsSoundSettings::Append(*GetWorld(), Focus, SettingsRows);
 
         AddRow(UI::Section(W(TEXT("PHONE"))));
         int32 Width = 0, Height = 0;
@@ -2508,6 +2593,8 @@ void AFrontRoomsCampaignMode::ShowPauseOverlay(APlayerController& Player, int32 
                     [Hints](bool bOn) { if (auto* Settings = Hints.Get()) Settings->SetPhoneHintsEnabled(bOn); },
                     true, {}, W(TEXT("KEYS BESIDE THE PHONE"))));
         }
+        FrontRoomsLookSettings::Append(Focus,
+            FSimpleDelegate::CreateUObject(this, &AFrontRoomsCampaignMode::LoadPlayerPreferences), SettingsRows);
     }
     else
     {
@@ -2749,7 +2836,12 @@ void AFrontRoomsCampaignMode::ShowPauseOverlay(APlayerController& Player, int32 
         if (PausedPlayer.IsValid())
         {
             FrontRoomsMobileHaptics::Play(GetWorld(), FrontRoomsMobileHaptics::FMoment::Confirm);
-            if (PauseSettingsPages) PauseSettingsPages->HasDesktopControlBoard(true);
+            if (PauseSettingsPages)
+            {
+                // What Escape folds first, one press on RESUME closes with the sheet.
+                PauseSettingsPages->HasDesktopControlBoard(true);
+                PauseSettingsPages->HasExpandedDesktopRow(true);
+            }
             ToggleCampaignPause(*PausedPlayer);
         }
         return FReply::Handled();

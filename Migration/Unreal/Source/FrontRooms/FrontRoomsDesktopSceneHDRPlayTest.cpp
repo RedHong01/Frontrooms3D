@@ -179,7 +179,12 @@ namespace
                 }
                 return false;
             }
-            if (Widget->GetCachedGeometry().GetLocalSize().GetMin() <= 0.) return false;
+            if (Widget->GetCachedGeometry().GetLocalSize().GetMin() <= 0.)
+            {
+                // The display's rows push this one below the first screenful. The page scrolls to the row that has the focus.
+                FSlateApplication::Get().SetKeyboardFocus(Widget, EFocusCause::Navigation);
+                return false;
+            }
             const auto* CVar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.SceneColorFormat"));
             if (!Test.TestNotNull(TEXT("Native scene color format"), CVar)) return true;
             if (!bReportedGate)

@@ -153,7 +153,7 @@ NEEDS THIS ZONE'S KEY	需要本区域的钥匙
 NO REENTRY (the door into this floor)	禁止返回（进入本层的门）	TEXT panel
 NOW	当前
 O  SETTINGS	O  设置
-OCCUPANT ACCOUNTED FOR	住户已核实
+OCCUPANT ACCOUNTED FOR	人员已清点
 OFF	关
 ON	开
 ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.	警报响起时，楼层巡查员会检查每个房间。	TEXT panel; FLOOR WARDEN is the story's word, keep it plain
@@ -481,7 +481,7 @@ BILINEAR	双线性	settings note (叙事设计 signed 2026-11-04, 90 §9); AI dr
 17 MS	17 MS	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 25 MS	25 MS	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 8 MS	8 MS	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
-DISPLAY	显示器	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+DISPLAY	屏幕	settings note and the DISPLAY group's header (叙事设计 signed 2026-11-04, 90 §9; zh-Hans 屏幕 signed 2026-12-11, 50 §6, was 显示器, so MONITOR can be 显示器); AI draft
 NO CAP	不限	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 JAGGED	锯齿	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
 MSAA 2×	MSAA 2×	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft

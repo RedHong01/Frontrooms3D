@@ -1,4 +1,5 @@
 #include "FrontRoomsProceduralWorld.h"
+#include "FrontRoomsLookPreferences.h"
 #include "FrontRoomsPhoneCardPrint.h"
 #include "FrontRoomsMobileHapticsSubsystem.h"
 #include "FrontRoomsSurfaceBinding.h"
@@ -46,6 +47,7 @@
 #include "FrontRoomsExitInteraction.h"
 #include "FrontRoomsRelayRuntime.h"
 #include "FrontRoomsSquareLamps.h"
+#include "FrontRoomsTracedLight.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/App.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -318,12 +320,21 @@ void AFrontRoomsProceduralWorld::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     if (Opening) RefreshFrontRoomsStationPrints(Opening->Station);
+    if (bHasActiveChunk) FrontRoomsSquareLamps::ApplyRenderLimits(bLoadedSquareLamps);
     if (GetWorld() && GetWorld()->IsPaused())
     {
         ResetBodyDoorStep();
         UpdatePausedWallpaper();
+        // The settings sheet shows this room beside its rows, so the lamps and the air follow them while everything else stands still.
+        if (!Chunks.IsEmpty() && NeedsLighting(LastFocus))
+        {
+            RefreshLighting(LastFocus);
+            bRelitInPause = true;
+        }
+        else if (bRelitInPause) RefreshWallRows();     // the air and the walls need some more frames
         return;
     }
+    bRelitInPause = false;
     const bool bResting = Stream && Stream->IsResting();
     if (bFollowPlayer && !bResting)
     {
@@ -1428,7 +1439,7 @@ TOptional<FIntPoint> AFrontRoomsProceduralWorld::WalkableExitShadowCell() const
 bool AFrontRoomsProceduralWorld::NeedsLighting(FVector WorldLocation) const
 {
     constexpr double RefreshLightDistance = 50.0;
-    return bLoadedAuthoredModules && (Air.NeedsRefresh() ||
+    return bLoadedAuthoredModules && (Air.NeedsRefresh() || bLampsTraced != FrontRoomsTracedLight::IsLive() ||
         FVector::DistSquaredXY(WorldLocation, LastLightingFocus) >= FMath::Square(RefreshLightDistance));
 }
 
@@ -1439,9 +1450,11 @@ void AFrontRoomsProceduralWorld::RefreshLighting(FVector WorldLocation)
     LoadedLights.Reserve(Chunks.Num());
     for (auto& Entry : Chunks) LoadedLights.Add(&Entry.Value.Lighting);
     FrontRoomsProceduralLighting::RefreshNearLights(*this, *SceneRoot, WorldLocation, LoadedLights, Air);
-    if (!DirectLighting.bStarted || !HasActorBegunPlay())
+    const bool bTraced = FrontRoomsTracedLight::IsLive();
+    if (!DirectLighting.bStarted || !HasActorBegunPlay() || bLampsTraced != bTraced)
         FrontRoomsProceduralLighting::UpdateDirectLights(*this, *SceneRoot, WorldLocation, LoadedLights,
             Air, DirectLighting, WalkableExitShadowCell(), 0.f);
+    bLampsTraced = bTraced;
     LastLightingFocus = WorldLocation;
     if (!Stream || !(Stream->bInTick || Stream->IsResting())) RefreshWallRows();   // otherwise the tick does it at its end
 }
@@ -2434,26 +2447,40 @@ void AFrontRoomsProceduralPreviewCharacter::RefreshPhoneGait(const UFrontRoomsPl
         (bSprinting ? SprintSpeed : WalkSpeed);
 }
 
+namespace
+{
+    /** The degrees that the engine makes of one unit of mouse input. A close-up turns by the same ones as the view would. */
+    FVector2f MouseDegrees(const AController* Controller)
+    {
+        PRAGMA_DISABLE_DEPRECATION_WARNINGS     // the project keeps the engine's old scales, see DefaultInput.ini
+        const auto* Player=Cast<APlayerController>(Controller);
+        return Player ? FVector2f(Player->GetDeprecatedInputYawScale(),Player->GetDeprecatedInputPitchScale()) : FVector2f::ZeroVector;
+        PRAGMA_ENABLE_DEPRECATION_WARNINGS
+    }
+}
+
 void AFrontRoomsProceduralPreviewCharacter::TurnPreview(float Value)
 {
-    if (DoorPeek.Look(FVector2D(Value*PreviewLookScale(),0.)) || WindowGlassShot.CaptureLook(Value*PreviewLookScale())) return;
+    const float Degrees=Value*PreviewLookScale()*MouseDegrees(GetController()).X;
+    if (DoorPeek.Look(FVector2D(Degrees,0.)) || WindowGlassShot.CaptureLook(Degrees)) return;
     if (!PhoneVisuals->MovePhonePointer(FVector2D(Value, 0)))
         AddControllerYawInput(Value * PreviewLookScale());
 }
 
 void AFrontRoomsProceduralPreviewCharacter::ApplyControlPreferences(float Scale, bool bInvert, bool bTapToBreak)
 {
-    LookPreference = FMath::Clamp(Scale, .5f, 2.f);
+    LookPreference = FMath::Clamp(Scale, .25f, 2.f);
     bInvertPitch = bInvert;
     bTapWindows = bTapToBreak;
 }
 
 void AFrontRoomsProceduralPreviewCharacter::LookPreview(float Value)
 {
-    const float Pitch=(bInvertPitch ? Value : -Value)*PreviewLookScale();
-    if (DoorPeek.Look(FVector2D(0.,Pitch)) || WindowGlassShot.CaptureLook(Pitch)) return;
+    const float Pitch=(bInvertPitch ? Value : -Value)*PreviewLookScale()*FrontRoomsLookPreferences::VerticalScale();
+    const float Degrees=Pitch*MouseDegrees(GetController()).Y;
+    if (DoorPeek.Look(FVector2D(0.,Degrees)) || WindowGlassShot.CaptureLook(Degrees)) return;
     if (!PhoneVisuals->MovePhonePointer(FVector2D(0, Value)))
-        AddControllerPitchInput((bInvertPitch ? Value : -Value) * PreviewLookScale());
+        AddControllerPitchInput(Pitch);
 }
 
 AFrontRoomsProceduralWorld* AFrontRoomsProceduralPreviewCharacter::RuntimeForPlayer() const
@@ -2513,7 +2540,6 @@ void AFrontRoomsProceduralPreviewCharacter::ReleaseReceptionBack()
 
 void AFrontRoomsProceduralPreviewCharacter::CloseReceptionCloseUp()
 {
-    if (DoorPeek.Close()) return;
     auto* Mode = GetWorld()->GetAuthGameMode<AFrontRoomsCampaignMode>();
     auto* Player = Cast<APlayerController>(GetController());
     if (Mode && Player && Mode->IsCampaignPaused())
@@ -2521,6 +2547,7 @@ void AFrontRoomsProceduralPreviewCharacter::CloseReceptionCloseUp()
         Mode->ToggleCampaignPause(*Player);
         return;
     }
+    if (DoorPeek.Close()) return;
     if (auto* Tv = GetStationTelevision(RuntimeForPlayer()); Tv && Tv->IsWatching() && Tv->TryCloseWatch()) return;
     if (CloseLostSheet()) return;
     if (ChargerShot->TryCloseShot() ||

@@ -103,8 +103,7 @@ private:
     bool bUseAuthoredMovement = false;
     bool bSprintRequested = false;
 
-    void MoveStickForward(float Value);
-    void MoveStickRight(float Value);
+    void MoveStick(float Value);
     void UpdateRunMeter(bool bVisible);
     void RefreshMoveSpeed();
 };

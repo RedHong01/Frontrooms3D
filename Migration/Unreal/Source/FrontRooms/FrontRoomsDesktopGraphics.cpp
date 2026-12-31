@@ -3,14 +3,15 @@
 #include "HDRHelper.h"
 
 #if PLATFORM_WINDOWS
+#include "FrontRoomsDisplaySettings.h"
+#include "FrontRoomsGraphicsLevels.h"
+#include "FrontRoomsPhoneText.h"
 #include "FrontRoomsProceduralAir.h"
 #include "FrontRoomsTouchDisplay.h"
 #include "DynamicRHI.h"
 #include "Engine/GameViewportClient.h"
 #include "GenericPlatform/GenericWindow.h"
 #include "HAL/PlatformTime.h"
-#include "Styling/CoreStyle.h"
-#include "Widgets/Layout/SBorder.h"
 #include "Widgets/SWindow.h"
 #include "Windows/WindowsHWrapper.h"
 #include "Windows/AllowWindowsPlatformTypes.h"
@@ -33,16 +34,13 @@ THIRD_PARTY_INCLUDES_END
 #include "Misc/Parse.h"
 #include "Scalability.h"
 #include "SceneTexturesConfig.h"
-#include "Widgets/Input/SButton.h"
-#include "Widgets/Input/SSlider.h"
-#include "Widgets/Layout/SBox.h"
-#include "Widgets/SBoxPanel.h"
-#include "Widgets/Text/STextBlock.h"
 
 namespace FrontRoomsDesktopGraphics
 {
     namespace
     {
+        namespace Levels = FrontRoomsGraphicsLevels;
+
         constexpr TCHAR Section[] = TEXT("FrontRooms.Graphics");
         constexpr TCHAR ModeKey[] = TEXT("FixedResolution");
         constexpr TCHAR ScaleKey[] = TEXT("FixedRenderScalePercent");
@@ -51,19 +49,11 @@ namespace FrontRoomsDesktopGraphics
         constexpr int32 ScaleMax = 100;
         constexpr int32 ScaleIntervals = (ScaleMax-ScaleMin)/ScaleStep;
 
-        struct FRate
-        {
-            int32 Limit;
-            bool bVSync = false;
-        };
-
         struct FScale
         {
             bool bFixed;
             int32 Remembered;
         };
-
-        const FRate Sync{0,true};
 
         int32 SnapPercent(float Percent)
         {
@@ -84,46 +74,96 @@ namespace FrontRoomsDesktopGraphics
             return Resolved;
         }
 
-        bool RateMatches(const UGameUserSettings& Settings,FRate Rate)
+        void SetGraphicsVariable(IConsoleVariable* Variable,TOptional<float> Value);
+        int32 DisplayRefresh();
+
+        int32 ReadInt(const TCHAR* Key,int32 Missing)
         {
-            return Settings.IsVSyncEnabled()==Rate.bVSync && FMath::IsNearlyEqual(Settings.GetFrameRateLimit(),float(Rate.Limit));
+            int32 Value = Missing;
+            return GConfig && GConfig->GetInt(Section,Key,Value,GGameUserSettingsIni) ? Value : Missing;
         }
 
-        void WriteRate(UGameUserSettings& Settings,FRate Rate)
+        void WriteInt(const TCHAR* Key,int32 Value)
         {
-            Settings.SetVSyncEnabled(Rate.bVSync);
-            Settings.SetFrameRateLimit(static_cast<float>(Rate.Limit));
+            if (GConfig) GConfig->SetInt(Section,Key,Value,GGameUserSettingsIni);
+        }
+
+        constexpr TCHAR RateKey[] = TEXT("FrameRate");
+
+        /** FRAME RATE and VSYNC. The rate is a number of frames, FollowDisplay or NoCap. */
+        struct FPace
+        {
+            int32 Rate = FrontRoomsDisplayRules::FollowDisplay;
+            bool bVSync = true;
+        };
+
+        FPace ReadPace(const UGameUserSettings& Settings)
+        {
+            // Before VSYNC had a row of its own, the engine's two values were all that was saved.
+            const bool bVSync = Settings.IsVSyncEnabled();
+            const int32 Limit = FMath::RoundToInt(Settings.GetFrameRateLimit());
+            const int32 Old = bVSync ? FrontRoomsDisplayRules::FollowDisplay : Limit>0 ? Limit : FrontRoomsDisplayRules::NoCap;
+            return {ReadInt(RateKey,Old),bVSync};
+        }
+
+        FrontRoomsDisplayRules::FPacing Pacing(const UGameUserSettings& Settings)
+        {
+            const auto Pace = ReadPace(Settings);
+            return FrontRoomsDisplayRules::Pace(Pace.bVSync,Pace.Rate,DisplayRefresh());
+        }
+
+        int32 PacedRefresh = 0;
+
+        void ApplyPace(UGameUserSettings& Settings,FPace Pace)
+        {
+            PacedRefresh = DisplayRefresh();
+            const auto Pacing = FrontRoomsDisplayRules::Pace(Pace.bVSync,Pace.Rate,PacedRefresh);
+            Settings.SetVSyncEnabled(Pace.bVSync);
+            Settings.SetFrameRateLimit(static_cast<float>(Pacing.Limit));
             auto& Console = IConsoleManager::Get();
             const TCHAR* System = GIsEditor ? TEXT("SystemSettingsEditor") : TEXT("SystemSettings");
             int32 SystemVSync = 0;
             if (!GConfig || !GConfig->GetInt(System,TEXT("r.VSync"),SystemVSync,GEngineIni))
                 if (auto* VSync = Console.FindConsoleVariable(TEXT("r.VSync")); VSync &&
                     (VSync->GetFlags()&ECVF_SetByMask)<=ECVF_SetByGameSetting)
-                    VSync->Set(Rate.bVSync?1:0,ECVF_SetByGameSetting);
+                    VSync->Set(Pace.bVSync?1:0,ECVF_SetByGameSetting);
             if (auto* FPS = Console.FindConsoleVariable(TEXT("t.MaxFPS")); FPS &&
                 (FPS->GetFlags()&ECVF_SetByMask)<=ECVF_SetByGameSetting)
                 FPS->Set(Settings.GetFrameRateLimit(),ECVF_SetByGameSetting);
+            SetGraphicsVariable(Console.FindConsoleVariable(TEXT("rhi.SyncInterval")),
+                Pacing.Interval>1 ? TOptional<float>(float(Pacing.Interval)) : TOptional<float>());
         }
 
-        void ApplyDefaultDesktopRate(UGameUserSettings& Settings)
+        void WritePace(UGameUserSettings& Settings,FPace Pace)
         {
-            if (!GConfig || GIsEditor || IsRunningCommandlet() || FrontRoomsTouchDisplay::WantsTouchControls()) return;
+            WriteInt(RateKey,Pace.Rate);
+            ApplyPace(Settings,Pace);
+        }
+
+        void ApplySavedPace(UGameUserSettings& Settings)
+        {
+            if (!GConfig || FrontRoomsTouchDisplay::WantsTouchControls()) return;
 
             const FString SettingsSection = Settings.GetClass()->GetPathName();
             bool bSavedVSync = false;
             float SavedLimit = 0.f;
-            if (GConfig->GetBool(*SettingsSection, TEXT("bUseVSync"), bSavedVSync, GGameUserSettingsIni) ||
+            const bool bSaved = GConfig->GetBool(*SettingsSection, TEXT("bUseVSync"), bSavedVSync, GGameUserSettingsIni) ||
                 GConfig->GetFloat(*SettingsSection, TEXT("FrameRateLimit"), SavedLimit, GGameUserSettingsIni) ||
-                Settings.IsVSyncEnabled() || Settings.GetFrameRateLimit() != 0.f) return;
+                Settings.IsVSyncEnabled() || Settings.GetFrameRateLimit() != 0.f;
+            if (bSaved)
+            {
+                ApplyPace(Settings, ReadPace(Settings));
+                return;
+            }
 
             const auto* VSync = IConsoleManager::Get().FindConsoleVariable(TEXT("r.VSync"));
             if (VSync && (VSync->GetFlags() & ECVF_SetByMask) <= ECVF_SetByGameSetting)
-                WriteRate(Settings, Sync);
+                ApplyPace(Settings, {});
         }
 
         void ApplyDefaultDesktopScreenPercentage(const UGameUserSettings& Settings)
         {
-            if (GIsEditor || IsRunningCommandlet() || FrontRoomsTouchDisplay::WantsTouchControls() ||
+            if (FrontRoomsTouchDisplay::WantsTouchControls() ||
                 Settings.IsDynamicResolutionEnabled() || ReadScale(Settings).bFixed) return;
 
             auto& Console = IConsoleManager::Get();
@@ -141,13 +181,13 @@ namespace FrontRoomsDesktopGraphics
             Mode->Set(int32(EScreenPercentageMode::Manual), IConsoleVariable::FSetContext(ECVF_SetByGameSetting, Tag));
         }
 
-        void WriteScale(UGameUserSettings& Settings,FScale Scale,Scalability::FQualityLevels Levels)
+        void WriteScale(UGameUserSettings& Settings,FScale Scale,Scalability::FQualityLevels Groups)
         {
             Settings.SetResolutionScaleValueEx(Scale.bFixed ? float(Scale.Remembered) : float(ScaleMax));
             Settings.SetDynamicResolutionEnabled(false);
             GEngine->SetDynamicResolutionUserSetting(false);
-            Levels.ResolutionQuality = Settings.ScalabilityQuality.ResolutionQuality;
-            Scalability::SetQualityLevels(Levels);
+            Groups.ResolutionQuality = Settings.ScalabilityQuality.ResolutionQuality;
+            Scalability::SetQualityLevels(Groups);
             if (GConfig)
             {
                 GConfig->SetBool(Section,ModeKey,Scale.bFixed,GGameUserSettingsIni);
@@ -357,7 +397,11 @@ namespace FrontRoomsDesktopGraphics
         void ApplyOptics(const UGameUserSettings& Settings)
         {
             const FOptics Optics = ReadOptics();
-            const bool bSpatial = Optics.Upscaler!=INDEX_NONE && IsScaled(Settings);
+            const bool bScaled = IsScaled(Settings);
+            // Temporal anti-aliasing builds the full picture from several smaller ones, so below 100 percent it is the sharp
+            // upscaler as well. Only SOFT, and the two plain kinds of smoothing, draw a small picture and stretch it.
+            const bool bTemporal = Optics.AntiAliasing==INDEX_NONE || Optics.AntiAliasing==2;
+            const bool bStretched = bScaled && Optics.Upscaler!=INDEX_NONE && (Optics.Upscaler==1 || !bTemporal);
             auto& Console = IConsoleManager::Get();
             auto* Method = Console.FindConsoleVariable(TEXT("r.AntiAliasingMethod"));
             int32 NativeAA = INDEX_NONE;
@@ -365,23 +409,19 @@ namespace FrontRoomsDesktopGraphics
             {
                 // Read the engine baseline after releasing our temporary TSR-to-TAA choice.
                 SetGraphicsVariable(Method,{});
-                if (bSpatial && Method && Method->GetInt()==AAM_TSR)
+                if (bStretched && Method && Method->GetInt()==AAM_TSR)
                     NativeAA = AAM_TemporalAA;
             }
             else
             {
-                const EAntiAliasingMethod Methods[] = {AAM_None,AAM_FXAA,bSpatial?AAM_TemporalAA:AAM_TSR};
+                const EAntiAliasingMethod Methods[] = {AAM_None,AAM_FXAA,bStretched?AAM_TemporalAA:AAM_TSR};
                 NativeAA = Methods[Optics.AntiAliasing];
             }
             if (NativeAA!=INDEX_NONE) SetGraphicsVariable(Method,NativeAA);
-            if (bSpatial)
-                SetGraphicsVariable(Console.FindConsoleVariable(TEXT("r.TemporalAA.Upsampling")),0.f);
-            else
-                SetGraphicsVariable(Console.FindConsoleVariable(TEXT("r.TemporalAA.Upsampling")),{});
-            if (bSpatial)
-                SetGraphicsVariable(Console.FindConsoleVariable(TEXT("r.Upscale.Quality")),Optics.Upscaler==1 ? NativeSoft : NativeSharp);
-            else
-                SetGraphicsVariable(Console.FindConsoleVariable(TEXT("r.Upscale.Quality")),{});
+            SetGraphicsVariable(Console.FindConsoleVariable(TEXT("r.TemporalAA.Upsampling")),
+                bStretched ? TOptional<float>(0.f) : TOptional<float>());
+            SetGraphicsVariable(Console.FindConsoleVariable(TEXT("r.Upscale.Quality")),
+                bStretched ? TOptional<float>(float(Optics.Upscaler==1 ? NativeSoft : NativeSharp)) : TOptional<float>());
         }
 
         void WriteOptics(const UGameUserSettings& Settings,FOptics Optics)
@@ -394,65 +434,14 @@ namespace FrontRoomsDesktopGraphics
             ApplyOptics(Settings);
         }
 
-        int32 PresetAA(int32 Preset)
-        {
-            return FMath::Min(Preset,2);
-        }
+        // A level's render scale goes with the size of the window, until the player picks one.
+        constexpr TCHAR FollowKey[] = TEXT("ScaleFollowsLevel");
 
-        void AddOpticsRow(UGameUserSettings& Settings,TArray<TSharedRef<SWidget>>& Rows,
-            TFunctionRef<TSharedRef<SWidget>(const FText&)> Label,bool bUpscaler)
+        /** AUTO is AUTO, whatever scale FIXED would come back with. */
+        bool IsSameScale(FScale One,FScale Other)
         {
-            static const FText UpscaleNames[] = {
-                NSLOCTEXT("FrontRooms","GraphicsUpscaleSharp","SHARP"),NSLOCTEXT("FrontRooms","GraphicsUpscaleSoft","SOFT")
-            };
-            static const FText AANames[] = {
-                NSLOCTEXT("FrontRooms","GraphicsAAOff","OFF"),NSLOCTEXT("FrontRooms","GraphicsAALow","LOW"),
-                NSLOCTEXT("FrontRooms","GraphicsAAHigh","HIGH")
-            };
-            const TConstArrayView<FText> Names = bUpscaler ? MakeArrayView(UpscaleNames) : MakeArrayView(AANames);
-            const auto Choices = SNew(SVerticalBox).Visibility_Lambda([&Settings,bUpscaler]
-            {
-                return !bUpscaler || IsScaled(Settings)?EVisibility::SelfHitTestInvisible:EVisibility::Collapsed;
-            });
-            Choices->AddSlot().AutoHeight()
-            [
-                Label(bUpscaler ? NSLOCTEXT("FrontRooms","GraphicsUpscale","UPSCALING")
-                    : NSLOCTEXT("FrontRooms","GraphicsAA","ANTI-ALIASING"))
-            ];
-            const auto Buttons = SNew(SHorizontalBox);
-            for (int32 Index=0; Index<Names.Num(); ++Index)
-            {
-                const FName Tag(*FString::Printf(TEXT("FrontRooms.Graphics.%s.%d"),
-                    bUpscaler?TEXT("Upscale"):TEXT("AA"),Index));
-                Buttons->AddSlot().AutoWidth().Padding(0,0,8,0)
-                [
-                    SNew(SButton).Tag(Tag).Text(Names[Index])
-                    .IsEnabled_Lambda([bUpscaler,Index]
-                    {
-                        const auto Optics = ReadOptics();
-                        return (bUpscaler?Optics.Upscaler:Optics.AntiAliasing)!=Index;
-                    })
-                    .OnClicked_Lambda([&Settings,bUpscaler,Index]
-                    {
-                        auto Optics = ReadOptics();
-                        (bUpscaler?Optics.Upscaler:Optics.AntiAliasing) = Index;
-                        WriteOptics(Settings,Optics);
-                        Save(Settings);
-                        return FReply::Handled();
-                    })
-                ];
-            }
-            Choices->AddSlot().AutoHeight()[Buttons];
-            Rows.Add(Choices);
+            return One.bFixed==Other.bFixed && (!One.bFixed || One.Remembered==Other.Remembered);
         }
-
-        void SetScaleOnly(UGameUserSettings& Settings,FScale Scale)
-        {
-            WriteScale(Settings,Scale,Scalability::GetQualityLevels());
-            ApplyOptics(Settings);
-            Save(Settings);
-        }
-
 
         enum class ELightDetail : uint8 { AmbientOcclusion,Shadows,Bloom };
         struct FLightDetails
@@ -467,14 +456,23 @@ namespace FrontRoomsDesktopGraphics
         constexpr TCHAR BloomKey[] = TEXT("Bloom");
         constexpr TCHAR PresetKey[] = TEXT("Preset");
         constexpr TCHAR AOSampling[] = TEXT("r.Lumen.ScreenProbeGather.ShortRangeAO.DownsampleFactor");
-        constexpr TCHAR ShadowBiasLocal[] = TEXT("r.Shadow.Virtual.ResolutionLodBiasLocal");
-        constexpr TCHAR ShadowBiasLocalMoving[] = TEXT("r.Shadow.Virtual.ResolutionLodBiasLocalMoving");
-        constexpr TCHAR ShadowBiasDirectional[] = TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectional");
-        constexpr TCHAR ShadowBiasDirectionalMoving[] = TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectionalMoving");
-        constexpr TCHAR ShadowRayCountLocal[] = TEXT("r.Shadow.Virtual.SMRT.RayCountLocal");
-        constexpr TCHAR ShadowRayCountDirectional[] = TEXT("r.Shadow.Virtual.SMRT.RayCountDirectional");
         constexpr TCHAR BloomQuality[] = TEXT("r.BloomQuality");
-        constexpr int32 DefaultPreset = 3;
+
+        /** The level under the rows: the last one picked, by the player or by the game itself. A changed row keeps it. */
+        int32 BaseLevel()
+        {
+            const int32 Level = ReadInt(PresetKey,INDEX_NONE);
+            return Level>=Levels::Low && Level<=Levels::Ultra ? Level : Levels::Ultra;
+        }
+
+        constexpr TCHAR TracingKey[] = TEXT("RayTracing");
+
+        /** Whether the light is traced: what the player said, or else what this computer is good at. */
+        bool IsTraced()
+        {
+            const int32 Choice = ReadInt(TracingKey,INDEX_NONE);
+            return Levels::CanTrace() && (Choice==INDEX_NONE ? Levels::TracesByDefault() : Choice!=0);
+        }
 
         FLightDetails ReadLightDetails()
         {
@@ -493,8 +491,8 @@ namespace FrontRoomsDesktopGraphics
 
         FLightDetails PresetLightDetails(int32 Preset)
         {
-            const int32 High = Preset>=2 ? 1 : 0;
-            return {High,FMath::Min(Preset,2),High};
+            const auto& Rows = Levels::Rows(Preset);
+            return {Rows.AmbientOcclusion,Rows.Shadows,Rows.Bloom};
         }
 
         bool VisibilityAO()
@@ -508,48 +506,44 @@ namespace FrontRoomsDesktopGraphics
             return Method && Method->GetInt()==1 && ShortRange && ShortRange->GetBool() && Temporal && Temporal->GetBool();
         }
 
+        /** The rows as they are applied: one that nobody has touched shows what the level under it says. */
+        FLightDetails ResolvedLightDetails(FLightDetails Details)
+        {
+            const auto Level = PresetLightDetails(BaseLevel());
+            if (Details.AmbientOcclusion==INDEX_NONE) Details.AmbientOcclusion = Level.AmbientOcclusion;
+            if (Details.Shadows==INDEX_NONE) Details.Shadows = Level.Shadows;
+            if (Details.Bloom==INDEX_NONE) Details.Bloom = Level.Bloom;
+            return Details;
+        }
+
         void ApplyLightDetails(FLightDetails Details)
         {
+            Details = ResolvedLightDetails(Details);
             auto& Console = IConsoleManager::Get();
-            const auto Write = [&](const TCHAR* Key,TOptional<float> Value)
+            const auto Write = [&Console](const TCHAR* Key,TOptional<float> Value)
             {
                 SetGraphicsVariable(Console.FindConsoleVariable(Key),Value);
             };
-            if (Details.AmbientOcclusion==INDEX_NONE)
-                Write(AOSampling,{});
-            else
-                Write(AOSampling,Details.AmbientOcclusion==0 ? 2.f : 1.f);
+            Write(AOSampling,Details.AmbientOcclusion==0 ? 2.f : 1.f);
+            Write(BloomQuality,Details.Bloom==0 ? 4.f : 5.f);
+            Levels::ApplyLight(IsTraced(),Details.Shadows,Write);
+        }
 
-            struct FShadowScale
-            {
-                float LocalBias;
-                float DirectionalBias;
-                float RayCount;
-            };
-            // VSM mip bias +1 halves the selected map resolution. High keeps the project's
-            // native directional/local ratio. All levels keep light functions and near shadows.
-            constexpr FShadowScale Shadows[] = {{2.f,.5f,2.f},{1.f,-.5f,4.f},{0.f,-1.5f,8.f}};
-            if (Details.Shadows==INDEX_NONE)
-            {
-                for (const TCHAR* Key : {ShadowBiasLocal,ShadowBiasLocalMoving,ShadowBiasDirectional,
-                    ShadowBiasDirectionalMoving,ShadowRayCountLocal,ShadowRayCountDirectional})
-                    Write(Key,{});
-            }
-            else
-            {
-                const auto& Shadow = Shadows[Details.Shadows];
-                Write(ShadowBiasLocal,Shadow.LocalBias);
-                Write(ShadowBiasLocalMoving,Shadow.LocalBias+1.f);
-                Write(ShadowBiasDirectional,Shadow.DirectionalBias);
-                Write(ShadowBiasDirectionalMoving,Shadow.DirectionalBias);
-                Write(ShadowRayCountLocal,Shadow.RayCount);
-                Write(ShadowRayCountDirectional,Shadow.RayCount);
-            }
+        /** The half of a level that no row stands for: the engine's own quality groups. */
+        void ApplyGroups(UGameUserSettings& Settings)
+        {
+            auto Groups = Levels::Groups(BaseLevel(),IsTraced());
+            Groups.ResolutionQuality = Settings.ScalabilityQuality.ResolutionQuality;
+            Settings.ScalabilityQuality = Groups;
+            Scalability::SetQualityLevels(Groups);
+        }
 
-            if (Details.Bloom==INDEX_NONE)
-                Write(BloomQuality,{});
-            else
-                Write(BloomQuality,Details.Bloom==0 ? 4.f : 5.f);
+        void SetTraced(UGameUserSettings& Settings,bool bTraced)
+        {
+            WriteInt(TracingKey,bTraced==Levels::TracesByDefault() ? INDEX_NONE : int32(bTraced));
+            ApplyGroups(Settings);
+            ApplyLightDetails(ReadLightDetails());
+            Save(Settings);
         }
 
         void WriteLightDetails(FLightDetails Details)
@@ -577,77 +571,9 @@ namespace FrontRoomsDesktopGraphics
 
         int32 DesktopLightSelection(ELightDetail Detail)
         {
-            auto Values = ReadLightDetails();
-            const int32 Saved = DetailPreference(Values, Detail);
-            if (Saved != INDEX_NONE) return Saved;
-
-            // A fresh profile inherits the renderer's values without storing an override for any row.
-            const auto& Console = IConsoleManager::Get();
-            static const auto* Sampling = Console.FindConsoleVariable(AOSampling);
-            static const auto* VirtualShadows = Console.FindConsoleVariable(TEXT("r.Shadow.Virtual.Enable"));
-            static const auto* ShadowBias = Console.FindConsoleVariable(ShadowBiasLocal);
-            static const auto* Bloom = Console.FindConsoleVariable(BloomQuality);
-            switch (Detail)
-            {
-            case ELightDetail::AmbientOcclusion:
-                if (Sampling) return Sampling->GetInt() > 1 ? 0 : 1;
-                break;
-            case ELightDetail::Shadows:
-                if (VirtualShadows && VirtualShadows->GetBool() && ShadowBias)
-                    return 2 - FMath::Clamp(FMath::RoundToInt(ShadowBias->GetFloat()), 0, 2);
-                break;
-            case ELightDetail::Bloom:
-                if (Bloom && Bloom->GetInt() > 0) return Bloom->GetInt() >= 5 ? 1 : 0;
-                break;
-            }
-            return INDEX_NONE;
+            auto Values = ResolvedLightDetails(ReadLightDetails());
+            return DetailPreference(Values, Detail);
         }
-
-        void AddLightDetailRow(UGameUserSettings& Settings,TArray<TSharedRef<SWidget>>& Rows,
-            TFunctionRef<TSharedRef<SWidget>(const FText&)> Label,ELightDetail Detail)
-        {
-            const FText Headings[] = {
-                NSLOCTEXT("FrontRooms","GraphicsAO","AMBIENT OCCLUSION"),NSLOCTEXT("FrontRooms","GraphicsShadows","SHADOWS"),
-                NSLOCTEXT("FrontRooms","GraphicsBloom","BLOOM")
-            };
-            constexpr const TCHAR* TagNames[] = {TEXT("AO"),TEXT("Shadows"),TEXT("Bloom")};
-            const auto Row = SNew(SVerticalBox).Visibility_Lambda([Detail]
-            {
-                return Detail!=ELightDetail::AmbientOcclusion || VisibilityAO()
-                    ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed;
-            });
-            Row->AddSlot().AutoHeight()[Label(Headings[static_cast<int32>(Detail)])];
-            const FText Low = NSLOCTEXT("FrontRooms","QualityLow","LOW");
-            const FText Medium = NSLOCTEXT("FrontRooms","QualityMedium","MEDIUM");
-            const FText High = NSLOCTEXT("FrontRooms","QualityHigh","HIGH");
-            const bool bShadows = Detail==ELightDetail::Shadows;
-            const auto Buttons = SNew(SHorizontalBox);
-            for (int32 Index=0; Index<(bShadows?3:2); ++Index)
-            {
-                const FText Name = Index==0 ? Low : (bShadows && Index==1 ? Medium : High);
-                const FName Tag(*FString::Printf(TEXT("FrontRooms.Graphics.%s.%d"),TagNames[static_cast<int32>(Detail)],Index));
-                Buttons->AddSlot().AutoWidth().Padding(0,0,8,0)
-                [
-                    SNew(SButton).Tag(Tag).Text(Name)
-                    .IsEnabled_Lambda([Detail,Index]
-                    {
-                        auto Details=ReadLightDetails();
-                        return DetailPreference(Details,Detail)!=Index;
-                    })
-                    .OnClicked_Lambda([&Settings,Detail,Index]
-                    {
-                        auto Details=ReadLightDetails();
-                        DetailPreference(Details,Detail)=Index;
-                        WriteLightDetails(Details);
-                        Save(Settings);
-                        return FReply::Handled();
-                    })
-                ];
-            }
-            Row->AddSlot().AutoHeight()[Buttons];
-            Rows.Add(Row);
-        }
-
 
         double LastFrameTime = 0.;
         double MeasuredFPS = 0.;
@@ -680,51 +606,43 @@ namespace FrontRoomsDesktopGraphics
 
         int32 FrameTarget(const UGameUserSettings& Settings)
         {
-            const auto& Console = IConsoleManager::Get();
-            const auto* SyncRate = Console.FindConsoleVariable(TEXT("rhi.SyncInterval"));
-            const int32 Period = SyncRate ? FMath::Max(SyncRate->GetInt(),1) : 1;
-            if (Settings.IsVSyncEnabled()) return FMath::Max(30,DisplayRefresh())/Period;
-            if (Settings.GetFrameRateLimit()>0.f) return FMath::Max(1,FMath::RoundToInt(Settings.GetFrameRateLimit()));
-            return FMath::Max(60,DisplayRefresh());
+            return Pacing(Settings).Target;
         }
 
-        void AddFrameMeter(UGameUserSettings& Settings,TArray<TSharedRef<SWidget>>& Rows,
-            TFunctionRef<TSharedRef<SWidget>(const FText&)> Label)
+#if WITH_DEV_AUTOMATION_TESTS
+        TOptional<FIntPoint> WindowForTest;
+#endif
+
+        /** The size of the game's picture. Zero while there is none. */
+        FIntPoint WindowSize()
         {
-            Rows.Add(Label(NSLOCTEXT("FrontRooms","GraphicsMeasuredFrameRate","FRAME RATE NOW")));
-            const auto Readout = SNew(STextBlock).Tag(TEXT("FrontRooms.Graphics.Meter"))
-            .Text_Lambda([&Settings]
-            {
-                FNumberFormattingOptions Decimal;
-                Decimal.SetMinimumFractionalDigits(1).SetMaximumFractionalDigits(1);
-                return FText::Format(NSLOCTEXT("FrontRooms","GraphicsMeasuredValues","{0} FPS  ·  {1} MS  ·  TARGET {2}"),
-                    FText::AsNumber(FMath::RoundToInt(MeasuredFPS)),FText::AsNumber(1000./FMath::Max(MeasuredFPS,1.),&Decimal),
-                    FText::AsNumber(FrameTarget(Settings)));
-            });
-            Rows.Add(Readout);
-            const auto Dashes = SNew(SHorizontalBox);
-            for (int32 Index=0; Index<10; ++Index)
-            {
-                Dashes->AddSlot().AutoWidth().Padding(0,0,4,0)
-                [
-                    SNew(SBox).WidthOverride(11.f).HeightOverride(2.f)
-                    [
-                        SNew(SBorder).Padding(0).BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
-                        .BorderBackgroundColor_Lambda([&Settings,Index]
-                        {
-                            const int32 Lit = FMath::Clamp(FMath::RoundToInt(10.*MeasuredFPS/FrameTarget(Settings)),0,10);
-                            return FSlateColor(FLinearColor(1.f,1.f,1.f,Index<Lit?1.f:.2f));
-                        })
-                    ]
-                ];
-            }
-            Rows.Add(Dashes);
+#if WITH_DEV_AUTOMATION_TESTS
+            if (WindowForTest) return *WindowForTest;
+#endif
+            const auto* Client = GEngine ? GEngine->GameViewport.Get() : nullptr;
+            const FIntPoint Size = Client && Client->Viewport ? Client->Viewport->GetSizeXY() : FIntPoint::ZeroValue;
+            return Size.X>0 && Size.Y>0 ? Size : FIntPoint::ZeroValue;
         }
 
         FScale PresetScale(int32 Preset)
         {
-            constexpr FScale Presets[] = {{true,70},{true,85},{false,100},{false,100}};
-            return Presets[Preset];
+            const FIntPoint Window = WindowSize();
+            const int32 Scale = Levels::Scale(Preset,double(Window.X)*Window.Y*1e-6);
+            return {Scale<ScaleMax,Scale};
+        }
+
+        /** The player's choice. One that is the level's own anyway leaves the level as it was. */
+        void SetScaleOnly(UGameUserSettings& Settings,FScale Scale)
+        {
+            WriteInt(FollowKey,int32(IsSameScale(Scale,PresetScale(BaseLevel()))));
+            WriteScale(Settings,Scale,Scalability::GetQualityLevels());
+            ApplyOptics(Settings);
+            Save(Settings);
+        }
+
+        FrontRoomsProceduralAir::EQuality PresetAir(int32 Preset)
+        {
+            return Levels::Rows(Preset).bDriftingAir ? FrontRoomsProceduralAir::EQuality::High : FrontRoomsProceduralAir::EQuality::Low;
         }
 
         float DesktopResolutionPercent()
@@ -751,46 +669,150 @@ namespace FrontRoomsDesktopGraphics
             return 100.f * Scale.ResolveResolutionFraction();
         }
 
+        /** The size of the picture at a share of the window, for RENDER RESOLUTION's notes. */
+        FString PixelsDrawn(int32 Percent)
+        {
+            const FIntPoint Size = WindowSize();
+            if (Size.X==0) return {};
+            return FrontRoomsDisplayRules::SizeWord({FMath::RoundToInt32(Size.X*Percent*.01),FMath::RoundToInt32(Size.Y*Percent*.01)});
+        }
+
         bool PresetMatches(const UGameUserSettings& Settings,int32 Preset)
         {
-            Scalability::FQualityLevels Levels(false);
-            Levels.SetFromSingleQualityLevel(Preset);
-            Levels.GlobalIlluminationQuality=FMath::Max(Levels.GlobalIlluminationQuality,2);
-            Levels.ShadowQuality=3;
             const auto Scale = PresetScale(Preset);
-            auto ActiveLevels = Scalability::GetQualityLevels();
+            const auto Groups = Levels::Groups(Preset,IsTraced());
+            auto ActiveGroups = Scalability::GetQualityLevels();
             // Resolution quality can be unset under AUTO. Compare the live viewport's resolved scale separately.
-            ActiveLevels.ResolutionQuality = Levels.ResolutionQuality;
+            ActiveGroups.ResolutionQuality = Groups.ResolutionQuality;
             const auto Optics = ReadOptics();
             const auto Expected = PresetLightDetails(Preset);
-            return RateMatches(Settings,Sync) && !Settings.IsDynamicResolutionEnabled() &&
-                ActiveLevels==Levels && ReadScale(Settings).bFixed==Scale.bFixed &&
+            return ReadPace(Settings).Rate==FrontRoomsDisplayRules::FollowDisplay && !Settings.IsDynamicResolutionEnabled() &&
+                ActiveGroups==Groups && IsTraced()==Levels::TracesByDefault() && ReadScale(Settings).bFixed==Scale.bFixed &&
                 FMath::IsNearlyEqual(DesktopResolutionPercent(), float(Scale.Remembered), .01f) &&
                 (Optics.Upscaler==0 || (!Scale.bFixed && Optics.Upscaler==INDEX_NONE)) &&
-                DesktopAASelection(Optics)==PresetAA(Preset) &&
+                DesktopAASelection(Optics)==Levels::Rows(Preset).AntiAliasing &&
                 DesktopLightSelection(ELightDetail::AmbientOcclusion)==Expected.AmbientOcclusion &&
                 DesktopLightSelection(ELightDetail::Shadows)==Expected.Shadows &&
                 DesktopLightSelection(ELightDetail::Bloom)==Expected.Bloom &&
+                FrontRoomsProceduralAir::GetQuality()==PresetAir(Preset);
+        }
+
+        // Which contents of the levels wrote the saved rows, and whether the game picked the level or the player did.
+        constexpr TCHAR EditionKey[] = TEXT("PresetEdition");
+        constexpr TCHAR ChosenKey[] = TEXT("PresetChosenByGame");
+        constexpr int32 Edition = 2;
+
+        void WriteLevel(UGameUserSettings& Settings,int32 Preset,bool bByGame)
+        {
+            ResetArmedUntil = 0.;
+            WriteInt(PresetKey,Preset);
+            WriteInt(EditionKey,Edition);
+            WriteInt(ChosenKey,int32(bByGame));
+            WriteInt(TracingKey,INDEX_NONE);
+            ApplyGroups(Settings);
+            WriteOptics(Settings,{0,Levels::Rows(Preset).AntiAliasing});
+            WriteLightDetails(PresetLightDetails(Preset));
+        }
+
+        void SetPreset(UGameUserSettings& Settings,int32 Preset,bool bByGame=false)
+        {
+            WriteLevel(Settings,Preset,bByGame);
+            WriteInt(FollowKey,1);
+            WriteScale(Settings,PresetScale(Preset),Settings.ScalabilityQuality);
+            ApplyOptics(Settings);
+            FrontRoomsProceduralAir::SetQuality(PresetAir(Preset));
+            Save(Settings);
+        }
+
+        FIntPoint FollowedWindow = FIntPoint::ZeroValue;
+
+        /** Nothing is saved here: a display on trial may still be taken back, and the next start looks at its own window anyway. */
+        void FollowWindow(UGameUserSettings& Settings)
+        {
+            if (GIsEditor || ReadInt(FollowKey,0)==0 || FrontRoomsTouchDisplay::WantsTouchControls()) return;
+            const FScale Level = PresetScale(BaseLevel());
+            if (IsSameScale(ReadScale(Settings),Level)) return;
+            WriteScale(Settings,Level,Scalability::GetQualityLevels());
+            ApplyOptics(Settings);
+        }
+
+        /** True when the saved rows are the ones a level wrote before its contents were measured. A mix of the player's own is not. */
+        bool HasFirstEditionRows(const UGameUserSettings& Settings,int32 Preset)
+        {
+            struct FOld
+            {
+                int32 Scale;
+                int32 AntiAliasing;
+                int32 AmbientOcclusion;
+                int32 Shadows;
+                int32 Bloom;
+            };
+            constexpr FOld Rows[] = {{70,0,0,0,0},{85,1,0,1,0},{100,2,1,2,1},{100,2,1,2,1}};
+            const FOld& Old = Rows[Preset];
+            const auto Scale = ReadScale(Settings);
+            const auto Optics = ReadOptics();
+            const auto Details = ReadLightDetails();
+            return Scale.bFixed==(Old.Scale<ScaleMax) && (!Scale.bFixed || Scale.Remembered==Old.Scale) &&
+                Optics.Upscaler==0 && Optics.AntiAliasing==Old.AntiAliasing && Details.AmbientOcclusion==Old.AmbientOcclusion &&
+                Details.Shadows==Old.Shadows && Details.Bloom==Old.Bloom &&
                 FrontRoomsProceduralAir::GetQuality()==FrontRoomsProceduralAir::EQuality::High;
         }
 
-        void SetPreset(UGameUserSettings& Settings,int32 Preset)
+        /** True while no row has been changed since the level wrote them all. */
+        bool HasLevelRows(int32 Preset)
         {
-            ResetArmedUntil = 0.;
-            ApplyLightDetails({});
-            SetGraphicsVariable(IConsoleManager::Get().FindConsoleVariable(TEXT("r.Upscale.Quality")),{});
-            Settings.SetOverallScalabilityLevel(Preset);
-            // Keep the Screen Probe Gather AO path and the light functions/fog provided by the full shadow group.
-            Settings.SetGlobalIlluminationQuality(FMath::Max(Settings.GetGlobalIlluminationQuality(),2));
-            Settings.SetShadowQuality(3);
-            WriteRate(Settings,Sync);
-            WriteScale(Settings,PresetScale(Preset),Settings.ScalabilityQuality);
-            WriteOptics(Settings,{0,PresetAA(Preset)});
-            WriteLightDetails(PresetLightDetails(Preset));
-            FrontRoomsProceduralAir::SetQuality(FrontRoomsProceduralAir::EQuality::High);
-            if (GConfig) GConfig->SetInt(Section,PresetKey,Preset,GGameUserSettingsIni);
-            Save(Settings);
+            const auto Optics = ReadOptics();
+            const auto Details = ReadLightDetails();
+            const auto Own = PresetLightDetails(Preset);
+            return ReadInt(FollowKey,0)!=0 && ReadInt(TracingKey,INDEX_NONE)==INDEX_NONE && Optics.Upscaler==0 &&
+                Optics.AntiAliasing==Levels::Rows(Preset).AntiAliasing && Details.AmbientOcclusion==Own.AmbientOcclusion &&
+                Details.Shadows==Own.Shadows && Details.Bloom==Own.Bloom && FrontRoomsProceduralAir::GetQuality()==PresetAir(Preset);
         }
+
+        /** Writes a level where a first start, another graphics card or new contents of the saved level ask for it. */
+        bool RenewPreset(UGameUserSettings& Settings)
+        {
+            if (!GConfig || FrontRoomsTouchDisplay::WantsTouchControls()) return false;
+
+            const int32 Saved = ReadInt(PresetKey,INDEX_NONE);
+            if (Saved<Levels::Low || Saved>Levels::Ultra)
+            {
+                for (const TCHAR* Key : {ModeKey,ScaleKey,UpscalerKey,AntiAliasingKey,AmbientOcclusionKey,ShadowsKey,BloomKey,TracingKey})
+                    if (FString Row; GConfig->GetString(Section,Key,Row,GGameUserSettingsIni)) return false;
+                if (!Levels::IsMeasured()) return false;
+                SetPreset(Settings,Levels::Default(),true);
+                return true;
+            }
+            if (Levels::IsNewCard() && Levels::IsMeasured() && ReadInt(ChosenKey,0)!=0 && HasLevelRows(Saved))
+            {
+                SetPreset(Settings,Levels::Default(),true);
+                return true;
+            }
+            if (ReadInt(EditionKey,1)<Edition)
+            {
+                if (HasFirstEditionRows(Settings,Saved))
+                {
+                    SetPreset(Settings,Saved);
+                    return true;
+                }
+                // The player's own mix. It is looked at only once, or a later change that happens to match would lose its rows.
+                WriteInt(EditionKey,Edition);
+            }
+            return false;
+        }
+
+#if !UE_BUILD_SHIPPING
+        /** What two of the page's rows do, for measurements and pictures without the page. */
+        FAutoConsoleCommand LevelCommand(TEXT("FrontRooms.Graphics.Level"),
+            TEXT("Picks a QUALITY level like the settings page: 0 LOW to 3 ULTRA, then 0 or 1 for RAY TRACING."),
+            FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& Args)
+            {
+                auto* Settings = UGameUserSettings::GetGameUserSettings();
+                if (!Settings || Args.IsEmpty()) return;
+                SetPreset(*Settings,FMath::Clamp(FCString::Atoi(*Args[0]),Levels::Low,Levels::Ultra));
+                if (Args.Num()>1) SetTraced(*Settings,FCString::Atoi(*Args[1])!=0);
+            }));
+#endif
     }
 
 
@@ -809,7 +831,21 @@ namespace FrontRoomsDesktopGraphics
             MeasuredFPS = FMath::Lerp(MeasuredFPS,1./Delta,1.-FMath::Exp(-Delta/.5));
         }
         LastFrameTime = Now;
+
+        // Another screen, or another refresh rate of the same one: a cap counts its refreshes.
+        if (PacedRefresh && PacedRefresh!=DisplayRefresh())
+            if (auto* Settings = UGameUserSettings::GetGameUserSettings()) ApplyPace(*Settings,ReadPace(*Settings));
+
+        if (const FIntPoint Window = WindowSize(); Window.X>0 && Window!=FollowedWindow)
+        {
+            FollowedWindow = Window;
+            if (auto* Settings = UGameUserSettings::GetGameUserSettings()) FollowWindow(*Settings);
+        }
     }
+
+#if WITH_DEV_AUTOMATION_TESTS
+    void SetWindowForTest(TOptional<FIntPoint> Size) { WindowForTest = Size; }
+#endif
 
     bool CanAdjust(ERenderDetail Detail)
     {
@@ -844,8 +880,7 @@ namespace FrontRoomsDesktopGraphics
 
     void ResetDetails(UGameUserSettings& Settings, int32 Preset)
     {
-        WriteOptics(Settings, {0, PresetAA(Preset)});
-        WriteLightDetails(PresetLightDetails(Preset));
+        WriteLevel(Settings, Preset, false);
     }
 
     bool CanAdjustSceneHdr() { return CanSwitchSceneHDR(); }
@@ -874,15 +909,22 @@ namespace FrontRoomsDesktopGraphics
 
     void ApplySavedSettings()
     {
-        if (auto* Settings = UGameUserSettings::GetGameUserSettings())
+        // The editor keeps its own quality settings.
+        auto* Settings = UGameUserSettings::GetGameUserSettings();
+        if (!Settings || GIsEditor || IsRunningCommandlet()) return;
+
+        Levels::Measure();
+        ApplySavedPace(*Settings);
+        RestoreSceneHDR();
+        if (!RenewPreset(*Settings))
         {
-            ApplyDefaultDesktopRate(*Settings);
-            RestoreSceneHDR();
+            ApplyGroups(*Settings);
             ApplyOptics(*Settings);
             ApplyLightDetails(ReadLightDetails());
-            ApplyDefaultDesktopScreenPercentage(*Settings);
-            IConsoleManager::Get().CallAllConsoleVariableSinks();
         }
+        ApplyDefaultDesktopScreenPercentage(*Settings);
+        IConsoleManager::Get().CallAllConsoleVariableSinks();
+        FrontRoomsDisplaySettings::Start();
     }
 
 
@@ -891,54 +933,70 @@ namespace FrontRoomsDesktopGraphics
         namespace UI = FrontRoomsDesktopSettingsRows;
         const auto Focus = MakeShared<UI::FFocus>();
         const auto Word = [](const TCHAR* Text) { return FText::FromString(Text); };
-        const auto Add = [&](const TCHAR* Name, const TCHAR* Sentence, TArray<UI::FChoice> Choices, int32 Default,
+        const auto Add = [&](const TCHAR* Name, const TCHAR* Sentence, TArray<UI::FChoice> Choices, TAttribute<int32> Default,
             bool bMono = false, TAttribute<EVisibility> Visibility = EVisibility::Visible, int32 Cost = 0)
         {
             Rows.Add(UI::Segments(Focus, Word(Name), Word(Sentence), MoveTemp(Choices), Default, bMono, Visibility, Cost));
         };
+        FrontRoomsDisplaySettings::AppendRows(Focus, Rows);
         Rows.Add(UI::Section(Word(TEXT("PRESET"))));
 
         TArray<UI::FChoice> Presets;
         constexpr const TCHAR* PresetWords[] = {TEXT("LOW"), TEXT("MEDIUM"), TEXT("HIGH"), TEXT("ULTRA"), TEXT("CUSTOM")};
-        constexpr const TCHAR* PresetNotes[] = {TEXT("70 %"), TEXT("85 %"), TEXT("100 %"), TEXT("AS HIGH"), TEXT("YOUR MIX")};
+        constexpr const TCHAR* PresetNotes[] = {TEXT("70 %"), TEXT("85 %"), TEXT("100 %"), TEXT("FULL LOOK"), TEXT("YOUR MIX")};
+        const int32 DefaultLevel = Levels::Default();
+        const auto& Standard = Levels::Rows(DefaultLevel);
         const auto IsPreset = [&Settings](int32 Index)
         {
-            // With no saved FrontRooms choice the source starts at ULTRA. Match the
-            // actual settings below, including the effective AUTO scale.
-            int32 Preset = DefaultPreset;
-            if (GConfig) GConfig->GetInt(Section, PresetKey, Preset, GGameUserSettingsIni);
-            const bool bCustom = Preset < 0 || Preset > DefaultPreset || !PresetMatches(Settings, Preset);
+            const int32 Preset = BaseLevel();
+            const bool bCustom = !PresetMatches(Settings, Preset);
             return Index == 4 ? bCustom : !bCustom && Index == Preset;
         };
         for (int32 Index = 0; Index < UE_ARRAY_COUNT(PresetWords); ++Index)
         {
             const auto OnClick = Index == 4 ? FOnClicked() : FOnClicked::CreateLambda([&Settings, Index, IsPreset]
             {
-                if (!IsPreset(Index)) SetPreset(Settings, Index);
+                if (!IsPreset(Index))
+                {
+                    WritePace(Settings, {FrontRoomsDisplayRules::FollowDisplay, Settings.IsVSyncEnabled()});
+                    SetPreset(Settings, Index);
+                }
                 return FReply::Handled();
             });
             const FName Tag = Index == 4 ? FName(TEXT("FrontRooms.Graphics.Custom")) :
                 FName(*FString::Printf(TEXT("FrontRooms.Graphics.Quality.%d"), Index));
-            Presets.Add({Word(PresetWords[Index]), Word(PresetNotes[Index]), Tag,
-                TAttribute<bool>::CreateLambda([IsPreset, Index] { return IsPreset(Index); }), OnClick});
+            UI::FChoice Choice{Word(PresetWords[Index]), Word(PresetNotes[Index]), Tag,
+                TAttribute<bool>::CreateLambda([IsPreset, Index] { return IsPreset(Index); }), OnClick};
+            if (Index < Levels::Ultra)
+                Choice.DynamicNote = TAttribute<FText>::CreateLambda([Index]
+                {
+                    return FText::FromString(FString::Printf(TEXT("%d %%"), PresetScale(Index).Remembered));
+                });
+            Presets.Add(MoveTemp(Choice));
         }
         Add(TEXT("QUALITY"), TEXT("Sets every detail below at once. ULTRA is the game's full look; lower presets keep the frame steady on smaller computers. Change a detail and it reads CUSTOM."),
-            MoveTemp(Presets), DefaultPreset);
+            MoveTemp(Presets), DefaultLevel);
         Rows.Add(UI::Section(Word(TEXT("DETAIL")), Focus));
 
         TArray<UI::FChoice> Resolution;
         for (const bool bFixed : {false, true})
         {
-            Resolution.Add({Word(bFixed ? TEXT("FIXED") : TEXT("AUTO")), Word(bFixed ? TEXT("50–100 %") : TEXT("100 %")),
+            const auto DrawnPixels = TAttribute<FText>::CreateLambda([&Settings, bFixed]
+            {
+                return FText::FromString(PixelsDrawn(bFixed ? ReadScale(Settings).Remembered : ScaleMax));
+            });
+            Resolution.Add({Word(bFixed ? TEXT("FIXED") : TEXT("AUTO")), FText::GetEmpty(),
                 bFixed ? FName(TEXT("FrontRooms.Graphics.Resolution.Fixed")) : FName(TEXT("FrontRooms.Graphics.Resolution.Auto")),
                 TAttribute<bool>::CreateLambda([&Settings, bFixed] { return ReadScale(Settings).bFixed == bFixed; }),
                 FOnClicked::CreateLambda([&Settings, bFixed]
                 {
                     SetScaleOnly(Settings, {bFixed, ReadScale(Settings).Remembered});
                     return FReply::Handled();
-                })});
+                }), {}, DrawnPixels});
         }
-        Add(TEXT("RESOLUTION"), TEXT("AUTO draws at the window's full size. FIXED lets you draw at a share of it."), MoveTemp(Resolution), 0, false, EVisibility::Visible, 3);
+        Add(TEXT("RENDER RESOLUTION"), TEXT("AUTO draws at the window's full size. FIXED lets you draw at a share of it."),
+            MoveTemp(Resolution), TAttribute<int32>::CreateLambda([DefaultLevel] { return PresetScale(DefaultLevel).bFixed ? 1 : 0; }),
+            false, EVisibility::Visible, 3);
 
         TArray<UI::FChoice> ScaleStops;
         TArray<float> ScalePositions;
@@ -959,7 +1017,8 @@ namespace FrontRoomsDesktopGraphics
         }
         Rows.Add(UI::SliderRow(Focus, Word(TEXT("RENDER SCALE")),
             Word(TEXT("Draws the picture at this share of the screen, then scales it up. Lower is smoother and softer; text and the HUD stay sharp.")),
-            TEXT("FrontRooms.Graphics.Resolution.Scale"), MoveTemp(ScaleStops), MoveTemp(ScalePositions), ScaleIntervals,
+            TEXT("FrontRooms.Graphics.Resolution.Scale"), MoveTemp(ScaleStops), MoveTemp(ScalePositions),
+            TAttribute<int32>::CreateLambda([DefaultLevel] { return (PresetScale(DefaultLevel).Remembered - ScaleMin) / ScaleStep; }),
             TAttribute<EVisibility>::CreateLambda([&Settings]
             {
                 return ReadScale(Settings).bFixed ? EVisibility::Visible : EVisibility::Collapsed;
@@ -969,12 +1028,12 @@ namespace FrontRoomsDesktopGraphics
         {
             TArray<UI::FChoice> Choices;
             constexpr const TCHAR* Upscaling[] = {TEXT("SHARP"), TEXT("SOFT")};
-            constexpr const TCHAR* UpscaleNotes[] = {TEXT("SHARP FILTER"), TEXT("BILINEAR")};
+            constexpr const TCHAR* UpscaleNotes[] = {TEXT("BICUBIC"), TEXT("BILINEAR")};
             constexpr const TCHAR* AA[] = {TEXT("OFF"), TEXT("LOW"), TEXT("HIGH")};
             constexpr const TCHAR* AANotes[] = {TEXT("JAGGED"), TEXT("FXAA"), TEXT("TEMPORAL")};
             for (int32 Index = 0; Index < (bUpscaler ? 2 : 3); ++Index)
             {
-                Choices.Add({Word(bUpscaler ? Upscaling[Index] : AA[Index]), Word(bUpscaler ? UpscaleNotes[Index] : AANotes[Index]),
+                UI::FChoice Choice{Word(bUpscaler ? Upscaling[Index] : AA[Index]), Word(bUpscaler ? UpscaleNotes[Index] : AANotes[Index]),
                     FName(*FString::Printf(TEXT("FrontRooms.Graphics.%s.%d"), bUpscaler ? TEXT("Upscale") : TEXT("AA"), Index)),
                     TAttribute<bool>::CreateLambda([bUpscaler, Index]
                     {
@@ -988,12 +1047,18 @@ namespace FrontRoomsDesktopGraphics
                         WriteOptics(Settings, Optics);
                         Save(Settings);
                         return FReply::Handled();
-                    })});
+                    })};
+                if (bUpscaler && Index == 0)
+                    Choice.DynamicNote = TAttribute<FText>::CreateLambda([]
+                    {
+                        return FText::FromString(DesktopAASelection(ReadOptics()) == 2 ? TEXT("TSR") : TEXT("BICUBIC"));
+                    });
+                Choices.Add(MoveTemp(Choice));
             }
             Add(bUpscaler ? TEXT("UPSCALING") : TEXT("ANTI-ALIASING"),
                 bUpscaler ? TEXT("How the smaller picture is scaled up to the screen. SHARP restores edges; SOFT is a plain, smooth scale.")
                     : TEXT("Smooths jagged edges. LOW uses FXAA and HIGH uses temporal anti-aliasing."),
-                MoveTemp(Choices), bUpscaler ? 0 : PresetAA(DefaultPreset), false,
+                MoveTemp(Choices), bUpscaler ? 0 : Standard.AntiAliasing, false,
                 TAttribute<EVisibility>::CreateLambda([&Settings, bUpscaler]
                 {
                     return !bUpscaler || IsScaled(Settings) ? EVisibility::Visible : EVisibility::Collapsed;
@@ -1001,25 +1066,42 @@ namespace FrontRoomsDesktopGraphics
         };
         AddOptics(true);
 
+        Rows.Add(UI::SwitchRow(Focus, Word(TEXT("VSYNC")),
+            Word(TEXT("ON waits for the screen, so the picture never tears. OFF sends each frame out as soon as it is drawn: a little less delay, but a line may tear across the picture.")),
+            TEXT("FrontRooms.Graphics.VSync"), TAttribute<bool>::CreateLambda([&Settings] { return Settings.IsVSyncEnabled(); }),
+            [&Settings](bool bOn)
+            {
+                WritePace(Settings, {ReadPace(Settings).Rate, bOn});
+                Save(Settings);
+            }, true, Word(TEXT("MAY TEAR")), Word(TEXT("NO TEARING"))));
+
         TArray<UI::FChoice> Rates;
-        constexpr FRate RateValues[] = {{0, true}, {30}, {60}, {120}, {0}};
-        constexpr const TCHAR* RateNotes[] = {TEXT("DISPLAY"), TEXT("33 MS"), TEXT("17 MS"), TEXT("8 MS"), TEXT("NO CAP")};
+        constexpr int32 RateValues[] = {FrontRoomsDisplayRules::FollowDisplay, 30, 60, 120, FrontRoomsDisplayRules::NoCap};
+        constexpr const TCHAR* RateNotes[] = {TEXT(""), TEXT("33 MS"), TEXT("17 MS"), TEXT("8 MS"), TEXT("")};
+        constexpr const TCHAR* RateTags[] = {TEXT("FrontRooms.Graphics.Rate.Display"), TEXT("FrontRooms.Graphics.Rate.30"),
+            TEXT("FrontRooms.Graphics.Rate.60"), TEXT("FrontRooms.Graphics.Rate.120"), TEXT("FrontRooms.Graphics.Rate.Max")};
         for (int32 Index = 0; Index < UE_ARRAY_COUNT(RateValues); ++Index)
         {
-            const FRate Rate = RateValues[Index];
-            const FText Name = Rate.bVSync ? Word(TEXT("VSYNC")) : Rate.Limit ? FText::AsNumber(Rate.Limit) : Word(TEXT("MAX"));
-            const FName Tag = Rate.bVSync ? FName(TEXT("FrontRooms.Graphics.Rate.VSync")) :
-                FName(*FString::Printf(TEXT("FrontRooms.Graphics.Rate.%d"), Rate.Limit));
-            Rates.Add({Name, Word(RateNotes[Index]), Tag,
-                TAttribute<bool>::CreateLambda([&Settings, Rate] { return RateMatches(Settings, Rate); }),
+            const int32 Rate = RateValues[Index];
+            UI::FChoice Choice{Rate > 0 ? FText::AsNumber(Rate) : Word(Index == 0 ? TEXT("DISPLAY") : TEXT("MAX")),
+                Word(RateNotes[Index]), RateTags[Index],
+                TAttribute<bool>::CreateLambda([&Settings, Rate] { return ReadPace(Settings).Rate == Rate; }),
                 FOnClicked::CreateLambda([&Settings, Rate]
                 {
-                    WriteRate(Settings, Rate);
+                    WritePace(Settings, {Rate, Settings.IsVSyncEnabled()});
                     Save(Settings);
                     return FReply::Handled();
-                })});
+                })};
+            if (Rate == FrontRoomsDisplayRules::FollowDisplay)
+                Choice.DynamicNote = TAttribute<FText>::CreateLambda([] { return FText::FromString(FString::Printf(TEXT("%d HZ"), DisplayRefresh())); });
+            if (Rate == FrontRoomsDisplayRules::NoCap)
+                Choice.DynamicNote = TAttribute<FText>::CreateLambda([&Settings]
+                {
+                    return FText::FromString(Settings.IsVSyncEnabled() ? TEXT("VSYNC") : TEXT("NO CAP"));
+                });
+            Rates.Add(MoveTemp(Choice));
         }
-        Add(TEXT("FRAME RATE"), TEXT("VSYNC follows the display. A number caps the frame rate; MAX draws as fast as it can."),
+        Add(TEXT("FRAME RATE"), TEXT("DISPLAY matches the screen's refresh. A number caps the frame rate; MAX draws as fast as it can while VSYNC is off."),
             MoveTemp(Rates), 0, true);
         AddOptics(false);
 
@@ -1056,10 +1138,19 @@ namespace FrontRoomsDesktopGraphics
         const TCHAR* BloomNotes[] {TEXT("BLOCKY"), TEXT("SOFT")};
         AddLight(ELightDetail::AmbientOcclusion, TEXT("AMBIENT OCCLUSION"),
             TEXT("Soft shading where walls, floors and furniture meet. LOW draws it at half resolution."),
-            TEXT("AO"), 1, AONotes);
+            TEXT("AO"), Standard.AmbientOcclusion, AONotes);
         AddLight(ELightDetail::Shadows, TEXT("SHADOWS"),
-            TEXT("How sharp shadows are. LOW uses coarser shadow maps, and HIGH preserves their native detail."),
-            TEXT("Shadows"), 2, ShadowNotes);
+            TEXT("How sharp shadows are. LOW draws them coarser, HIGH in full detail."),
+            TEXT("Shadows"), Standard.Shadows, ShadowNotes);
+        const auto Tracing = UI::SwitchRow(Focus, Word(TEXT("RAY TRACING")),
+            Word(Levels::CanTrace()
+                ? TEXT("ON traces the lamps' light through the rooms: soft shadows, light off the walls, true reflections. OFF paints that light instead. Which is faster depends on the card.")
+                : TEXT("This graphics card does not trace light, so the game paints it.")),
+            TEXT("FrontRooms.Graphics.RayTracing"), TAttribute<bool>::CreateLambda([] { return IsTraced(); }),
+            [&Settings](bool bOn) { SetTraced(Settings, bOn); }, Levels::TracesByDefault(),
+            Word(TEXT("PAINTED")), Word(TEXT("TRACED")), 2);
+        UI::SetLocked(*Tracing, !Levels::CanTrace());
+        Rows.Add(Tracing);
         TArray<UI::FChoice> Air;
         for (const int32 Index : {0, 1})
         {
@@ -1074,10 +1165,10 @@ namespace FrontRoomsDesktopGraphics
                 })});
         }
         Add(TEXT("VOLUMETRIC LIGHT"), TEXT("Haze and dust in the lamp light. HIGH traces the haze drifting through the room; LOW draws a cheaper, still haze."),
-            MoveTemp(Air), 1, false, EVisibility::Visible, 2);
+            MoveTemp(Air), Standard.bDriftingAir ? 1 : 0, false, EVisibility::Visible, 2);
         AddLight(ELightDetail::Bloom, TEXT("BLOOM"),
             TEXT("The glow around the tubes and the lit screens. LOW uses a cheaper, slightly blockier glow."),
-            TEXT("Bloom"), 1, BloomNotes);
+            TEXT("Bloom"), Standard.Bloom, BloomNotes);
         const bool bSceneHDR = HasSceneHDRScope() && IsSceneHDRBackend();
         if (bSceneHDR)
         {
@@ -1086,7 +1177,7 @@ namespace FrontRoomsDesktopGraphics
                 TEXT("FrontRooms.Graphics.SceneHDRPrototype"),
                 TAttribute<bool>::CreateLambda([] { return IsSceneHdrEnabled(); }),
                 [](bool bEnabled) { SetSceneHdrEnabled(bEnabled); }, true, Word(TEXT("SDR")), Word(TEXT("FULL RANGE")), 1);
-            SceneHDRRow->SetEnabled(TAttribute<bool>::CreateLambda([] { return CanAdjustSceneHdr(); }));
+            UI::SetLocked(*SceneHDRRow, TAttribute<bool>::CreateLambda([] { return !CanAdjustSceneHdr(); }));
             Rows.Add(SceneHDRRow);
         }
         UI::FChoice Reset{Word(TEXT("RESET")), FText::GetEmpty(), TEXT("FrontRooms.Graphics.Reset"),
@@ -1096,7 +1187,8 @@ namespace FrontRoomsDesktopGraphics
                 const double Now = FPlatformTime::Seconds();
                 if (Now < ResetArmedUntil)
                 {
-                    SetPreset(Settings, DefaultPreset);
+                    WritePace(Settings, {});
+                    SetPreset(Settings, Levels::Default(), true);
                     if (bSceneHDR) SetSceneHdrEnabled(true);
                 }
                 else ResetArmedUntil = Now + 3.;
@@ -1108,148 +1200,6 @@ namespace FrontRoomsDesktopGraphics
         });
         Add(TEXT("RESET GRAPHICS"), TEXT("Puts every graphics row back to this device's default. Press twice to confirm."),
             {MoveTemp(Reset)}, INDEX_NONE);
-    }
-
-    void AppendQualityRows(UGameUserSettings& Settings,TArray<TSharedRef<SWidget>>& Rows,
-        TFunctionRef<TSharedRef<SWidget>(const FText&)> Label)
-    {
-        Rows.Add(Label(NSLOCTEXT("FrontRooms","GraphicsQuality","QUALITY")));
-        static const FText Names[] = {
-            NSLOCTEXT("FrontRooms","QualityLow","LOW"),NSLOCTEXT("FrontRooms","QualityMedium","MEDIUM"),
-            NSLOCTEXT("FrontRooms","QualityHigh","HIGH"),NSLOCTEXT("FrontRooms","QualityUltra","ULTRA")
-        };
-        const auto Choices = SNew(SHorizontalBox);
-        for (int32 Index=0; Index<UE_ARRAY_COUNT(Names); ++Index)
-        {
-            Choices->AddSlot().AutoWidth().Padding(0,0,8,0)
-            [
-                SNew(SButton).Tag(FName(*FString::Printf(TEXT("FrontRooms.Graphics.Quality.%d"),Index)))
-                .Text(Names[Index])
-                .IsEnabled_Lambda([&Settings,Index] { return !PresetMatches(Settings,Index); })
-                .OnClicked_Lambda([&Settings,Index] { SetPreset(Settings,Index); return FReply::Handled(); })
-            ];
-        }
-        Choices->AddSlot().AutoWidth().VAlign(VAlign_Center)
-        [
-            SNew(STextBlock).Tag(TEXT("FrontRooms.Graphics.Custom")).Text(NSLOCTEXT("FrontRooms","GraphicsCustom","CUSTOM"))
-            .Visibility_Lambda([&Settings]
-            {
-                int32 Preset = Settings.GetOverallScalabilityLevel();
-                if (GConfig) GConfig->GetInt(Section,PresetKey,Preset,GGameUserSettingsIni);
-                const bool bCustom = Preset<0 || Preset>DefaultPreset || !PresetMatches(Settings,Preset);
-                return bCustom?EVisibility::Visible:EVisibility::Collapsed;
-            })
-        ];
-        Rows.Add(Choices);
-        AddFrameMeter(Settings,Rows,Label);
-    }
-
-    void AppendPresentationRows(UGameUserSettings& Settings,TArray<TSharedRef<SWidget>>& Rows,
-        TFunctionRef<TSharedRef<SWidget>(const FText&)> Label)
-    {
-        Rows.Add(Label(NSLOCTEXT("FrontRooms","GraphicsResolution","RESOLUTION")));
-        const auto Modes = SNew(SHorizontalBox);
-        for (const bool bFixed : {false,true})
-        {
-            Modes->AddSlot().AutoWidth().Padding(0,0,8,0)
-            [
-                SNew(SButton).Tag(bFixed?TEXT("FrontRooms.Graphics.Resolution.Fixed"):TEXT("FrontRooms.Graphics.Resolution.Auto"))
-                .Text(bFixed?NSLOCTEXT("FrontRooms","GraphicsResolutionFixed","FIXED"):NSLOCTEXT("FrontRooms","GraphicsResolutionAuto","AUTO"))
-                .IsEnabled_Lambda([&Settings,bFixed]
-                {
-                    if (ReadScale(Settings).bFixed!=bFixed || Settings.IsDynamicResolutionEnabled()) return true;
-                    const float Existing = Settings.ScalabilityQuality.ResolutionQuality;
-                    return Existing!=(bFixed ? SnapPercent(Existing) : ScaleMax);
-                })
-                .OnClicked_Lambda([&Settings,bFixed]
-                {
-                    SetScaleOnly(Settings,{bFixed,ReadScale(Settings).Remembered});
-                    return FReply::Handled();
-                })
-            ];
-        }
-        Rows.Add(Modes);
-
-        Rows.Add(SNew(SBox)
-            .Visibility_Lambda([&Settings] { return ReadScale(Settings).bFixed?EVisibility::Visible:EVisibility::Collapsed; })
-            [
-                SNew(SVerticalBox)
-                + SVerticalBox::Slot().AutoHeight()
-                [
-                    SNew(SHorizontalBox)
-                    + SHorizontalBox::Slot().FillWidth(1.f)[Label(NSLOCTEXT("FrontRooms","GraphicsRenderScale","RENDER SCALE"))]
-                    + SHorizontalBox::Slot().AutoWidth()
-                    [
-                        SNew(STextBlock).Text_Lambda([&Settings]
-                        {
-                            return FText::Format(NSLOCTEXT("FrontRooms","GraphicsRenderScalePercent","{0}%"),
-                                FText::AsNumber(FMath::RoundToInt(Settings.ScalabilityQuality.ResolutionQuality)));
-                        })
-                    ]
-                ]
-                + SVerticalBox::Slot().AutoHeight()
-                [
-                    SNew(SSlider).Tag(TEXT("FrontRooms.Graphics.Resolution.Scale"))
-                    .StepSize(1.f/ScaleIntervals).MouseUsesStep(true).RequiresControllerLock(false)
-                    .Value_Lambda([&Settings]
-                    {
-                        return FMath::Clamp((Settings.ScalabilityQuality.ResolutionQuality-ScaleMin)/(ScaleMax-ScaleMin),0.f,1.f);
-                    })
-                    .OnValueChanged_Lambda([&Settings](float Value)
-                    {
-                        const int32 Percent = SnapPercent(FMath::Lerp(float(ScaleMin),float(ScaleMax),Value));
-                        if (Settings.ScalabilityQuality.ResolutionQuality != Percent || Settings.IsDynamicResolutionEnabled())
-                            SetScaleOnly(Settings,{true,Percent});
-                    })
-                ]
-            ]);
-
-        AddOpticsRow(Settings,Rows,Label,true);
-
-        Rows.Add(Label(NSLOCTEXT("FrontRooms","FrameRate","FRAME RATE")));
-        const auto Rates = SNew(SHorizontalBox);
-        constexpr FRate Steps[] = {{0,true},{30},{60},{120},{0}};
-        for (const auto Rate : Steps)
-        {
-            const FText Text = Rate.bVSync ? NSLOCTEXT("FrontRooms","GraphicsRateVSync","VSYNC")
-                : (Rate.Limit ? FText::AsNumber(Rate.Limit) : NSLOCTEXT("FrontRooms","GraphicsRateMax","MAX"));
-            const FName Tag = Rate.bVSync ? FName(TEXT("FrontRooms.Graphics.Rate.VSync"))
-                : FName(*FString::Printf(TEXT("FrontRooms.Graphics.Rate.%d"),Rate.Limit));
-            Rates->AddSlot().AutoWidth().Padding(0,0,8,0)
-            [
-                SNew(SButton).Tag(Tag).Text(Text)
-                .IsEnabled_Lambda([&Settings,Rate] { return !RateMatches(Settings,Rate); })
-                .OnClicked_Lambda([&Settings,Rate]
-                {
-                    WriteRate(Settings,Rate);
-                    Save(Settings);
-                    return FReply::Handled();
-                })
-            ];
-        }
-        Rows.Add(Rates);
-        AddOpticsRow(Settings,Rows,Label,false);
-        AddLightDetailRow(Settings,Rows,Label,ELightDetail::AmbientOcclusion);
-        AddLightDetailRow(Settings,Rows,Label,ELightDetail::Shadows);
-        AddLightDetailRow(Settings,Rows,Label,ELightDetail::Bloom);
-        Rows.Add(Label(NSLOCTEXT("FrontRooms","GraphicsReset","RESET GRAPHICS")));
-        Rows.Add(
-            SNew(SButton).Tag(TEXT("FrontRooms.Graphics.Reset"))
-            .Text_Lambda([]
-            {
-                return FPlatformTime::Seconds()<ResetArmedUntil
-                    ? NSLOCTEXT("FrontRooms","GraphicsConfirmReset","AGAIN TO RESET")
-                    : NSLOCTEXT("FrontRooms","GraphicsResetNow","RESET");
-            })
-            .OnClicked_Lambda([&Settings]
-            {
-                const double Now = FPlatformTime::Seconds();
-                if (Now<ResetArmedUntil)
-                    SetPreset(Settings,DefaultPreset);
-                else
-                    ResetArmedUntil = Now+3.;
-                return FReply::Handled();
-            }));
     }
 }
 #else

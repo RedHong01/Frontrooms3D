@@ -1,0 +1,86 @@
+# Words the Unreal port shows and the table in Assets/Resources/Language does not have yet. That table wins once it has a word.
+# English, tab, translation. Taken from the original's newer table:
+MOUSE SENSITIVITY	SENSIBILIDADE DO MOUSE
+How far the view turns as you move the mouse. 100% is the game's own speed; lower it to look finely at small things.	Quanto a visão gira ao mover o mouse. 100% é a velocidade do próprio jogo; abaixe para olhar com cuidado as coisas pequenas.
+INVERT MOUSE	INVERTER MOUSE
+Moving the mouse up looks down.	Ao mover o mouse para cima, você olha para baixo.
+MOUSE UP · LOOK UP	MOUSE PARA CIMA · OLHAR PARA CIMA
+MOUSE UP · LOOK DOWN	MOUSE PARA CIMA · OLHAR PARA BAIXO
+CONTROLLER LOOK SPEED	SENSIBILIDADE DO CONTROLE
+How fast the right stick turns the view. 100% turns 160° a second at full tilt.	Quão rápido o analógico direito gira a visão. 100% gira 160° por segundo no máximo.
+INVERT CONTROLLER	INVERTER CONTROLE
+Pushing the right stick up looks down.	Ao empurrar o analógico direito para cima, você olha para baixo.
+STICK UP · LOOK UP	ANALÓGICO PARA CIMA · OLHAR PARA CIMA
+STICK UP · LOOK DOWN	ANALÓGICO PARA CIMA · OLHAR PARA BAIXO
+CONTROLLER RESPONSE	RESPOSTA DO CONTROLE
+How the right stick's push becomes turning speed. CURVED turns slowly for a small push and fast at full tilt; LINEAR turns in step with the push; PRECISE is slower still for a small push.	Como a inclinação do analógico direito vira velocidade de giro. CURVA gira devagar com pouca inclinação e rápido no máximo; LINEAR gira no mesmo passo da inclinação; PRECISA é ainda mais lenta com pouca inclinação.
+LINEAR	LINEAR
+CURVED	CURVA
+PRECISE	PRECISA
+EVEN	UNIFORME
+FINE AIM	MIRA FINA
+FINEST AIM	MAIS FINA
+CONTROLLER DEAD ZONE	ZONA MORTA DO CONTROLE
+How far the sticks move before they count. Raise it if the view drifts on its own; lower it for a lighter touch.	Quanto os analógicos se movem antes de contar. Aumente se a visão deriva sozinha; diminua para um toque mais leve.
+VERTICAL LOOK	VISÃO VERTICAL
+How fast the view turns up and down against left and right, with the mouse, a controller or a drag. 100% keeps the game's own balance.	Quão rápido a visão gira para cima e para baixo em relação aos lados, com o mouse, um controle ou arrastando. 100% mantém o equilíbrio do próprio jogo.
+CONTROLLER VIBRATION	VIBRAÇÃO DO CONTROLE
+A controller in hand rumbles for doors, glass, being seen and being caught. Some controllers on a Mac do not rumble.	O controle na mão vibra com portas, vidro, ao ser visto e ao ser pego. Alguns controles não vibram no Mac.
+VIBRATION STRENGTH	INTENSIDADE DA VIBRAÇÃO
+How hard the controller rumbles.	Com que força o controle vibra.
+80°/S	80°/S
+160°/S	160°/S
+240°/S	240°/S
+MONITOR	MONITOR
+The screen the game shows on.	A tela em que o jogo aparece.
+WINDOW MODE	MODO DE TELA
+FULL SCREEN	TELA CHEIA
+WINDOWED	JANELA
+EDGE TO EDGE	SEM BORDAS
+MOVABLE	MÓVEL
+FULL SCREEN fills the screen edge to edge. WINDOWED is a window you can move and resize.	TELA CHEIA preenche a tela de ponta a ponta. JANELA é uma janela que você pode mover e redimensionar.
+ASPECT RATIO	PROPORÇÃO
+The pixels sent to the screen. Below its own size everything, text too, is scaled up and softer; for more frames, use RENDER RESOLUTION.	Os pixels enviados à tela. Abaixo do tamanho dela, tudo é ampliado e perde nitidez, inclusive o texto; para mais FPS, use RESOLUÇÃO DE RENDERIZAÇÃO.
+RENDER RESOLUTION	RESOLUÇÃO DE RENDERIZAÇÃO
+APPLY DISPLAY	APLICAR MUDANÇAS
+APPLY	APLICAR
+APPLYING	APLICANDO
+KEEP THIS DISPLAY?	MANTER AS MUDANÇAS?
+KEEP	MANTER
+REVERT	REVERTER
+Display changes wait here until you apply them. Then you have 20 seconds to keep them, or they go back.	As mudanças de tela esperam aqui até você aplicá-las. Depois você tem 20 segundos para mantê-las, ou elas voltam.
+ON waits for the screen, so the picture never tears. OFF sends each frame out as soon as it is drawn: a little less delay, but a line may tear across the picture.	LIG. espera a tela, então a imagem nunca rasga. DESL. envia cada quadro assim que fica pronto: um pouco menos de atraso, mas uma linha pode rasgar a imagem.
+MAY TEAR	PODE RASGAR
+NO TEARING	SEM RASGOS
+DISPLAY matches the screen's refresh. A number caps the frame rate; MAX draws as fast as it can while VSYNC is off.	TELA segue a taxa de atualização da tela. Um número limita os quadros; MÁX. desenha o mais rápido possível com VSYNC desligado.
+GOES BACK IN {0} S	VOLTA EM {0} S
+NATIVE	NATIVA
+{0}  APPLY	{0}  APLICAR
+{0}  KEEP	{0}  MANTER
+{0}  REVERT	{0}  REVERTER
+# New with the port, drafts:
+SOUND	SOM
+MASTER VOLUME	VOLUME GERAL
+How loud everything is. 100% is the level the sounds were mixed at.	O volume de tudo. 100% é o nível em que os sons foram mixados.
+EFFECTS	EFEITOS
+Doors, glass, footsteps, the phone and the screens, and its steps too: turned down, you hear it later.	Portas, vidro, passos, o telefone e as telas, e também os passos dele: se diminuir, você o ouve mais tarde.
+AMBIENCE	AMBIENTE
+The hum of the lamps and the air in the rooms.	O zumbido das lâmpadas e o ar das salas.
+RAY TRACING	RAY TRACING
+ON traces the lamps' light through the rooms: soft shadows, light off the walls, true reflections. OFF paints that light instead. Which is faster depends on the card.	LIG. acompanha a luz das lâmpadas pelas salas: sombras suaves, luz refletida nas paredes, reflexos reais. DESL. pinta essa luz. Qual roda mais rápido depende da placa de vídeo.
+This graphics card does not trace light, so the game paints it.	Esta placa de vídeo não tem ray tracing, então o jogo pinta a luz.
+PAINTED	PINTADA
+TRACED	TRAÇADA
+How sharp shadows are. LOW draws them coarser, HIGH in full detail.	Quão nítidas são as sombras. BAIXO as desenha mais grosseiras; ALTO, com todos os detalhes.
+How the smaller picture is scaled up to the screen. SHARP restores edges; SOFT is a plain, smooth scale.	Como a imagem menor é ampliada para a tela. NÍTIDO recupera bordas; SUAVE é uma escala simples.
+Smooths jagged edges. LOW uses FXAA and HIGH uses temporal anti-aliasing.	Suaviza bordas serrilhadas. BAIXO usa FXAA; ALTO, suavização temporal.
+TEMPORAL	TEMPORAL
+COARSE	GROSSEIRO
+BICUBIC	BICÚBICO
+HDR DISPLAY	TELA HDR
+Shows lamps and signs brighter than white paper on an HDR screen. OFF sends the normal picture.	Mostra lâmpadas e placas mais brilhantes que o papel branco em uma tela HDR. DESL. envia a imagem normal.
+This screen is not in HDR. Turn HDR on for it in the Windows display settings first.	Esta tela não está em HDR. Ative-o antes nas configurações de vídeo do Windows.
+PEAK BRIGHTNESS	BRILHO MÁXIMO
+The brightest light your screen can show, in nits. AUTO asks the screen. Too high, and lamps lose their shape; too low, and they look dull.	A luz mais forte que sua tela consegue mostrar, em nits. AUTO pergunta à tela. Alto demais, as lâmpadas perdem a forma; baixo demais, ficam apagadas.
+PAPER WHITE	BRANCO DO PAPEL
+How bright white paper and this menu are on an HDR screen, in nits. Raise it in a bright room, lower it in a dark one.	O brilho do papel branco e deste menu em uma tela HDR, em nits. Aumente em um ambiente claro, diminua em um escuro.

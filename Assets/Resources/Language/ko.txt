@@ -138,7 +138,7 @@ LOOK	보기	Both senses: the camera control and the close-up prompt E  ·  LOOK
 LOOK SPEED	시점 감도
 LOW	낮음
 LOW POWER MODE	저전력 모드
-Lamp strobes become soft dips and dead tubes stop blinking. It reduces flashing; some bright changes remain.	램프 점멸이 부드러운 밝기 변화로 바뀌고, 죽은 형광등은 깜박이지 않습니다. 깜박임이 줄지만 일부 밝기 변화는 남습니다.
+Lamp strobes become soft dips and dead tubes stop blinking. It reduces flashing; some bright changes remain.	램프 점멸이 부드러운 밝기 변화로 바뀌고, 죽은 형광등은 깜빡이지 않습니다. 깜빡임이 줄지만 일부 밝기 변화는 남습니다.
 MAX	최대
 MEDIUM	중간
 MOUSE  ·  TURN	마우스  ·  돌리기	close-up hint, whole line
@@ -228,8 +228,8 @@ Sets every detail below at once. ULTRA is the game's full look; lower presets ke
 Shows what hunts you, its state, its distance and its tier, on the HUD. The tier rises as you explore. An assist; off by default.	당신을 쫓는 것의 상태, 거리, 티어를 HUD에 표시합니다. 티어는 탐험할수록 오릅니다. 보조 기능이며 기본값은 꺼짐입니다.
 Smooths jagged edges. HIGH samples each pixel four times, LOW twice.	들쭉날쭉한 윤곽을 매끄럽게 합니다. 높음은 픽셀당 네 번, 낮음은 두 번 샘플링합니다.
 Soft shading where walls, floors and furniture meet. LOW draws it at half resolution.	벽, 바닥, 가구가 만나는 곳의 부드러운 음영입니다. 낮음은 절반 해상도로 그립니다.
-TAKE	줍기
-TAKE KEY	열쇠 줍기
+TAKE	가져가기
+TAKE KEY	열쇠 가져가기
 TALL	높음
 TAP	탭
 TAP  ·  CLOSER	탭  ·  가까이	close-up hint, whole line
@@ -261,7 +261,7 @@ TRY AGAIN	다시 시도
 TURN	돌리기
 TYPICAL FLOOR · NOT TO SCALE	기준층 · 축척 없음	TEXT panel
 Tap USE, or the door itself, to open it.	사용 또는 문 자체를 탭하면 열립니다.
-The arrow keys walk too, whatever W A S D become, so the walk can never be lost.	W A S D를 무엇으로 바꾸든 화살표 키로도 걸을 수 있어, 걷기를 잃을 일이 없습니다.
+The arrow keys walk too, whatever W A S D become, so the walk can never be lost.	W A S D를 무엇으로 바꾸든 화살표 키로도 걸을 수 있어, 걷지 못하게 될 일은 없습니다.
 The frame rate the game is drawing right now, measured. Every dash lit means it holds its target.	게임이 지금 그리는 실측 프레임 레이트입니다. 선이 모두 켜지면 목표를 유지하는 것입니다.
 The glow around the tubes and the lit screens. LOW uses a cheaper, slightly blockier glow.	형광등과 켜진 화면 주위의 빛입니다. 낮음은 부담이 적고 조금 더 각져 보입니다.
 The language of the menus, prompts and captions, and of the building's signs and papers.	메뉴, 안내, 자막의 언어이며, 건물 안의 표지와 서류의 언어이기도 합니다.
@@ -388,7 +388,7 @@ Every button and stick the game uses, drawn on a controller. Choose one to read 
 {0}  RESUME	{0}  계속	key map / controller page; draft 2026-10-31
 {0}  BACK	{0}  뒤로	key map / controller page; draft 2026-10-31
 {0}  ALL DEFAULTS	{0}  모두 기본값	key map / controller page; draft 2026-10-31
-{0}  SWAP	{0}  교체	key map / controller page; draft 2026-10-31
+{0}  SWAP	{0}  바꾸기	key map / controller page; draft 2026-10-31
 {0}  CANCEL	{0}  취소	key map / controller page; draft 2026-10-31
 {0}  SET	{0}  적용	key map / controller page; draft 2026-10-31
 {0}  OPEN	{0}  열기	key map / controller page; draft 2026-10-31
@@ -529,7 +529,7 @@ NO SVC	통화권 이탈	signed 叙事设计 97 §3.2; phone world text, 97 §3; 
 PHONE	전화기	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 TAB  ·  PHONE	TAB  ·  전화기	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 RB  ·  PHONE	RB  ·  전화기	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
-TAKE CHARGER	충전기 줍기	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+TAKE CHARGER	충전기 가져가기	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 CHARGE PHONE	전화기 충전	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 NO CHARGER	충전기 없음	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 TAKE PHONE	전화기 회수	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
@@ -595,7 +595,7 @@ TOGGLE: {0} raises the phone, {0} again lowers it. HOLD: it stays up only while 
 PHONE MAP ARROW	전화기 지도 화살표	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 Adds an arrow to your room on the phone's map, showing which way you face. An assist; off by default.	전화기 지도의 현재 방에 바라보는 방향 화살표를 표시합니다. 보조 기능이며 기본값은 꺼짐입니다.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 YOUR FACING	바라보는 방향	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
-Lamp strobes become soft dips, dead tubes stop blinking and the phone's low warning dims smoothly. It reduces flashing; some bright changes remain.	램프 점멸이 부드러운 밝기 변화로 바뀌고, 죽은 형광등은 깜박이지 않으며, 전화기의 배터리 경고는 부드럽게 어두워집니다. 깜박임이 줄지만 일부 밝기 변화는 남습니다.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Lamp strobes become soft dips, dead tubes stop blinking and the phone's low warning dims smoothly. It reduces flashing; some bright changes remain.	램프 점멸이 부드러운 밝기 변화로 바뀌고, 죽은 형광등은 깜빡이지 않으며, 전화기의 배터리 경고는 부드럽게 어두워집니다. 깜빡임이 줄지만 일부 밝기 변화는 남습니다.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
 SCREENS	화면	phone key hints (N30): beside the raised phone, the keys that switch its screens; AI draft 2026-12-04, 叙事设计 to sign
 LEVEL	층	phone key hints (N30): the keys that step the map's level; the glass's word in LEVEL {0}; AI draft 2026-12-04, 叙事设计 to sign
 STAMP	도장	phone key hints (N30): the key that picks a map stamp; AI draft 2026-12-04, 叙事设计 to sign

@@ -33,12 +33,10 @@ namespace FrontRoomsPhoneText
         using FTable = TMap<FString, FString, FDefaultSetAllocator, FExactLabels>;
 
         // FrontRoomsLanguage.Parse uses the first two tab fields and keeps whitespace in both.
-        FTable ReadTable(const FString& Code)
+        void ReadTable(const FString& Path, FTable& Table)
         {
-            FTable Table;
             FString Text;
-            const FString Path = FPaths::ProjectContentDir() / TEXT("FrontRooms/RuntimeData/Language") / (Code + TEXT(".txt"));
-            if (!FFileHelper::LoadFileToString(Text, *Path)) return Table;
+            if (!FFileHelper::LoadFileToString(Text, *Path)) return;
 
             TArray<FString> Lines;
             Text.ParseIntoArray(Lines, TEXT("\n"));
@@ -54,6 +52,15 @@ namespace FrontRoomsPhoneText
                 Table.Add(FString(Line.Left(Tab)).Replace(TEXT("\\n"), TEXT("\n"), ESearchCase::CaseSensitive),
                     FString(Value).Replace(TEXT("\\n"), TEXT("\n"), ESearchCase::CaseSensitive));
             }
+        }
+
+        // The port's own table holds the words that the original does not have yet. Once it has them, the original's win.
+        FTable ReadTables(const FString& Code)
+        {
+            FTable Table;
+            const FString Folder = FPaths::ProjectContentDir() / TEXT("FrontRooms/RuntimeData/Language");
+            ReadTable(Folder / TEXT("Port") / (Code + TEXT(".txt")), Table);
+            ReadTable(Folder / (Code + TEXT(".txt")), Table);
             return Table;
         }
     }
@@ -116,7 +123,7 @@ namespace FrontRoomsPhoneText
 
         static TMap<FString, FTable> Tables;
         FTable* Table = Tables.Find(Code);
-        if (!Table) Table = &Tables.Add(Code, ReadTable(Code));
+        if (!Table) Table = &Tables.Add(Code, ReadTables(Code));
         if (const auto* Word = Table->Find(Key)) return *Word;
         return Key;
     }

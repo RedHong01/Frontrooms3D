@@ -153,7 +153,7 @@ NEEDS THIS ZONE'S KEY	需要本區域的鑰匙
 NO REENTRY (the door into this floor)	禁止返回（進入本層的門）
 NOW	目前
 O  SETTINGS	O  設定
-OCCUPANT ACCOUNTED FOR	住戶已核實
+OCCUPANT ACCOUNTED FOR	人員已清點
 OFF	關
 ON	開
 ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.	警報響起時，樓層巡查員會檢查每個房間。
@@ -530,7 +530,7 @@ PHONE	手機	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 20
 TAB  ·  PHONE	TAB  ·  手機	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 RB  ·  PHONE	RB  ·  手機	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 TAKE CHARGER	拾取充電器	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
-CHARGE PHONE	給手機充電	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+CHARGE PHONE	為手機充電	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 NO CHARGER	沒有充電器	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 TAKE PHONE	取回手機	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 HALVERSON VISITOR · CHARGER	HALVERSON VISITOR · 充電器	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03

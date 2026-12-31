@@ -670,6 +670,21 @@ namespace
                 return Layer + 1;
             }
 
+            using FrontRoomsDesktopSettingsPrompt::EQuestion;
+            if (Context.Question != EQuestion::None)
+            {
+                Prompt(Keys.Confirm, {}, FStringView(Context.Confirm), Context.bConfirmEnabled, Face, Confirm);
+                Prompt(Keys.Back, {}, Context.bBack ? TEXTVIEW("REVERT") : TEXTVIEW("RESUME"), true, Face, Back);
+                if (Context.Question == EQuestion::Open)
+                {
+                    Direction(TEXTVIEW("CHOOSE"), true);
+                    return Layer + 1;
+                }
+                const FString Changing = FrontRoomsPhoneText::Translate(TEXTVIEW("APPLYING"), Language);
+                DrawText(X, Changing, Measure->Measure(Changing, WordsFont).X, 1.f, WordsFont);
+                return Layer + 1;
+            }
+
             using FrontRoomsDesktopSettingsPrompt::ECorner;
             if (Context.Corner != ECorner::None)
             {

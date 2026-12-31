@@ -3,6 +3,7 @@
 
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
+#include "Engine/UserInterfaceSettings.h"
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
 #include "FrontRoomsPhoneText.h"
@@ -48,6 +49,19 @@ namespace FrontRoomsDesktopSettingsFrame
         float UnityScale(FVector2D Size)
         {
             return float(FMath::Sqrt((Size.X / Reference.X) * (Size.Y / Reference.Y)));
+        }
+
+        /**
+         * The engine has scaled its whole interface for the picture's shorter side already. The rest of the original's scale comes
+         * on top: nothing at 16 to 9, a little on wider and on taller pictures.
+         */
+        float PageScale(const APlayerController* Player)
+        {
+            const auto* Local = Player ? Player->GetLocalPlayer() : nullptr;
+            const auto* Client = Local ? Local->ViewportClient.Get() : nullptr;
+            const FIntPoint Pixels = Client && Client->Viewport ? Client->Viewport->GetSizeXY() : FIntPoint::ZeroValue;
+            if (Pixels.GetMin() <= 0) return 1.f;
+            return UnityScale(FVector2D(Pixels)) / GetDefault<UUserInterfaceSettings>()->GetDPIScaleBasedOnSize(Pixels);
         }
 
         FSlateFontInfo DisplayFont(float Pixels)
@@ -294,6 +308,6 @@ namespace FrontRoomsDesktopSettingsFrame
                 RightColumn.ToSharedRef()
             ];
         }
-        return SNew(SDPIScaler).DPIScale_Lambda([Weak] { return UnityScale(ViewportSize(Weak.Get())); })[Canvas];
+        return SNew(SDPIScaler).DPIScale_Lambda([Weak] { return PageScale(Weak.Get()); })[Canvas];
     }
 }

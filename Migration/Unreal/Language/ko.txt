@@ -1,0 +1,86 @@
+# Words the Unreal port shows and the table in Assets/Resources/Language does not have yet. That table wins once it has a word.
+# English, tab, translation. Taken from the original's newer table:
+MOUSE SENSITIVITY	마우스 감도
+How far the view turns as you move the mouse. 100% is the game's own speed; lower it to look finely at small things.	마우스를 움직일 때 시점이 도는 정도입니다. 100%는 게임 본래의 속도이며, 낮추면 작은 것을 세밀하게 볼 수 있습니다.
+INVERT MOUSE	마우스 반전
+Moving the mouse up looks down.	마우스를 위로 움직이면 아래를 봅니다.
+MOUSE UP · LOOK UP	마우스 위로 · 위를 봄
+MOUSE UP · LOOK DOWN	마우스 위로 · 아래를 봄
+CONTROLLER LOOK SPEED	컨트롤러 시점 감도
+How fast the right stick turns the view. 100% turns 160° a second at full tilt.	오른쪽 스틱이 시점을 돌리는 속도입니다. 100%는 끝까지 기울이면 초당 160° 돕니다.
+INVERT CONTROLLER	컨트롤러 반전
+Pushing the right stick up looks down.	오른쪽 스틱을 위로 밀면 아래를 봅니다.
+STICK UP · LOOK UP	스틱 위로 · 위를 봄
+STICK UP · LOOK DOWN	스틱 위로 · 아래를 봄
+CONTROLLER RESPONSE	컨트롤러 반응
+How the right stick's push becomes turning speed. CURVED turns slowly for a small push and fast at full tilt; LINEAR turns in step with the push; PRECISE is slower still for a small push.	오른쪽 스틱을 민 정도가 회전 속도로 바뀌는 방식입니다. ‘곡선’은 살짝 밀면 느리게, 끝까지 기울이면 빠르게 돕니다. ‘선형’은 민 만큼 돕니다. ‘정밀’은 살짝 밀 때 더 느립니다.
+LINEAR	선형
+CURVED	곡선
+PRECISE	정밀
+EVEN	균일
+FINE AIM	정밀 조준
+FINEST AIM	초정밀 조준
+CONTROLLER DEAD ZONE	컨트롤러 데드존
+How far the sticks move before they count. Raise it if the view drifts on its own; lower it for a lighter touch.	스틱을 얼마나 움직여야 입력으로 인정되는지입니다. 시점이 저절로 흘러가면 올리고, 더 가벼운 조작을 원하면 낮추세요.
+VERTICAL LOOK	상하 시점
+How fast the view turns up and down against left and right, with the mouse, a controller or a drag. 100% keeps the game's own balance.	좌우에 비해 시점이 위아래로 도는 속도입니다. 마우스, 컨트롤러, 드래그 모두에 적용됩니다. 100%는 게임 본래의 균형입니다.
+CONTROLLER VIBRATION	컨트롤러 진동
+A controller in hand rumbles for doors, glass, being seen and being caught. Some controllers on a Mac do not rumble.	손에 든 컨트롤러가 문, 유리, 들켰을 때, 잡혔을 때 진동합니다. Mac에서는 진동하지 않는 컨트롤러도 있습니다.
+VIBRATION STRENGTH	진동 세기
+How hard the controller rumbles.	컨트롤러 진동의 세기입니다.
+80°/S	80°/초
+160°/S	160°/초
+240°/S	240°/초
+MONITOR	모니터
+The screen the game shows on.	게임을 표시할 모니터입니다.
+WINDOW MODE	화면 모드
+FULL SCREEN	전체 화면
+WINDOWED	창 모드
+EDGE TO EDGE	화면 가득
+MOVABLE	이동 가능
+FULL SCREEN fills the screen edge to edge. WINDOWED is a window you can move and resize.	전체 화면은 화면을 가득 채웁니다. 창 모드는 옮기고 크기를 바꿀 수 있는 창입니다.
+ASPECT RATIO	화면 비율
+The pixels sent to the screen. Below its own size everything, text too, is scaled up and softer; for more frames, use RENDER RESOLUTION.	화면으로 보내는 픽셀 수입니다. 화면 원래 크기보다 낮으면 글자를 포함해 전체가 확대되어 흐려집니다. 프레임을 높이려면 렌더 해상도를 쓰세요.
+RENDER RESOLUTION	렌더 해상도
+APPLY DISPLAY	화면 설정 적용
+APPLY	적용
+APPLYING	적용 중
+KEEP THIS DISPLAY?	이 화면 설정을 유지할까요?
+KEEP	유지
+REVERT	되돌리기
+Display changes wait here until you apply them. Then you have 20 seconds to keep them, or they go back.	화면 설정 변경은 적용할 때까지 여기서 기다립니다. 적용 후 20초 안에 유지하지 않으면 되돌아갑니다.
+ON waits for the screen, so the picture never tears. OFF sends each frame out as soon as it is drawn: a little less delay, but a line may tear across the picture.	켬은 화면을 기다려서 티어링이 생기지 않습니다. 끔은 프레임을 다 그리면 바로 출력합니다. 반응은 조금 빨라지지만 티어링이 생길 수 있습니다.
+MAY TEAR	티어링 가능
+NO TEARING	티어링 없음
+DISPLAY matches the screen's refresh. A number caps the frame rate; MAX draws as fast as it can while VSYNC is off.	화면은 디스플레이 주사율을 따릅니다. 숫자는 프레임 레이트를 제한합니다. 수직 동기화가 꺼져 있으면 최대는 가능한 한 빠르게 그립니다.
+GOES BACK IN {0} S	{0}초 후 되돌림
+NATIVE	네이티브
+{0}  APPLY	{0}  적용
+{0}  KEEP	{0}  유지
+{0}  REVERT	{0}  되돌리기
+# New with the port, drafts:
+SOUND	사운드
+MASTER VOLUME	전체 소리
+How loud everything is. 100% is the level the sounds were mixed at.	모든 소리의 크기입니다. 100%는 원래 크기입니다.
+EFFECTS	효과음
+Doors, glass, footsteps, the phone and the screens, and its steps too: turned down, you hear it later.	문, 유리, 발소리, 전화기, 화면 소리입니다. 그것의 발소리도 있으니, 낮추면 더 가까이 와야 들립니다.
+AMBIENCE	환경음
+The hum of the lamps and the air in the rooms.	조명의 웅웅거림과 방 안의 환기 소리입니다.
+RAY TRACING	레이 트레이싱
+ON traces the lamps' light through the rooms: soft shadows, light off the walls, true reflections. OFF paints that light instead. Which is faster depends on the card.	켬은 방 안을 지나는 조명 빛을 추적합니다. 부드러운 그림자, 벽에 반사된 빛, 실제 반사가 나타납니다. 끔은 그 빛을 그려서 표현합니다. 어느 쪽이 빠른지는 그래픽 카드에 따라 다릅니다.
+This graphics card does not trace light, so the game paints it.	이 그래픽 카드는 레이 트레이싱을 지원하지 않아, 게임이 빛을 그려서 표현합니다.
+PAINTED	그린 빛
+TRACED	추적한 빛
+How sharp shadows are. LOW draws them coarser, HIGH in full detail.	그림자의 선명도입니다. 낮음은 더 거칠게, 높음은 세부까지 그립니다.
+How the smaller picture is scaled up to the screen. SHARP restores edges; SOFT is a plain, smooth scale.	작은 그림을 어떻게 확대할지 정합니다. 선명은 윤곽을 되살리고, 부드럽게는 단순하고 매끈하게 확대합니다.
+Smooths jagged edges. LOW uses FXAA and HIGH uses temporal anti-aliasing.	들쭉날쭉한 윤곽을 매끄럽게 합니다. 낮음은 FXAA를 쓰고, 높음은 이전 프레임도 함께 씁니다.
+TEMPORAL	프레임 누적
+COARSE	거칠게
+BICUBIC	BICUBIC
+HDR DISPLAY	HDR 화면
+Shows lamps and signs brighter than white paper on an HDR screen. OFF sends the normal picture.	HDR 화면에서 조명과 표지판이 종이보다 밝게 보입니다. 끔은 일반 화면으로 표시합니다.
+This screen is not in HDR. Turn HDR on for it in the Windows display settings first.	이 화면은 HDR이 꺼져 있습니다. 먼저 Windows 디스플레이 설정에서 켜세요.
+PEAK BRIGHTNESS	최대 밝기
+The brightest light your screen can show, in nits. AUTO asks the screen. Too high, and lamps lose their shape; too low, and they look dull.	화면이 낼 수 있는 가장 밝은 빛으로, 단위는 니트입니다. ‘자동’은 화면이 알려 주는 값을 씁니다. 너무 높으면 조명의 형태가 사라지고, 너무 낮으면 어둡게 보입니다.
+PAPER WHITE	종이 밝기
+How bright white paper and this menu are on an HDR screen, in nits. Raise it in a bright room, lower it in a dark one.	HDR 화면에서 종이와 이 메뉴의 밝기로, 단위는 니트입니다. 밝은 방에서는 올리고 어두운 방에서는 낮추세요.

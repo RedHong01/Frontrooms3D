@@ -72,6 +72,15 @@ public class FrontRooms : ModuleRules
                     table, StagedFileType.NonUFS);
         }
 
+        // Words of settings that only this version has, or that the original's tables above do not hold yet.
+        string portLanguages = Path.Combine(ModuleDirectory, "../../Language");
+        if (Directory.Exists(portLanguages))
+        {
+            foreach (string table in Directory.GetFiles(portLanguages, "*.txt"))
+                RuntimeDependencies.Add("$(ProjectDir)/Content/FrontRooms/RuntimeData/Language/Port/" + Path.GetFileName(table),
+                    table, StagedFileType.NonUFS);
+        }
+
         foreach (string language in new[] { "zh-Hans", "zh-Hant", "ja", "ko" })
         {
             foreach (string extension in new[] { ".json", ".png" })

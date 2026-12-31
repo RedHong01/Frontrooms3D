@@ -1,5 +1,6 @@
 #include "FrontRoomsFmodRuntime.h"
 
+#include "FrontRoomsWindowFocus.h"
 #include "Containers/StringConv.h"
 #include "Containers/Ticker.h"
 #include "Engine/World.h"
@@ -40,6 +41,7 @@ namespace FrontRoomsFmodRuntime
         struct FStudioEventDescription;
         struct FStudioEventInstance;
         struct FStudioBus;
+        struct FStudioVca;
 
         using FResult = int32;
         using FStudioBool = int32;
@@ -61,6 +63,9 @@ namespace FrontRoomsFmodRuntime
         static_assert(sizeof(FStudioAttributes) == 12 * sizeof(float));
         const TCHAR* Banks[] = { TEXT("Master.bank"), TEXT("Master.strings.bank"), TEXT("Ambience.bank"),
             TEXT("SFX.bank"), TEXT("Music.bank") };
+        // The authored volume groups, in EVolume's order after the master bus.
+        const char* VolumeGroups[] = { "vca:/VCA SFX", "vca:/VCA Ambience", "vca:/VCA Music" };
+        constexpr int32 VolumeCount = 1 + UE_ARRAY_COUNT(VolumeGroups);
 
         FStudioVector ToStudio(FVector Value, double Scale = 1.0)
         {
@@ -119,6 +124,9 @@ namespace FrontRoomsFmodRuntime
             FResult (*BusGetPaused)(FStudioBus*, FStudioBool*) = nullptr;
             FResult (*BusSetPaused)(FStudioBus*, FStudioBool) = nullptr;
             FResult (*BusStopAll)(FStudioBus*, EStop) = nullptr;
+            FResult (*SystemGetVca)(FStudioSystem*, const char*, FStudioVca**) = nullptr;
+            FResult (*VcaGetVolume)(FStudioVca*, float*, float*) = nullptr;
+            FResult (*VcaSetVolume)(FStudioVca*, float) = nullptr;
             FResult (*DescriptionIs3D)(FStudioEventDescription*, FStudioBool*) = nullptr;
             FResult (*DescriptionIsOneShot)(FStudioEventDescription*, FStudioBool*) = nullptr;
             FResult (*DescriptionCreateInstance)(FStudioEventDescription*, FStudioEventInstance**) = nullptr;
@@ -162,6 +170,9 @@ namespace FrontRoomsFmodRuntime
                     FR_EXPORT(BusGetPaused, "Bus_GetPaused") &&
                     FR_EXPORT(BusSetPaused, "Bus_SetPaused") &&
                     FR_EXPORT(BusStopAll, "Bus_StopAllEvents") &&
+                    FR_EXPORT(SystemGetVca, "System_GetVCA") &&
+                    FR_EXPORT(VcaGetVolume, "VCA_GetVolume") &&
+                    FR_EXPORT(VcaSetVolume, "VCA_SetVolume") &&
                     FR_EXPORT(DescriptionIs3D, "EventDescription_Is3D") &&
                     FR_EXPORT(DescriptionIsOneShot, "EventDescription_IsOneshot") &&
                     FR_EXPORT(DescriptionCreateInstance, "EventDescription_CreateInstance") &&
@@ -200,8 +211,15 @@ namespace FrontRoomsFmodRuntime
             FStudioApi Api;
             void* Dll = nullptr;
             FStudioSystem* System = nullptr;
-            bool bAttempted = false;
+            FStudioBus* Master = nullptr;
+            FStudioVca* Groups[UE_ARRAY_COUNT(VolumeGroups)] = {};
+            float Volumes[VolumeCount] = { 1.f, 1.f, 1.f, 1.f };
+            float CurtainGain = 1.f; // The title fades in through the master bus as well; both apply.
+            int32 FailedStarts = 0;
+            int32 StartsToFail = 0;
+            double NextStart = 0.;
             bool bReady = false;
+            bool bSilenced = false;
             uint64 NextVoice = 1;
             TMap<uint64, FStudioVoice> Voices;
             TMap<FString, FStudioEventDescription*> Events;
@@ -212,15 +230,64 @@ namespace FrontRoomsFmodRuntime
             FDelegateHandle ShutdownHandle;
             FTSTicker::FDelegateHandle TickHandle;
 
+            /** Runs the whole sound engine without an output device, for tests on a computer that has to stay quiet. */
+            static bool WantsNoDevice()
+            {
+#if WITH_DEV_AUTOMATION_TESTS
+                static const bool bWants = FParse::Param(FCommandLine::Get(), TEXT("FrontRoomsSilentSound"));
+                return bWants;
+#else
+                return false;
+#endif
+            }
+
+            bool LeaveDeviceOut() const
+            {
+                constexpr int32 NoSoundOutput = 2; // FMOD_OUTPUTTYPE_NOSOUND
+                FResult (*GetCore)(FStudioSystem*, void**) = nullptr;
+                FResult (*SetOutput)(void*, int32) = nullptr;
+                void* Core = nullptr;
+                return FStudioApi::LoadExport(Dll, GetCore, TEXT("FMOD_Studio_System_GetCoreSystem")) &&
+                    FStudioApi::LoadExport(Dll, SetOutput, TEXT("FMOD5_System_SetOutput")) &&
+                    GetCore(System, &Core) == 0 && Core && SetOutput(Core, NoSoundOutput) == 0;
+            }
+
             bool Init()
             {
-                if (!IsInGameThread() || IsRunningDedicatedServer() || FParse::Param(FCommandLine::Get(), TEXT("nosound"))) return false;
-                if (bAttempted) return bReady;
-                bAttempted = true;
+                if (!IsInGameThread()) return false;
+                if (bReady) return true;
+                if (IsRunningDedicatedServer() || (FParse::Param(FCommandLine::Get(), TEXT("nosound")) && !WantsNoDevice())) return false;
+                const double Now = FPlatformTime::Seconds();
+                if (Now < NextStart) return false;
+                if (Start()) return true;
+                // An output device that was busy, asleep or unplugged comes back. Ask again, ever more rarely, instead of staying mute.
+                NextStart = Now + FMath::Min(30., 2. * (1 << FMath::Min(FailedStarts, 4)));
+                ++FailedStarts;
+                return false;
+            }
+
+            void ReportFailedStart(const FString& Reason) const
+            {
+                if (FailedStarts > 0)
+                {
+                    UE_LOG(LogFrontRoomsFmod, Verbose, TEXT("%s, try %d"), *Reason, FailedStarts + 1);
+                    return;
+                }
+                UE_LOG(LogFrontRoomsFmod, Warning, TEXT("%s; trying again"), *Reason);
+            }
+
+            bool Start()
+            {
+                if (StartsToFail > 0)
+                {
+                    --StartsToFail;
+                    ReportFailedStart(TEXT("FMOD Studio start refused for a test"));
+                    return false;
+                }
                 const FString BankDirectory = FindBanks();
                 if (BankDirectory.IsEmpty())
                 {
-                    UE_LOG(LogFrontRoomsFmod, Warning, TEXT("FMOD Studio bank set is unavailable"));
+                    ReportFailedStart(TEXT("FMOD Studio bank set is unavailable"));
                     return false;
                 }
 
@@ -229,16 +296,16 @@ namespace FrontRoomsFmodRuntime
                 Dll = FPlatformProcess::GetDllHandle(*Path);
                 if (!Dll || !Api.Load(Dll))
                 {
-                    UE_LOG(LogFrontRoomsFmod, Warning, TEXT("FMOD Studio runtime unavailable: %s"), *Path);
+                    ReportFailedStart(TEXT("FMOD Studio runtime unavailable: ") + Path);
                     Shutdown();
                     return false;
                 }
 
                 // Studio owns the Core system and uses its default device. Do not cast that handle across exported Core ABIs.
-                if (Api.SystemCreate(&System, StudioVersion) != 0 || !System ||
+                if (Api.SystemCreate(&System, StudioVersion) != 0 || !System || (WantsNoDevice() && !LeaveDeviceOut()) ||
                     Api.SystemInitialize(System, 256, SynchronousUpdate, 0, nullptr) != 0)
                 {
-                    UE_LOG(LogFrontRoomsFmod, Warning, TEXT("FMOD Studio initialization failed"));
+                    ReportFailedStart(TEXT("FMOD Studio initialization failed"));
                     Shutdown();
                     return false;
                 }
@@ -252,24 +319,43 @@ namespace FrontRoomsFmodRuntime
                     if (Api.SystemLoadBankFile(System, Utf8.Get(), 0, &Bank) != 0 || !Bank ||
                         (!bStrings && Api.BankLoadSampleData(Bank) != 0))
                     {
-                        UE_LOG(LogFrontRoomsFmod, Warning, TEXT("FMOD bank load failed: %s"), *BankPath);
+                        ReportFailedStart(TEXT("FMOD bank load failed: ") + BankPath);
                         Shutdown();
                         return false;
                     }
                 }
                 if (Api.SystemFlushSampleLoading(System) != 0)
                 {
-                    UE_LOG(LogFrontRoomsFmod, Warning, TEXT("FMOD sample load did not complete"));
+                    ReportFailedStart(TEXT("FMOD sample load did not complete"));
                     Shutdown();
                     return false;
                 }
 
                 bReady = true;
+                FailedStarts = 0;
+                if (Api.SystemGetBus(System, "bus:/", &Master) != 0) Master = nullptr;
+                for (int32 Index = 0; Index < UE_ARRAY_COUNT(VolumeGroups); ++Index)
+                    if (Api.SystemGetVca(System, VolumeGroups[Index], &Groups[Index]) != 0) Groups[Index] = nullptr;
+                for (int32 Index = 0; Index < VolumeCount; ++Index) ApplyVolume(Index);
                 WorldCleanupHandle = FWorldDelegates::OnWorldCleanup.AddRaw(this, &FRuntime::OnWorldCleanup);
                 ShutdownHandle = FCoreDelegates::OnEnginePreExit.AddRaw(this, &FRuntime::Shutdown);
                 TickHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateRaw(this, &FRuntime::Tick));
                 UE_LOG(LogFrontRoomsFmod, Display, TEXT("FMOD Studio ready: %d stock banks from %s"), UE_ARRAY_COUNT(Banks), *BankDirectory);
                 return true;
+            }
+
+            void ApplyVolume(int32 Index) const
+            {
+                if (Index == 0) { if (Master) Api.BusSetVolume(Master, Volumes[0] * CurtainGain); }
+                else if (Groups[Index - 1]) Api.VcaSetVolume(Groups[Index - 1], Volumes[Index]);
+            }
+
+            bool SetCurtain(UWorld* World, float Gain)
+            {
+                if (!Master) return false;
+                UseMix(World);
+                CurtainGain = Gain;
+                return Api.BusSetVolume(Master, Volumes[0] * CurtainGain) == 0;
             }
 
             FStudioEventDescription* FindEvent(const TCHAR* Path)
@@ -380,6 +466,9 @@ namespace FrontRoomsFmodRuntime
             bool Tick(float)
             {
                 if (!bReady) return false;
+                // Everything holds under the master bus and goes on from the same place, whatever menu or reading paused below it.
+                if (const bool bAway = FrontRoomsWindowFocus::IsAway(); bAway != bSilenced && Master &&
+                    Api.BusSetPaused(Master, bAway) == 0) bSilenced = bAway;
                 Api.SystemUpdate(System);
                 for (auto It = Voices.CreateIterator(); It; ++It)
                 {
@@ -459,6 +548,8 @@ namespace FrontRoomsFmodRuntime
                 Buses.Reset();
                 Globals.Reset();
                 MixOwner.Reset();
+                CurtainGain = 1.f;
+                ApplyVolume(0);
             }
 
             void Shutdown()
@@ -480,6 +571,10 @@ namespace FrontRoomsFmodRuntime
                     Api.SystemRelease(System);
                     System = nullptr;
                 }
+                Master = nullptr;
+                for (auto*& Group : Groups) Group = nullptr;
+                CurtainGain = 1.f;
+                bSilenced = false;
                 Voices.Reset();
                 Events.Reset();
                 Buses.Reset();
@@ -497,11 +592,59 @@ namespace FrontRoomsFmodRuntime
     }
 #endif
 
+    void SetVolume(EVolume Which, float Volume)
+    {
+#if PLATFORM_WINDOWS
+        if (!IsInGameThread() || !FMath::IsFinite(Volume)) return;
+        const int32 Index = static_cast<int32>(Which);
+        FRuntime& State = Runtime();
+        State.Volumes[Index] = FMath::Clamp(Volume, 0.f, 1.f);
+        if (State.bReady) State.ApplyVolume(Index);
+#endif
+    }
+
+#if WITH_DEV_AUTOMATION_TESTS
+    FEngineProbe ReadEngineForTest()
+    {
+        FEngineProbe Probe;
+#if PLATFORM_WINDOWS
+        const FRuntime& State = Runtime();
+        Probe.bReady = State.bReady;
+        Probe.FailedStarts = State.FailedStarts;
+        Probe.Wait = FMath::Max(0., State.NextStart - FPlatformTime::Seconds());
+        if (!State.bReady) return Probe;
+        Probe.Voices = State.Voices.Num();
+        FStudioBool Paused = 0;
+        if (State.Master)
+        {
+            State.Api.BusGetVolume(State.Master, &Probe.Volumes[0], nullptr);
+            Probe.bSilenced = State.Api.BusGetPaused(State.Master, &Paused) == 0 && Paused != 0;
+        }
+        for (int32 Index = 0; Index < UE_ARRAY_COUNT(VolumeGroups); ++Index)
+            if (State.Groups[Index]) State.Api.VcaGetVolume(State.Groups[Index], &Probe.Volumes[Index + 1], nullptr);
+#endif
+        return Probe;
+    }
+
+    void FailStartsForTest(int32 Count)
+    {
+#if PLATFORM_WINDOWS
+        FRuntime& State = Runtime();
+        State.Shutdown();
+        State.StartsToFail = Count;
+        State.FailedStarts = 0;
+        State.NextStart = 0.;
+#endif
+    }
+#endif
+
     bool Emit(UWorld* World, const TCHAR* Name, const FPlayOptions& Options)
     {
 #if PLATFORM_WINDOWS
         const TCHAR* Path = ResolveEvent(Name);
-        return Path && Runtime().Init() && Runtime().Start(World, Path, Options, true).IsSet();
+        if (!Path || !Runtime().Init()) return false;
+        // While the window is away nobody hears it. Under the held bus it would wait, and start with all the others when the window is back.
+        return Runtime().bSilenced || Runtime().Start(World, Path, Options, true).IsSet();
 #else
         return false;
 #endif
@@ -734,7 +877,10 @@ namespace FrontRoomsFmodRuntime
     {
 #if PLATFORM_WINDOWS
         if (World && FMath::IsFinite(Volume) && Volume >= 0.0f && Runtime().Init())
+        {
+            if (BusPath && FCString::Strcmp(BusPath, TEXT("bus:/")) == 0) return Runtime().SetCurtain(World, Volume);
             if (auto* Bus = Runtime().FindBus(World, BusPath)) return Runtime().Api.BusSetVolume(Bus, Volume) == 0;
+        }
 #endif
         return false;
     }

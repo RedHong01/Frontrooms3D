@@ -1,6 +1,7 @@
 #include "FrontRoomsSliceCharacter.h"
 
 #include "FrontRoomsGrade.h"
+#include "FrontRoomsLookPreferences.h"
 #include "FrontRoomsSliceGameMode.h"
 #include "FrontRoomsPlayerRunMeter.h"
 #include "FrontRoomsPlayerAudio.h"
@@ -12,6 +13,7 @@
 #include "Components/InputComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerInput.h"
 #include "InputCoreTypes.h"
 #include "Misc/App.h"
 
@@ -43,8 +45,8 @@ void AFrontRoomsSliceCharacter::SetupPlayerInputComponent(UInputComponent* Playe
     PlayerInputComponent->BindAxis(TEXT("MoveRight"), this, &AFrontRoomsSliceCharacter::MoveRight);
     if (bUseAuthoredMovement)
     {
-        PlayerInputComponent->BindAxisKey(EKeys::Gamepad_LeftY, this, &AFrontRoomsSliceCharacter::MoveStickForward);
-        PlayerInputComponent->BindAxisKey(EKeys::Gamepad_LeftX, this, &AFrontRoomsSliceCharacter::MoveStickRight);
+        PlayerInputComponent->BindAxisKey(EKeys::Gamepad_LeftY, this, &AFrontRoomsSliceCharacter::MoveStick);
+        PlayerInputComponent->BindAxisKey(EKeys::Gamepad_LeftX, this, &AFrontRoomsSliceCharacter::MoveStick);
     }
     else
     {
@@ -176,15 +178,14 @@ void AFrontRoomsSliceCharacter::SetTouchLocomotion(FVector2D Move, bool bSprintH
     if (bUseAuthoredMovement) LastMoveInput = GetPlayerMoveIntent();
 }
 
-void AFrontRoomsSliceCharacter::MoveStickForward(float Value)
+void AFrontRoomsSliceCharacter::MoveStick(float)
 {
-    StickMove.X = FMath::Clamp(Value, -1.0f, 1.0f);
-    LastMoveInput = GetPlayerMoveIntent();
-}
-
-void AFrontRoomsSliceCharacter::MoveStickRight(float Value)
-{
-    StickMove.Y = FMath::Clamp(Value, -1.0f, 1.0f);
+    // One round dead zone for both axes, as the right stick has: the engine's own cuts each axis alone and bends a slanted walk.
+    const auto* Player = Cast<APlayerController>(GetController());
+    const UPlayerInput* Input = Player ? Player->PlayerInput.Get() : nullptr;
+    const FVector2D Tilt = Input ? FrontRoomsLookPreferences::StickTilt(
+        {Input->GetRawKeyValue(EKeys::Gamepad_LeftX), Input->GetRawKeyValue(EKeys::Gamepad_LeftY)}) : FVector2D::ZeroVector;
+    StickMove = {Tilt.Y, Tilt.X};
     LastMoveInput = GetPlayerMoveIntent();
 }
 

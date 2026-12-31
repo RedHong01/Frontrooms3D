@@ -22,6 +22,7 @@
     { "Name": "EnhancedInput", "Enabled": true },
     { "Name": "FrontRoomsAirRenderer", "Enabled": true },
     { "Name": "PythonScriptPlugin", "Enabled": true },
+    { "Name": "NNEDenoiser", "Enabled": false },
     { "Name": "AndroidFileServer", "Enabled": false }
   ]
 }

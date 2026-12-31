@@ -32,9 +32,9 @@ namespace FrontRoomsDesktopGraphics
     void EndSceneHDRPIE(bool bSimulating);
 #endif
     void SampleFrameTiming();
+#if PLATFORM_WINDOWS && WITH_DEV_AUTOMATION_TESTS
+    /** The size a level fits its render scale to, whatever the window has. Without a value, the window's own again. */
+    void SetWindowForTest(TOptional<FIntPoint> Size);
+#endif
     void AppendDesktopRows(UGameUserSettings& Settings, TArray<TSharedRef<SWidget>>& Rows);
-    void AppendQualityRows(UGameUserSettings& Settings,TArray<TSharedRef<SWidget>>& Rows,
-        TFunctionRef<TSharedRef<SWidget>(const FText&)> Label);
-    void AppendPresentationRows(UGameUserSettings& Settings,TArray<TSharedRef<SWidget>>& Rows,
-        TFunctionRef<TSharedRef<SWidget>(const FText&)> Label);
 }

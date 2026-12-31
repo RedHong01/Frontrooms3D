@@ -10,10 +10,13 @@ class SWidget;
 namespace FrontRoomsDesktopSettingsPrompt
 {
     enum class ECorner : uint8 { None, EndRun, Resume };
+    /** The new screen on its way, then the question whether to keep it. */
+    enum class EQuestion : uint8 { None, Changing, Open };
 
     struct FState
     {
         ECorner Corner = ECorner::None;
+        EQuestion Question = EQuestion::None;
         const TCHAR* Confirm = TEXT("CHANGE");
         bool bConfirmEnabled = false;
         bool bCanStep = false;

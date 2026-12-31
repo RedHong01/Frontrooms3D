@@ -1,0 +1,86 @@
+# Words the Unreal port shows and the table in Assets/Resources/Language does not have yet. That table wins once it has a word.
+# English, tab, translation. Taken from the original's newer table:
+MOUSE SENSITIVITY	鼠标灵敏度
+How far the view turns as you move the mouse. 100% is the game's own speed; lower it to look finely at small things.	移动鼠标时视角转动的幅度。100% 为游戏本身的速度；调低可以细看小东西。
+INVERT MOUSE	反转鼠标
+Moving the mouse up looks down.	向上移动鼠标时视角朝下。
+MOUSE UP · LOOK UP	鼠标上移 · 抬头
+MOUSE UP · LOOK DOWN	鼠标上移 · 低头
+CONTROLLER LOOK SPEED	手柄视角灵敏度
+How fast the right stick turns the view. 100% turns 160° a second at full tilt.	右摇杆转动视角的速度。100% 时推到底每秒转 160°。
+INVERT CONTROLLER	反转手柄
+Pushing the right stick up looks down.	向上推右摇杆时视角朝下。
+STICK UP · LOOK UP	摇杆上推 · 抬头
+STICK UP · LOOK DOWN	摇杆上推 · 低头
+CONTROLLER RESPONSE	手柄响应
+How the right stick's push becomes turning speed. CURVED turns slowly for a small push and fast at full tilt; LINEAR turns in step with the push; PRECISE is slower still for a small push.	右摇杆的推动幅度如何换算成转动速度。“曲线”轻推时转得慢、推到底时转得快；“线性”随推动幅度等比转动；“精确”轻推时更慢。
+LINEAR	线性
+CURVED	曲线
+PRECISE	精确
+EVEN	均匀
+FINE AIM	精细瞄准
+FINEST AIM	最精细瞄准
+CONTROLLER DEAD ZONE	手柄死区
+How far the sticks move before they count. Raise it if the view drifts on its own; lower it for a lighter touch.	摇杆要移动多远才开始生效。视角自己漂移时调高；想要更轻的操作时调低。
+VERTICAL LOOK	垂直视角
+How fast the view turns up and down against left and right, with the mouse, a controller or a drag. 100% keeps the game's own balance.	视角上下转动相对左右转动的速度，适用于鼠标、手柄或拖动。100% 保持游戏本身的比例。
+CONTROLLER VIBRATION	手柄振动
+A controller in hand rumbles for doors, glass, being seen and being caught. Some controllers on a Mac do not rumble.	手中的手柄会在门、玻璃、被发现和被抓住时振动。Mac 上有些手柄不会振动。
+VIBRATION STRENGTH	振动强度
+How hard the controller rumbles.	手柄振动的强弱。
+80°/S	80°/秒
+160°/S	160°/秒
+240°/S	240°/秒
+MONITOR	显示器
+The screen the game shows on.	游戏显示在哪台显示器上。
+WINDOW MODE	显示模式
+FULL SCREEN	全屏
+WINDOWED	窗口
+EDGE TO EDGE	铺满屏幕
+MOVABLE	可移动
+FULL SCREEN fills the screen edge to edge. WINDOWED is a window you can move and resize.	全屏：铺满整个屏幕。窗口：可以移动、调整大小的窗口。
+ASPECT RATIO	画面比例
+The pixels sent to the screen. Below its own size everything, text too, is scaled up and softer; for more frames, use RENDER RESOLUTION.	发送到屏幕的像素。低于屏幕自身尺寸时，整个画面（包括文字）都会被放大、变模糊；想提高帧率，请改用渲染分辨率。
+RENDER RESOLUTION	渲染分辨率
+APPLY DISPLAY	应用显示设置
+APPLY	应用
+APPLYING	正在应用
+KEEP THIS DISPLAY?	保留此显示设置？
+KEEP	保留
+REVERT	还原
+Display changes wait here until you apply them. Then you have 20 seconds to keep them, or they go back.	显示设置的改动先停在这里，应用后才生效。之后有 20 秒确认保留，否则自动还原。
+ON waits for the screen, so the picture never tears. OFF sends each frame out as soon as it is drawn: a little less delay, but a line may tear across the picture.	开：等待屏幕刷新，画面不会断裂。关：每帧画完立即送出，响应略快，但画面可能断裂。
+MAY TEAR	可能断裂
+NO TEARING	无断裂
+DISPLAY matches the screen's refresh. A number caps the frame rate; MAX draws as fast as it can while VSYNC is off.	屏幕：跟随显示器刷新率。数字：限制帧率。最大：垂直同步关闭时尽可能快地绘制。
+GOES BACK IN {0} S	{0} 秒后还原
+NATIVE	原生
+{0}  APPLY	{0}  应用
+{0}  KEEP	{0}  保留
+{0}  REVERT	{0}  还原
+# New with the port, drafts:
+SOUND	声音
+MASTER VOLUME	总音量
+How loud everything is. 100% is the level the sounds were mixed at.	所有声音的大小。100% 是混音时的音量。
+EFFECTS	音效
+Doors, glass, footsteps, the phone and the screens, and its steps too: turned down, you hear it later.	门、玻璃、脚步声、手机和屏幕，也包括它的脚步声：调低以后，你会更晚听见它。
+AMBIENCE	环境声
+The hum of the lamps and the air in the rooms.	灯管的嗡鸣和房间里的空气声。
+RAY TRACING	光线追踪
+ON traces the lamps' light through the rooms: soft shadows, light off the walls, true reflections. OFF paints that light instead. Which is faster depends on the card.	开：追踪灯光在房间里的传播，有柔和的阴影、墙面的反光和真实的倒影。关：改为绘制这些光照。哪种更快取决于显卡。
+This graphics card does not trace light, so the game paints it.	这块显卡不支持光线追踪，所以光照由游戏绘制。
+PAINTED	绘制
+TRACED	追踪
+How sharp shadows are. LOW draws them coarser, HIGH in full detail.	阴影的清晰度。低：画得更粗糙。高：画出全部细节。
+How the smaller picture is scaled up to the screen. SHARP restores edges; SOFT is a plain, smooth scale.	较小的画面如何放大到屏幕。锐利：恢复边缘。柔和：普通的平滑放大。
+Smooths jagged edges. LOW uses FXAA and HIGH uses temporal anti-aliasing.	平滑锯齿边缘。低：使用 FXAA。高：使用时域抗锯齿。
+TEMPORAL	时域
+COARSE	粗糙
+BICUBIC	双三次
+HDR DISPLAY	HDR 显示
+Shows lamps and signs brighter than white paper on an HDR screen. OFF sends the normal picture.	在 HDR 屏幕上，灯和标牌会比白纸更亮。关：使用普通画面。
+This screen is not in HDR. Turn HDR on for it in the Windows display settings first.	这块屏幕没有开启 HDR。请先在 Windows 的显示设置里为它开启。
+PEAK BRIGHTNESS	峰值亮度
+The brightest light your screen can show, in nits. AUTO asks the screen. Too high, and lamps lose their shape; too low, and they look dull.	屏幕能显示的最高亮度，单位是 nit。自动：采用屏幕报告的数值。太高，灯会糊成一片白；太低，灯会显得暗淡。
+PAPER WHITE	纸白亮度
+How bright white paper and this menu are on an HDR screen, in nits. Raise it in a bright room, lower it in a dark one.	在 HDR 屏幕上，白纸和这个菜单有多亮，单位是 nit。周围亮就调高，周围暗就调低。

@@ -128,21 +128,71 @@ namespace
                 auto& FrameShot=Side==0 ? NearShot : FarShot;
                 if (!FrameShot.Ready(Test,*Viewport,Side==0?TEXT("campaign-door-peek-side-p"):TEXT("campaign-door-peek-side-s"),0,5))
                     return false;
+                TurnAtOpen=ViewTurn;
+                Phase=EPhase::Look;
+                Looked=0;
+                return false;
+            }
+            if (Phase==EPhase::Look)
+            {
+                if (++Looked==1) MoveMouse(*Player,*Viewport);
+                if (Looked<40) return false;
+                PeekTurn=(ViewTurn-TurnAtOpen).GetNormalized();
+                Mode->ToggleCampaignPause(*Player);
+                if (!Test.TestTrue(TEXT("The sheet lies over the open peek"),Mode->IsCampaignPaused() && Pawn->GetDoorPeekEye().IsSet())) return true;
+                Looked=0;
+                Phase=EPhase::Sheet;
+                return false;
+            }
+            if (Phase==EPhase::Sheet)
+            {
+                if (++Looked<20) return false;
+                if (Looked==20)
+                {
+                    Tap(*Player,*Viewport,EKeys::Escape);
+                    return false;
+                }
+                if (Looked<30) return false;
+                Test.TestTrue(TEXT("Escape closes the sheet first and leaves the peek"),!Mode->IsCampaignPaused() && Pawn->GetDoorPeekEye().IsSet());
                 Tap(*Player,*Viewport,Side==0 ? EKeys::E : EKeys::Escape);
                 Phase=EPhase::Return;
                 return false;
+            }
+            if (Phase==EPhase::Compare)
+            {
+                if (++Looked<5) return false;
+                const FRotator Turned=(Player->GetControlRotation()-TurnAtOpen).GetNormalized();
+                Test.TestTrue(FString::Printf(TEXT("The mouse turns a peek as it turns the view: %.2f up and %.2f right against %.2f and %.2f"),
+                    PeekTurn.Pitch,PeekTurn.Yaw,Turned.Pitch,Turned.Yaw),Turned.Pitch>1. && Turned.Yaw>1. &&
+                    FMath::IsNearlyEqual(PeekTurn.Pitch,Turned.Pitch,.2) && FMath::IsNearlyEqual(PeekTurn.Yaw,Turned.Yaw,.2));
+                return true;
             }
             if (Pawn->GetDoorPeekEye() || World->GetTimeSeconds()<UseTime+1.) return false;
             if (!Test.TestTrue(TEXT("Actual cancel returns to the base camera without opening the opposite leaf"),
                 ViewEye.Equals(Eye,2.) && FVector::DotProduct(ViewTurn.Vector(),Direction)>.998 &&
                 Leaf->IsOpeningLocked()==(bOriginalLock || bFixtureLock) && !Leaf->IsLogicallyOpen() && !World->IsPaused())) return true;
-            if (++Side==2) return true;
+            if (++Side==2)
+            {
+                TurnAtOpen=Player->GetControlRotation();
+                MoveMouse(*Player,*Viewport);
+                Phase=EPhase::Compare;
+                Looked=0;
+                return false;
+            }
             Phase=EPhase::Place;
             return false;
         }
 
     private:
-        enum class EPhase { Find,Place,Aim,Open,Return };
+        enum class EPhase { Find,Place,Aim,Open,Look,Sheet,Return,Compare };
+
+        /** A small step of the mouse, up and to the right. */
+        static void MoveMouse(APlayerController& Player,UGameViewportClient& Viewport)
+        {
+            for (const FKey& Axis:{EKeys::MouseX,EKeys::MouseY})
+                Player.InputKey(FInputKeyEventArgs(Viewport.Viewport,FInputDeviceId::CreateFromInternalId(0),
+                    Axis,12.f,1.f/60.f,1,FPlatformTime::Cycles64()));
+        }
 
         static void Tap(APlayerController& Player,UGameViewportClient& Viewport,const FKey& Key)
         {
@@ -228,7 +278,8 @@ namespace
         FStand Stands[2];
         FVector Pane,BodyAtUse;
         double NextStart=0.,UseTime=0.;
-        int32 Side=0,AimStable=0,OpenStable=0;
+        FRotator TurnAtOpen,PeekTurn;
+        int32 Side=0,AimStable=0,OpenStable=0,Looked=0;
         bool bOriginalLock=false,bFixtureLock=false;
     };
 }

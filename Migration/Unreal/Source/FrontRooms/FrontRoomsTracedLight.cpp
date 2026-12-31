@@ -29,7 +29,7 @@ void FrontRoomsTracedLight::SetLightFunction(ULightComponent& Light, UMaterialIn
 namespace
 {
     int32 PaintedTests = 0;
-    int32 AllowedBefore = 1;
+    const FName PaintedTestTag(TEXT("FrontRooms.PaintedForTest"));
 
     IConsoleVariable& AllowTracing() { return *IConsoleManager::Get().FindConsoleVariable(TEXT("r.MegaLights.Allowed")); }
 }
@@ -37,12 +37,12 @@ namespace
 FrontRoomsTracedLight::FPaintedForTest::FPaintedForTest()
 {
     if (PaintedTests++ > 0) return;
-    AllowedBefore = AllowTracing().GetInt();
-    AllowTracing().Set(0, ECVF_SetByConsole);
+    // Taken back afterwards, not written back: a value left by the console would shut out the graphics levels' own.
+    AllowTracing().Set(0, IConsoleVariable::FSetContext(ECVF_SetByConsole, PaintedTestTag));
 }
 
 FrontRoomsTracedLight::FPaintedForTest::~FPaintedForTest()
 {
-    if (--PaintedTests == 0) AllowTracing().Set(AllowedBefore, ECVF_SetByConsole);
+    if (--PaintedTests == 0) AllowTracing().Unset(ECVF_SetByConsole, PaintedTestTag);
 }
 #endif

@@ -417,6 +417,8 @@ void AFrontRoomsCampaignMode::PostSoundCaption(const TCHAR* Text, TOptional<FVec
 
 void AFrontRoomsCampaignMode::Tick(float DeltaSeconds)
 {
+    FollowWindow();
+    if (GetWorld()->IsPaused()) return;
     Super::Tick(DeltaSeconds);
     if (SoundCaptions.Lines.IsEmpty() || bCaught || bCampaignPaused || !bStarted) return;
     const auto* Runtime = GetRuntimeWorld();

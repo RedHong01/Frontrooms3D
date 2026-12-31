@@ -4,6 +4,7 @@
 #include "FrontRoomsMobileHapticsSubsystem.h"
 #include "FrontRoomsGrade.h"
 #include "FrontRoomsPhotometry.h"
+#include "FrontRoomsSoundSettings.h"
 #include "FrontRoomsTouchDisplay.h"
 #include "FrontRoomsPhoneCjkFace.h"
 #include "FrontRoomsPhoneText.h"
@@ -1014,6 +1015,7 @@ AFrontRoomsCampaignMode::AFrontRoomsCampaignMode()
 {
     PrimaryActorTick.bCanEverTick = true;
     PrimaryActorTick.bStartWithTickEnabled = true;
+    PrimaryActorTick.bTickEvenWhenPaused = true; // Coming back to the window hands the open pause menu its keys again.
     PlayerControllerClass = AFrontRoomsCampaignController::StaticClass();
     bStartPlayersAsSpectators = true;
 }
@@ -1023,6 +1025,7 @@ void AFrontRoomsCampaignMode::InitGame(const FString& MapName, const FString& Op
     Super::InitGame(MapName, Options, ErrorMessage);
     LoadCameraMotionPreference();
     FrontRoomsTouchDisplay::LoadControlPreferences();
+    FrontRoomsSoundSettings::Load();
     int32 Parsed = 0;
     bHasFixedSeed = LexTryParseString(Parsed, *UGameplayStatics::ParseOption(Options, TEXT("Seed")));
     bRetryAfterStartup = UGameplayStatics::HasOption(Options, TEXT("Retry"));

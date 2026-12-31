@@ -83,7 +83,7 @@ namespace FrontRoomsDesktopSettingsRows
             return float(Measure->Measure(Text, Font(Pixels, bMono)).X);
         }
 
-        FOptionalSize CellWidth(FText Word, bool bMono)
+        FOptionalSize CellWidth(const FText& Word, bool bMono)
         {
             return FOptionalSize(FMath::Max(48.f, FMath::CeilToFloat(TextWidth(Local(Word), 20.f, bMono)) + 32.f));
         }
@@ -95,14 +95,18 @@ namespace FrontRoomsDesktopSettingsRows
     class SSettingRow final : public SCompoundWidget
     {
     public:
-        SLATE_BEGIN_ARGS(SSettingRow) : _Default(INDEX_NONE), _Cost(0), _Mono(false) {}
+        SLATE_BEGIN_ARGS(SSettingRow) : _Verb(TEXT("ALL DEFAULTS")), _Default(INDEX_NONE), _Cost(0), _Mono(false) {}
             SLATE_ARGUMENT(TSharedPtr<FFocus>, Focus)
-            SLATE_ARGUMENT(FText, Word)
+            SLATE_ATTRIBUTE(FText, Word)
             SLATE_ATTRIBUTE(FText, Sentence)
+            SLATE_ATTRIBUTE(FText, Note)
+            SLATE_ATTRIBUTE(FText, WidestNote)
+            SLATE_ARGUMENT(const TCHAR*, Verb)
+            SLATE_ARGUMENT(TFunction<void(int32)>, Step)
             SLATE_ARGUMENT(TArray<FChoice>, Choices)
             SLATE_ARGUMENT(TSharedPtr<SWidget>, Control)
             SLATE_ARGUMENT(TArray<float>, StopPositions)
-            SLATE_ARGUMENT(int32, Default)
+            SLATE_ATTRIBUTE(int32, Default)
             SLATE_ARGUMENT(int32, Cost)
             SLATE_ARGUMENT(bool, Mono)
         SLATE_END_ARGS()
@@ -116,9 +120,13 @@ namespace FrontRoomsDesktopSettingsRows
             OtherControl = Args._Control;
             bCustom = OtherControl != SNullWidget::NullWidget;
             Word = Args._Word;
+            Note = Args._Note;
+            WidestNote = Args._WidestNote;
+            Verb = Args._Verb;
+            StepPicker = Args._Step;
             Cost = Args._Cost;
             bMonoChoices = Args._Mono;
-            DefaultIndex = Args._Default;
+            Default = Args._Default;
             if (Focus)
             {
                 Focus->Order.Add(SharedThis(this));
@@ -135,7 +143,7 @@ namespace FrontRoomsDesktopSettingsRows
                     + SOverlay::Slot()
                     [
                         SNew(SImage).Image(White()).Visibility(EVisibility::HitTestInvisible)
-                            .ColorAndOpacity_Lambda([Choice, bAction = Args._Default == INDEX_NONE]
+                            .ColorAndOpacity_Lambda([Choice, bAction = Default.Get() == INDEX_NONE]
                             {
                                 const auto Color = bAction ? Accent : Paper;
                                 return Color.CopyWithNewOpacity(Choice.Selected.Get(false) ? 1.f : 0.f);
@@ -154,7 +162,10 @@ namespace FrontRoomsDesktopSettingsRows
                 {
                     Cell->AddSlot().HAlign(HAlign_Left)
                     [
-                        SNew(SBox).WidthOverride(1.f).Visibility(EVisibility::HitTestInvisible)
+                        SNew(SBox).WidthOverride(1.f).Visibility_Lambda([this, Index]
+                        {
+                            return IsFirstShown(Index) ? EVisibility::Hidden : EVisibility::HitTestInvisible;
+                        })
                         [
                             SNew(SImage).Image(White()).ColorAndOpacity(Paper.CopyWithNewOpacity(.50f))
                         ]
@@ -163,48 +174,46 @@ namespace FrontRoomsDesktopSettingsRows
                 TSharedRef<SWidget> Button = Cell;
                 if (Choice.Click.IsBound())
                 {
-                    Button = SNew(SButton).Tag(Choice.Tag)
+                    Button = SNew(SButton).Tag(Choice.Tag).IsFocusable(!Choice.Shown.IsSet())
                         .ButtonStyle(&FCoreStyle::Get().GetWidgetStyle<FButtonStyle>(TEXT("NoBorder")))
                         .ContentPadding(0.f).OnClicked(Choice.Click)[Cell];
                 }
                 else Cell->SetTag(Choice.Tag);
-                Choices->AddSlot().AutoWidth()
-                [
-                    SNew(SBox).WidthOverride(Width).HeightOverride(SegmentHeight)[Button]
-                ];
+                const auto Fitted = SNew(SBox).WidthOverride(Width).HeightOverride(SegmentHeight)[Button];
+                if (Choice.Shown.IsSet())
+                {
+                    bKeepsFocus = true;
+                    Fitted->SetVisibility(TAttribute<EVisibility>::CreateLambda([Choice]
+                    {
+                        return Choice.Shown.Get() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed;
+                    }));
+                }
+                Choices->AddSlot().AutoWidth()[Fitted];
+                if (Note.IsSet()) continue;
 
-                auto NoteText = SNew(STextBlock).Text_Lambda([Choice] { return Local(Choice.Note); })
+                const auto NoteText = SNew(STextBlock).Text_Lambda([Choice] { return Local(Choice.Caption()); })
                     .Font_Lambda([] { return Font(12.f, true); })
                     .ColorAndOpacity_Lambda([Choice] { return Paper.CopyWithNewOpacity(Choice.Selected.Get(false) ? .95f : .50f); });
-                auto Note = SNew(SVerticalBox).Visibility(EVisibility::HitTestInvisible)
+                const auto NoteCard = SNew(SVerticalBox).Visibility(EVisibility::HitTestInvisible)
                     + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[NoteText];
-                if (Args._Default == Index)
-                {
-                    Note->AddSlot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 2.f, 0.f, 0.f)
-                    [
-                        SNew(SBox).HeightOverride(1.f).WidthOverride_Lambda([NoteText] { return FOptionalSize(NoteText->GetDesiredSize().X); })
-                        [
-                            SNew(SImage).Image(White()).ColorAndOpacity(Paper.CopyWithNewOpacity(.60f))
-                        ]
-                    ];
-                }
-                NoteCards.Add(Note);
-                Notes->AddSlot().AutoWidth()[SNew(SBox).WidthOverride(Width)[Note]];
+                MarkDefault(*NoteCard, NoteText, Index);
+                NoteCards.Add(NoteCard);
+                Notes->AddSlot().AutoWidth()[SNew(SBox).WidthOverride(Width)[NoteCard]];
             }
 
-            const auto ValueNotes = bCustom && !Options.IsEmpty() ? MakeValueNotes() : TSharedRef<SWidget>(Notes);
+            const auto ValueNotes = Note.IsSet() || (bCustom && !Options.IsEmpty()) ? MakeValueNotes() : TSharedRef<SWidget>(Notes);
             TSharedRef<SWidget> Control = Args._Control.ToSharedRef();
             if (!bCustom && !Options.IsEmpty())
             {
-                const auto Default = Args._Choices.IsValidIndex(Args._Default) ? Args._Choices[Args._Default].Selected : TAttribute<bool>();
                 Control = SNew(SHorizontalBox)
                     + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 12.f, 0.f)
                     [
                         SNew(SBox).WidthOverride(6.f).HeightOverride(6.f).Visibility(EVisibility::HitTestInvisible)
                         [
-                            SNew(SImage).Image(White()).ColorAndOpacity_Lambda([Default]
+                            SNew(SImage).Image(White()).ColorAndOpacity_Lambda([this]
                             {
-                                return Paper.CopyWithNewOpacity(!Default.IsSet() || Default.Get() ? 0.f : .8f);
+                                const auto* Usual = Options.IsValidIndex(Default.Get()) ? &Options[Default.Get()].Selected : nullptr;
+                                return Paper.CopyWithNewOpacity(!Usual || !Usual->IsSet() || Usual->Get() ? 0.f : .8f);
                             })
                         ]
                     ]
@@ -244,11 +253,16 @@ namespace FrontRoomsDesktopSettingsRows
                                 SNew(SHorizontalBox)
                                 + SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center).Padding(24.f, 0.f, 12.f, 0.f)
                                 [
-                                    SNew(STextBlock).Text_Lambda([Word = Args._Word] { return Local(Word); })
+                                    SNew(STextBlock).Text_Lambda([Word = Args._Word] { return Local(Word.Get()); })
                                         .Font_Lambda([this] { return Font(20.f + 8.f * Ease(OpenFraction, 4), false); })
                                         .ColorAndOpacity_Lambda([this] { return Paper.CopyWithNewOpacity(HasRowFocus() || IsHovered() ? 1.f : .9f); })
                                 ]
-                                + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[Control]
+                                + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+                                [
+                                    SNew(SBorder).Padding(0.f).BorderImage(FCoreStyle::Get().GetBrush(TEXT("NoBrush")))
+                                        .ColorAndOpacity_Lambda([this] { return FLinearColor(1.f, 1.f, 1.f, Locked.Get(false) ? .4f : 1.f); })
+                                        [Control]
+                                ]
                             ]
                         ]
                         + SVerticalBox::Slot().AutoHeight()
@@ -299,7 +313,8 @@ namespace FrontRoomsDesktopSettingsRows
                 Highlight();
                 if (Focus) Focus->bArmed = false;
                 SetOpen(!bOpen || !bLabel);
-                if (!StopPositions.IsEmpty())
+                if (Locked.Get(false)) return FReply::Handled().SetUserFocus(SharedThis(this), EFocusCause::Mouse);
+                if (bKeepsFocus || StepPicker || !StopPositions.IsEmpty())
                     FSlateApplication::Get().SetUserFocus(Event.GetUserIndex(), SharedThis(this), EFocusCause::Mouse);
             }
             return FReply::Unhandled();
@@ -364,10 +379,10 @@ namespace FrontRoomsDesktopSettingsRows
                     }
                 }
                 if ((Key == EKeys::BackSpace || Key == EKeys::Delete || Key == EKeys::Gamepad_FaceButton_Left) &&
-                    Options.IsValidIndex(DefaultIndex) && Options[DefaultIndex].Click.IsBound())
+                    Options.IsValidIndex(Default.Get()) && Options[Default.Get()].Click.IsBound())
                 {
-                    const auto& Default = Options[DefaultIndex];
-                    if (!Default.Selected.Get(false)) Default.Click.Execute();
+                    const auto& Usual = Options[Default.Get()];
+                    if (!Locked.Get(false) && !Usual.Selected.Get(false)) Usual.Click.Execute();
                     return FReply::Handled();
                 }
                 const bool bAccept = Key == EKeys::Enter || Key == EKeys::SpaceBar || bPadAccept;
@@ -375,7 +390,8 @@ namespace FrontRoomsDesktopSettingsRows
                 {
                     if (Focus) Focus->bArmed = false;
                     if (!bOpen) SetOpen(true);
-                    else if (Options.Num() == 1 && Options[0].Click.IsBound()) Options[0].Click.Execute();
+                    else if (Locked.Get(false)) return FReply::Handled();
+                    else if (const auto* Only = OnlyShown(); Only && Only->Click.IsBound()) Only->Click.Execute();
                     else if (bCustom && StopPositions.IsEmpty() && Options.Num() == 2)
                         Options[Options[0].Selected.Get(false) ? 1 : 0].Click.Execute();
                     return FReply::Handled();
@@ -383,7 +399,7 @@ namespace FrontRoomsDesktopSettingsRows
 
                 const int32 Step = Key == EKeys::Left || Key == EKeys::A || Key == EKeys::Gamepad_DPad_Left ? -1 :
                     Key == EKeys::Right || Key == EKeys::D || Key == EKeys::Gamepad_DPad_Right ? 1 : 0;
-                if (Step && StepChoice(Step)) return FReply::Handled();
+                if (Step && (Locked.Get(false) || StepChoice(Step))) return FReply::Handled();
             }
             return SCompoundWidget::OnPreviewKeyDown(Geometry, Event);
         }
@@ -407,7 +423,7 @@ namespace FrontRoomsDesktopSettingsRows
                 const auto Row = Weak.Pin();
                 if (!Row || Row->Cost <= 0 || !Row->GetVisibility().IsVisible()) continue;
                 bAny = true;
-                LabelEnd = FMath::Max(LabelEnd, 24.f + 1.4f * TextWidth(Local(Row->Word), 20.f, false));
+                LabelEnd = FMath::Max(LabelEnd, 24.f + 1.4f * TextWidth(Local(Row->Word.Get()), 20.f, false));
                 ControlLeft = FMath::Min(ControlLeft, Width - Row->ControlWidth());
             }
             const float X = FMath::RoundToFloat(FMath::Max(Width - 462.f, LabelEnd + 24.f));
@@ -426,12 +442,12 @@ namespace FrontRoomsDesktopSettingsRows
             // Unity gives its picture to Accept on visual segments and sliders. Switches,
             // frame pacing and actions keep their own behavior even on the Graphics page.
             static constexpr FStringView VisualRows[] = {
-                TEXTVIEW("QUALITY"), TEXTVIEW("RESOLUTION"), TEXTVIEW("RENDER SCALE"),
+                TEXTVIEW("QUALITY"), TEXTVIEW("RENDER RESOLUTION"), TEXTVIEW("RENDER SCALE"),
                 TEXTVIEW("UPSCALING"), TEXTVIEW("ANTI-ALIASING"), TEXTVIEW("AMBIENT OCCLUSION"),
                 TEXTVIEW("SHADOWS"), TEXTVIEW("VOLUMETRIC LIGHT"), TEXTVIEW("BLOOM"),
                 TEXTVIEW("PHONE TEXT SIZE"), TEXTVIEW("PHONE SCREEN")
             };
-            const FString Name = Word.ToString();
+            const FString Name = Word.Get().ToString();
             for (FStringView Visual : VisualRows)
                 if (Visual == Name) return true;
             return false;
@@ -439,17 +455,27 @@ namespace FrontRoomsDesktopSettingsRows
 
         FName PhoneRow() const
         {
-            const auto Text = Word.ToString();
+            const auto Text = Word.Get().ToString();
             if (Text == TEXT("PHONE TEXT SIZE")) return TEXT("FrontRooms.Pause.PhoneTextSize");
             if (Text == TEXT("PHONE SCREEN")) return TEXT("FrontRooms.Pause.PhoneScreen");
             if (Text == TEXT("PHONE MAP ARROW")) return TEXT("FrontRooms.Pause.PhoneMapArrow");
             return NAME_None;
         }
 
+        int32 SelectedChoice() const
+        {
+            return Options.IndexOfByPredicate([](const auto& Choice) { return Choice.Selected.Get(false); });
+        }
+
         bool StepChoice(int32 Direction) const
         {
+            if (StepPicker)
+            {
+                StepPicker(Direction);
+                return true;
+            }
             if (Options.Num() < 2) return false;
-            const int32 Current = Options.IndexOfByPredicate([](const auto& Choice) { return Choice.Selected.Get(false); });
+            const int32 Current = SelectedChoice();
             const int32 Last = Options.FindLastByPredicate([](const auto& Choice) { return Choice.Click.IsBound(); });
             if (Last == INDEX_NONE) return false;
             const int32 Next = FMath::Clamp(Current + Direction, 0, Last);
@@ -460,15 +486,26 @@ namespace FrontRoomsDesktopSettingsRows
         bool ReadPrompt(FrontRoomsDesktopSettingsPrompt::FState& State) const
         {
             if (!HasRowFocus()) return false;
-            const bool bAction = DefaultIndex == INDEX_NONE;
+            const bool bAction = Default.Get() == INDEX_NONE;
             const bool bSwitch = bCustom && StopPositions.IsEmpty() && Options.Num() == 2;
+            const bool bFree = !Locked.Get(false);
             State.bBack = bOpen;
-            State.bCanStep = !bAction;
-            State.bCanReset = Options.IsValidIndex(DefaultIndex);
-            State.bConfirmEnabled = !bOpen || bAction || bSwitch;
+            State.bCanStep = bFree && !bAction;
+            State.bCanReset = bFree && Options.IsValidIndex(Default.Get());
+            State.bConfirmEnabled = !bOpen || (bFree && (bAction || bSwitch));
             State.bConfirmPreviews = FocusedPadPreview();
-            State.Confirm = !bOpen ? TEXT("OPEN") : bAction ? TEXT("ALL DEFAULTS") : TEXT("CHANGE");
+            State.Confirm = !bOpen ? TEXT("OPEN") : bAction ? Verb : TEXT("CHANGE");
             return true;
+        }
+
+        void SetLocked(TAttribute<bool> InLocked) { Locked = MoveTemp(InLocked); }
+
+        void Hold(uint32 User)
+        {
+            if (Focus) Focus->bArmed = false;
+            Highlight();
+            SetOpen(true);
+            if (!HasUserFocus(User).IsSet()) FSlateApplication::Get().SetUserFocus(User, SharedThis(this), EFocusCause::SetDirectly);
         }
 
         bool SetExpandedAtCorner(bool bReturnToRow)
@@ -505,9 +542,14 @@ namespace FrontRoomsDesktopSettingsRows
         TArray<TSharedPtr<SWidget>, TInlineAllocator<5>> NoteCards;
         TArray<FChoice> Options;
         TArray<float> StopPositions;
-        bool bCustom = false;
-        FText Word;
-        int32 Cost = 0, DefaultIndex = INDEX_NONE;
+        bool bCustom = false, bKeepsFocus = false;
+        TAttribute<FText> Word, Note, WidestNote;
+        TAttribute<bool> Locked;
+        const TCHAR* Verb = nullptr;
+        TFunction<void(int32)> StepPicker;
+        int32 Cost = 0;
+        /** Its place among the choices. INDEX_NONE for a row that does something, NoDefault for one that has none. */
+        TAttribute<int32> Default = INDEX_NONE;
         bool bMonoChoices = false;
         double ChangedAt = -1., OpenedAt = -1.;
         float OpenFraction = 0.f, StartOpen = 0.f;
@@ -517,16 +559,59 @@ namespace FrontRoomsDesktopSettingsRows
         {
             if (bCustom || Options.IsEmpty()) return OtherControl ? float(OtherControl->GetDesiredSize().X) : 0.f;
             float Width = 0.f;
-            for (const auto& Option : Options) Width += CellWidth(Option.Label(), bMonoChoices).Get();
+            for (const auto& Option : Options)
+                if (Option.Shown.Get(true)) Width += CellWidth(Option.Label(), bMonoChoices).Get();
             return Width;
+        }
+
+        /** Choices that come and go take turns. The sentence leaves room for either set, so that its lines never break anew. */
+        float WidestControl() const
+        {
+            const float Width = ControlWidth();
+            if (!bKeepsFocus) return Width;
+            float Others = 0.f;
+            for (const auto& Option : Options)
+                if (!Option.Shown.Get(true)) Others += CellWidth(Option.Label(), bMonoChoices).Get();
+            return FMath::Max(Width, Others);
+        }
+
+        bool IsFirstShown(int32 Index) const
+        {
+            return Options.IndexOfByPredicate([](const auto& Option) { return Option.Shown.Get(true); }) == Index;
+        }
+
+        const FChoice* OnlyShown() const
+        {
+            const FChoice* Only = nullptr;
+            for (const auto& Option : Options)
+            {
+                if (!Option.Shown.Get(true)) continue;
+                if (Only) return nullptr;
+                Only = &Option;
+            }
+            return Only;
+        }
+
+        /** The line under the note of the default choice. The default of a render scale goes with the window's size. */
+        void MarkDefault(SVerticalBox& Card, const TSharedRef<STextBlock>& Text, int32 Index) const
+        {
+            if (!Default.IsBound() && Index != Default.Get()) return;
+            Card.AddSlot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 2.f, 0.f, 0.f)
+            [
+                SNew(SBox).HeightOverride(1.f).WidthOverride_Lambda([Text] { return FOptionalSize(Text->GetDesiredSize().X); })
+                    .Visibility_Lambda([Usual = Default, Index] { return Usual.Get() == Index ? EVisibility::Visible : EVisibility::Hidden; })
+                [
+                    SNew(SImage).Image(White()).ColorAndOpacity(Paper.CopyWithNewOpacity(.60f))
+                ]
+            ];
         }
 
         FString DefaultText() const
         {
-            if (!Options.IsValidIndex(DefaultIndex)) return {};
+            if (!Options.IsValidIndex(Default.Get())) return {};
             const FString Language = FrontRoomsPhoneText::Language();
-            auto Value = Local(Options[DefaultIndex].Label()).ToString();
-            if (Word.ToString() == TEXT("QUALITY"))
+            auto Value = Local(Options[Default.Get()].Label()).ToString();
+            if (Word.Get().ToString() == TEXT("QUALITY"))
                 Value = FrontRoomsPhoneText::Format(TEXTVIEW("{0} ON THIS COMPUTER"), Value, Language);
             return FrontRoomsPhoneText::Format(TEXTVIEW("DEFAULT  {0}"), Value, Language);
         }
@@ -534,12 +619,14 @@ namespace FrontRoomsDesktopSettingsRows
         float SentenceWidth() const
         {
             const float Width = GetCachedGeometry().GetLocalSize().X > 0. ? float(GetCachedGeometry().GetLocalSize().X) : 1026.f;
-            float Center = Width - ControlWidth();
+            float Center = Width - WidestControl();
             float Left = Center;
-            for (int32 Index = 0; Index < Options.Num(); ++Index)
+            if (Note.IsSet())
+                Left = FMath::Min(Left, (Width + Center - TextWidth(Local(WidestNote.IsSet() ? WidestNote.Get() : Note.Get()), 12.f, true)) * .5f);
+            for (int32 Index = 0; !Note.IsSet() && Index < Options.Num(); ++Index)
             {
                 const auto& Option = Options[Index];
-                const float NoteWidth = TextWidth(Local(Option.Note), 12.f, true);
+                const float NoteWidth = TextWidth(Local(Option.Caption()), 12.f, true);
                 if (StopPositions.IsValidIndex(Index))
                     Left = FMath::Min(Left, Width + StopCenter(Index) - NoteWidth * .5f);
                 else if (bCustom) Left = FMath::Min(Left, Width - NoteWidth);
@@ -567,15 +654,27 @@ namespace FrontRoomsDesktopSettingsRows
 
         TSharedRef<SWidget> MakeValueNotes()
         {
+            if (Note.IsSet())
+            {
+                const auto Text = SNew(STextBlock).Text_Lambda([this] { return Local(Note.Get()); })
+                    .Font_Lambda([] { return Font(12.f, true); }).ColorAndOpacity(Paper.CopyWithNewOpacity(.95f));
+                NoteCards.Add(Text);
+                return SNew(SBox).WidthOverride(448.f).HeightOverride(20.f)
+                [
+                    SNew(SConstraintCanvas)
+                    + SConstraintCanvas::Slot().Anchors(FAnchors(1.f, 0.f)).Alignment(FVector2D(.5, 0.)).AutoSize(true)
+                        .Offset_Lambda([this] { return FMargin(-FMath::RoundToFloat(ControlWidth() * .5f), 0.f, 0.f, 0.f); })[Text]
+                ];
+            }
             if (StopPositions.IsEmpty())
             {
-                auto Note = SNew(STextBlock).Text_Lambda([this]
+                const auto Text = SNew(STextBlock).Text_Lambda([this]
                 {
                     const auto* Selected = Options.FindByPredicate([](const auto& Choice) { return Choice.Selected.Get(false); });
-                    return Selected ? Local(Selected->Note) : FText::GetEmpty();
+                    return Selected ? Local(Selected->Caption()) : FText::GetEmpty();
                 }).Font_Lambda([] { return Font(12.f, true); }).ColorAndOpacity(Paper.CopyWithNewOpacity(.8f));
-                NoteCards.Add(Note);
-                return Note;
+                NoteCards.Add(Text);
+                return Text;
             }
 
             auto Notes = SNew(SConstraintCanvas);
@@ -586,17 +685,12 @@ namespace FrontRoomsDesktopSettingsRows
                 auto Text = SNew(STextBlock).Text_Lambda([Choice] { return Local(Choice.Note); })
                     .Font_Lambda([] { return Font(12.f, true); })
                     .ColorAndOpacity_Lambda([Choice] { return Paper.CopyWithNewOpacity(Choice.Selected.Get(false) ? .95f : .50f); });
-                auto Note = SNew(SVerticalBox)
+                auto Card = SNew(SVerticalBox)
                     + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[Text];
-                if (Index == DefaultIndex)
-                    Note->AddSlot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 2.f, 0.f, 0.f)
-                    [
-                        SNew(SBox).HeightOverride(1.f).WidthOverride_Lambda([Text] { return FOptionalSize(Text->GetDesiredSize().X); })
-                        [SNew(SImage).Image(White()).ColorAndOpacity(Paper.CopyWithNewOpacity(.60f))]
-                    ];
+                MarkDefault(*Card, Text, Index);
                 Notes->AddSlot().Anchors(FAnchors(1.f, 0.f)).Alignment(FVector2D(.5, 0.))
-                    .Offset(FMargin(StopCenter(Index), 0.f, 240.f, 20.f))[Note];
-                NoteCards.Add(Note);
+                    .Offset(FMargin(StopCenter(Index), 0.f, 240.f, 20.f))[Card];
+                NoteCards.Add(Card);
             }
             return SNew(SBox).WidthOverride(448.f).HeightOverride(20.f)[Notes];
         }
@@ -721,7 +815,7 @@ namespace FrontRoomsDesktopSettingsRows
     }
 
     TSharedRef<SWidget> Segments(TSharedRef<FFocus> Focus, FText Word, TAttribute<FText> Sentence, TArray<FChoice> Choices,
-        int32 Default, bool bMono, TAttribute<EVisibility> Visibility, int32 Cost)
+        TAttribute<int32> Default, bool bMono, TAttribute<EVisibility> Visibility, int32 Cost)
     {
         return SNew(SSettingRow).Focus(Focus).Word(Word).Sentence(Sentence).Choices(MoveTemp(Choices)).Default(Default)
             .Mono(bMono).Cost(Cost).Control(SNullWidget::NullWidget).Visibility(Visibility);
@@ -733,7 +827,7 @@ namespace FrontRoomsDesktopSettingsRows
         return SNew(SSettingRow).Focus(Focus).Word(Word).Sentence(Sentence).Control(Body).Visibility(Visibility).Cost(Cost);
     }
 
-    static TSharedRef<SWidget> MakeSlider(FName Tag, TConstArrayView<float> Stops, int32 Default, TAttribute<float> Value,
+    static TSharedRef<SWidget> MakeSlider(FName Tag, TConstArrayView<float> Stops, TAttribute<int32> Default, TAttribute<float> Value,
         TAttribute<FText> Text, FOnFloatValueChanged Changed)
     {
         static const FSliderStyle Invisible = []
@@ -753,9 +847,11 @@ namespace FrontRoomsDesktopSettingsRows
             ];
         for (int32 Index = 0; Index < Stops.Num(); ++Index)
         {
-            const float Height = Index == Default ? 12.f : 6.f;
-            Marks->AddSlot().Alignment(FVector2D::ZeroVector)
-                .Offset(FMargin(SliderStopX(Stops[Index]), (RowHeight - Height) * .5f, 1.f, Height))
+            Marks->AddSlot().Alignment(FVector2D::ZeroVector).Offset_Lambda([X = SliderStopX(Stops[Index]), Default, Index]
+            {
+                const float Height = Index == Default.Get() ? 12.f : 6.f;
+                return FMargin(X, (RowHeight - Height) * .5f, 1.f, Height);
+            })
             [
                 SNew(SImage).Image(White()).ColorAndOpacity(Paper.CopyWithNewOpacity(.35f))
             ];
@@ -854,7 +950,7 @@ namespace FrontRoomsDesktopSettingsRows
         }));
     }
 
-    TSharedRef<SWidget> SwitchRow(TSharedRef<FFocus> Focus, FText Word, FText Sentence,
+    TSharedRef<SWidget> SwitchRow(TSharedRef<FFocus> Focus, FText Word, TAttribute<FText> Sentence,
         FName ButtonTag, TAttribute<bool> Value, TFunction<void(bool)> Set, bool bDefault, FText OffNote, FText OnNote, int32 Cost)
     {
         const auto Body = MakeSwitch(ButtonTag, Value, FOnCheckStateChanged::CreateLambda([Set](ECheckBoxState State)
@@ -871,7 +967,7 @@ namespace FrontRoomsDesktopSettingsRows
     }
 
     TSharedRef<SWidget> SliderRow(TSharedRef<FFocus> Focus, FText Word, FText Sentence,
-        FName SliderTag, TArray<FChoice> Stops, TArray<float> Positions, int32 Default, TAttribute<EVisibility> Visibility, int32 Cost)
+        FName SliderTag, TArray<FChoice> Stops, TArray<float> Positions, TAttribute<int32> Default, TAttribute<EVisibility> Visibility, int32 Cost)
     {
         check(Stops.Num() > 1 && Stops.Num() == Positions.Num());
         auto Selected = [Stops]
@@ -891,6 +987,87 @@ namespace FrontRoomsDesktopSettingsRows
             }));
         return SNew(SSettingRow).Focus(Focus).Word(Word).Sentence(Sentence).Choices(MoveTemp(Stops))
             .Default(Default).StopPositions(MoveTemp(Positions)).Control(Body).Visibility(Visibility).Cost(Cost);
+    }
+
+    static TSharedRef<SWidget> MakePicker(const FPicker& Picker)
+    {
+        const auto Side = [&Picker](int32 Step)
+        {
+            const FName Tag(*(Picker.Tag.ToString() + (Step < 0 ? TEXT(".Less") : TEXT(".More"))));
+            return SNew(SButton).Tag(Tag).IsFocusable(false).ContentPadding(0.f)
+                .ButtonStyle(&FCoreStyle::Get().GetWidgetStyle<FButtonStyle>(TEXT("NoBorder")))
+                .OnClicked_Lambda([Go = Picker.Step, Step] { Go(Step); return FReply::Handled(); })
+                [
+                    SNew(SBox).WidthOverride(SegmentHeight).HeightOverride(SegmentHeight).HAlign(HAlign_Center).VAlign(VAlign_Center)
+                    [
+                        SNew(STextBlock).Text(FText::FromString(Step < 0 ? TEXT("\u2039") : TEXT("\u203a")))
+                            .Font_Lambda([] { return Font(20.f, true); })
+                            .ColorAndOpacity_Lambda([Can = Picker.CanStep, Step] { return Paper.CopyWithNewOpacity(Can(Step) ? .75f : .4f); })
+                    ]
+                ];
+        };
+        const auto Line = []
+        {
+            return SNew(SBox).WidthOverride(1.f).HeightOverride(SegmentHeight).Visibility(EVisibility::HitTestInvisible)
+                [SNew(SImage).Image(White()).ColorAndOpacity(Paper.CopyWithNewOpacity(.50f))];
+        };
+        return SNew(SBorder).Padding(0.f).BorderImage(&Keyline)
+        [
+            SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().AutoWidth()[Side(-1)]
+            + SHorizontalBox::Slot().AutoWidth()
+            [
+                SNew(SOverlay)
+                + SOverlay::Slot()
+                [
+                    // The value steps forward, like the arrow beside it.
+                    SNew(SButton).Tag(Picker.Tag).IsFocusable(false).ContentPadding(0.f)
+                        .ButtonStyle(&FCoreStyle::Get().GetWidgetStyle<FButtonStyle>(TEXT("NoBorder")))
+                        .OnClicked_Lambda([Go = Picker.Step] { Go(1); return FReply::Handled(); })
+                        [
+                            SNew(SBox).WidthOverride_Lambda([Widest = Picker.Widest] { return CellWidth(Widest.Get(), true); })
+                                .HeightOverride(SegmentHeight).HAlign(HAlign_Center).VAlign(VAlign_Center)
+                            [
+                                SNew(STextBlock).Text_Lambda([Value = Picker.Value] { return Local(Value.Get()); })
+                                    .Font_Lambda([] { return Font(20.f, true); }).ColorAndOpacity(Paper)
+                            ]
+                        ]
+                ]
+                + SOverlay::Slot().HAlign(HAlign_Left)[Line()]
+            ]
+            + SHorizontalBox::Slot().AutoWidth()
+            [
+                SNew(SOverlay)
+                + SOverlay::Slot()[Side(1)]
+                + SOverlay::Slot().HAlign(HAlign_Left)[Line()]
+            ]
+        ];
+    }
+
+    TSharedRef<SWidget> PickerRow(TSharedRef<FFocus> Focus, FText Word, TAttribute<FText> Sentence, FPicker Picker,
+        TAttribute<EVisibility> Visibility)
+    {
+        return SNew(SSettingRow).Focus(Focus).Word(Word).Sentence(Sentence).Note(Picker.Note).Default(NoDefault)
+            .Step([Can = Picker.CanStep, Go = Picker.Step](int32 Step) { if (Can(Step)) Go(Step); })
+            .Control(MakePicker(Picker)).Visibility(Visibility);
+    }
+
+    TSharedRef<SWidget> ActionRow(TSharedRef<FFocus> Focus, TAttribute<FText> Word, TAttribute<FText> Sentence, TArray<FChoice> Choices,
+        TAttribute<FText> Note, FText WidestNote, const TCHAR* Verb)
+    {
+        return SNew(SSettingRow).Focus(Focus).Word(Word).Sentence(Sentence).Choices(MoveTemp(Choices)).Note(Note).WidestNote(WidestNote)
+            .Verb(Verb).Control(SNullWidget::NullWidget);
+    }
+
+    void SetLocked(SWidget& Widget, TAttribute<bool> Locked)
+    {
+        if (Widget.GetTag() == FName(TEXT("FrontRooms.Pause.Row.Setting")))
+            static_cast<SSettingRow&>(Widget).SetLocked(MoveTemp(Locked));
+    }
+
+    void Hold(SWidget& Widget, uint32 User)
+    {
+        if (Widget.GetTag() == FName(TEXT("FrontRooms.Pause.Row.Setting"))) static_cast<SSettingRow&>(Widget).Hold(User);
     }
 
     bool SetExpandedAtCorner(SWidget& Widget, bool bReturnToRow)
@@ -939,6 +1116,12 @@ namespace FrontRoomsDesktopSettingsRows
     bool IsExpanded(const SWidget& Widget)
     {
         return Widget.GetTag() == FName(TEXT("FrontRooms.Pause.Row.Setting")) && static_cast<const SSettingRow&>(Widget).IsExpanded();
+    }
+
+    int32 SelectedChoice(const SWidget& Widget)
+    {
+        return Widget.GetTag() == FName(TEXT("FrontRooms.Pause.Row.Setting"))
+            ? static_cast<const SSettingRow&>(Widget).SelectedChoice() : INDEX_NONE;
     }
 
     bool CloseExpanded(SWidget& Widget)

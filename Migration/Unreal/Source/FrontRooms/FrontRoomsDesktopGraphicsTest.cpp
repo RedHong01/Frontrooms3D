@@ -1,6 +1,10 @@
 #if PLATFORM_WINDOWS && WITH_DEV_AUTOMATION_TESTS
 #include "FrontRoomsDesktopGraphics.h"
+#include "FrontRoomsDesktopSettingsRows.h"
+#include "FrontRoomsDisplayRules.h"
+#include "FrontRoomsGraphicsLevels.h"
 #include "FrontRoomsProceduralAir.h"
+#include "FrontRoomsTracedLight.h"
 #include "Camera/CameraTypes.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -14,14 +18,13 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
+#include "RHIGlobals.h"
 #include "Scalability.h"
 #include "SceneTypes.h"
 #include "SceneView.h"
 #include "UObject/StrongObjectPtr.h"
 #include "UnrealClient.h"
-#include "Widgets/Input/SSlider.h"
 #include "Widgets/SBoxPanel.h"
-#include "Widgets/Text/STextBlock.h"
 
 namespace
 {
@@ -51,6 +54,42 @@ namespace
             Variable.Set(*Original,Priority);
         }
     };
+
+    constexpr TCHAR GraphicsSection[]=TEXT("FrontRooms.Graphics");
+
+    /** The settings file on the disk, or nothing unless this run may write one: -FrontRoomsGraphicsFixture and a -UserDir of its own. */
+    FString IsolatedSettings()
+    {
+        FString UserDir;
+        const auto* Branch=GConfig ? GConfig->FindBranch(TEXT("GameUserSettings"),GGameUserSettingsIni) : nullptr;
+        const bool bIsolated=FParse::Param(FCommandLine::Get(),TEXT("FrontRoomsGraphicsFixture")) &&
+            FParse::Value(FCommandLine::Get(),TEXT("UserDir="),UserDir) && !UserDir.IsEmpty() && Branch && !Branch->IniPath.IsEmpty() &&
+            FPaths::IsUnderDirectory(FPaths::ConvertRelativePathToFull(Branch->IniPath),FPaths::ConvertRelativePathToFull(UserDir));
+        return bIsolated ? Branch->IniPath : FString();
+    }
+
+    TOptional<int32> StoredInt(const TCHAR* Key)
+    {
+        int32 Value=0;
+        return GConfig->GetInt(GraphicsSection,Key,Value,GGameUserSettingsIni) ? TOptional<int32>(Value) : TOptional<int32>();
+    }
+
+    bool HasValue(const TCHAR* Key,int32 Value)
+    {
+        const auto* CVar=IConsoleManager::Get().FindConsoleVariable(Key);
+        return CVar && CVar->GetInt()==Value;
+    }
+
+    /** Whether the renderer has the lamps a level asks for. */
+    bool HasLight(bool bTraced,int32 Shadows)
+    {
+        bool bAll=FrontRoomsTracedLight::IsLive()==bTraced;
+        FrontRoomsGraphicsLevels::ApplyLight(bTraced,Shadows,[&bAll](const TCHAR* Key,TOptional<float> Value)
+        {
+            bAll&=!Value.IsSet() || HasValue(Key,FMath::RoundToInt(Value.GetValue()));
+        });
+        return bAll;
+    }
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrontRoomsWindowsGraphicsSlate,"FrontRooms.Graphics.Windows.SlateControls",
@@ -79,24 +118,10 @@ bool FFrontRoomsWindowsGraphicsSlate::RunTest(const FString&)
     const auto OriginalDynamic=GEngine->GetDynamicResolutionUserSetting();
     const auto OriginalAir=FrontRoomsProceduralAir::GetQuality();
     constexpr TCHAR AO[] = TEXT("r.Lumen.ScreenProbeGather.ShortRangeAO.DownsampleFactor");
-    constexpr TCHAR LocalBias[] = TEXT("r.Shadow.Virtual.ResolutionLodBiasLocal");
-    constexpr TCHAR ShadowRays[] = TEXT("r.Shadow.Virtual.SMRT.RayCountLocal");
     constexpr TCHAR Bloom[] = TEXT("r.BloomQuality");
-    const auto HasValue = [&Console](const TCHAR* Key,int32 Value)
-    {
-        const auto* CVar=Console.FindConsoleVariable(Key);
-        return CVar && CVar->GetInt()==Value;
-    };
     const FString NativeConfigKey=GGameUserSettingsIni;
-    FString UserDir;
-    const auto* Branch=GConfig->FindBranch(TEXT("GameUserSettings"),NativeConfigKey);
-    if (!TestTrue(TEXT("The client test requires -FrontRoomsGraphicsFixture and an isolated -UserDir"),
-        FParse::Param(FCommandLine::Get(),TEXT("FrontRoomsGraphicsFixture")) &&
-        FParse::Value(FCommandLine::Get(),TEXT("UserDir="),UserDir) && !UserDir.IsEmpty() && Branch &&
-        !Branch->IniPath.IsEmpty() && FPaths::IsUnderDirectory(FPaths::ConvertRelativePathToFull(Branch->IniPath),
-            FPaths::ConvertRelativePathToFull(UserDir)))) return false;
-    const FString NativeIni=Branch->IniPath;
-    constexpr TCHAR GraphicsSection[]=TEXT("FrontRooms.Graphics");
+    const FString NativeIni=IsolatedSettings();
+    if (!TestFalse(TEXT("The client test requires -FrontRoomsGraphicsFixture and an isolated -UserDir"),NativeIni.IsEmpty())) return false;
     constexpr TCHAR ManualKey[]=TEXT("FixedRenderScalePercent");
     constexpr TCHAR ModeKey[]=TEXT("FixedResolution");
     int32 PreviousStop=INDEX_NONE;
@@ -110,9 +135,8 @@ bool FFrontRoomsWindowsGraphicsSlate::RunTest(const FString&)
         const FName OpticsTag(TEXT("FrontRooms.DesktopGraphics"));
         for (auto* Variable : {AntiAliasing,Temporal,Upscale})
             Variable->Unset(ECVF_SetByGameSetting,OpticsTag);
-        for (const TCHAR* Name : {AO,LocalBias,ShadowRays,Bloom,TEXT("r.Shadow.Virtual.ResolutionLodBiasLocalMoving"),
-            TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectional"),TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectionalMoving"),
-            TEXT("r.Shadow.Virtual.SMRT.RayCountDirectional")})
+        for (const TCHAR* Name : {AO,Bloom,TEXT("r.MegaLights.Allowed"),TEXT("r.MegaLights.NumSamplesPerPixel"),
+            TEXT("r.MegaLights.DownsampleMode"),TEXT("r.Shadow.MaxResolution"),TEXT("rhi.SyncInterval")})
             if (auto* Variable=Console.FindConsoleVariable(Name)) Variable->Unset(ECVF_SetByGameSetting,OpticsTag);
         FrontRoomsProceduralAir::SetQuality(OriginalAir,false);
         Scalability::SetQualityLevels(OriginalLevels);
@@ -149,13 +173,22 @@ bool FFrontRoomsWindowsGraphicsSlate::RunTest(const FString&)
     const bool HDR=Fixture->IsHDREnabled();
 
     TArray<TSharedRef<SWidget>> Rows;
-    const auto Label = [](const FText& Text)->TSharedRef<SWidget> { return SNew(STextBlock).Text(Text); };
-    FrontRoomsDesktopGraphics::AppendQualityRows(*Fixture,Rows,Label);
-    FrontRoomsDesktopGraphics::AppendPresentationRows(*Fixture,Rows,Label);
+    FrontRoomsDesktopGraphics::AppendDesktopRows(*Fixture,Rows);
     const auto Panel=SNew(SVerticalBox);
     for (const auto& Row : Rows) Panel->AddSlot().AutoHeight()[Row];
 
     const auto Find=[&](FName Tag) { Panel->SlatePrepass(); return VisibleTagged(Panel,Tag); };
+    const auto FindRow=[&](FName Tag)
+    {
+        auto Row=Find(Tag);
+        while (Row && Row->GetTag()!=FName(TEXT("FrontRooms.Pause.Row.Setting"))) Row=Row->GetParentWidget();
+        return Row;
+    };
+    const auto Selected=[&](FName Tag)
+    {
+        const auto Row=FindRow(Tag);
+        return Row ? FrontRoomsDesktopSettingsRows::SelectedChoice(*Row) : INDEX_NONE;
+    };
     const auto Click=[&](FName Tag)
     {
         const auto Widget=Find(Tag);
@@ -241,79 +274,124 @@ bool FFrontRoomsWindowsGraphicsSlate::RunTest(const FString&)
     if (!TestTrue(TEXT("Returning to fixed restores the original manual stop"),
         Click(TEXT("FrontRooms.Graphics.Resolution.Fixed")) && ExpectScale(85))) return false;
     TestTrue(TEXT("Returning below native reactivates the saved Soft setting"),
-        Find(SoftTag) && !Find(SoftTag)->IsEnabled() && Upscale->GetInt()==1 &&
-        ExpectView(ScaledAA,EPrimaryScreenPercentageMethod::SpatialUpscale));
-    TestTrue(TEXT("The other spatial choice selects the real UE bicubic filter"),
-        Click(SharpTag) && Upscale->GetInt()==3 && ExpectView(ScaledAA,EPrimaryScreenPercentageMethod::SpatialUpscale));
-    const auto Step=[&](EUINavigation Direction,int32 Target)
+        Selected(SoftTag)==1 && Upscale->GetInt()==1 && ExpectView(ScaledAA,EPrimaryScreenPercentageMethod::SpatialUpscale));
+    // The source scales with an edge filter because Unity has no temporal upscaler on every device. This renderer has one.
+    TestTrue(TEXT("SHARP builds the full picture from several smaller ones"),
+        Click(SharpTag) && Temporal->GetInt()==StockTemporal && ExpectView(StockView.Key,StockView.Value));
+    const auto Step=[&](FKey Key,int32 Target)
     {
-        const auto Slider=Find(FName(ScaleTag));
-        if (!Slider) return false;
-        const FNavigationEvent Input(FModifierKeysState(),0,Direction,ENavigationGenesis::User);
-        Slider->OnNavigation(Slider->GetCachedGeometry(),Input);
-        return ExpectScale(Target);
+        const auto Row=FindRow(FName(ScaleTag));
+        return Row && Row->OnPreviewKeyDown(Row->GetCachedGeometry(),FKeyEvent(Key,FModifierKeysState(),0,false,0,0)).IsEventHandled() &&
+            ExpectScale(Target);
     };
     for (int32 Percent=80; Percent>=50; Percent-=5)
-        if (!TestTrue(FString::Printf(TEXT("Slate left selects %d percent"),Percent),Step(EUINavigation::Left,Percent))) return false;
+        if (!TestTrue(FString::Printf(TEXT("Slate left selects %d percent"),Percent),Step(EKeys::Left,Percent))) return false;
     for (int32 Percent=55; Percent<=100; Percent+=5)
-        if (!TestTrue(FString::Printf(TEXT("Slate right selects %d percent"),Percent),Step(EUINavigation::Right,Percent))) return false;
-    TestTrue(TEXT("Fixed 100% remains a visible manual setting distinct from AUTO"),Find(FName(ScaleTag)).IsValid());
+        if (!TestTrue(FString::Printf(TEXT("Slate right selects %d percent"),Percent),Step(EKeys::Right,Percent))) return false;
+    TestTrue(TEXT("Fixed 100% remains a visible manual setting distinct from AUTO, and the window leaves it alone"),
+        Find(FName(ScaleTag)).IsValid() && StoredInt(TEXT("ScaleFollowsLevel"))==0);
 
-    const auto Spatial = EPrimaryScreenPercentageMethod::SpatialUpscale;
+    constexpr auto Spatial = EPrimaryScreenPercentageMethod::SpatialUpscale;
+    constexpr auto Rebuilt = EPrimaryScreenPercentageMethod::TemporalUpscale;
     TestTrue(TEXT("AA OFF and LOW pick the deferred renderer's None and FXAA"),
         Click(AAOffTag) && ExpectView(AAM_None,Spatial) && Click(AALowTag) && ExpectView(AAM_FXAA,Spatial));
-    TestTrue(TEXT("AA HIGH at native scale keeps UE's TSR"),
-        Click(AAHighTag) && ExpectView(AAM_TSR,EPrimaryScreenPercentageMethod::TemporalUpscale));
-    TestTrue(TEXT("The same HIGH preference below native uses real TAA before the selected spatial upscaler"),
-        Step(EUINavigation::Left,95) && ExpectView(AAM_TemporalAA,Spatial) && Temporal->GetInt()==0 && Upscale->GetInt()==3);
+    TestTrue(TEXT("Below native the two plain kinds are stretched by the bicubic filter SHARP stands for"),
+        Step(EKeys::Left,95) && ExpectView(AAM_FXAA,Spatial) && Upscale->GetInt()==3 && Step(EKeys::Right,100));
+    TestTrue(TEXT("AA HIGH at native scale keeps UE's TSR"),Click(AAHighTag) && ExpectView(AAM_TSR,Rebuilt));
+    TestTrue(TEXT("The same HIGH preference below native stays TSR under SHARP"),
+        Step(EKeys::Left,95) && ExpectView(AAM_TSR,Rebuilt) && Temporal->GetInt()==StockTemporal);
+    TestTrue(TEXT("Under SOFT it is TAA before a plain bilinear stretch"),
+        Click(SoftTag) && ExpectView(AAM_TemporalAA,Spatial) && Temporal->GetInt()==0 && Upscale->GetInt()==1);
     TestTrue(TEXT("Returning to native full scale keeps HIGH and restores TSR"),
-        Step(EUINavigation::Right,100) && ExpectView(AAM_TSR,EPrimaryScreenPercentageMethod::TemporalUpscale));
+        Click(SharpTag) && Step(EKeys::Right,100) && ExpectView(AAM_TSR,Rebuilt));
 
-    for (const int32 Cap : {30,60,120,0})
+    // VSYNC and FRAME RATE are two rows now, as in the source: a rate no longer turns VSYNC off.
+    constexpr TCHAR SyncTag[]=TEXT("FrontRooms.Graphics.VSync");
+    constexpr TCHAR RateDisplay[]=TEXT("FrontRooms.Graphics.Rate.Display");
+    if (!TestTrue(TEXT("VSYNC has its own row, and without it DISPLAY caps at the screen's refresh"),
+        Fixture->IsVSyncEnabled() && Click(SyncTag) && !Fixture->IsVSyncEnabled() && Click(RateDisplay) &&
+        Fixture->GetFrameRateLimit()>=30.f)) return false;
+    const int32 Refresh=FMath::RoundToInt(Fixture->GetFrameRateLimit());
+    const TPair<const TCHAR*,int32> RateChoices[] = {{TEXT("30"),30},{TEXT("60"),60},{TEXT("120"),120},
+        {TEXT("Max"),FrontRoomsDisplayRules::NoCap},{TEXT("Display"),FrontRoomsDisplayRules::FollowDisplay}};
+    for (const bool bSync : {false,true})
     {
-        const FName Choice(*FString::Printf(TEXT("FrontRooms.Graphics.Rate.%d"),Cap));
-        if (!TestTrue(FString::Printf(TEXT("Slate frame-rate choice %d keeps its signed policy"),Cap),
-            Click(Choice) && ExpectCap(Cap) && !Fixture->IsVSyncEnabled())) return false;
+        if (bSync && !TestTrue(TEXT("VSYNC comes back on"),Click(SyncTag) && Fixture->IsVSyncEnabled())) return false;
+        for (const auto& [Name,Rate] : RateChoices)
+        {
+            const auto Pacing=FrontRoomsDisplayRules::Pace(bSync,Rate,Refresh);
+            const FName Choice(*FString::Printf(TEXT("FrontRooms.Graphics.Rate.%s"),Name));
+            if (!TestTrue(FString::Printf(TEXT("FRAME RATE %s with VSYNC %d paces a %d Hz screen as the rules say"),Name,int32(bSync),Refresh),
+                Click(Choice) && ExpectCap(Pacing.Limit) && Fixture->IsVSyncEnabled()==bSync &&
+                HasValue(TEXT("rhi.SyncInterval"),Pacing.Interval) && StoredInt(TEXT("FrameRate"))==Rate)) return false;
+        }
     }
-    TestTrue(TEXT("VSYNC selects display timing without a software frame cap"),
-        Click(TEXT("FrontRooms.Graphics.Rate.VSync")) && ExpectCap(0) && Fixture->IsVSyncEnabled());
 
-    constexpr int32 PresetScale[] = {70,85,100,100};
-    for (int32 Index=0; Index<UE_ARRAY_COUNT(PresetScale); ++Index)
+    namespace Levels=FrontRoomsGraphicsLevels;
+    constexpr TCHAR QualityTag[]=TEXT("FrontRooms.Graphics.Quality.0");
+    constexpr TCHAR TracingTag[]=TEXT("FrontRooms.Graphics.RayTracing");
+    constexpr int32 Custom=4;
+    const bool bCanTrace=Levels::CanTrace();
+    for (int32 Index=Levels::Low; Index<Levels::Count; ++Index)
     {
+        const auto& Row=Levels::Rows(Index);
         const FName Preset(*FString::Printf(TEXT("FrontRooms.Graphics.Quality.%d"),Index));
-        if (!TestTrue(TEXT("A deliberate preset restores the authored VSync and screen percentage"),
-            Click(TEXT("FrontRooms.Graphics.Rate.30")) && Click(Preset) && ExpectScale(PresetScale[Index]) &&
-            Fixture->GetFrameRateLimit()==0.f && Fixture->IsVSyncEnabled() && Fixture->GetShadowQuality()==3 &&
-            Fixture->GetGlobalIlluminationQuality()>=2 &&
-            Find(FName(ScaleTag)).IsValid()==(Index<2))) return false;
-        const EAntiAliasingMethod Expected[] = {AAM_None,AAM_FXAA,AAM_TSR,AAM_TSR};
-        TestTrue(TEXT("A deliberate preset applies its AA level and only shows spatial choices when scaled"),
-            ExpectView(Expected[Index],Index<2?Spatial:EPrimaryScreenPercentageMethod::TemporalUpscale) &&
-            Find(SharpTag).IsValid()==(Index<2) && (Index>=2 || Upscale->GetInt()==3));
-        TestTrue(TEXT("The preset changes true AO, VSM and bloom quality while preserving visible lighting features"),
-            HasValue(AO,Index<2?2:1) && HasValue(LocalBias,2-FMath::Min(Index,2)) &&
-            HasValue(ShadowRays,2<<FMath::Min(Index,2)) && HasValue(Bloom,Index<2?4:5) &&
-            HasValue(TEXT("r.LightFunctionQuality"),1) && HasValue(TEXT("r.VolumetricFog"),1) &&
-            FrontRoomsProceduralAir::GetQuality()==FrontRoomsProceduralAir::EQuality::High &&
-            !Find(TEXT("FrontRooms.Graphics.Custom")));
+        auto Groups=Levels::Groups(Index,bCanTrace);
+        Groups.ResolutionQuality=Row.Scale;
+        if (!TestTrue(TEXT("A deliberate level sets its screen percentage and engine groups, follows the display and leaves VSYNC alone"),
+            Click(TEXT("FrontRooms.Graphics.Rate.30")) && Click(Preset) && ExpectScale(Row.Scale) && Selected(RateDisplay)==0 &&
+            ExpectCap(0) && Fixture->IsVSyncEnabled() && Fixture->ScalabilityQuality==Groups && StoredInt(TEXT("ScaleFollowsLevel"))==1 &&
+            Scalability::GetQualityLevels()==Groups && Find(FName(ScaleTag)).IsValid()==(Row.Scale<100))) return false;
+        TestTrue(TEXT("Every level smooths and scales with TSR, and only shows the upscaling row when scaled"),
+            ExpectView(AAM_TSR,Rebuilt) && Find(SharpTag).IsValid()==(Row.Scale<100));
+        const auto ShowsFeatures=[&]
+        {
+            return HasValue(Bloom,Row.Bloom==0?4:5) && HasValue(TEXT("r.LightFunctionQuality"),1) && HasValue(TEXT("r.VolumetricFog"),1) &&
+                FrontRoomsProceduralAir::GetQuality()==(Row.bDriftingAir?FrontRoomsProceduralAir::EQuality::High:FrontRoomsProceduralAir::EQuality::Low);
+        };
+        TestTrue(TEXT("The level changes occlusion, lamps, bloom and air, and preserves the visible lighting features"),
+            HasValue(AO,Row.AmbientOcclusion==0?2:1) && HasLight(bCanTrace,Row.Shadows) && ShowsFeatures() && Selected(QualityTag)==Index);
+        if (!bCanTrace) continue;
+        TestTrue(TEXT("RAY TRACING OFF paints the light of the same level, without Lumen, and reads CUSTOM"),
+            Click(TracingTag) && HasLight(false,Row.Shadows) && ShowsFeatures() && Selected(QualityTag)==Custom &&
+            Fixture->ScalabilityQuality.GlobalIlluminationQuality==0 && HasValue(TEXT("r.Lumen.DiffuseIndirect.Allow"),0) &&
+            !Find(TEXT("FrontRooms.Graphics.AO.0")) && StoredInt(TEXT("RayTracing"))==0);
+        TestTrue(TEXT("ON traces it again"),
+            Click(TracingTag) && HasLight(true,Row.Shadows) && Selected(QualityTag)==Index && Fixture->ScalabilityQuality==Groups);
+    }
+    const auto Follows=[&](int32 Expected) { return StoredInt(TEXT("ScaleFollowsLevel"))==Expected; };
+    TestTrue(TEXT("AUTO, where the level is at AUTO anyway, leaves the level as it was; FIXED does not, and AUTO comes back to it"),
+        Click(TEXT("FrontRooms.Graphics.Resolution.Auto")) && Follows(1) && Click(TEXT("FrontRooms.Graphics.Resolution.Fixed")) && Follows(0) &&
+        Selected(QualityTag)==Custom && Click(TEXT("FrontRooms.Graphics.Resolution.Auto")) && Follows(1) && Selected(QualityTag)==Levels::Ultra);
+    const auto Tracing=FindRow(TracingTag);
+    if (!TestTrue(TEXT("Every card shows the RAY TRACING row"),Tracing.IsValid())) return false;
+    if (!bCanTrace)
+    {
+        // The lock is the row's own: it swallows the keys before the switch in it sees them.
+        const auto Saved=StoredInt(TEXT("RayTracing"));
+        Tracing->OnPreviewKeyDown(Tracing->GetCachedGeometry(),FKeyEvent(EKeys::Right,FModifierKeysState(),0,false,0,0));
+        TestTrue(TEXT("Where the card does not trace, the row does not turn"),
+            StoredInt(TEXT("RayTracing"))==Saved && HasLight(false,Levels::Rows(Levels::Ultra).Shadows));
     }
 
-    const auto Meter=Find(TEXT("FrontRooms.Graphics.Meter"));
-    TestTrue(TEXT("The measured FPS and current display target are present in the real game UI"),
-        Meter && FCString::Atoi(*StaticCastSharedPtr<STextBlock>(Meter)->GetText().ToString())>0);
+    const auto Rate=FrontRoomsDesktopGraphics::ReadFrameRate();
+    TestTrue(TEXT("The running game measures its frames for the page's meter"),Rate.Measured>0. && Rate.Target>=30);
     const auto OtherQuality=Fixture->ScalabilityQuality;
-    TestTrue(TEXT("AO, shadow and bloom controls apply only their intended quality overrides"),
-        Click(TEXT("FrontRooms.Graphics.AO.0")) && Click(TEXT("FrontRooms.Graphics.Shadows.0")) &&
-        Click(TEXT("FrontRooms.Graphics.Bloom.0")) && HasValue(AO,2) && HasValue(LocalBias,2) && HasValue(Bloom,4) &&
-        OtherQuality==Fixture->ScalabilityQuality && HasValue(TEXT("r.LightFunctionQuality"),1) &&
-        HasValue(TEXT("r.VolumetricFog"),1) && Find(TEXT("FrontRooms.Graphics.Custom")));
+    TestTrue(TEXT("Shadow and bloom controls apply only their intended quality overrides"),
+        Click(TEXT("FrontRooms.Graphics.Shadows.0")) && Click(TEXT("FrontRooms.Graphics.Bloom.0")) &&
+        HasLight(bCanTrace,0) && HasValue(Bloom,4) && OtherQuality==Fixture->ScalabilityQuality &&
+        HasValue(TEXT("r.LightFunctionQuality"),1) && HasValue(TEXT("r.VolumetricFog"),1) && Selected(QualityTag)==Custom);
+    if (bCanTrace)
+        TestTrue(TEXT("So does ambient occlusion where Lumen draws it"),
+            Click(TEXT("FrontRooms.Graphics.AO.0")) && HasValue(AO,2) && OtherQuality==Fixture->ScalabilityQuality);
     const FName Reset(TEXT("FrontRooms.Graphics.Reset"));
     TestTrue(TEXT("One reset press arms confirmation and leaves the renderer at its current detail"),
-        Click(Reset) && HasValue(AO,2) && HasValue(LocalBias,2) && HasValue(Bloom,4));
-    TestTrue(TEXT("A confirming reset selects the original desktop Ultra profile"),
-        Click(Reset) && HasValue(AO,1) && HasValue(LocalBias,0) && HasValue(Bloom,5) &&
-        ExpectScale(100) && ExpectCap(0) && Fixture->IsVSyncEnabled() && !Find(TEXT("FrontRooms.Graphics.Custom")));
+        Click(SyncTag) && Click(Reset) && HasLight(bCanTrace,0) && HasValue(Bloom,4) && !Fixture->IsVSyncEnabled());
+    const int32 Standard=Levels::Default();
+    TestEqual(TEXT("An unattended run has not measured its card, and stands at the full look"),Standard,Levels::Ultra);
+    TestTrue(TEXT("A confirming reset selects this computer's level, VSYNC and the display's rate"),
+        Click(Reset) && HasLight(bCanTrace,Levels::Rows(Standard).Shadows) && HasValue(Bloom,5) &&
+        ExpectScale(Levels::Rows(Standard).Scale) && ExpectCap(0) && Fixture->IsVSyncEnabled() && Selected(QualityTag)==Standard);
 
     bool bStoredVSync=false,bStoredFixed=true;
     float StoredCap=-1.f;
@@ -323,11 +401,142 @@ bool FFrontRoomsWindowsGraphicsSlate::RunTest(const FString&)
         GConfig->GetBool(NativeSection,TEXT("bUseVSync"),bStoredVSync,GGameUserSettingsIni) && bStoredVSync &&
         GConfig->GetFloat(NativeSection,TEXT("FrameRateLimit"),StoredCap,GGameUserSettingsIni) && StoredCap==0.f &&
         GConfig->GetBool(TEXT("FrontRooms.Graphics"),TEXT("FixedResolution"),bStoredFixed,GGameUserSettingsIni) && !bStoredFixed &&
-        GConfig->GetInt(TEXT("FrontRooms.Graphics"),TEXT("FixedRenderScalePercent"),Remembered,GGameUserSettingsIni) && Remembered==100);
+        GConfig->GetInt(TEXT("FrontRooms.Graphics"),TEXT("FixedRenderScalePercent"),Remembered,GGameUserSettingsIni) && Remembered==100 &&
+        StoredInt(TEXT("Preset"))==Standard && StoredInt(TEXT("RayTracing"))==INDEX_NONE &&
+        StoredInt(TEXT("FrameRate"))==FrontRoomsDisplayRules::FollowDisplay);
     TestTrue(TEXT("No change to native window/framebuffer size, confirmed mode, or HDR preferences"),
         Fixture->GetScreenResolution()==SavedViewport && Fixture->GetLastConfirmedScreenResolution()==ConfirmedViewport &&
         Fixture->GetFullscreenMode()==EWindowMode::Windowed && Fixture->IsHDREnabled()==HDR &&
         Fixture->GetHDRPaperWhiteNits()==HDRPaperWhite && (!Viewport || Viewport->GetSizeXY()==WindowSize));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrontRoomsWindowsSavedLevels,"FrontRooms.Graphics.Windows.SavedLevels",
+    EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+
+/** What a start of the game does with the saved graphics: the first one, one on another card, and one after an older version. */
+bool FFrontRoomsWindowsSavedLevels::RunTest(const FString&)
+{
+    namespace Levels=FrontRoomsGraphicsLevels;
+    using EAir=FrontRoomsProceduralAir::EQuality;
+    if (!TestFalse(TEXT("The client test requires -FrontRoomsGraphicsFixture and an isolated -UserDir"),IsolatedSettings().IsEmpty())) return false;
+    auto* Settings=UGameUserSettings::GetGameUserSettings();
+    auto* Choose=IConsoleManager::Get().FindConsoleVariable(TEXT("FrontRooms.Graphics.ChooseFirstLevel"));
+    if (!TestNotNull(TEXT("The game's own settings"),Settings) || !TestNotNull(TEXT("The switch for the first choice"),Choose)) return false;
+
+    const auto Start=[&](TConstArrayView<TPair<const TCHAR*,int32>> Saved)
+    {
+        GConfig->EmptySection(GraphicsSection,GGameUserSettingsIni);
+        for (const auto& [Key,Value] : Saved) GConfig->SetInt(GraphicsSection,Key,Value,GGameUserSettingsIni);
+        FrontRoomsProceduralAir::SetQuality(EAir::High);
+        FrontRoomsDesktopGraphics::ApplySavedSettings();
+    };
+    const auto HasGroups=[&](int32 Level)
+    {
+        auto Groups=Levels::Groups(Level,Levels::CanTrace());
+        Groups.ResolutionQuality=Settings->ScalabilityQuality.ResolutionQuality;
+        return Settings->ScalabilityQuality==Groups;
+    };
+    const auto HasRows=[&](int32 Level)
+    {
+        const auto& Rows=Levels::Rows(Level);
+        return StoredInt(TEXT("Preset"))==Level && StoredInt(TEXT("AntiAliasing"))==Rows.AntiAliasing &&
+            StoredInt(TEXT("AmbientOcclusion"))==Rows.AmbientOcclusion && StoredInt(TEXT("Shadows"))==Rows.Shadows &&
+            StoredInt(TEXT("Bloom"))==Rows.Bloom && StoredInt(TEXT("FixedRenderScalePercent"))==Rows.Scale &&
+            (FrontRoomsProceduralAir::GetQuality()==EAir::High)==Rows.bDriftingAir && HasGroups(Level) &&
+            HasLight(Levels::TracesByDefault(),Rows.Shadows);
+    };
+
+    Start({});
+    TestTrue(TEXT("A first start that may not measure shows ULTRA and saves nothing"),
+        HasGroups(Levels::Ultra) && HasLight(Levels::TracesByDefault(),Levels::Rows(Levels::Ultra).Shadows) && !StoredInt(TEXT("Preset")));
+
+    Choose->Set(1,ECVF_SetByCode);
+    ON_SCOPE_EXIT { Choose->Set(-1,ECVF_SetByCode); };
+    const double Began=FPlatformTime::Seconds();
+    Start({});
+    float Speed=0.f;
+    FString Card;
+    GConfig->GetFloat(GraphicsSection,TEXT("MeasuredSpeed"),Speed,GGameUserSettingsIni);
+    GConfig->GetString(GraphicsSection,TEXT("MeasuredCard"),Card,GGameUserSettingsIni);
+    const int32 Standard=Levels::Default();
+    AddInfo(FString::Printf(TEXT("%s: the benchmark says %.0f in %.2f s, which is level %d."),*Card,Speed,FPlatformTime::Seconds()-Began,Standard));
+    TestTrue(TEXT("A first start measures the card and saves the level it can hold"),
+        Speed>0.f && Card==GRHIAdapterName && HasRows(Standard) && StoredInt(TEXT("PresetChosenByGame"))==1);
+
+    // Nothing is known of the card in these, so it is another one than the time before.
+    const auto SavedMedium=[](bool bByGame,int32 Shadows)
+    {
+        const auto& Rows=Levels::Rows(Levels::Medium);
+        return TArray<TPair<const TCHAR*,int32>>{{TEXT("Preset"),Levels::Medium},{TEXT("PresetEdition"),2},{TEXT("PresetChosenByGame"),int32(bByGame)},
+            {TEXT("ScaleFollowsLevel"),1},{TEXT("FixedResolution"),1},{TEXT("FixedRenderScalePercent"),Rows.Scale},{TEXT("SpatialUpscaling"),0},
+            {TEXT("AntiAliasing"),Rows.AntiAliasing},{TEXT("AmbientOcclusion"),Rows.AmbientOcclusion},{TEXT("Shadows"),Shadows},{TEXT("Bloom"),Rows.Bloom}};
+    };
+    const int32 Shadows=Levels::Rows(Levels::Medium).Shadows;
+    Start(SavedMedium(true,Shadows));
+    TestTrue(TEXT("On another card the game chooses again what it had chosen itself"),
+        HasRows(Levels::Default()) && StoredInt(TEXT("PresetChosenByGame"))==1);
+    Start(SavedMedium(true,0));
+    TestTrue(TEXT("Not once the player has changed a row"),
+        StoredInt(TEXT("Preset"))==Levels::Medium && StoredInt(TEXT("Shadows"))==0 && HasGroups(Levels::Medium) && HasLight(Levels::TracesByDefault(),0));
+    Start(SavedMedium(false,Shadows));
+    TestTrue(TEXT("It leaves a level alone that the player had chosen"),HasRows(Levels::Medium));
+
+    struct FOld
+    {
+        int32 Fixed;
+        int32 Scale;
+        int32 AntiAliasing;
+        int32 AmbientOcclusion;
+        int32 Shadows;
+        int32 Bloom;
+    };
+    const FOld Olds[]={{1,70,0,0,0,0},{1,85,1,0,1,0},{0,100,2,1,2,1},{0,100,2,1,2,1}};
+    for (int32 Level=Levels::Low; Level<Levels::Count; ++Level)
+    {
+        const FOld& Old=Olds[Level];
+        Start({{TEXT("Preset"),Level},{TEXT("FixedResolution"),Old.Fixed},{TEXT("FixedRenderScalePercent"),Old.Scale},
+            {TEXT("SpatialUpscaling"),0},{TEXT("AntiAliasing"),Old.AntiAliasing},{TEXT("AmbientOcclusion"),Old.AmbientOcclusion},
+            {TEXT("Shadows"),Old.Shadows},{TEXT("Bloom"),Old.Bloom}});
+        TestTrue(FString::Printf(TEXT("Level %d saved by an older version gets the rows the level has now"),Level),HasRows(Level));
+    }
+    ON_SCOPE_EXIT { FrontRoomsDesktopGraphics::SetWindowForTest({}); };
+    const auto DrawsIn=[&](FIntPoint Window,int32 Percent)
+    {
+        FrontRoomsDesktopGraphics::SetWindowForTest(Window);
+        FrontRoomsDesktopGraphics::SampleFrameTiming();
+        bool bFixed=false;
+        GConfig->GetBool(GraphicsSection,TEXT("FixedResolution"),bFixed,GGameUserSettingsIni);
+        return StoredInt(TEXT("FixedRenderScalePercent"))==Percent && bFixed==(Percent<100) &&
+            Settings->ScalabilityQuality.ResolutionQuality==Percent;
+    };
+    const FIntPoint Usual(1920,1080), Large(3840,2160);
+    Start({{TEXT("Preset"),Levels::High},{TEXT("FixedResolution"),0},{TEXT("FixedRenderScalePercent"),100},{TEXT("SpatialUpscaling"),0},
+        {TEXT("AntiAliasing"),2},{TEXT("AmbientOcclusion"),1},{TEXT("Shadows"),2},{TEXT("Bloom"),1}});
+    TestTrue(TEXT("The scale of a level goes with the window, there and back"),
+        DrawsIn(Usual,100) && DrawsIn(Large,70) && HasGroups(Levels::High) && DrawsIn(Usual,100));
+    GConfig->SetInt(GraphicsSection,TEXT("ScaleFollowsLevel"),0,GGameUserSettingsIni);
+    TestTrue(TEXT("One that the player picked stays"),DrawsIn(Large,100) && DrawsIn(Usual,100));
+    FrontRoomsDesktopGraphics::SetWindowForTest({});
+
+    Start({{TEXT("Preset"),Levels::Medium},{TEXT("FixedResolution"),1},{TEXT("FixedRenderScalePercent"),85},{TEXT("SpatialUpscaling"),0},
+        {TEXT("AntiAliasing"),0},{TEXT("AmbientOcclusion"),0},{TEXT("Shadows"),1},{TEXT("Bloom"),0}});
+    TestTrue(TEXT("A mix of the player's own stays as it was, on the level it was mixed from"),
+        StoredInt(TEXT("AntiAliasing"))==0 && StoredInt(TEXT("Bloom"))==0 && HasGroups(Levels::Medium) && HasLight(Levels::TracesByDefault(),1));
+    TestTrue(TEXT("It has been looked at now"),StoredInt(TEXT("PresetEdition"))==2);
+    Start({{TEXT("Preset"),Levels::Medium},{TEXT("PresetEdition"),2},{TEXT("FixedResolution"),1},{TEXT("FixedRenderScalePercent"),85},
+        {TEXT("SpatialUpscaling"),0},{TEXT("AntiAliasing"),1},{TEXT("AmbientOcclusion"),0},{TEXT("Shadows"),1},{TEXT("Bloom"),0}});
+    TestTrue(TEXT("So it stays the player's, even when a later change makes it look like the old level"),
+        StoredInt(TEXT("AntiAliasing"))==1 && StoredInt(TEXT("Bloom"))==0);
+    Start({{TEXT("Shadows"),0}});
+    TestTrue(TEXT("Rows without a level stand on ULTRA, and are no first start"),
+        !StoredInt(TEXT("Preset")) && StoredInt(TEXT("Shadows"))==0 && HasGroups(Levels::Ultra) && HasLight(Levels::TracesByDefault(),0));
+
+    Settings->SetVSyncEnabled(false);
+    Settings->SetFrameRateLimit(60.f);
+    Start({{TEXT("Preset"),Levels::Ultra},{TEXT("PresetEdition"),2}});
+    TestTrue(TEXT("A frame rate saved before VSYNC had its row still caps the game, without VSYNC"),
+        !Settings->IsVSyncEnabled() && Settings->GetFrameRateLimit()==60.f);
     return true;
 }
 #endif
