@@ -8,6 +8,8 @@
 //   -FrontRoomsRouteInventory         stand still after every leg and list all placed parts and lamps
 //   -FrontRoomsRouteProfile           also write a CSV profile with one event per phase
 //   -FrontRoomsRouteShots             take pictures on the way. With -Deterministic -FPS=60 two builds take the same ones
+//   -FrontRoomsRouteMemory            stand still after every leg, collect garbage and add what the program holds to memory.csv
+//   -FrontRoomsRouteRounds=<n>        be caught, try again and change the floor so many times (1)
 //   -logpso                           the engine records every pipeline that is used; the route saves the recording at its end
 //
 // frames.csv holds one row per frame: which phase it belongs to, how long it took on the wall clock
@@ -36,6 +38,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Containers/Ticker.h"
 #include "Dom/JsonObject.h"
+#include "DynamicRHI.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/StaticMesh.h"
@@ -45,6 +48,7 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
+#include "HAL/PlatformMemory.h"
 #include "InputKeyEventArgs.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/App.h"
@@ -53,9 +57,11 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "ProfilingDebugging/CsvProfiler.h"
+#include "RHIStats.h"
 #include "UnrealClient.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+#include "UObject/UObjectArray.h"
 #include "UObject/UObjectIterator.h"
 
 #if PLATFORM_WINDOWS
@@ -156,6 +162,8 @@ namespace
             bInventory = FParse::Param(Line, TEXT("FrontRoomsRouteInventory"));
             bProfile = FParse::Param(Line, TEXT("FrontRoomsRouteProfile"));
             bShots = FParse::Param(Line, TEXT("FrontRoomsRouteShots"));
+            bMemory = FParse::Param(Line, TEXT("FrontRoomsRouteMemory"));
+            FParse::Value(Line, TEXT("FrontRoomsRouteRounds="), Rounds);
             if (Out.IsEmpty())
             {
                 UE_LOG(LogFrontRoomsRoute, Error, TEXT("The route needs -FrontRoomsRouteOut=<folder>."));
@@ -301,7 +309,7 @@ namespace
             case EStep::Below:
                 if (Now < Until) return true;
                 if (!Check(*World, *Map, bStairs ? TEXT("stair") : TEXT("lobby"))) return true;
-                if (bRetried) return Finish(nullptr);
+                if (Retries >= Rounds) return Finish(nullptr);
                 Begin(TEXT("caught"));
                 Campaign->ShowCaught(*Player, Map->GetOpeningFloor(), 40);
                 Go(EStep::Caught, Now, 1.5);
@@ -323,7 +331,7 @@ namespace
                 }
                 if (Now < Until) return true;
                 if (!Check(*World, *Map, TEXT("retry"))) return true;
-                bRetried = true;
+                ++Retries;
                 Stairs = {};
                 Go(EStep::Rest, Now, 0.);
                 return true;
@@ -651,17 +659,41 @@ namespace
             return true;
         }
 
-        // Lists what stands, when asked to. That takes a long frame, which must not count for any other phase.
+        // Lists what stands or weighs it, when asked to. That takes a long frame, which must not count for any other phase.
         bool Check(const UWorld& World, const AFrontRoomsProceduralWorld& Map, const FString& Name)
         {
-            if (!bInventory) return true;
+            if (!bInventory && !bMemory) return true;
             if (!bListed)
             {
                 Begin(TEXT("check"));
-                bListed = Inventory(World, Map, Name);
+                bListed = bMemory ? Weigh(Map, Name) : Inventory(World, Map, Name);
                 return false;
             }
             bListed = false;
+            return true;
+        }
+
+        // What the program holds once the garbage is gone. The renderer and the driver let go of their share some frames later.
+        bool Weigh(const AFrontRoomsProceduralWorld& Map, const FString& Name)
+        {
+            const double Now = FPlatformTime::Seconds();
+            if (Settle == 0.)
+            {
+                if (Map.GetLoadedChunkCount() != 25) return false;
+                Settle = Now + 4.;
+                GEngine->ForceGarbageCollection(true);
+            }
+            if (Now < Settle) return false;
+            Settle = 0.;
+            const FPlatformMemoryStats Memory = FPlatformMemory::GetStats();
+            FTextureMemoryStats Textures;
+            RHIGetTextureMemoryStats(Textures);
+            const int32 Objects = GUObjectArray.GetObjectArrayNumMinusAvailable();
+            const FString Line = FString::Printf(TEXT("%d,%s,%.1f,%.1f,%d,%.1f"), Retries, *Name, Memory.UsedVirtual / 1048576.,
+                Memory.UsedPhysical / 1048576., Objects, (Textures.StreamingMemorySize + Textures.NonStreamingMemorySize) / 1048576.);
+            UE_LOG(LogFrontRoomsRoute, Display, TEXT("Route memory (round, place, private MB, physical MB, objects, textures MB): %s"), *Line);
+            FFileHelper::SaveStringToFile(Line + TEXT("\n"), *(Out / TEXT("memory.csv")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,
+                &IFileManager::Get(), FILEWRITE_Append);
             return true;
         }
 
@@ -768,7 +800,8 @@ namespace
 
         FString Out;
         bool bFind = false, bInventory = false, bListed = false, bProfile = false, bProfiling = false, bShots = false, bSpaceDown = false;
-        bool bInTime = false;
+        bool bInTime = false, bMemory = false;
+        int32 Rounds = 1, Retries = 0;      // how often the player is caught and starts again, and how often that has been done
         EStep Step = EStep::Title;
         double StepLimit = 0., Until = 0., LastTick = 0., PressedAt = 0., Settle = 0., StartSeconds = 0.;
         uint64 StartTicks = 0, LastTicks = 0;
@@ -785,7 +818,7 @@ namespace
         FVector LobbyFeet = FVector::ZeroVector;
         double Along = 0., DoorSince = 0., EnteredAt = 0., TurnFrom = 0.;
         int32 Turns = 0;
-        bool bStairs = false, bChanged = false, bThrough = false, bRetried = false;
+        bool bStairs = false, bChanged = false, bThrough = false;
         const UWorld* CaughtWorld = nullptr;
     };
 

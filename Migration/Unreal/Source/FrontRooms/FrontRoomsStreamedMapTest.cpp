@@ -66,6 +66,8 @@ bool FFrontRoomsStreamedMapTest::RunTest(const FString& Case)
         {
             World->DestroyWorld(false);
             GEngine->DestroyWorldContext(World);
+            // A case builds up to five whole maps. They would all stay in memory until every test of the process is through.
+            CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
         };
         auto* Map = World->SpawnActor<AFrontRoomsProceduralWorld>();
         if (!TestNotNull(TEXT("Map"), Map)) return false;
