@@ -24,6 +24,8 @@ namespace FrontRoomsAirRenderer
         // The runtime retains the MID in its postprocess owner until the view extension stops.
         const UMaterialInterface* AmbientBeforeAir = nullptr;
         const UMaterialInterface* TitleAmbientBeforeAir = nullptr;
+        // Darkens creases once all light on the surfaces is known, and before the haze in front of them.
+        const UMaterialInterface* ShadeBeforeAir = nullptr;
         const UMaterialInterface* LowWriter = nullptr;
         const UMaterialInterface* LowComposite = nullptr;
         EHaze Haze = EHaze::March;
@@ -55,6 +57,7 @@ namespace FrontRoomsAirRenderer
             FTextureReferenceRHIRef RoomTone, LampTable, WallRows, CellTable, DensityNoise, TitleGate;
             const UMaterialInterface* AmbientBeforeAir = nullptr;
             const UMaterialInterface* TitleAmbientBeforeAir = nullptr;
+            const UMaterialInterface* ShadeBeforeAir = nullptr;
             const UMaterialInterface* LowWriter = nullptr;
             const UMaterialInterface* LowComposite = nullptr;
             EHaze Haze = EHaze::March;

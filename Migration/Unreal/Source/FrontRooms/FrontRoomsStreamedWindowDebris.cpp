@@ -328,7 +328,7 @@ void AFrontRoomsStreamedWindow::MergeSettledShards()
         for (const auto Index : PieceMesh.Indices) Combined.Indices.Add(static_cast<uint16>(FirstVertex + Index));
     }
 
-    UStaticMesh* Asset = BuildFrontRoomsGlassStage(this, Combined, GlassSurface, GlassEdge, FoilMaterial);
+    UStaticMesh* Asset = BuildFrontRoomsGlassStage(this, Combined, GlassSurface, FoilMaterial);
     if (!Asset) return;
     auto* Component = NewObject<UStaticMeshComponent>(this, TEXT("SettledWindowGlass"), RF_Transient);
     Component->SetupAttachment(GetRootComponent());
@@ -358,7 +358,7 @@ void AFrontRoomsStreamedWindow::PrepareShard(int32 Index)
     FFrontRoomsGlassMeshData Source;
     if (!CopyShardMesh(Fracture->SeparatedPane, Piece, Source)) return;
     if (bFoiledWindow && FoilMaterial) AddFrontRoomsGlassFoil(Source, FoilLayout);
-    UStaticMesh* Asset = BuildFrontRoomsGlassStage(this, Source, GlassSurface, GlassEdge, FoilMaterial);
+    UStaticMesh* Asset = BuildFrontRoomsGlassStage(this, Source, GlassSurface, FoilMaterial);
     if (!Asset) return;
     const FVector Offset(Piece.CenterZ * Cm, Piece.CenterX * Cm, Piece.CenterY * Cm);
     AddHull(*Asset, TConstArrayView<FVector3f>(Hull).Slice(Piece.HullStart, Piece.HullCount), Offset);
@@ -441,6 +441,8 @@ bool AFrontRoomsStreamedWindow::TickShards(float Seconds)
             Mesh->SetAngularDamping(.15f);
             Mesh->SetPhysicsLinearVelocity(Opening.TransformVectorNoScale(ToUE(Launch.velocity) * Cm));
             Mesh->SetPhysicsAngularVelocityInRadians(Opening.TransformVectorNoScale(ToUE(Launch.spin)));
+            GlassBits.Release(static_cast<int32>(&Shard - Debris->Shards.GetData()),
+                FVector3f(Launch.velocity.x, Launch.velocity.y, Launch.velocity.z));
             continue;
         }
         if (!Shard.bCollidesWithShards && Debris->ShatterAge >= Shard.ReleaseAt + .10f)

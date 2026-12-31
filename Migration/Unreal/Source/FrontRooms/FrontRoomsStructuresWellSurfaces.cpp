@@ -1,4 +1,5 @@
 #include "FrontRoomsStructuresWellSurfaces.h"
+#include "FrontRoomsGlassPane.h"
 
 #include "../../../UnrealCore/FrontRoomsStructuresWellF0.hpp"
 #include "../../../UnrealCore/FrontRoomsStructuresWellGallery.hpp"
@@ -209,6 +210,7 @@ namespace
                     Component->SetCastShadow(Role==0);
                     Component->SetAffectDynamicIndirectLighting(Role==0);
                     Component->ConfigureMaterialSet(Materials);
+                    FrontRoomsGlassPane::Frame(Draw,Glazing);
                     Component->SetMesh(MoveTemp(Draw));
                     Component->RegisterComponent();
                     Parts.Batches.Add({Level,Role==1,Component});

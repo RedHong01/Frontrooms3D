@@ -6,6 +6,7 @@
 
 float3 NoiseOrigin;
 float TimeSeconds;
+float HazeScale;
 float4 ToneGrid;
 float4 LampGrid;
 float3 SkyRgb;
@@ -142,7 +143,7 @@ float4 MarchAir(float3 Eye, float3 Surface, float2 LowPixel)
         const float3 p = Eye + away * (path * sample * sqrt(sample));
         const float3 q = (p + NoiseOrigin - float3(.05, .015, .03) * TimeSeconds) * .3;
         const float textureNoise = DensityNoise.SampleLevel(NoiseWrapLinear, q, 0);
-        const float sigma = SigmaS * lerp(1., 2. * textureNoise, .45);
+        const float sigma = HazeScale * SigmaS * lerp(1., 2. * textureNoise, .45);
         const float stepVisibility = exp(-sigma * width / Albedo);
         const float4 tone = PointTone(p);
         const float3 radiance = Pi * PointLamps(p, -away) + SkyRgb * tone.rgb * step(.5, tone.a);

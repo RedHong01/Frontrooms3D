@@ -1,4 +1,5 @@
 #include "FrontRoomsStructuresSP3.h"
+#include "FrontRoomsGlassPane.h"
 #include "FrontRoomsPhotometry.h"
 #include "FrontRoomsStructuresSP3Field.hpp"
 #include "FrontRoomsStructuresSP3Flight.hpp"
@@ -1450,6 +1451,7 @@ namespace
             else if (bEast) EasternTrainingBowl(nullptr,false,nullptr);
             auto& Draw=Component<UDynamicMeshComponent>();
             Draw.ConfigureMaterialSet(Materials);
+            FrontRoomsGlassPane::Frame(Mesh,int32(EFinish::Glass));
             Draw.SetMesh(MoveTemp(Mesh));
             Draw.SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
             Draw.SetCanEverAffectNavigation(false);

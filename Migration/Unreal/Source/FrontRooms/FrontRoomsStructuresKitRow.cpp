@@ -1,4 +1,5 @@
 #include "FrontRoomsStructuresKitRow.h"
+#include "FrontRoomsGlassPane.h"
 
 #include "FrontRoomsStructuresKitRowProfiles.inl"
 #include "FrontRoomsSurfaceBinding.h"
@@ -187,6 +188,7 @@ namespace FrontRoomsStructuresKitRow
                 auto& Draw=Attach<UDynamicMeshComponent>(Owner,Root,Label);
                 Draw.SetCollisionEnabled(ECollisionEnabled::NoCollision);
                 for (int32 I=0;I<Materials.Num();++I) Draw.SetMaterial(I,Materials[I]);
+                FrontRoomsGlassPane::Frame(Mesh,int32(Surface::Glass));
                 Draw.SetMesh(MoveTemp(Mesh));
                 Draw.RegisterComponent();
             }

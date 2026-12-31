@@ -25,21 +25,28 @@ bool FFrontRoomsEffectMaterials::RunTest(const FString&)
     TArray<UMaterial*> Effects;
     for (const FAssetData& Asset : Assets)
     {
+        // So is a surface with shader code of its own.
+        const FString Folder = Asset.PackagePath.ToString(), Name = Asset.AssetName.ToString();
+        const bool bOwnCode = Folder == TEXT("/Game/FrontRooms/BreakDust") || Folder == TEXT("/Game/FrontRooms/PlayerBody") ||
+            Name.StartsWith(TEXT("M_Glass_")) || Name.StartsWith(TEXT("M_RouteWater"));
         const FString Domain = Asset.GetTagValueRef<FString>(GET_MEMBER_NAME_CHECKED(UMaterial, MaterialDomain));
-        if (Domain == TEXT("MD_Surface")) continue;
+        if (Domain == TEXT("MD_Surface") && !bOwnCode) continue;
         auto* Material = Cast<UMaterial>(Asset.GetAsset());
-        if (!Material || Material->MaterialDomain == MD_Surface) continue;
-        Material->CacheShaders(EMaterialShaderPrecompileMode::Synchronous);
+        if (!Material || (Material->MaterialDomain == MD_Surface && !bOwnCode)) continue;
+        // In the background, all of them at once: see FrontRoomsSurfaceBinding::PrepareForDraw.
+        Material->CacheShaders(EMaterialShaderPrecompileMode::Default);
         Effects.Add(Material);
     }
     TestTrue(TEXT("The project has light masks and post effects"), Effects.Num() > 1);
-    for (const UMaterial* Material : Effects)
+    for (UMaterial* Material : Effects)
     {
-        const FMaterialResource* Resource = Material->GetMaterialResource(GMaxRHIShaderPlatform);
+        FMaterialResource* Resource = Material->GetMaterialResource(GMaxRHIShaderPlatform);
         if (!TestNotNull(FString::Printf(TEXT("Shaders of %s"), *Material->GetName()), Resource)) continue;
+        Resource->SubmitCompileJobs_GameThread(EShaderCompileJobPriority::High);
+        Resource->FinishCompilation();
         TestEqual(FString::Printf(TEXT("Shader errors of %s"), *Material->GetName()),
             FString::Join(Resource->GetCompileErrors(), TEXT(" | ")), FString());
-        TestNotNull(FString::Printf(TEXT("Shader map of %s"), *Material->GetName()), Resource->GetGameThreadShaderMap());
+        TestTrue(FString::Printf(TEXT("Shader map of %s"), *Material->GetName()), Resource->IsGameThreadShaderMapComplete());
     }
     AddInfo(FString::Printf(TEXT("%d effect materials compile."), Effects.Num()));
     return true;

@@ -2,11 +2,13 @@
 
 #include "CoreMinimal.h"
 
+class AActor;
 class ULightComponent;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class USpotLightComponent;
 class UStaticMesh;
+class UWorld;
 
 /**
  * The square ceiling lamps (kit L11). A cell hangs two of them, and they are one lamp for the game: one state, one light, one entry in
@@ -80,6 +82,19 @@ namespace FrontRoomsSquareLamps
 
     /** What the pair adds in the strip below the ceiling, for one candela, before the walls between. The light function leaves it out. */
     float Strip(const FVector3f& ToLight, const FVector3f& Normal, float RangeMetres);
+
+    /** Light on something without a surface, as the engine's light volume holds it: the sum over the lamps, and how far it pulls to one side. */
+    struct FReach
+    {
+        FLinearColor Sum = FLinearColor::Transparent;
+        FVector Pull = FVector::ZeroVector;
+    };
+
+    /**
+     * What the painted pairs send to a point in the air. Dust is lit from the engine's light volume, and the pairs stay out of that together
+     * with the panes. Walls stop them; Through, the door that sheds the dust, does not.
+     */
+    FReach PaintedLight(const UWorld& World, const FVector& At, const AActor* Through);
 
     struct FKit
     {

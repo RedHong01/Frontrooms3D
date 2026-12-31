@@ -199,15 +199,6 @@ public class FrontRooms : ModuleRules
             {
                 RuntimeDependencies.Add("$(BinaryOutputDir)/FrontRoomsWallRowsNative.dll", wallRows);
             }
-
-            string glassOutput = Path.Combine(repositoryRoot, "Migration", "Unreal", "Saved", "GlassNative", "win-x64");
-            string glassDll = Path.Combine(glassOutput, "FrontRoomsGlassNative.dll");
-            string glassSources = Path.Combine(glassOutput, "source-sha256.json");
-            if (File.Exists(glassDll) && File.Exists(glassSources))
-            {
-                RuntimeDependencies.Add("$(BinaryOutputDir)/FrontRoomsGlassNative.dll", glassDll);
-                RuntimeDependencies.Add("$(BinaryOutputDir)/FrontRoomsGlassNative.sources.json", glassSources);
-            }
         }
     }
 }

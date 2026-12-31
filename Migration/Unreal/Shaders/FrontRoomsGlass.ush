@@ -1,0 +1,324 @@
+// One pane of glass, for windows, door lites, glass guards, storefronts and prop glass.
+// The optics, the grime and the crack faces follow the original's FrontRoomsGlass.shader and FrontRoomsGlassWave.hlsl;
+// lengths are metres and the pane's u runs along it, v up it. The result is premultiplied (One, OneMinusSrcAlpha):
+// opacity dims what is behind the pane, and the reflection comes on top of it at full strength.
+#pragma once
+
+// UV3.y of a mesh that carries its own pane frame (FrontRoomsGlassPane.h). No ordinary texture coordinate is this large.
+#define FR_GLASS_FRAMED 512.0
+#define FR_GLASS_KIND_STEP 64.0
+#define FR_GLASS_GUARD_STEP 32.0
+#define FR_GLASS_MERGED_STEP 16.0
+
+// The traced light tier lights a pane from the engine's translucency volume, which already holds the room's soft light. The painted
+// tier lights every pixel with the bare lamps, and a film of dust would turn to chalk under them. Only the pass that draws the pane knows.
+#if defined(SceneColorCopyTexture) && defined(UseBasePassSkylight)
+#define FR_GLASS_SOFTLY_LIT TranslucentBasePass.TranslucencyLightingForwardUsingVolume
+#elif defined(SceneColorCopyTexture)
+#define FR_GLASS_SOFTLY_LIT 0.0
+#else
+#define FR_GLASS_SOFTLY_LIT 1.0
+#endif
+
+struct FRGlassLook
+{
+    float3 Base;                                      // linear
+    float AlphaFace, AlphaFresnel, Smoothness, F0;
+    float RollStrength, RollPeriod;
+    float DustFilm, DustAlpha, Scatter;
+    float3 DustColor;
+    float Dust, Smear, Prints, SmudgeSmoothness, SmudgeNormal;
+    float AutoEdge, EdgeAlpha, EdgeSmoothness;
+    float3 EdgeColor;
+    float Wired;
+    float3 WireColor;
+};
+
+struct FRGlassPane
+{
+    float2 M, Half;                                   // metres from the pane's centre; half size, zero when it is not known
+    float3 U, V, N;                                   // world directions, N is the drawn face
+    float2 Key;                                       // two random numbers of this pane
+    float Edge, Kind, Segment, Depth;
+    float Floor;                                      // metres above the floor this pane stands on
+    float Guard;                                      // 1: a 12 mm guard pane, with the original's own alpha and dust film
+    float Side;                                       // which face of the pane this is, 0 on its thin sides
+    float Distance;                                   // metres to the camera
+    float RowPixel;                                   // metres of v in one pixel
+    float3 View;
+    float3 Rest;                                      // metres from the object's origin, for the wires
+};
+
+struct FRGlassDirt
+{
+    float Dust, Smudge;
+    float2 Tilt;
+};
+
+struct FRGlassSurface
+{
+    float3 BaseColor, Normal;
+    float Opacity, Roughness, Specular, Metallic;
+};
+
+float FRGlassHash(float P)
+{
+    P = frac(P * 0.1031);
+    P *= P + 33.33;
+    P *= P + P;
+    return frac(P);
+}
+
+float FRGlassNoise(float2 P)
+{
+    float2 I = floor(P), F = P - I;
+    F = F * F * (3.0 - 2.0 * F);
+    float A = FRGlassHash(I.x + 57.0 * I.y), B = FRGlassHash(I.x + 1.0 + 57.0 * I.y);
+    float C = FRGlassHash(I.x + 57.0 * (I.y + 1.0)), D = FRGlassHash(I.x + 1.0 + 57.0 * (I.y + 1.0));
+    return lerp(lerp(A, B, F.x), lerp(C, D, F.x), F.y);
+}
+
+// Unity's hash of a pane's centre, from the same centre in this engine's axes and centimetres.
+float2 FRGlassKeys(float3 CentreCm)
+{
+    float3 Cell = floor(CentreCm.yzx * 0.1);
+    return float2(FRGlassHash(dot(Cell, float3(1.0, 57.0, 113.0))), FRGlassHash(dot(Cell, float3(7.0, 3.0, 29.0)) + 0.37));
+}
+
+// Positive on the face of a door lite that the camera looks at. The broad faces go by their side of the leaf's middle, because
+// some leaves are mirrored; the thin sides by their normal.
+float FRGlassToward(float LocalNormal, float LocalOffset, float3 MiddleAxis, float3 Face, float3 View)
+{
+    return abs(LocalNormal) > 0.5 ? LocalOffset * dot(MiddleAxis, View) : dot(Face, View);
+}
+
+// Where this pixel is on its pane. Three kinds of mesh reach this material:
+//   framed   the crack stages and the merged set-piece guards write the frame into their UVs;
+//   a cube   the engine's unit cube, scaled to the pane (an intact window): the frame is the object;
+//   other    a door lite or a prop: directions from the surface, no known size, so no edge band and no bow.
+FRGlassPane FRGlassFrame(float3 LocalCm, float3 LocalNormal, float3 AxisX, float3 AxisY, float3 AxisZ, float3 BoundsMin,
+    float3 BoundsMax, float3 ObjectCm, float2 UV0, float2 UV1, float2 UV2, float2 UV3, float3 Color, float3 WorldNormal,
+    float3 View, float3 CameraToPixelCm, float WorldHeightCm)
+{
+    FRGlassPane Pane;
+    float3 Size = float3(length(AxisX), length(AxisY), length(AxisZ));
+    Pane.N = WorldNormal;
+    Pane.View = View;
+    Pane.Distance = max(length(CameraToPixelCm) * 0.01, 0.01);
+    Pane.Rest = (LocalCm.x * AxisX + LocalCm.y * AxisY + LocalCm.z * AxisZ) * 0.01;
+    Pane.Kind = 0.0;
+    Pane.Segment = Color.g;
+    Pane.Depth = Color.b;
+    Pane.Guard = 0.0;
+    Pane.Edge = 0.0;
+    Pane.Half = 0.0;
+    Pane.Floor = WorldHeightCm * 0.01;
+    Pane.Key = FRGlassKeys(ObjectCm);
+
+    // Upright directions from the drawn face, the same way round as the original's object axes.
+    float3 Up = abs(WorldNormal.z) < 0.95 ? float3(0.0, 0.0, 1.0) : float3(1.0, 0.0, 0.0);
+    Pane.V = normalize(Up - WorldNormal * dot(Up, WorldNormal));
+    Pane.U = cross(Pane.V, WorldNormal);
+    Pane.U *= (abs(Pane.U.x) > abs(Pane.U.y) ? Pane.U.x : Pane.U.y) < 0.0 ? -1.0 : 1.0;
+    Pane.M = float2(dot(Pane.Rest, Pane.U), dot(Pane.Rest, Pane.V));
+
+    float Code = floor(UV3.y + 0.5) - FR_GLASS_FRAMED;
+    bool bCube = all(abs(BoundsMax - 50.0) < 0.5) && all(abs(BoundsMin + 50.0) < 0.5);
+    if (Code > -8.0)
+    {
+        Pane.M = UV1;
+        Pane.Half = UV0;
+        Pane.Kind = floor(Code / FR_GLASS_KIND_STEP + 0.01);
+        float Rest = Code - Pane.Kind * FR_GLASS_KIND_STEP;
+        Pane.Guard = step(FR_GLASS_GUARD_STEP - 1.0, Rest);
+        bool bMerged = Rest - Pane.Guard * FR_GLASS_GUARD_STEP > FR_GLASS_MERGED_STEP - 1.0;
+        Pane.Edge = step(2.5, Pane.Kind);
+        Pane.Floor = UV1.y + UV3.x;
+        // Whole numbers in the thousands: the last bit that interpolation loses would give every pixel another pane's grime.
+        float2 Name = floor(UV2 + 0.5);
+        Pane.Key = float2(FRGlassHash(Name.x), FRGlassHash(Name.y + 0.37));
+        // A crack stage or a loose shard turns with its object; merged panes keep the directions of their faces.
+        if (!bMerged)
+        {
+            Pane.U = AxisY / max(Size.y, 1e-6);
+            Pane.V = AxisZ / max(Size.z, 1e-6);
+        }
+    }
+    else if (bCube)
+    {
+        float3 Thin = Size.x <= Size.y && Size.x <= Size.z ? float3(1, 0, 0) : (Size.y <= Size.z ? float3(0, 1, 0) : float3(0, 0, 1));
+        float3 AlongV = Thin.z > 0.5 ? float3(1, 0, 0) : float3(0, 0, 1);
+        float3 AlongU = 1.0 - Thin - AlongV;
+        Pane.M = float2(dot(LocalCm * Size, AlongU), dot(LocalCm * Size, AlongV)) * 0.01;
+        Pane.Half = 0.5 * float2(dot(Size, AlongU), dot(Size, AlongV));
+        Pane.U = (AxisX * AlongU.x + AxisY * AlongU.y + AxisZ * AlongU.z) / max(dot(Size, AlongU), 1e-6);
+        Pane.V = (AxisX * AlongV.x + AxisY * AlongV.y + AxisZ * AlongV.z) / max(dot(Size, AlongV), 1e-6);
+        float3 Face = abs(LocalNormal);
+        Pane.Edge = 1.0 - step(0.5, dot(Face, Thin) / max(max(Face.x, max(Face.y, Face.z)), 1e-4));
+    }
+    Pane.Side = sign(dot(WorldNormal, cross(Pane.U, Pane.V))) * step(0.25, abs(dot(WorldNormal, cross(Pane.U, Pane.V))));
+#if PIXELSHADER
+    Pane.RowPixel = max(fwidth(Pane.M.y), 1e-6);
+#else
+    Pane.RowPixel = 0.001;
+#endif
+    return Pane;
+}
+
+// A heat-treated pane is never quite flat: the roller wave, the pane's own bow and the kink at its top and bottom edges.
+float FRGlassWave(FRGlassPane Pane, FRGlassLook Look)
+{
+    float Heat = saturate(Look.RollStrength / 0.0015);
+    float K = 2.0 * PI / max(Look.RollPeriod, 0.05);
+    float Phase = Pane.Key.x * 2.0 * PI;
+    float Gain = clamp(5.0 / Pane.Distance, 0.33333, 2.0);
+    float Seen = saturate(max(Look.RollPeriod, 0.05) / Pane.RowPixel * 0.125 - 1.0);
+    float Crest = 0.75 + 0.25 * cos(Pane.M.y * K * 0.23 + Phase * 3.1);
+    float Wave = Look.RollStrength * Gain * Seen * Crest * cos(Pane.M.y * K + Phase);
+    if (Pane.Half.y > 0.01)
+    {
+        float Sag = (Pane.Key.y >= 0.5 ? 1.0 : -1.0) * (0.0005 + 0.001 * frac(Pane.Key.y * 2.0));
+        float Bow = -Sag * cos(PI * (Pane.M.y + Pane.Half.y) / max(2.0 * Pane.Half.y, 0.1));
+        float Top = saturate(1.0 - (Pane.Half.y - Pane.M.y) / 0.06), Bottom = saturate(1.0 - (Pane.M.y + Pane.Half.y) / 0.06);
+        float Kink = (frac(Pane.Key.x * 13.7) >= 0.5 ? 1.0 : -1.0) * (0.0002 / 0.06) * (Bottom - Top)
+            * saturate(0.06 / Pane.RowPixel / 3.0 - 1.0);
+        Wave += Heat * (Bow + Kink);
+    }
+    return Pane.Side * Wave;
+}
+
+FRGlassDirt FRGlassClean()
+{
+    FRGlassDirt Dirt;
+    Dirt.Dust = 0.0;
+    Dirt.Smudge = 0.0;
+    Dirt.Tilt = 0.0;
+    return Dirt;
+}
+
+// Dust that gathers low and in the corners, wiped smears at hand height and prints near the sides, from the original's two maps.
+FRGlassDirt FRGlassGrime(FRGlassPane Pane, FRGlassLook Look, Texture2D Grime, SamplerState GrimeSampler,
+    Texture2D Relief, SamplerState ReliefSampler)
+{
+    FRGlassDirt Dirt;
+    float2 At = Pane.M + Pane.Key * 7.31 + Pane.Side * 0.53;
+    // The maps keep the original's texel rows; this engine reads v downwards.
+    float4 Wide = Texture2DSample(Grime, GrimeSampler, float2(At.x, -At.y) / 0.9);
+    float4 Fine = Texture2DSample(Grime, GrimeSampler, float2(At.y, -At.x) / 0.32 + float2(0.37, -0.37));
+    float Patch = Texture2DSample(Grime, GrimeSampler, float2(At.x, -At.y) / 2.3 + float2(0.61, -0.61)).a;
+    float Sized = step(0.01, Pane.Half.x);
+    float2 Inside = lerp(1.0, Pane.Half - abs(Pane.M), Sized);
+    float Above = lerp(1.0, Pane.M.y + Pane.Half.y, Sized);
+    float Bottom = 1.0 - smoothstep(0.0, 0.14, Above);
+    float Corner = (1.0 - smoothstep(0.0, 0.12, Inside.x)) * (1.0 - smoothstep(0.0, 0.12, Inside.y));
+    float Rim = 1.0 - smoothstep(0.0, 0.06, min(Inside.x, Inside.y));
+    float Near = saturate(1.0 - (Pane.Distance - 0.8) / 1.2);
+    Dirt.Dust = saturate((0.14 + 0.85 * Bottom + 0.3 * Corner + 0.12 * Rim) * (0.3 + 0.7 * Wide.a)
+        + 0.5 * Fine.b * (0.3 + Bottom) * Near) * Look.Dust;
+    float Hands = smoothstep(0.80, 0.95, Pane.Floor) * (1.0 - smoothstep(1.45, 1.65, Pane.Floor));
+    float Smear = Hands * smoothstep(0.45, 0.75, Patch) * smoothstep(0.35, 0.70, Wide.r) * Look.Smear;
+    float Push = smoothstep(0.85, 1.0, Pane.Floor) * (1.0 - smoothstep(1.55, 1.75, Pane.Floor));
+    float Prints = (1.0 - smoothstep(0.05, 0.22, Inside.x)) * Push * smoothstep(0.55, 0.80, Fine.g) * Look.Prints;
+    Dirt.Smudge = saturate(Smear + Prints);
+    // The grease is a tenth of a micron thick: its relief only shows from less than two and a half metres.
+    float2 Slope = Texture2DSample(Relief, ReliefSampler, float2(At.x, -At.y) / 0.9).xy * 2.0 - 1.0;
+    Dirt.Tilt = float2(Slope.x, -Slope.y) * (Look.SmudgeNormal * 2.0) * Dirt.Smudge * saturate((2.5 - Pane.Distance) / 1.5);
+    return Dirt;
+}
+
+float FRGlassWireRun(float X, float Pitch, float Width)
+{
+    float Cell = floor(X / Pitch);
+    return Cell * Width + min(X - Cell * Pitch, Width);
+}
+
+float FRGlassWireBar(float X, float Pitch, float Width, float Soft)
+{
+#if PIXELSHADER
+    float Footprint = max(fwidth(X) * Soft, 1e-7);
+#else
+    float Footprint = 1e-4;
+#endif
+    return saturate((FRGlassWireRun(X + 0.5 * Footprint, Pitch, Width) - FRGlassWireRun(X - 0.5 * Footprint, Pitch, Width)) / Footprint);
+}
+
+// The welded mesh in wired glass, box-filtered over the pixel so it never shimmers. Data: pitch, width, angle, filter pixels.
+float FRGlassWires(FRGlassPane Pane, float4 Data)
+{
+    float2 At = float2(dot(Pane.Rest, cross(Pane.V, Pane.N)), dot(Pane.Rest, Pane.V));
+    float S, C;
+    sincos(Data.z, S, C);
+    float A = FRGlassWireBar(C * At.x + S * At.y, Data.x, Data.y, max(Data.w, 1.0));
+    float B = FRGlassWireBar(-S * At.x + C * At.y, Data.x, Data.y, max(Data.w, 1.0));
+    return 1.0 - (1.0 - A) * (1.0 - B);
+}
+
+FRGlassSurface FRGlassShade(FRGlassPane Pane, FRGlassLook Look, FRGlassDirt Dirt, float Dark, float Wire)
+{
+    if (Pane.Guard > 0.5)
+    {
+        Look.AlphaFace = 0.15;
+        Look.DustFilm = 0.08;
+    }
+    float Facing = saturate(dot(Pane.N, Pane.View));
+    float Fresnel = pow(1.0 - Facing, 5.0);
+    float Fracture = step(0.5, Pane.Kind) * step(Pane.Kind, 1.5);
+    float Crushed = step(1.5, Pane.Kind) * step(Pane.Kind, 2.5);
+    float Crack = Fracture + Crushed;
+    float Edge = Pane.Edge * step(0.5, Look.AutoEdge) * (1.0 - Crack);
+
+    float Dust = saturate(Dirt.Dust + Look.DustFilm);
+    float Smudge = Dirt.Smudge;
+    float2 Tilt = Dirt.Tilt;
+    Tilt.y += FRGlassWave(Pane, Look);
+    Tilt *= (1.0 - Edge) * (1.0 - Crack);
+
+    float Smooth = lerp(Look.Smoothness, Look.SmudgeSmoothness, Smudge);
+    Smooth = lerp(Smooth, 0.45, Dust * 0.6);
+    float3 Base = lerp(Look.Base, Look.DustColor, saturate(Dust * 1.2 + Smudge * 0.08));
+    float Alpha = Look.AlphaFace + Look.AlphaFresnel * Fresnel + Look.DustAlpha * Dust + 0.05 * Smudge;
+    float3 Shade = Pane.N;
+    float3 Mirror = 0.0;
+    if (Crack > 0.5)
+    {
+        float3 Sheet = cross(Pane.U, Pane.V);
+        // Crushed glass is a powder of facets smaller than a millimetre. A fracture face is a mirror inside the glass: hackle
+        // marks tilt it, the far side shows in it, and the way through the glass turns that faintly green.
+        float Powder = 0.55 + 0.45 * FRGlassNoise(Pane.M * 1400.0);
+        float2 Grain = float2(FRGlassNoise(Pane.M * 1800.0), FRGlassNoise(Pane.M * 1800.0 + 23.7)) - 0.5;
+        float Ripple = 0.06 * sin(2.0 * PI * (Pane.Depth * 0.9 + Pane.Segment)) + 0.30 * (FRGlassNoise(Pane.M * 90.0 + Pane.Segment * 31.0) - 0.5)
+            + 0.06 * (FRGlassNoise(Pane.M * 260.0 + Pane.Segment * 17.0) - 0.5);
+        float3 Facet = dot(Pane.N, Sheet) >= 0.0 ? Sheet : -Sheet;
+        Shade = normalize(lerp(Pane.N + Ripple * Sheet, Facet + 1.4 * (Grain.x * Pane.U + Grain.y * Pane.V), Crushed));
+        float3 Green = Look.EdgeColor / max(max(Look.EdgeColor.r, Look.EdgeColor.g), max(Look.EdgeColor.b, 1e-3));
+        Mirror = 0.9 * (0.82 + 0.18 * Pane.Segment) * lerp(1.0, Green, 0.75) * Fracture;
+        Base = float3(0.66, 0.69, 0.67) * Crushed;
+        Smooth = lerp(0.9 * (0.9 + 0.1 * Pane.Segment), 0.55, Crushed);
+        Alpha = lerp(0.92, 0.60 * Powder, Crushed);
+        Dust = 0.0;
+        Smudge = 0.0;
+    }
+    Base = lerp(Base, Look.EdgeColor, Edge);
+    Alpha = lerp(Alpha, Look.EdgeAlpha, Edge);
+    Smooth = lerp(Smooth, Look.EdgeSmoothness, Edge);
+
+    Wire *= Look.Wired * (1.0 - Edge);
+    Base = lerp(Base, Look.WireColor, Wire);
+    Smooth = lerp(Smooth, 0.40, Wire);
+    Alpha += (1.0 - Alpha) * Wire;
+    // A lite with nothing behind it is an opaque dark pane that keeps its reflection.
+    Base = lerp(Base, float3(0.006, 0.0065, 0.006) + 0.010 * Wire, Dark);
+    Alpha = saturate(lerp(Alpha, 1.0, Dark));
+
+    FRGlassSurface Surface;
+    // The film of dust also lights up from the other side, so clear glass still reads as glass in an evenly lit room.
+    float Haze = (Dust + 0.6 * Smudge) * (1.0 - Edge) * Look.Scatter * (1.0 - Dark);
+    float3 Lit = Base * Alpha + Haze * Look.DustColor * lerp(0.12, 0.4, FR_GLASS_SOFTLY_LIT);
+    Surface.BaseColor = lerp(Lit, Mirror, Fracture);
+    Surface.Metallic = Fracture;
+    Surface.Specular = lerp(saturate(Look.F0 / 0.08), 0.5, Crushed);
+    Surface.Opacity = Alpha;
+    Surface.Roughness = 1.0 - saturate(Smooth);
+    Surface.Normal = normalize(Shade + Tilt.x * Pane.U + Tilt.y * Pane.V);
+    return Surface;
+}

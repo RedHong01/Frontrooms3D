@@ -1,96 +1,29 @@
 #include "FrontRoomsWindowFracture.h"
+#include "FrontRoomsGlassPane.h"
 #include "FrontRoomsRuntimeMesh.h"
+#include "../../../UnrealCore/FrontRoomsGlassFractureMesh.hpp"
+#include "../../../UnrealCore/FrontRoomsWindow.hpp"
 
-#include "Algo/AllOf.h"
 #include "Engine/StaticMesh.h"
-#include "HAL/FileManager.h"
-#include "HAL/PlatformProcess.h"
 #include "Materials/MaterialInterface.h"
 #include "MeshDescription.h"
-#include "Misc/Paths.h"
 #include "PhysicsEngine/BodySetup.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "StaticMeshAttributes.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogFrontRoomsGlass, Log, All);
 
 namespace
 {
-    struct FGlassLibrary
+    namespace Glass = frontrooms::migration::glass_fracture;
+    static_assert(sizeof(Glass::Vertex) == sizeof(FFrontRoomsGlassVertex) &&
+        offsetof(Glass::Vertex, color) == offsetof(FFrontRoomsGlassVertex, Color) &&
+        offsetof(Glass::Vertex, key) == offsetof(FFrontRoomsGlassVertex, GlassKey));
+
+    void CopyStage(const std::vector<Glass::Vertex>& Vertices, const std::vector<uint16>& Indices, FFrontRoomsGlassMeshData& Data)
     {
-        using FVersion = int32 (*)();
-        using FCreate = UPTRINT (*)(uint32, double, double, double, int32, int32, int32, float, float);
-        using FDestroy = void (*)(UPTRINT);
-        using FMeshSize = int32 (*)(UPTRINT, int32, int32*, int32*);
-        using FReadMesh = int32 (*)(UPTRINT, int32, FFrontRoomsGlassVertex*, int32, uint16*, int32);
-
-        using FDebrisSize = int32 (*)(UPTRINT, int32*, int32*);
-        using FReadDebris = int32 (*)(UPTRINT, FFrontRoomsGlassShard*, int32, FVector3f*, int32);
-
-        FCreate Create = nullptr;
-        FDestroy Destroy = nullptr;
-        FMeshSize MeshSize = nullptr;
-        FReadMesh ReadMesh = nullptr;
-        FDebrisSize DebrisSize = nullptr;
-        FReadDebris ReadDebris = nullptr;
-
-        explicit operator bool() const { return Create && Destroy && MeshSize && ReadMesh; }
-    };
-
-    FGlassLibrary LoadFractureLibrary()
-    {
-#if PLATFORM_WINDOWS
-        const FString Installed = FPaths::Combine(FPlatformProcess::BaseDir(), TEXT("FrontRoomsGlassNative.dll"));
-        const TCHAR* BuiltLibrary = TEXT("GlassNative/win-x64/FrontRoomsGlassNative.dll");
-        const FString UserBuild = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / BuiltLibrary);
-        // A per-run -UserDir moves ProjectSavedDir, while UBT still stages the library below the project.
-        const FString ProjectBuild = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("Saved") / BuiltLibrary);
-        const FString& LocalBuild = IFileManager::Get().FileExists(*UserBuild) ? UserBuild : ProjectBuild;
-#if WITH_EDITOR
-        const FString& Candidate = IFileManager::Get().FileExists(*LocalBuild) ? LocalBuild : Installed;
-#else
-        const FString& Candidate = IFileManager::Get().FileExists(*Installed) ? Installed : LocalBuild;
-#endif
-        if (!IFileManager::Get().FileExists(*Candidate))
-        {
-            UE_LOG(LogFrontRoomsGlass, Warning, TEXT("The compiled FrontRooms glass library was not found. Window collision and interaction are available."));
-            return {};
-        }
-        void* Handle = FPlatformProcess::GetDllHandle(*Candidate);
-        if (!Handle) return {};
-
-        // NativeAOT libraries live for the lifetime of the process. Unloading
-        // them at actor, floor or module teardown is unsupported by their runtime.
-        const auto Version = reinterpret_cast<FGlassLibrary::FVersion>(FPlatformProcess::GetDllExport(Handle, TEXT("FrontRoomsGlassAbiVersion")));
-        if (!Version || Version() != 1)
-        {
-            UE_LOG(LogFrontRoomsGlass, Error, TEXT("The FrontRooms glass library ABI is incompatible."));
-            return {};
-        }
-        return {
-            reinterpret_cast<FGlassLibrary::FCreate>(FPlatformProcess::GetDllExport(Handle, TEXT("FrontRoomsGlassCreate"))),
-            reinterpret_cast<FGlassLibrary::FDestroy>(FPlatformProcess::GetDllExport(Handle, TEXT("FrontRoomsGlassDestroy"))),
-            reinterpret_cast<FGlassLibrary::FMeshSize>(FPlatformProcess::GetDllExport(Handle, TEXT("FrontRoomsGlassMeshSize"))),
-            reinterpret_cast<FGlassLibrary::FReadMesh>(FPlatformProcess::GetDllExport(Handle, TEXT("FrontRoomsGlassReadMesh"))),
-            reinterpret_cast<FGlassLibrary::FDebrisSize>(FPlatformProcess::GetDllExport(Handle, TEXT("FrontRoomsGlassDebrisSize"))),
-            reinterpret_cast<FGlassLibrary::FReadDebris>(FPlatformProcess::GetDllExport(Handle, TEXT("FrontRoomsGlassReadDebris")))
-        };
-#else
-        return {};
-#endif
-    }
-
-    bool ReadStage(const FGlassLibrary& Library, UPTRINT Handle, int32 Stage, FFrontRoomsGlassMeshData& Data)
-    {
-        int32 Vertices = 0;
-        int32 Indices = 0;
-        if (!Library.MeshSize(Handle, Stage, &Vertices, &Indices) ||
-            Vertices < 0 || Vertices > MAX_uint16 || Indices < 0 || Indices > 400000 || Indices % 3 != 0)
-            return false;
-        Data.Vertices.SetNumUninitialized(Vertices);
-        Data.Indices.SetNumUninitialized(Indices);
-        if (!Library.ReadMesh(Handle, Stage, Data.Vertices.GetData(), Vertices, Data.Indices.GetData(), Indices))
-            return false;
-        return Algo::AllOf(Data.Indices, [Vertices](uint16 Index) { return Index < Vertices; });
+        Data.Vertices.Append(reinterpret_cast<const FFrontRoomsGlassVertex*>(Vertices.data()), static_cast<int32>(Vertices.size()));
+        Data.Indices.Append(Indices.data(), static_cast<int32>(Indices.size()));
     }
 
     FVector3f MapAxes(const float (&Unity)[3])
@@ -102,40 +35,35 @@ namespace
 TSharedPtr<const FFrontRoomsWindowFractureData, ESPMode::ThreadSafe>
 GenerateFrontRoomsWindowFracture(const FFrontRoomsWindowFractureInput& Input)
 {
-    static const FGlassLibrary Library = LoadFractureLibrary();
-    if (!Library) return {};
-    // Unity FrontRoomsGlassBreakable.GlassType defaults to Annealed6, using
-    // the desktop profile and the frame's approved tooth band.
-    const UPTRINT Handle = Library.Create(Input.Seed, Input.Impact.X, Input.Impact.Y, Input.Rotation, Input.Side,
-        0, 0, Input.KeyA, Input.KeyB);
-    if (!Handle) return {};
+    TRACE_CPUPROFILER_EVENT_SCOPE(GenerateFrontRoomsWindowFracture);
+    auto Pattern = MakeShared<Glass::Pattern, ESPMode::ThreadSafe>();
+    if (!Glass::Generator(Input.Seed, Input.Impact.X, Input.Impact.Y, Input.Rotation, Input.Side).Run(*Pattern))
+    {
+        UE_LOG(LogFrontRoomsGlass, Error, TEXT("No crack pattern fits the strike with seed %u at %s."), Input.Seed, *Input.Impact.ToString());
+        return {};
+    }
+    const Glass::Stages Stages = Glass::Mesher(*Pattern, Input.KeyA, Input.KeyB).Build();
+    if (Stages.pane.vertices.size() > MAX_uint16) return {};
 
     auto Data = MakeShared<FFrontRoomsWindowFractureData, ESPMode::ThreadSafe>();
-    const bool bRead = ReadStage(Library, Handle, 1, Data->CrackFins) &&
-        ReadStage(Library, Handle, 2, Data->SeparatedPane) && ReadStage(Library, Handle, 3, Data->FrameTeeth);
-    if (bRead && Library.DebrisSize && Library.ReadDebris)
+    CopyStage(Stages.cracks.vertices, Stages.cracks.indices, Data->CrackFins);
+    CopyStage(Stages.pane.vertices, Stages.pane.indices, Data->SeparatedPane);
+    CopyStage(Stages.pane.vertices, Stages.teeth, Data->FrameTeeth);
+    Data->Shards.Reserve(static_cast<int32>(Stages.shards.size()));
+    for (const Glass::Shard& Shard : Stages.shards)
     {
-        int32 Shards = 0;
-        int32 HullPoints = 0;
-        if (Library.DebrisSize(Handle, &Shards, &HullPoints) && Shards >= 0 && Shards <= 256 &&
-            HullPoints >= 0 && HullPoints <= 16384)
-        {
-            Data->Shards.SetNumUninitialized(Shards);
-            Data->ShardHullPoints.SetNumUninitialized(HullPoints);
-            if (!Library.ReadDebris(Handle, Data->Shards.GetData(), Shards, Data->ShardHullPoints.GetData(), HullPoints))
-            {
-                Data->Shards.Reset();
-                Data->ShardHullPoints.Reset();
-            }
-        }
+        const Glass::Piece& Piece = Pattern->pieces[Shard.piece];
+        Data->Shards.Add({Shard.piece, Shard.sideStart, Shard.sideCount, Shard.faceStart, Shard.faceCount, Shard.hullStart, Shard.hullCount,
+            Piece.wave, Shard.centre[0], Shard.centre[1], Shard.centre[2], static_cast<float>(Piece.centre.x), static_cast<float>(Piece.centre.y),
+            static_cast<float>(Piece.area), static_cast<float>(Piece.milliseconds), static_cast<float>(Piece.speed)});
     }
-    Library.Destroy(Handle);
-    if (!bRead) return {};
+    for (const auto& Point : Stages.hulls) Data->ShardHullPoints.Emplace(Point[0], Point[1], Point[2]);
+    Data->Pattern = Pattern;
     return Data;
 }
 
 UStaticMesh* BuildFrontRoomsGlassStage(UObject* Outer, const FFrontRoomsGlassMeshData& Source,
-    UMaterialInterface* Glass, UMaterialInterface* Edges, UMaterialInterface* Foil)
+    UMaterialInterface* Glass, UMaterialInterface* Foil)
 {
     if (Source.Indices.IsEmpty()) return nullptr;
 
@@ -146,6 +74,7 @@ UStaticMesh* BuildFrontRoomsGlassStage(UObject* Outer, const FFrontRoomsGlassMes
     auto Normals = Attributes.GetVertexInstanceNormals();
     auto Tangents = Attributes.GetVertexInstanceTangents();
     auto Signs = Attributes.GetVertexInstanceBinormalSigns();
+    using frontrooms::migration::WindowUnits;
     auto Colors = Attributes.GetVertexInstanceColors();
     auto UVs = Attributes.GetVertexInstanceUVs();
     auto SlotNames = Attributes.GetPolygonGroupMaterialSlotNames();
@@ -167,14 +96,18 @@ UStaticMesh* BuildFrontRoomsGlassStage(UObject* Outer, const FFrontRoomsGlassMes
         const FVector3f Along = FVector3f::RightVector - Normal.Y * Normal;
         Tangents[Instance] = Along.GetSafeNormal(UE_SMALL_NUMBER, FVector3f::UpVector);
         Signs[Instance] = 1.f;
-        Colors[Instance] = FVector4f(Authored.Color[0] / 255.f, Authored.Color[1] / 255.f,
-            Authored.Color[2] / 255.f, Authored.Color[3] / 255.f);
-        // UV0 serves the imported UE materials. Keep the original Unity metre
-        // coordinates and vertex shader keys on separate channels.
-        UVs.Set(Instance, 0, FVector2f(.5f + Authored.RestUV[0] / 1.391f, .5f - Authored.RestUV[1] / 1.642f));
+        // The builder writes sRGB bytes; decoding them here first hands the shader the authored numbers.
+        Colors[Instance] = FVector4f(FLinearColor(FColor(Authored.Color[0], Authored.Color[1], Authored.Color[2], Authored.Color[3])));
+        // Every piece keeps its place on the whole pane, so the grime and the glass's own wave run on through the cracks.
+        // The alarm foil is not glass: it uses an ordinary 0-1 coordinate.
+        const int32 Kind = static_cast<int32>(Authored.GlassKey[3]);
+        const bool bFoil = Kind == 4;
+        UVs.Set(Instance, 0, bFoil ? FVector2f(.5f + Authored.RestUV[0] / WindowUnits::SlabWidth, .5f - Authored.RestUV[1] / WindowUnits::SlabHeight)
+            : FVector2f(WindowUnits::SlabWidth * .5f, WindowUnits::SlabHeight * .5f));
         UVs.Set(Instance, 1, FVector2f(Authored.RestUV[0], Authored.RestUV[1]));
         UVs.Set(Instance, 2, FVector2f(Authored.GlassKey[0], Authored.GlassKey[1]));
-        UVs.Set(Instance, 3, FVector2f(Authored.GlassKey[2], Authored.GlassKey[3]));
+        UVs.Set(Instance, 3, bFoil ? FVector2f::ZeroVector : FVector2f(WindowUnits::PaneCenterHeight,
+            FrontRoomsGlassPane::FaceCode(static_cast<FrontRoomsGlassPane::EFace>(Kind), false, false)));
     }
 
     FPolygonGroupID FaceGroup(INDEX_NONE);
@@ -189,7 +122,7 @@ UStaticMesh* BuildFrontRoomsGlassStage(UObject* Outer, const FFrontRoomsGlassMes
         Group = Description.CreatePolygonGroup();
         const FName Slot(bFoil ? TEXT("WindowFoil") : bEdge ? TEXT("GlassFractureEdge") : TEXT("GlassFace"));
         SlotNames[Group] = Slot;
-        Materials.Emplace(bFoil && Foil ? Foil : bEdge && Edges ? Edges : Glass, Slot);
+        Materials.Emplace(bFoil && Foil ? Foil : Glass, Slot);
 #if WITH_EDITORONLY_DATA
         Materials.Last().ImportedMaterialSlotName = Slot;
 #endif
@@ -214,6 +147,8 @@ UStaticMesh* BuildFrontRoomsGlassStage(UObject* Outer, const FFrontRoomsGlassMes
     Params.bBuildSimpleCollision = false;
     Params.bCommitMeshDescription = false;
     Params.bMarkPackageDirty = false;
+    // The pane's random keys are whole numbers in the thousands; half floats would give each piece another pane's grime.
+    Params.PerLODOverrides.AddDefaulted_GetRef().bUseFullPrecisionUVs = true;
     FrontRoomsRuntimeMesh::PrepareStreaming(*Mesh, {&Description});
     if (!Mesh->BuildFromMeshDescriptions({&Description}, Params)) return nullptr;
     // The window blocks movement with its pane collider. Only the moving

@@ -3,10 +3,12 @@
 #include "Components/StaticMeshComponent.h"
 #include "Dom/JsonObject.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Serialization/JsonSerializer.h"
+#include "Tasks/Task.h"
 
 struct FFrontRoomsDoorDebrisClip
 {
@@ -75,13 +77,10 @@ namespace
         });
     }
 
-    TSharedPtr<const FFrontRoomsDoorDebrisClip> LoadClip(const FDebrisFamily& Family, int32 Motif, int32 Throw)
-    {
-        if (Motif < 0 || Throw < 0 || Throw >= Family.ThrowCount) return {};
-        static TMap<FString, TSharedPtr<const FFrontRoomsDoorDebrisClip>> Cache;
-        const FString CacheKey = FString::Printf(TEXT("%s/%d/%d"), Family.Name, Motif, Throw);
-        if (const auto* Cached = Cache.Find(CacheKey)) return *Cached;
+    using FClipPtr = TSharedPtr<const FFrontRoomsDoorDebrisClip>;
 
+    FClipPtr ReadClip(const FDebrisFamily& Family, int32 Motif, int32 Throw)
+    {
         const auto Catalog = ReadSidecar(Family.Name);
         const TArray<TSharedPtr<FJsonValue>>* Motifs = nullptr;
         const TArray<TSharedPtr<FJsonValue>>* Throws = nullptr;
@@ -158,8 +157,43 @@ namespace
         }
 
         if (bHasStrip != Family.bLatchStrip) return {};
-        Cache.Add(CacheKey, Result);
         return Result;
+    }
+
+    TMap<FString, UE::Tasks::TTask<FClipPtr>>& Clips()
+    {
+        static TMap<FString, UE::Tasks::TTask<FClipPtr>> Read;
+        return Read;
+    }
+
+    FString ClipKey(const FDebrisFamily& Family, int32 Motif, int32 Throw)
+    {
+        return FString::Printf(TEXT("%s/%d/%d"), Family.Name, Motif, Throw);
+    }
+
+    void BeginClip(const FDebrisFamily& Family, int32 Motif, int32 Throw)
+    {
+        if (Motif < 0 || Throw < 0 || Throw >= Family.ThrowCount) return;
+        auto& Clip = Clips().FindOrAdd(ClipKey(Family, Motif, Throw));
+        if (!Clip.IsValid())
+            Clip = UE::Tasks::Launch(UE_SOURCE_LOCATION, [&Family, Motif, Throw] { return ReadClip(Family, Motif, Throw); });
+    }
+
+    FClipPtr LoadClip(const FDebrisFamily& Family, int32 Motif, int32 Throw)
+    {
+        BeginClip(Family, Motif, Throw);
+        const FString Key = ClipKey(Family, Motif, Throw);
+        auto* Clip = Clips().Find(Key);
+        if (!Clip) return {};
+        const FClipPtr Result = Clip->GetResult();
+        if (!Result) Clips().Remove(Key);
+        return Result;
+    }
+
+    FString PiecePath(const FString& Kit, const FString& Piece)
+    {
+        const FString Name = Kit + TEXT("_") + Piece;
+        return FString::Printf(TEXT("/Game/FrontRooms/UnityImported/Props/%s/%s.%s"), *Kit, *Name, *Name);
     }
 
     FName AuthoredSlot(const FStaticMaterial& Slot)
@@ -206,6 +240,27 @@ int32 FFrontRoomsDoorDebris::ThrowVariant(uint64 EdgeBits, EFrontRoomsDoorDebris
     return static_cast<uint32>(Mix ^ (Mix >> 31)) % FamilyDefinition(Family).ThrowCount;
 }
 
+void FFrontRoomsDoorDebris::Prepare(int32 Motif, int32 Throw, EFrontRoomsDoorDebrisFamily Family, TArray<FSoftObjectPath>& Meshes)
+{
+    const auto& Definition = FamilyDefinition(Family);
+    BeginClip(Definition, Motif, Throw);
+    const FString Kit = FString::Printf(TEXT("%s_Deb%d"), Definition.Name, Motif);
+    const auto Add = [&](const TCHAR* Kind, int32 Count)
+    {
+        for (int32 Index = 0; Index < Count; ++Index)
+            Meshes.Emplace(PiecePath(Kit, FString::Printf(TEXT("deb_%s_%02d"), Kind, Index)));
+    };
+    if (Family == EFrontRoomsDoorDebrisFamily::Steel)
+    {
+        Add(TEXT("chip"), 10);
+        Add(TEXT("gyp"), 6);
+        return;
+    }
+    Add(TEXT("crm"), 16);
+    Add(TEXT("spl"), 14);
+    Meshes.Emplace(PiecePath(Kit, TEXT("deb_strip")));
+}
+
 bool FFrontRoomsDoorDebris::Start(USceneComponent& StationaryFrame, int32 Motif, int32 Throw, float BurstSign,
     const UStaticMeshComponent* FinishSource, bool bSettled, EFrontRoomsDoorDebrisFamily Family)
 {
@@ -226,9 +281,7 @@ bool FFrontRoomsDoorDebris::Start(USceneComponent& StationaryFrame, int32 Motif,
     TArray<UStaticMesh*> Meshes;
     for (const auto& Track : Motion->Tracks)
     {
-        const FString Name = Motion->MeshKit + TEXT("_") + Track.Name;
-        const FString Path = FString::Printf(TEXT("/Game/FrontRooms/UnityImported/Props/%s/%s.%s"),
-            *Motion->MeshKit, *Name, *Name);
+        const FString Path = PiecePath(Motion->MeshKit, Track.Name);
         auto* Mesh = LoadObject<UStaticMesh>(nullptr, *Path, nullptr, LOAD_NoWarn);
         if (!Mesh)
         {
@@ -276,6 +329,7 @@ bool FFrontRoomsDoorDebris::Start(USceneComponent& StationaryFrame, int32 Motif,
         Part->SetStaticMesh(Meshes[Index]);
         ApplySurfaces(*Part, FinishSource);
         Pieces.Add(Part);
+        Free.Add(bStrip ? 1.f : FreeShare(Index, Meshes[Index]->GetBounds().BoxExtent.GetMax()));
     }
     ApplyPose();
     if (StripOrigin.IsValid()) StripOrigin->RegisterComponent();
@@ -296,6 +350,25 @@ bool FFrontRoomsDoorDebris::Tick(float GameDelta)
     return IsPlaying();
 }
 
+// The recorded throws know no furniture. A piece that would come to rest in or behind something stops in front of it.
+float FFrontRoomsDoorDebris::FreeShare(int32 Track, float RadiusCm) const
+{
+    constexpr double LeafSweep = 90., FromWall = 15.;
+    const auto* World = Frame->GetWorld();
+    const FVector From = Clip->Tracks[Track].Keys[0].Position, To = Clip->Tracks[Track].Keys.Last().Position;
+    const FVector2D Way(To - From);
+    const double Length = Way.Size(), Flip = bMirrored ? -1. : 1.;
+    if (!World || Length + RadiusCm < LeafSweep) return 1.f;
+    const FVector Out(Way.X / Length, Way.Y / Length * Flip, 0.);
+    const FVector Low(From.X, From.Y * Flip, FMath::Max(To.Z, 4.));
+    const auto& Space = Frame->GetComponentTransform();
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(FrontRoomsDoorDebris), false, Frame->GetOwner());
+    FHitResult Hit;
+    if (!World->LineTraceSingleByChannel(Hit, Space.TransformPosition(Low + Out * FromWall),
+        Space.TransformPosition(Low + Out * (Length + RadiusCm)), ECC_Visibility, Query) || Hit.bStartPenetrating) return 1.f;
+    return FMath::Clamp((FromWall + Hit.Distance - RadiusCm) / Length, 0., 1.);
+}
+
 void FFrontRoomsDoorDebris::ApplyPose()
 {
     const float Sample = Elapsed * Clip->Rate;
@@ -309,6 +382,12 @@ void FFrontRoomsDoorDebris::ApplyPose()
         const auto& Keys = Track.Keys;
         FVector Local = FMath::Lerp(Keys[A].Position, Keys[A + 1].Position, Alpha);
         FQuat Rotation = FQuat::Slerp(Keys[A].Rotation, Keys[A + 1].Rotation, Alpha);
+        if (Free.IsValidIndex(Index) && Free[Index] < 1.f)
+        {
+            const FVector2D Way(Keys.Last().Position - Keys[0].Position), Out = Way.GetSafeNormal();
+            const double Over = FVector2D::DotProduct(FVector2D(Local - Keys[0].Position), Out) - Way.Size() * Free[Index];
+            if (Over > 0.) Local -= FVector(Out * Over, 0.);
+        }
         USceneComponent* PoseTarget = Part;
         if (Part == StripPiece.Get() && StripOrigin.IsValid())
         {
@@ -340,6 +419,7 @@ void FFrontRoomsDoorDebris::Reset()
         Part->DestroyComponent();
     }
     Pieces.Reset();
+    Free.Reset();
     if (auto* Pivot = StripOrigin.Get())
     {
         if (auto* Owner = Pivot->GetOwner()) Owner->RemoveInstanceComponent(Pivot);

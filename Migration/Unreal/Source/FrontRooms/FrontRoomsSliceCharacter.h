@@ -9,6 +9,7 @@ class UCameraComponent;
 class UFrontRoomsPlayerRunMeter;
 class UFrontRoomsPlayerAudioComponent;
 class UFrontRoomsGradeVolume;
+class UFrontRoomsPlayerBody;
 
 /**
  * First playable movement slice for the migration.
@@ -94,6 +95,10 @@ private:
 
     UPROPERTY(VisibleAnywhere, Category = "FrontRooms|Audio")
     TObjectPtr<UFrontRoomsPlayerAudioComponent> PlayerAudio;
+
+    /** Only reflections show it. */
+    UPROPERTY(VisibleAnywhere, Category = "FrontRooms|Camera")
+    TObjectPtr<UFrontRoomsPlayerBody> ReflectedBody;
 
     frontrooms::migration::PlayerMovement AuthoredMovement;
     FVector2D KeyMove = FVector2D::ZeroVector;

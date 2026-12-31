@@ -117,6 +117,7 @@ namespace
                     return false;
                 }
                 if (Controller->IsMoveInputIgnored() || ++HandoffFrames <= 3) return false;
+                if (!Runtime->IsStreamSettled()) return false;  // rooms from behind the title get their collision during the next frames
                 if (!Test.TestEqual(TEXT("The real campaign handed off the requested fixed seed"), Runtime->Seed, CampaignSeed) ||
                     !Test.TestTrue(TEXT("The real campaign has body doors enabled"), Runtime->bBodyDoors)) return true;
 

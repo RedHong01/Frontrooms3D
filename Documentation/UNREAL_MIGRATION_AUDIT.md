@@ -510,7 +510,7 @@ C22 前室插座保留随预热关卡平移的真实组件坐标，清掉旧坐�
 
 同一固定源的后续 Win64 Development 包包含七个停靠点、跌落恢复、SP1 东庭及 SP6 B4-M。包内实测玩家碰锁、手机从门两侧记锁和发现 EXIT、SP7 横移退墙后的七站与跌落、SP1 东庭和 SP6 原盘梯。楼梯字形布局和五个 FMOD 音库逐字节通过。报告及可执行文件的位置见 Saved/RuntimeParity/main-2472238a-stops-and-dry-win64/report.json。
 
-新的 Win64 Development 包实测根层启动器零参数启动，启动前没有该应用的 Windows 游戏配置。游戏通过 D3D12 从 GameDefaultMap 加载原标题。包内同一二进制另开独立测试配置，从默认地图接入原本的预热区块，用实际 Space 和 W 进入并移动。原碎片 DLL 在普通窗交互中真实装入，SHA 与工程原版完全相同。B1 实体图、全图、退出回位和 SP1 壁灯两档也通过包内四项回归。日志保留 VSM 与 ConsoleManager 性能告警，正式 Editor 在首次启动期间仍运行。验收报告和启动程序见 Saved/RuntimeParity/main-2472238a-native-default-launch-win64/report.json。仓库的 Win64 打包脚本会核对现有 GlassNative 与源输入，重新收集装包依赖，并校验归档中真实 DLL 和源码凭据。
+新的 Win64 Development 包实测根层启动器零参数启动，启动前没有该应用的 Windows 游戏配置。游戏通过 D3D12 从 GameDefaultMap 加载原标题。包内同一二进制另开独立测试配置，从默认地图接入原本的预热区块，用实际 Space 和 W 进入并移动。当时的碎片 DLL 在普通窗交互中真实装入，SHA 与工程原版完全相同。B1 实体图、全图、退出回位和 SP1 壁灯两档也通过包内四项回归。日志保留 VSM 与 ConsoleManager 性能告警，正式 Editor 在首次启动期间仍运行。验收报告和启动程序见 Saved/RuntimeParity/main-2472238a-native-default-launch-win64/report.json。这个 DLL（NativeAOT 编译的 GlassNative）后来退役了：碎玻璃改由 `Migration/UnrealCore` 里不依赖引擎的 `FrontRoomsGlassFracture.hpp` 和 `FrontRoomsGlassFractureMesh.hpp` 计算，`FrontRooms.Windows.FractureRecords` 拿原版存下的记录核对它。仓库的 Win64 打包脚本不再检查这个库，仍会重新收集装包依赖，并确认归档里有启动器和游戏程序。`Migration/UnrealGlass` 是旧库的源码，游戏和打包都不用它。
 
 Unity 6000.6.3f1 实际执行原楼梯牌烘焙，输出两种远门牌、十种语言、60 张色彩／法线／遮罩图。全部图像按源报告重新核对 SHA-256。记录见 Saved/RuntimeParity/main-2472238a-stair-door-plates-unity/report.json。SP7 第 23 项另从实际 Unity Scene4 导出。待触发时同一砖块位移为 0，触发后所选砖向内移动 7.8488 厘米并转 4.7093 度。站立两秒的位移是 1.4581 厘米，五秒后低于 0.01 厘米。收束后精确归位。记录见 Saved/RuntimeParity/main-2472238a-sp7-sees-r16-unity/report.json。
 

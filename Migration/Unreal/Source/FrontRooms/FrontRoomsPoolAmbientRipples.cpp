@@ -257,6 +257,9 @@ namespace FrontRoomsPoolAmbientRipples
             Covariance.OutputType = CMOT_Float3;
             Input(*Shader, TEXT("RingCovariance"), Rings, 2);
         }
+        auto& Slow = Shader->AdditionalOutputs.AddDefaulted_GetRef();
+        Slow.OutputName = SlowNormalPin;
+        Slow.OutputType = CMOT_Float3;
         Shader->RebuildOutputs();
         Input(*Shader, TEXT("PositionCm"), &PositionCm);
         Input(*Shader, TEXT("Clock"), &RippleClock);
@@ -292,6 +295,10 @@ struct WaterRipple
         float2 a = tex.SampleGrad(smp, float3(uv, s0), dx, dy).rg;
         float2 b = tex.SampleGrad(smp, float3(uv, s1), dx, dy).rg;
         return lerp(a, b, blend) * 2 - 1;
+    }
+    float2 Frame(Texture2DArray tex, SamplerState smp, float2 uv, float phase, float slices, float mip)
+    {
+        return tex.SampleLevel(smp, float3(uv, min(floor(frac(phase) * slices), slices - 1)), mip).rg * 2 - 1;
     }
     float2 Footprint(float2 p)
     {
@@ -355,6 +362,14 @@ float2 variance = m * m * (.5 * FineStats.y * (fa + fb) + LongStats.y * fl + iso
 // Single Layer Water has one perceptual roughness. Preserve the trace of the source slope covariance.
 float alphaSquared = .012 * .012 + max(0, variance.x + variance.y + Rings.z);
 WaterRoughness = sqrt(sqrt(saturate(alphaSquared)));
+// The same water without its quickest ripples, which swing more than ten times a second and are shorter than 3 cm. The eye sees what
+// they bend only as a softness; followed exactly, they tear the edges of whatever lies below into shreds.
+float slowMip = max(3, log2(max(finePixels.x, 1)));
+float2 slowA = wave.Frame(Fine, FineSampler, uvA, t / FineGeometry.w, FineGeometry.z, slowMip);
+float2 slowB = wave.Frame(Fine, FineSampler, uvB, t * .8613 / FineGeometry.w + .5, FineGeometry.z, slowMip);
+slowB = float2(.6*slowB.x + .8*slowB.y, -.8*slowB.x + .6*slowB.y);
+float2 slowSlope = Rings.xy + m * ((slowA + slowB) * (.70710678 * FineStats.x) + lWorld * LongStats.x);
+SlowNormal = normalize(float3(-slowSlope.y, -slowSlope.x, 1));
 return normalize(float3(-slope.y, -slope.x, 1));
 )FR");
         if (bPlanarCovariance)

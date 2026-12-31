@@ -621,14 +621,14 @@ namespace FrontRoomsProceduralLighting
                 if (!Shaft && DustShafts < MaxDustShafts)
                 {
                     const auto Source = Fixture.RelativeLightLocation / CentimetersPerMeter;
-                    const auto Create = [&](double North, FVector2D LensHalf)
+                    const auto Create = [&](double North, FVector2D LensHalf, int32 SeedOffset = 0)
                     {
                         const FVector Lens = Fixture.RelativeLightLocation + FVector(North, 0.0, LightDrop - 3.0);
-                        return FrontRoomsFixtureDust::Create(Owner, Root, Lens, Fixture.Color, FVector2D(Source.Y, Source.X), LensHalf);
+                        return FrontRoomsFixtureDust::Create(Owner, Root, Lens, Fixture.Color, FVector2D(Source.Y, Source.X), LensHalf, SeedOffset);
                     };
                     using namespace FrontRoomsSquareLamps;
                     Shaft = bPair ? Create(-HalfOffsetCm, DustHalfMetres) : Create(LensNorthOffset, FrontRoomsFixtureDust::LongLensHalfMetres);
-                    if (bPair) Fixture.NorthDust = Create(HalfOffsetCm, DustHalfMetres);
+                    if (bPair) Fixture.NorthDust = Create(HalfOffsetCm, DustHalfMetres, FrontRoomsFixtureDust::SecondLensSeed);
                     Fixture.Dust = Shaft;
                     DustShafts += Shaft ? 1 : 0;
                 }

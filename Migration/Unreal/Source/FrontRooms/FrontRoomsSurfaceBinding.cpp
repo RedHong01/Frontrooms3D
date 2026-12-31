@@ -1,6 +1,7 @@
 #include "FrontRoomsSurfaceBinding.h"
 #include "FrontRoomsPlacardPhosphor.h"
 #include "FrontRoomsTitleDoorMaterials.h"
+#include "FrontRoomsGlassMaterial.h"
 #include "FrontRoomsDeskFob.h"
 #include "FrontRoomsExitEnvironment.h"
 #include "FrontRoomsRunArtMaterials.h"
@@ -25,7 +26,9 @@ UMaterialInterface* FrontRoomsSurfaceBinding::PrepareForDraw(UMaterialInterface*
         const auto* Resource = Material->GetMaterialResource(GMaxRHIShaderPlatform);
         if (!Resource || !Resource->IsGameThreadShaderMapComplete())
         {
-            Material->CacheShaders(EMaterialShaderPrecompileMode::Synchronous);
+            // In the background, and then wait. Asked for at once, a shader map that nobody had wanted before compiles, but an editor
+            // that builds shaders on demand never marks it as done and drops it without a word: the surface then draws black.
+            Material->CacheShaders(EMaterialShaderPrecompileMode::Default);
             if (auto* Pending = Material->GetMaterialResource(GMaxRHIShaderPlatform);
                 Pending && !Pending->IsGameThreadShaderMapComplete())
             {
@@ -217,7 +220,8 @@ namespace
         bool bPlacard = false;
         bool bPlacardLens = false;
         bool bGlass = false;
-        TSharedPtr<FJsonObject> ReceptionGlassProfile;
+        TSharedPtr<FJsonObject> GlassProfile;
+        FTextureInput GlassGrime;
         bool bMasked = false;
         bool bPackedCavity = false;
         bool bPackedMetallic = false;
@@ -357,7 +361,7 @@ namespace
         FString SourceShader;
         Value->TryGetStringField(TEXT("shaderGuid"), SourceShader);
         Profile.bGlass = SourceShader == TEXT("13d6ede322bfb428b87e9878b8586c28");
-        if (Profile.bGlass && Profile.Name == TEXT("Glass_WiredBalanced")) Profile.ReceptionGlassProfile = Value;
+        if (Profile.bGlass) Profile.GlassProfile = Value;
         Profile.bPackedCavity = SourceShader == TEXT("38dd6d7df75f84369b8237ac8848106c");
         const TSharedPtr<FJsonObject> Scalars = ObjectField(*Value, TEXT("scalarParameters"));
         const TSharedPtr<FJsonObject> Colors = ObjectField(*Value, TEXT("colorParameters"));
@@ -381,6 +385,8 @@ namespace
         Profile.Cutoff = FMath::Clamp(Number(Parameters, TEXT("OpacityMaskClipValue"), 0.5f), 0.0f, 1.0f);
         Profile.Opacity = FMath::Clamp(Profile.bGlass ? Number(Scalars, TEXT("_AlphaFace"), 0.2f) : Profile.BaseColor.A, 0.0f, 1.0f);
         if (Number(Scalars, TEXT("_UseEmission"), 1.0f) < 0.5f) Profile.Emission = FLinearColor::Black;
+        const bool bBrokenGlass = Profile.Name == TEXT("Glass_Edge") || Profile.Name == TEXT("Glass_Shard");
+        if (bBrokenGlass) Profile.BaseColor = LinearSurfaceColor(Profile.BaseColor);
         if (Profile.bPackedCavity)
         {
             // ShaderLab Color swatches are authored in sRGB; tile vectors are in metres.
@@ -493,6 +499,7 @@ namespace
                 else if (Profile.bPrintedPaper && Property == TEXT("_SubstrateMap")) Input = &Profile.Substrate;
                 else if (!Profile.bPrintedPaper && (Property == TEXT("_BaseMap") || Property == TEXT("_MainTex"))) Input = &Profile.Albedo;
                 else if (Property == TEXT("_BumpMap") || Property == TEXT("_NormalMap") || (Profile.bGlass && Property == TEXT("_SmearNormal"))) Input = &Profile.Normal;
+                else if (Profile.bGlass && Property == TEXT("_GrimeMap")) Input = &Profile.GlassGrime;
                 else if ((Profile.bPackedCavity && Property == TEXT("_MaskMap")) || (Property == TEXT("_SmoothnessMap") && Channel == TEXT("S"))) Input = &Profile.SmoothnessMap;
                 else if (Property == TEXT("_EmissionMap") && (Profile.bFixtureLens || Profile.bRelayLens || Profile.bPlacard ||
                     FrontRoomsRunArt::HasFixtureEmissionDrive(Profile.Name) || !Profile.Emission.Equals(FLinearColor::Black))) Input = &Profile.Emissive;
@@ -641,7 +648,8 @@ namespace
             Serialized += TEXT("Wire mesh shared URP Lit base-map UVs version 1\n");
         }
         if (Profile.Name == TEXT("Prop_KeyTagNo")) Serialized += TEXT("Key tag atlas transform version 1\n");
-        if (Profile.ReceptionGlassProfile) Serialized += TEXT("Reception wired glass projection version 1\n");
+        if (Profile.GlassProfile) Serialized += FrontRoomsGlassMaterial::Version();
+        if (bBrokenGlass) Serialized += TEXT("Decoded fracture glass colour version 1\n");
         if (Profile.bFixtureLens) Serialized += TEXT("Fixture lens instance RGB version 1\n");
         if (Profile.bRelayLens) Serialized += TEXT("Relay lens material parameter version 1\n");
         if (FrontRoomsRunArt::HasFixtureEmissionDrive(Profile.Name)) Serialized += TEXT("Run corridor per-fixture emission version 1\n");
@@ -1744,9 +1752,21 @@ return lerp(SourceColor * (1.0 - 0.35 * wear.r), ChipColor, wear.a);
             Material.BlendMode = BLEND_AlphaComposite;
             Material.bDisableDepthTest = false;
         }
-        if (Profile.ReceptionGlassProfile)
+        if (Profile.GlassProfile)
         {
-            FrontRoomsTitleDoorMaterials::BuildReceptionWiredGlass(Material, Profile.ReceptionGlassProfile);
+            const bool bDoorLite = Profile.Name.StartsWith(TEXT("Glass_Wired")) || Profile.Name.StartsWith(TEXT("Glass_Tempered"));
+            if (bDoorLite) FrontRoomsTitleDoorMaterials::BuildDoorLite(Material, Profile.GlassProfile);
+            else
+            {
+                const auto Scalars = ObjectField(*Profile.GlassProfile, TEXT("scalarParameters"));
+                const auto Colors = ObjectField(*Profile.GlassProfile, TEXT("colorParameters"));
+                FrontRoomsGlassMaterial::FBuild Pane;
+                Pane.Grime = Profile.GlassGrime.Texture;
+                Pane.Relief = Profile.Normal.Texture;
+                FrontRoomsGlassMaterial::Build(Material,
+                    [&](const TCHAR* Property, float Default) { return Number(Scalars, Property, Default); },
+                    [&](const TCHAR* Property, FLinearColor Default) { return Color(Colors, Property, Default); }, Pane);
+            }
             Material.PostEditChange();
             Material.MarkPackageDirty();
             return;
@@ -2114,6 +2134,30 @@ bool GeneratePlacardLens(const TArray<TSharedPtr<FJsonValue>>& Profiles)
     UE_LOG(LogTemp, Display, TEXT("Prop_LensNonGlare premultiplied material validated at %s (updated=%s)."),
         *Material->GetPathName(), bChanged ? TEXT("yes") : TEXT("no"));
     return true;
+}
+
+bool GenerateGlass(const TArray<TSharedPtr<FJsonValue>>& Profiles)
+{
+    int32 Written = 0, Kept = 0;
+    bool bValid = true;
+    for (const auto& Value : Profiles)
+    {
+        const TSharedPtr<FJsonObject>* Record = nullptr;
+        FString Name, SourceShader, Error;
+        if (!Value || !Value->TryGetObject(Record) || !Record || !(*Record)->TryGetStringField(TEXT("name"), Name) ||
+            !(*Record)->TryGetStringField(TEXT("shaderGuid"), SourceShader)) continue;
+        if (SourceShader != TEXT("13d6ede322bfb428b87e9878b8586c28") && Name != TEXT("Glass_Edge") && Name != TEXT("Glass_Shard")) continue;
+        FProfileInputs Profile;
+        bool bChanged = false;
+        if (!ReadInputs(Record->ToSharedRef(), Profile, Error) || !CreateMaterial(Profile, bChanged, Error))
+        {
+            UE_LOG(LogTemp, Error, TEXT("Glass %s was not saved: %s"), *Name, *Error);
+            bValid = false;
+        }
+        else ++(bChanged ? Written : Kept);
+    }
+    UE_LOG(LogTemp, Display, TEXT("Glass from the source manifest: %d written, %d already current."), Written, Kept);
+    return bValid && Written + Kept > 0;
 }
 
 bool GenerateSP4Laylight(const TArray<TSharedPtr<FJsonValue>>& Profiles)

@@ -1,0 +1,170 @@
+// What a broken door or window sheds. One baked mesh holds many small bodies; a small float texture, written once a frame,
+// says where each of them is. Sizes, cover, erosion and the light's forward scatter follow the original's FrontRoomsDoorGrit,
+// FrontRoomsDoorHaze and FrontRoomsDoorDustSkin shaders. Lengths are centimetres in the doorway's own frame.
+#pragma once
+
+// Every body owns this many texels in a row, and a row holds this many bodies.
+#define FR_BREAK_TEXELS 4
+#define FR_BREAK_ROW 64
+
+struct FRBreakBody
+{
+    float4 A, B, C, D;
+};
+
+FRBreakBody FRBreakLoad(Texture2D Data, float Index)
+{
+    uint I = (uint)(Index + 0.5);
+    uint2 At = uint2(I % FR_BREAK_ROW * FR_BREAK_TEXELS, I / FR_BREAK_ROW);
+    FRBreakBody Body;
+    Body.A = Data.Load(int3(At, 0));
+    Body.B = Data.Load(int3(At + uint2(1, 0), 0));
+    Body.C = Data.Load(int3(At + uint2(2, 0), 0));
+    Body.D = Data.Load(int3(At + uint2(3, 0), 0));
+    return Body;
+}
+
+float3 FRBreakTurn(float4 Q, float3 V)
+{
+    float3 T = 2.0 * cross(Q.xyz, V);
+    return V + Q.w * T + cross(Q.xyz, T);
+}
+
+float FRBreakHash(float X)
+{
+    X = frac(X * 0.1031);
+    X *= X + 33.33;
+    return frac(X * (X + X));
+}
+
+// ---- grains. A: centre, diameter. B: velocity in cm/s, own number 0..1. C: colour. Never thinner than a pixel: what a finer grain
+// would cover decides whether it is drawn at all, once for its whole life, so nothing flickers.
+
+struct FRBreakGrain
+{
+    float3 Position, Normal;                          // relative to the camera
+    float2 At;                                        // across the streak, along it (in widths)
+    float Aspect, Keep, Shape;
+};
+
+FRBreakGrain FRBreakGrainAt(float3 Centre, float3 Velocity, float Diameter, float Roll, float2 Corner, float3 Forward,
+    float PixelsPerRadian, float Far, float Clock)
+{
+    FRBreakGrain Grain;
+    float3 Eye = normalize(Centre);
+    float Depth = max(dot(Centre, Forward), 1.0);
+    // The drawn size is the real one within 1.2 m and grows a little up to 3 m.
+    float Pixels = Diameter * lerp(1.0, Far, saturate((Depth - 120.0) / 180.0)) * PixelsPerRadian / Depth;
+    float PixelCm = Depth / PixelsPerRadian;
+    float Width = max(Pixels, 1.0) * PixelCm;
+    // A moving grain is a streak as long as its way in 1/120 s.
+    float3 Way = Velocity / 120.0;
+    Way -= Eye * dot(Way, Eye);
+    float Length = length(Way);
+    float3 Along = Length > 1e-4 ? Way / Length : normalize(cross(Eye, abs(Eye.z) < 0.9 ? float3(0, 0, 1) : float3(1, 0, 0)));
+    Length = min(Length, 24.0 * PixelCm);
+    float3 Across = cross(Eye, Along);
+    float Whole = Length + Width;
+    Grain.Position = Centre - Along * (Length * 0.5) + Along * (Corner.y * Whole * 0.5) + Across * (Corner.x * Width * 0.5);
+    Grain.Aspect = Whole / Width;
+    Grain.At = float2(Corner.x * 0.5 + 0.5, (Corner.y * 0.5 + 0.5) * Grain.Aspect);
+    Grain.Keep = saturate(Pixels) - FRBreakHash(Roll * 917.0 + 3.0);
+    Grain.Shape = floor(Roll * 7.999);
+    // Grains tumble: each one has its own turning normal.
+    float T = Clock * (2.0 + Grain.Shape) + Roll * 6.25, B = Roll * 612.0;
+    float3 N = float3(sin(T) * cos(B), sin(T) * sin(B), cos(T));
+    Grain.Normal = dot(N, Eye) > 0.0 ? -N : N;
+    return Grain;
+}
+
+// Eight silhouettes side by side; the ends of a streak are the ends of the grain.
+float2 FRBreakGrainUV(float2 At, float Aspect, float Shape)
+{
+    float V = At.y < 0.5 ? At.y : (Aspect - At.y < 0.5 ? 1.0 - (Aspect - At.y) : 0.5);
+    return float2((Shape + At.x) / 8.0, 1.0 - V);
+}
+
+// ---- wisps. A: centre, size. B: velocity, roll. C: colour, depth of dust. D: erosion, shown, frame, aspect.
+
+struct FRBreakWisp
+{
+    float3 Position;
+    float2 UV;
+};
+
+FRBreakWisp FRBreakWispAt(FRBreakBody Body, float3 Centre, float3 Velocity, float2 Corner)
+{
+    FRBreakWisp Wisp;
+    float3 Back = -normalize(Centre);
+    float3 Seen = Velocity - Back * dot(Velocity, Back), Upright = float3(0, 0, 1) - Back * Back.z;
+    float3 Up = dot(Seen, Seen) > 4.0 ? normalize(Seen) : (dot(Upright, Upright) > 1e-4 ? normalize(Upright) : float3(1, 0, 0));
+    float3 Right = cross(Back, Up);
+    float S, C;
+    sincos(Body.B.w * 0.6, S, C);
+    float Aspect = max(Body.D.w, 1.0);
+    float2 Half = Body.A.w * 0.5 * float2(rsqrt(Aspect), sqrt(Aspect));
+    // Wholly inside the clear space before the eye: nothing to draw.
+    if (-dot(Centre, Back) < 25.0 - Half.y) Half = 0.0;
+    Wisp.Position = Centre + (Right * C + Up * S) * (Corner.x * Half.x) + (Up * C - Right * S) * (Corner.y * Half.y);
+    float Frame = floor(Body.D.z + 0.5);
+    Wisp.UV = float2((fmod(Frame, 4.0) + Corner.x * 0.5 + 0.5) * 0.25, 1.0 - (floor(Frame / 4.0) + Corner.y * 0.5 + 0.5) * 0.5);
+    return Wisp;
+}
+
+// The thin parts and the gaps between the filaments clear first.
+float FRBreakWispCover(float2 Map, float Depth, float Erosion, float Shown, float BehindCm, float EyeCm)
+{
+    float Dust = Map.x * saturate((Map.y - Erosion) * 6.0);
+    return min((1.0 - exp(-Depth * Dust * Shown)) * saturate(BehindCm / 15.0) * saturate((EyeCm - 25.0) / 35.0), 0.30);
+}
+
+// Dust scatters forward: a wisp between the eye and a lamp glows, one lit from the eye's side hardly shows.
+float FRBreakScatter(float Cos)
+{
+    return min(0.64 / pow(1.36 - 1.2 * Cos, 1.5), 6.0);
+}
+
+// What the engine's own volume lighting leaves out of the original's sum over the lamps, per unit of colour: it gives a wisp nothing from
+// a lamp behind the eye and an eighth of what it should get from one ahead. The light volume holds the lamps' sum and its main direction.
+float3 FRBreakHazeLight(float3 At, float3 Away)
+{
+#if defined(SceneColorCopyTexture) && defined(UseBasePassSkylight)
+    float3 Close = (At - View.TranslucencyLightingVolumeMin[0].xyz) * View.TranslucencyLightingVolumeInvSize[0].xyz;
+    float3 Wide = (At - View.TranslucencyLightingVolumeMin[1].xyz) * View.TranslucencyLightingVolumeInvSize[1].xyz;
+    float3 Rim = saturate((0.5 - abs(Close - 0.5)) * 6.0);
+    float Share = Rim.x * Rim.y * Rim.z;
+    float3 Sum = lerp(
+        Texture3DSampleLevel(TranslucentBasePass.TranslucencyLightingVolumeAmbientOuter, View.SharedBilinearClampedSampler, Wide, 0).rgb,
+        Texture3DSampleLevel(TranslucentBasePass.TranslucencyLightingVolumeAmbientInner, View.SharedBilinearClampedSampler, Close, 0).rgb,
+        Share) / 0.282095;
+    float3 Side = lerp(
+        Texture3DSampleLevel(TranslucentBasePass.TranslucencyLightingVolumeDirectionalOuter, View.SharedBilinearClampedSampler, Wide, 0).rgb,
+        Texture3DSampleLevel(TranslucentBasePass.TranslucencyLightingVolumeDirectionalInner, View.SharedBilinearClampedSampler, Close, 0).rgb,
+        Share) / 0.488603;
+    float3 From = float3(-Side.z, -Side.x, Side.y);   // the order and the signs of the engine's second band
+    float Pull = length(From);
+    float Cos = dot(From, Away) / max(Pull, 1e-6);
+    float OneSided = saturate(Pull / max(dot(Sum, float3(0.3, 0.59, 0.11)), 1e-6));
+    return Sum * max(lerp(1.0, FRBreakScatter(Cos), OneSided) - max(0.25 + 0.5 * Cos * OneSided, 0.0), 0.0);
+#else
+    return 0.0;
+#endif
+}
+
+// Lamps that the light volume does not hold: the game sends their sum and its pull towards them.
+float3 FRBreakLampLight(float3 Sum, float3 From, float3 Away)
+{
+    float Pull = length(From);
+    float OneSided = saturate(Pull / max(dot(Sum, float3(0.3, 0.59, 0.11)), 1e-6));
+    return Sum * lerp(1.0, FRBreakScatter(dot(From, Away) / max(Pull, 1e-6)), OneSided);
+}
+
+// ---- the dust that stays on the floor
+
+float FRBreakFloorCover(float Density, float3 FloorColour, float Hard, float2 AtCm)
+{
+    float Pile = Hard > 0.5 ? 1.0 : lerp(0.5, 1.0, saturate((dot(FloorColour, float3(0.2126, 0.7152, 0.0722)) - 0.12) / 0.3));
+    float2 Cell = floor(AtCm * 9.0);
+    float Grain = Hard > 0.5 && Density > 0.3 ? 0.6 + 0.8 * FRBreakHash(dot(Cell, float2(1.0, 57.0))) : 1.0;
+    return saturate(0.35 * Density * Pile * Grain);
+}

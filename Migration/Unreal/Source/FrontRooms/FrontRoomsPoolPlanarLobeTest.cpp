@@ -278,9 +278,13 @@ bool FFrontRoomsPoolPlanarLobeTest::RunTest(const FString&)
         GEngine->DestroyWorldContext(World);
         return false;
     }
-    auto* Water = Plane(*Owner, *Mesh, *Stock, 0.);
+    // The ripples bend the checker below them. They stand still here, because the stages are compared pixel by pixel.
+    auto* Native = UMaterialInstanceDynamic::Create(Stock, Owner);
+    Native->SetScalarParameterValue(RippleMotionParameter, 0.f);
+    auto* Water = Plane(*Owner, *Mesh, *Native, 0.);
     auto* Card = Plane(*Owner, *Mesh, *CardMaterial, -55.);
     auto* Mid = UMaterialInstanceDynamic::Create(Alternative, Water);
+    Mid->SetScalarParameterValue(RippleMotionParameter, 0.f);
 
     auto* Capture = NewObject<USceneCaptureComponent2D>(Owner);
     Owner->AddInstanceComponent(Capture);

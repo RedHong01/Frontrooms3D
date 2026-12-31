@@ -4,6 +4,7 @@
 
 class UMaterialInterface;
 class UStaticMesh;
+namespace frontrooms::migration::glass_fracture { struct Pattern; }
 
 struct FFrontRoomsWindowFractureInput
 {
@@ -48,12 +49,14 @@ struct FFrontRoomsWindowFractureData
     FFrontRoomsGlassMeshData FrameTeeth;
     TArray<FFrontRoomsGlassShard> Shards;
     TArray<FVector3f> ShardHullPoints;
+    // Outlines, crater and chips: what the glass powder starts from.
+    TSharedPtr<const frontrooms::migration::glass_fracture::Pattern, ESPMode::ThreadSafe> Pattern;
 };
 
-// Only copies data from the native DLL. UObject and render state are created
+// Pure arithmetic, safe on a worker thread. UObject and render state are created
 // separately on the game thread when the corresponding crack stage is shown.
 TSharedPtr<const FFrontRoomsWindowFractureData, ESPMode::ThreadSafe>
 GenerateFrontRoomsWindowFracture(const FFrontRoomsWindowFractureInput& Input);
 
 UStaticMesh* BuildFrontRoomsGlassStage(UObject* Outer, const FFrontRoomsGlassMeshData& Source,
-    UMaterialInterface* Glass, UMaterialInterface* Edges, UMaterialInterface* Foil = nullptr);
+    UMaterialInterface* Glass, UMaterialInterface* Foil = nullptr);

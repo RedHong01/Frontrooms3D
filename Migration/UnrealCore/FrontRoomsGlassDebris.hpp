@@ -10,7 +10,10 @@ struct GlassMotionVector final {
     float x = 0.f, y = 0.f, z = 0.f;
 
     GlassMotionVector operator+(GlassMotionVector other) const { return {x + other.x, y + other.y, z + other.z}; }
+    GlassMotionVector operator-(GlassMotionVector other) const { return {x - other.x, y - other.y, z - other.z}; }
     GlassMotionVector operator*(float factor) const { return {x * factor, y * factor, z * factor}; }
+    GlassMotionVector& operator+=(GlassMotionVector other) { return *this = *this + other; }
+    GlassMotionVector& operator-=(GlassMotionVector other) { return *this = *this - other; }
     float Length() const { return std::sqrt(x * x + y * y + z * z); }
     GlassMotionVector Unit() const {
         const float length = Length();
@@ -22,6 +25,56 @@ inline GlassMotionVector Cross(GlassMotionVector a, GlassMotionVector b) {
     return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
 }
 
+inline float Dot(GlassMotionVector a, GlassMotionVector b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+
+// A rotation, as a unit quaternion.
+struct GlassMotionTurn final {
+    static constexpr float Radians = 3.14159265358979f / 180.f;
+    float x = 0.f, y = 0.f, z = 0.f, w = 1.f;
+
+    static GlassMotionTurn About(GlassMotionVector axis, float radians) {
+        const float s = std::sin(radians * .5f);
+        return {axis.x * s, axis.y * s, axis.z * s, std::cos(radians * .5f)};
+    }
+    // Degrees about z, then x, then y.
+    static GlassMotionTurn Euler(float xDegrees, float yDegrees, float zDegrees) {
+        return About({0, 1, 0}, yDegrees * Radians) * About({1, 0, 0}, xDegrees * Radians) * About({0, 0, 1}, zDegrees * Radians);
+    }
+    // z along forward, y as close to up as that allows.
+    static GlassMotionTurn Look(GlassMotionVector forward, GlassMotionVector up) {
+        const auto Z = forward.Unit(), X = Cross(up, Z).Unit(), Y = Cross(Z, X);
+        const float trace = X.x + Y.y + Z.z;
+        if (trace > 0.f) {
+            const float s = .5f / std::sqrt(trace + 1.f);
+            return {(Y.z - Z.y) * s, (Z.x - X.z) * s, (X.y - Y.x) * s, .25f / s};
+        }
+        if (X.x > Y.y && X.x > Z.z) {
+            const float s = 2.f * std::sqrt(1.f + X.x - Y.y - Z.z);
+            return {.25f * s, (Y.x + X.y) / s, (Z.x + X.z) / s, (Y.z - Z.y) / s};
+        }
+        if (Y.y > Z.z) {
+            const float s = 2.f * std::sqrt(1.f + Y.y - X.x - Z.z);
+            return {(Y.x + X.y) / s, .25f * s, (Z.y + Y.z) / s, (Z.x - X.z) / s};
+        }
+        const float s = 2.f * std::sqrt(1.f + Z.z - X.x - Y.y);
+        return {(Z.x + X.z) / s, (Z.y + Y.z) / s, .25f * s, (X.y - Y.x) / s};
+    }
+    GlassMotionTurn operator*(GlassMotionTurn b) const {
+        return {w * b.x + x * b.w + y * b.z - z * b.y, w * b.y + y * b.w + z * b.x - x * b.z,
+            w * b.z + z * b.w + x * b.y - y * b.x, w * b.w - x * b.x - y * b.y - z * b.z};
+    }
+    GlassMotionTurn Back() const { return {-x, -y, -z, w}; }
+    GlassMotionVector operator*(GlassMotionVector v) const {
+        const GlassMotionVector t{2.f * (y * v.z - z * v.y), 2.f * (z * v.x - x * v.z), 2.f * (x * v.y - y * v.x)};
+        return {v.x + w * t.x + y * t.z - z * t.y, v.y + w * t.y + z * t.x - x * t.z, v.z + w * t.z + x * t.y - y * t.x};
+    }
+    // Turned on by a spin (radians per second) for some seconds.
+    GlassMotionTurn Spun(GlassMotionVector spin, float seconds) const {
+        const float rate = spin.Length();
+        return rate > 1.e-4f ? About(spin * (1.f / rate), rate * seconds) * *this : *this;
+    }
+};
+
 struct GlassShardLaunch final {
     static constexpr float ObjectStop = .050f;
     float seconds = 0.f;
@@ -31,7 +84,7 @@ struct GlassShardLaunch final {
 
 // The independent keyed roll used by the authored per-shard launch rules in
 // FrontRoomsGlassDebrisWorld.PlanRelease and FrontRoomsGlassFractureMeshes.Rand01.
-inline float GlassLookRoll(std::uint32_t seed, unsigned salt, unsigned a, unsigned b = 0) {
+inline double GlassRoll(std::uint32_t seed, unsigned salt, unsigned a, unsigned b = 0) {
     std::uint64_t z = std::uint64_t(seed) * 0x9E3779B97F4A7C15ull ^
         std::uint64_t(salt) * 0xC2B2AE3D27D4EB4Full ^
         std::uint64_t(a) * 0x165667B19E3779F9ull ^
@@ -39,7 +92,10 @@ inline float GlassLookRoll(std::uint32_t seed, unsigned salt, unsigned a, unsign
     z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
     z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
     z ^= z >> 31;
-    return static_cast<float>(static_cast<double>(z >> 11) * (1.0 / 9007199254740992.0));
+    return static_cast<double>(z >> 11) * (1.0 / 9007199254740992.0);
+}
+inline float GlassLookRoll(std::uint32_t seed, unsigned salt, unsigned a, unsigned b = 0) {
+    return static_cast<float>(GlassRoll(seed, salt, a, b));
 }
 
 inline GlassShardLaunch PlanGlassShard(std::uint32_t seed, unsigned id, int wave,

@@ -1,4 +1,5 @@
 #include "FrontRoomsStructuresSP4.h"
+#include "FrontRoomsGlassPane.h"
 #include "FrontRoomsPhotometry.h"
 #include "FrontRoomsStructuresSP4BladeField.h"
 #include "FrontRoomsStructuresSP4LaylightArt.h"
@@ -254,6 +255,7 @@ namespace FrontRoomsStructuresSP4
                 if (!Mesh.TriangleCount()) return nullptr;
                 auto& Draw=AddComponent<UDynamicMeshComponent>();
                 Draw.ConfigureMaterialSet(Materials);
+                FrontRoomsGlassPane::Frame(Mesh,Glass);
                 Draw.SetMesh(MoveTemp(Mesh));
                 Draw.SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
                 Draw.SetCanEverAffectNavigation(false);

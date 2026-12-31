@@ -2,6 +2,7 @@
 #include "FrontRoomsSurfaceBinding.h"
 
 #include "FrontRoomsAudioBridge.h"
+#include "FrontRoomsDoorBreakKits.h"
 #include "FrontRoomsProceduralWorld.h"
 #include "FrontRoomsWindowFrameFallback.h"
 
@@ -118,9 +119,6 @@ AFrontRoomsStreamedWindow::AFrontRoomsStreamedWindow()
         TEXT("/Game/FrontRooms/UnityImported/Materials/M_Prop_Brass.M_Prop_Brass"));
     static const ConstructorHelpers::FObjectFinder<UMaterialInterface> SatinBrassSash(
         TEXT("/Game/FrontRooms/UnityImported/Materials/M_Prop_BrassSatin.M_Prop_BrassSatin"));
-    static const ConstructorHelpers::FObjectFinder<UMaterialInterface> FractureEdge(
-        TEXT("/Game/FrontRooms/UnityImported/Materials/M_Glass_Edge.M_Glass_Edge"));
-    GlassEdge = FractureEdge.Object;
     WoodFrame = Wood.Object;
     SteelFrame = Steel.Object;
     Cube = Box.Object;
@@ -147,8 +145,10 @@ void AFrontRoomsStreamedWindow::InitializeWindow(FFrontRoomsDoorEdgeKey Key, FFr
     Rest = WindowRest;
     if (Rest.stage == 1) Rest.paneHold = FMath::Max(Rest.paneHold, WindowUnits::Crack1);
     if (Rest.stage == 2) Rest.paneHold = FMath::Max(Rest.paneHold, WindowUnits::Crack2);
+    RestoredStage = Rest.stage;
     bSashPryEnabled = bSashPry;
     bFoiledWindow = bFoiled;
+    if (!Rest.IsOpen()) UFrontRoomsDoorBreakKits::PrepareDust(GetWorld());
 
     const float RoomFace = bRoomOnPositiveSide ? 0.f : 180.f;
     FoilPivot->SetRelativeRotation(FRotator(0.f, RoomFace, 0.f));
@@ -329,7 +329,7 @@ void AFrontRoomsStreamedWindow::ApplyGlassLook()
     }
 
     if (Rest.stage == 1 && Fracture && !FractureFinsAsset)
-        FractureFinsAsset = BuildFrontRoomsGlassStage(this, Fracture->CrackFins, GlassSurface, GlassEdge);
+        FractureFinsAsset = BuildFrontRoomsGlassStage(this, Fracture->CrackFins, GlassSurface);
     FractureFins->SetStaticMesh(FractureFinsAsset);
     FractureFins->SetVisibility(Rest.stage == 1 && FractureFinsAsset);
 
@@ -342,9 +342,9 @@ void AFrontRoomsStreamedWindow::ApplyGlassLook()
             {
                 auto Posed = Fracture->SeparatedPane;
                 AddFrontRoomsGlassFoil(Posed, FoilLayout);
-                FracturePaneAsset = BuildFrontRoomsGlassStage(this, Posed, GlassSurface, GlassEdge, FoilMaterial);
+                FracturePaneAsset = BuildFrontRoomsGlassStage(this, Posed, GlassSurface, FoilMaterial);
             }
-            else FracturePaneAsset = BuildFrontRoomsGlassStage(this, Fracture->SeparatedPane, GlassSurface, GlassEdge);
+            else FracturePaneAsset = BuildFrontRoomsGlassStage(this, Fracture->SeparatedPane, GlassSurface);
         }
         if (FracturePaneAsset) Desired = FracturePaneAsset;
     }
@@ -356,9 +356,9 @@ void AFrontRoomsStreamedWindow::ApplyGlassLook()
             {
                 auto Teeth = Fracture->FrameTeeth;
                 AddFrontRoomsGlassFoil(Teeth, FoilLayout);
-                FractureTeethAsset = BuildFrontRoomsGlassStage(this, Teeth, GlassSurface, GlassEdge, FoilMaterial);
+                FractureTeethAsset = BuildFrontRoomsGlassStage(this, Teeth, GlassSurface, FoilMaterial);
             }
-            else FractureTeethAsset = BuildFrontRoomsGlassStage(this, Fracture->FrameTeeth, GlassSurface, GlassEdge);
+            else FractureTeethAsset = BuildFrontRoomsGlassStage(this, Fracture->FrameTeeth, GlassSurface);
         }
         Desired = FractureTeethAsset;
     }
@@ -372,6 +372,7 @@ void AFrontRoomsStreamedWindow::ApplyGlassLook()
     }
     GlassMesh->SetVisibility(Desired != nullptr);
     FoilTape->SetVisibility(Rest.stage < 2 || (Rest.stage == 2 && !FracturePaneAsset), true);
+    if (GlassBits.Follow(*GetRootComponent(), Fracture, Rest, RestoredStage)) SetActorTickEnabled(true);
 }
 
 void AFrontRoomsStreamedWindow::ApplyCollision()
@@ -526,7 +527,7 @@ void AFrontRoomsStreamedWindow::EmitHardwareCue(EHardwareCue Cue, FVector At)
 void AFrontRoomsStreamedWindow::Tick(float Seconds)
 {
     Super::Tick(Seconds);
-    const bool bShardsBusy = TickShards(Seconds);
+    const bool bShardsBusy = TickShards(Seconds) | GlassBits.Tick(Seconds);
     const bool bHardwareBusy = TickSashParts(Seconds);
     if (RiseSeconds < 0.f)
     {

@@ -1,0 +1,49 @@
+// Darkens creases: under furniture, along skirting boards, round door frames. The estimator, its radius, bias, contrast and
+// falloff are those of the original's screen-space occlusion. The noise turns every frame, and the temporal pass after it
+// averages it out. Lengths are centimetres.
+#pragma once
+
+float3 FRCreasePoint(float2 UV, float Depth)
+{
+    float2 Screen = (UV - View.ScreenPositionScaleBias.wz) / View.ScreenPositionScaleBias.xy;
+    return mul(float4(Screen * Depth, Depth, 1.0), View.ScreenToTranslatedWorld).xyz;
+}
+
+// 0 in the open, 1 in a deep crease.
+float FRCrease(float2 UV, float2 Pixel, float Depth, float3 Normal, int Samples)
+{
+    const float Radius = 45.0, Intensity = 1.6, Falloff = 4000.0;
+    if (Depth >= Falloff) return 0.0;
+    float3 Here = FRCreasePoint(UV, Depth);
+    float2 Noise = float2(InterleavedGradientNoise(Pixel, View.StateFrameIndexMod8), InterleavedGradientNoise(Pixel.yx + 37.0, View.StateFrameIndexMod8));
+    float Sum = 0.0;
+    for (int I = 0; I < Samples; ++I)
+    {
+        // A point in the half ball over the surface, the samples spread evenly over its volume.
+        float2 Roll = frac(Noise + float2(0.7548777, 0.5698403) * I);
+        float Up = Roll.x * 2.0 - 1.0, Around = Roll.y * 6.2831853;
+        float3 Way = float3(sqrt(1.0 - Up * Up) * float2(cos(Around), sin(Around)), Up);
+        Way *= (dot(Way, Normal) < 0.0 ? -1.0 : 1.0) * sqrt((I + 1.0) / Samples) * Radius;
+        float4 Clip = mul(float4(Here + Way, 1.0), View.TranslatedWorldToClip);
+        if (Clip.w <= 1.0) continue;
+        float2 At = Clip.xy / Clip.w * View.ScreenPositionScaleBias.xy + View.ScreenPositionScaleBias.wz;
+        At = clamp(At, View.BufferBilinearUVMinMax.xy, View.BufferBilinearUVMinMax.zw);
+        float There = CalcSceneDepth(At);
+        // What lies more than the radius before or behind the point belongs to something else.
+        if (abs(There - Clip.w) >= Radius) continue;
+        float3 To = FRCreasePoint(At, There) - Here;
+        Sum += max(dot(To, Normal) - 0.004 * Depth, 0.0) / (dot(To, To) + 1.0);
+    }
+    float Fade = 1.0 - Depth / Falloff;
+    return pow(saturate(Sum * Radius * Intensity * Fade * Fade / Samples), 0.6);
+}
+
+float3 FRCreaseShade(float3 Colour, float2 UV, float2 Pixel, float Depth, float3 Normal, float Model, float Held, float Strength,
+    float Samples)
+{
+    // Not the phone in the hand, nor water, whose light comes from below its surface, nor anything that shines by itself.
+    if (Strength <= 0.0 || Held > 0.5 || Model < 0.5 || abs(Model - SHADINGMODELID_SINGLELAYERWATER) < 0.5) return Colour;
+    float Shine = smoothstep(3.0, 8.0, dot(Colour, float3(0.2126, 0.7152, 0.0722)));
+    if (Shine >= 1.0) return Colour;
+    return Colour * (1.0 - Strength * (1.0 - Shine) * FRCrease(UV, Pixel, Depth, normalize(Normal), (int)(Samples + 0.5)));
+}

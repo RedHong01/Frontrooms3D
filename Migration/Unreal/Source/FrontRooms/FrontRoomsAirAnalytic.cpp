@@ -5,6 +5,7 @@
 #include "../../../UnrealCore/FrontRoomsAirMoteMath.hpp"
 #include "Engine/VolumeTexture.h"
 #include "FrontRoomsAirAnalyticMaterial.h"
+#include "FrontRoomsCreaseShade.h"
 #include "FrontRoomsProceduralAir.h"
 #include "FrontRoomsSquareLamps.h"
 #include "FrontRoomsWallRows.h"
@@ -425,6 +426,8 @@ namespace FrontRoomsAirAnalytic
                 Inputs.DensityNoise = DensityNoise.Get();
                 Inputs.AmbientBeforeAir = AmbientMaterial;
                 Inputs.TitleAmbientBeforeAir = TitlePresentation ? TitleMaterial : nullptr;
+                auto* Creases = Root.GetWorld()->GetSubsystem<UFrontRoomsCreaseShade>();
+                Inputs.ShadeBeforeAir = Creases ? Creases->GetSurface() : nullptr;
                 Inputs.LowWriter = Live.Radiance;
                 Inputs.LowComposite = Live.Composite;
                 Inputs.OriginCm = Transform.GetLocation();
@@ -436,6 +439,7 @@ namespace FrontRoomsAirAnalytic
                 Inputs.MoteCount = Motes;
                 if (High->Publish(Inputs))
                 {
+                    if (Creases) Creases->LeaveToAir();
                     if (auto* Previous = MapAmbient.Get(); Previous && Previous != Presentation) Previous->bEnabled = true;
                     if (auto* Previous = TitleAmbient.Get(); Previous && Previous != TitlePresentation) Previous->bEnabled = true;
                     if (auto* AnalyticVolume = Volume.Get()) AnalyticVolume->bEnabled = false;

@@ -5,6 +5,7 @@
 #include "FrontRoomsPoolRouteStandIns.h"
 #include "FrontRoomsPoolFixtureScene.h"
 #include "FrontRoomsPoolNicheThrow.h"
+#include "FrontRoomsTitleEffectsMaterial.h"
 #include "FrontRoomsTitleLensDrive.h"
 #include "FrontRoomsPoolValanceScene.h"
 #include "FrontRoomsPoolRoutePlan.h"
@@ -176,6 +177,8 @@ int32 UFrontRoomsPoolRouteCommandlet::Main(const FString& Params)
     if (FParse::Param(*Params, TEXT("NicheThrowOnly"))) return FrontRoomsPoolNicheThrow::Generate() ? 0 : 1;
     if (FParse::Param(*Params, TEXT("PlanarMaterialsOnly")))
         return FrontRoomsPoolRouteWater::GeneratePlanar() ? 0 : 1;
+    if (FParse::Param(*Params, TEXT("WaterSurfacesOnly")))
+        return FrontRoomsPoolRouteWater::GenerateSurfaces() && FrontRoomsTitleEffectsMaterial::BakeWater() ? 0 : 1;
     if (FParse::Param(*Params, TEXT("WaterAuxMaterialsOnly")))
         return FrontRoomsPoolRouteWater::GenerateAuxiliaryMaterials() ? 0 : 1;
     if (FParse::Param(*Params, TEXT("RouteMaterialsOnly")))

@@ -3,6 +3,7 @@
 #include "FrontRoomsDoorAudio.h"
 #include "FrontRoomsDoorBreakFrame.h"
 #include "FrontRoomsDoorDebris.h"
+#include "FrontRoomsDoorDust.h"
 #include "GameFramework/Actor.h"
 #include "../../../UnrealCore/FrontRoomsLockedBodyContact.hpp"
 #include "../../../UnrealCore/FrontRoomsReceptionDoor.hpp"
@@ -374,6 +375,13 @@ private:
     float DamageSourceSide = 0.f;
     FFrontRoomsDoorBreakFrame BreakFrame;
     FFrontRoomsDoorDebris DoorDebris;
+    FFrontRoomsDoorDust DoorDust;
+    uint64 BreakEdge() const;
+    static uint32 BreakRoll(uint64 Edge, uint64 Salt);
+    void PrepareBreak() const;
+    bool ShedsDust() const;
+    FFrontRoomsDoorDust::FDoor DustDoor() const;
+    void RestoreDust();
     float RelayJoltClock = -1.f;
     float RelayJoltCentimeters = 0.f;
     TOptional<float> RelayBreachAge;

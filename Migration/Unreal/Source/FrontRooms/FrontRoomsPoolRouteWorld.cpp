@@ -1,4 +1,5 @@
 #include "FrontRoomsPoolRouteWorld.h"
+#include "FrontRoomsGlassPane.h"
 #include "FrontRoomsPhotometry.h"
 #include "FrontRoomsPoolRouteGallerySession.h"
 #include "FrontRoomsStructuresGalleryTravel.h"
@@ -1241,6 +1242,7 @@ bool AFrontRoomsPoolRouteWorld::BuildVariant(int32 Variant, FString& Error, TOpt
     SurfaceMesh->ConfigureMaterialSet(Materials);
     SurfaceMesh->SetMesh(MoveTemp(Build.Surface.Mesh));
     WaterMesh->ConfigureMaterialSet(Materials);
+    FrontRoomsGlassPane::Frame(Build.WaterSurface.Mesh, Glass);
     WaterMesh->SetMesh(MoveTemp(Build.WaterSurface.Mesh));
     if (Build.PlanarReceivers.IsSet() && (PlanarReceiverMesh || Build.PlanarReceivers->Mesh.TriangleCount() > 0))
     {

@@ -3,8 +3,10 @@
 
 #include "Components/SpotLightComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "UObject/UObjectIterator.h"
 
 namespace FrontRoomsSquareLamps
 {
@@ -156,6 +158,29 @@ namespace FrontRoomsSquareLamps
         const float Window = FMath::Square(FMath::Clamp(1.f - FMath::Square(D.SizeSquared() / FMath::Square(RangeMetres)), 0.f, 1.f));
         return FMath::Min(Lenses(D, Normal) * Window, 1.f) * (1.f - InCone(D)) * FMath::Clamp((Height - D.Y - Lift) * 4.f, 0.f, 1.f) *
             FMath::Clamp((36.f - Across) / 14.f, 0.f, 1.f);
+    }
+
+    FReach PaintedLight(const UWorld& World, const FVector& At, const AActor* Through)
+    {
+        FReach Reach;
+        const FCollisionQueryParams Query(SCENE_QUERY_STAT(FrontRoomsPaintedLight), false, Through);
+        for (TObjectIterator<USpotLightComponent> It; It; ++It)
+        {
+            const auto& Light = **It;
+            const FVector To = Light.GetComponentLocation() - At;
+            const float Far = static_cast<float>(To.SizeSquared() / FMath::Square(FMath::Max(double(Light.AttenuationRadius), 1.)));
+            if (Far >= 1.f || Light.GetWorld() != &World || !Light.IsRegistered() || !Light.IsVisible() || Light.Intensity <= 0.f ||
+                !DrawsPair(Light)) continue;
+            // The light function's value times the spot's own light, for a surface that faces the lamp.
+            const FVector3f D(To.Y * .01, To.Z * .01, To.X * .01);
+            const float Share = Lenses(D, D.GetSafeNormal()) * InCone(D) * FMath::Square(1.f - FMath::Square(Far));
+            if (Share <= 0.f || World.LineTraceTestByChannel(At, At + To * .97, ECC_Visibility, Query)) continue;
+            constexpr float SquareCmPerMetre = 1e4f;
+            const FLinearColor Sent = Light.GetColoredLightBrightness() * (Share / (Headroom * SquareCmPerMetre * UE_PI));
+            Reach.Sum += Sent;
+            Reach.Pull += To.GetSafeNormal() * Sent.GetLuminance();
+        }
+        return Reach;
     }
 
 #if WITH_EDITOR

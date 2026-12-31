@@ -2,6 +2,7 @@
 
 #if WITH_EDITOR
 #include "FrontRoomsPoolAmbientRipples.h"
+#include "FrontRoomsPoolRouteWater.h"
 #include "FrontRoomsTitleVignetteArt.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Dom/JsonObject.h"
@@ -177,6 +178,7 @@ namespace
         Editor.Roughness.Connect(1, Ripple);
         Editor.Specular.Connect(0, Constant(Material, .255f));
         Editor.Opacity.Connect(0, Constant(Material, .012f));
+        FrontRoomsPoolRouteWater::BendBelow(Material, *Ripple);
         auto* Water = Node<UMaterialExpressionSingleLayerWaterMaterialOutput>(Material);
         Water->AbsorptionCoefficients.Connect(0, Constant(Material, FLinearColor(.0116f, .00192f, .00024f)));
         Water->ScatteringCoefficients.Connect(0, Constant(Material, FLinearColor::Black));
@@ -445,7 +447,7 @@ UMaterialInterface* FrontRoomsTitleEffectsMaterial::Bake(const TSharedPtr<FJsonO
         const auto SourceFingerprint = FrontRoomsPoolAmbientRipples::SourceFingerprint();
         // The shared assets validate their atlas IDs independently, even when this graph can be reused.
         if (SourceFingerprint.IsEmpty() || !FrontRoomsPoolAmbientRipples::Prepare()) return nullptr;
-        WaterFingerprint = TEXT("DesktopTitleRipples/1/") + SourceFingerprint;
+        WaterFingerprint = TEXT("DesktopTitleRipples/4/") + SourceFingerprint;
         if (Material && WaterFingerprint == Material->GetOutermost()->GetMetaData().GetValue(Material, WaterKey))
             return Material;
     }
@@ -476,5 +478,12 @@ UMaterialInterface* FrontRoomsTitleEffectsMaterial::Bake(const TSharedPtr<FJsonO
     Args.TopLevelFlags = RF_Public | RF_Standalone;
     const FString File = FPackageName::LongPackageNameToFilename(Path, FPackageName::GetAssetPackageExtension());
     return UPackage::SavePackage(Package, Material, *File, Args) ? Material : nullptr;
+}
+
+UMaterialInterface* FrontRoomsTitleEffectsMaterial::BakeWater()
+{
+    const auto Record = MakeShared<FJsonObject>();
+    Record->SetStringField(TEXT("shader"), TEXT("FrontRooms/Water"));
+    return Bake(Record);
 }
 #endif

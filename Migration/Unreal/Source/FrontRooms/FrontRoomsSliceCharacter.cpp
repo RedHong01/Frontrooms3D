@@ -5,6 +5,7 @@
 #include "FrontRoomsSliceGameMode.h"
 #include "FrontRoomsPlayerRunMeter.h"
 #include "FrontRoomsPlayerAudio.h"
+#include "FrontRoomsPlayerBody.h"
 #include "FrontRoomsDesktopPadBinding.h"
 #include "FrontRoomsDesktopKeyboardProfile.h"
 
@@ -34,6 +35,9 @@ AFrontRoomsSliceCharacter::AFrontRoomsSliceCharacter(const FObjectInitializer& O
     BaseLook = CreateDefaultSubobject<UFrontRoomsGradeVolume>(TEXT("BaseLook"));
     BaseLook->SetupAttachment(GetCapsuleComponent());
     BaseLook->SetLook(FrontRoomsGrade::EZone::Level0);
+
+    ReflectedBody = CreateDefaultSubobject<UFrontRoomsPlayerBody>(TEXT("ReflectedBody"));
+    ReflectedBody->SetupAttachment(GetCapsuleComponent());
 }
 
 void AFrontRoomsSliceCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)

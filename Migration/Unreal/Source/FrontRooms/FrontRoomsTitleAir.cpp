@@ -64,7 +64,7 @@ namespace FrontRoomsTitleAir
             auto& Volume = Shaft.Volumes[Side];
             if (!Volume.IsValid())
                 Volume = FrontRoomsFixtureDust::Create(Owner, *Parent, Local, Spot->GetLightColor(),
-                    FVector2D(LightPosition.Y * .01, LightPosition.X * .01), LensHalf);
+                    FVector2D(LightPosition.Y * .01, LightPosition.X * .01), LensHalf, Side * FrontRoomsFixtureDust::SecondLensSeed);
             if (!Volume.IsValid()) continue;
             FrontRoomsFixtureDust::Drive(*Volume, UnityIntensity / DustLevelIntensity);
             Shaft.bLit = true;

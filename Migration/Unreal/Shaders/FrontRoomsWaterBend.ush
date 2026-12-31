@@ -1,0 +1,31 @@
+// The basin through rippled water: the law of refraction at the depth of the floor, not a push along the normal. Only what the
+// ripples add to calm water's bend is kept. Calm water's own bend lifts the whole floor, and for that the picture would have to hold
+// what lies below the frame and behind the pool's edge; without it, lane lines and steps break up there. Lengths are centimetres.
+#pragma once
+
+float2 FRWaterOnScreen(float3 Point)
+{
+    float4 Clip = mul(float4(Point, 1.0), View.TranslatedWorldToClip);
+    return Clip.xy / max(Clip.w, 1.0);
+}
+
+// The shift for the refraction pin in 2D offset mode. Everything after the pin multiplies it by a factor made for normals, a share
+// of the screen that knows nothing of the depth; the last line takes that factor out again.
+float2 FRWaterBend(FMaterialPixelParameters Parameters, float3 Rippled)
+{
+#if PIXELSHADER && MATERIAL_SHADINGMODEL_SINGLELAYERWATER
+    const float Eta = 1.0 / 1.333;
+    float3 Look = -Parameters.CameraVector;
+    float Facing = dot(Look, View.ViewForward);
+    if (Look.z > -0.01 || Facing < 0.01) return 0.0;
+    float Surface = GetPixelDepth(Parameters);
+    float Floor = max(MaterialExpressionSceneDepthWithoutWater(Parameters.ViewBufferUV, 0.0), Surface);
+    float3 Seen = View.TranslatedWorldCameraOrigin + Look * (Floor / Facing);
+    float3 Bent = refract(Look, Rippled, Eta), Calm = refract(Look, float3(0.0, 0.0, 1.0), Eta);
+    float3 Aside = (Bent / max(-Bent.z, 0.05) - Calm / max(-Calm.z, 0.05)) * (-Look.z * (Floor - Surface) / Facing);
+    float2 Move = 0.5 * (clamp(FRWaterOnScreen(Seen + Aside), -0.996, 0.996) - FRWaterOnScreen(Seen));
+    return Move / (View.ViewSizeAndInvSize.x * View.ResolutionFractionAndInv.y * View.ViewToClip[0][0] * 0.00092);
+#else
+    return 0.0;
+#endif
+}

@@ -636,6 +636,7 @@ return (state.w > 0.5 ? state.z : Time) * Motion;
             Graph.Roughness.Connect(1, Ambient);
             Graph.Specular.Connect(0, Constant(Material, .255f));
             Graph.Opacity.Connect(0, Constant(Material, .012f));
+            BendBelow(Material, *Ambient);
             auto* Optical = Node<UMaterialExpressionSingleLayerWaterMaterialOutput>(Material);
             // Unity's absorption is per metre. UE integrates through actual scene depth in centimetres.
             const FLinearColor PerCentimetre(.0029f, .00048f, .00006f);
@@ -775,6 +776,19 @@ return Texture2DSample(Network, NetworkSampler, uv).r * Tint;
         return BakeAuxiliaryMaterials(*GrayboxRipples, *CausticNet);
     }
 
+    void BendBelow(UMaterial& Material, UMaterialExpressionCustom& Ripples)
+    {
+        auto* Bend = Shader(Material, TEXT("Refraction through the ripples"), TEXT("return FRWaterBend(Parameters, Rippled);"));
+        Bend->OutputType = CMOT_Float2;
+        auto& Rippled = Bend->Inputs.AddDefaulted_GetRef();
+        Rippled.InputName = TEXT("Rippled");
+        Rippled.Input.Connect(1 + Ripples.AdditionalOutputs.IndexOfByPredicate([](const FCustomOutput& Entry)
+            { return Entry.OutputName == FrontRoomsPoolAmbientRipples::SlowNormalPin; }), &Ripples);
+        Bend->IncludeFilePaths.Add(TEXT("/Project/FrontRoomsWaterBend.ush"));
+        Material.RefractionMethod = RM_2DOffset;
+        Material.GetEditorOnlyData()->Refraction.Connect(0, Bend);
+    }
+
     bool GeneratePlanar()
     {
         auto* Blank = LoadAsset<UTexture2D>(TEXT("T_RouteWaterRingFrame"));
@@ -788,6 +802,21 @@ return Texture2DSample(Network, NetworkSampler, uv).r * Tint;
                 return Surface(Water, Scene4TurquoiseAbsorptionScale, *Blank, *Lut, Dispersion, true);
             });
         return bSuccess;
+    }
+
+    bool GenerateSurfaces()
+    {
+        auto* Blank = LoadAsset<UTexture2D>(TEXT("T_RouteWaterRingFrame"));
+        auto* Lut = LoadAsset<UTexture2D>(TEXT("T_RouteWaterRingLut"));
+        if (!Blank || !Lut || !FrontRoomsPoolAmbientRipples::Prepare()) return false;
+        const FRingDispersion Dispersion;
+        bool bSuccess = true;
+        for (const TCHAR* AssetName : SurfaceNames)
+            bSuccess &= GenerateMaterial(AssetName, [&](UMaterial& Water)
+            {
+                return Surface(Water, Scene4TurquoiseAbsorptionScale, *Blank, *Lut, Dispersion);
+            });
+        return GeneratePlanar() && bSuccess;
     }
 
     bool Generate()

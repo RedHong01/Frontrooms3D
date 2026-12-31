@@ -3,6 +3,8 @@
 #include "CoreMinimal.h"
 #include "UObject/StrongObjectPtrTemplates.h"
 
+class UMaterial;
+class UMaterialExpressionCustom;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UTexture2D;
@@ -56,6 +58,10 @@ namespace FrontRoomsPoolRouteWater
 #if WITH_EDITOR
     bool Generate();
     bool GeneratePlanar();
+    // Lets the ripples of a single-layer water bend what lies below it.
+    void BendBelow(UMaterial& Material, UMaterialExpressionCustom& Ripples);
+    // Every water surface of the route, over the ring textures that are already baked.
+    bool GenerateSurfaces();
     bool GenerateAuxiliaryMaterials();
 #endif
 }

@@ -478,6 +478,19 @@ bool FFrontRoomsSquarePainted::RunTest(const FString&)
         }
         Update(Middle, .1f);
         TestTrue(TEXT("The pairs come back with the light functions"), InStrip() == Pairs && !Algo::AnyOf(Chunk.Fixtures, Bad));
+        // The dust of a breaking door takes a single lamp from the engine's light volume, and must not count it twice.
+        const auto* Lamp = Algo::FindByPredicate(Chunk.Fixtures, [bSquare](const FFixture& Fixture)
+            { return Fixture.IsPair() == bSquare && Fixture.Light.IsValid() && !Fixture.SoftFill.IsValid() && *Fixture.LogicalPower > 0.f; });
+        if (TestNotNull(TEXT("A burning lamp of the kind"), Lamp))
+        {
+            const auto Dust = FrontRoomsSquareLamps::PaintedLight(*Test.World,
+                Root.GetComponentTransform().TransformPosition(Lamp->RelativeLightLocation - FVector(0., 0., 150.)), nullptr);
+            const float Sum = Dust.Sum.GetLuminance();
+            const float Own = Lamp->Light->GetColoredLightBrightness().GetLuminance() / (FrontRoomsSquareLamps::Headroom * 1e4f * UE_PI) *
+                PaintedPair(FVector3f(0.f, 1.5f, 0.f), FVector3f::YAxisVector, Lamp->Range * .01f);
+            TestTrue(TEXT("Dust in the air is lit by the pairs from above, though their spots leave the light volume alone"),
+                bSquare ? Sum > .999f * Own && Sum < 2.f * Own && Dust.Pull.Z > .9 * Own : Dust.Sum == FLinearColor::Transparent);
+        }
         for (const USpotLightComponent* Spot : TInlineComponentArray<USpotLightComponent*>(&Owner))
         {
             Spots[bSquare] += Spot->IsRegistered();

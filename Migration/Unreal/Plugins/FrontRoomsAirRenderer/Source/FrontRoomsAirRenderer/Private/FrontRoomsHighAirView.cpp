@@ -7,6 +7,7 @@
 #include "Engine/VolumeTexture.h"
 #include "Engine/World.h"
 #include "GlobalShader.h"
+#include "HAL/IConsoleManager.h"
 #include "MeshPassProcessor.h"
 #include "PixelShaderUtils.h"
 #include "PostProcess/PostProcessMaterialInputs.h"
@@ -19,6 +20,9 @@
 
 namespace
 {
+    TAutoConsoleVariable<float> CVarHaze(TEXT("FrontRooms.Air.Haze"), 1.f,
+        TEXT("Thickness of the haze in the rooms, as a multiple of the original's."), ECVF_RenderThreadSafe);
+
     class FMarchAirPS : public FGlobalShader
     {
         DECLARE_GLOBAL_SHADER(FMarchAirPS);
@@ -38,6 +42,7 @@ namespace
             SHADER_PARAMETER(FVector4f, Axes)
             SHADER_PARAMETER(FVector3f, NoiseOrigin)
             SHADER_PARAMETER(float, TimeSeconds)
+            SHADER_PARAMETER(float, HazeScale)
             SHADER_PARAMETER(FVector4f, ToneGrid)
             SHADER_PARAMETER(FVector4f, LampGrid)
             SHADER_PARAMETER(FVector3f, SkyRgb)
@@ -160,6 +165,7 @@ namespace FrontRoomsAirRenderer
         Frame.DensityNoise = Reference(New.DensityNoise);
         Frame.AmbientBeforeAir = New.AmbientBeforeAir;
         Frame.TitleAmbientBeforeAir = New.TitleAmbientBeforeAir;
+        Frame.ShadeBeforeAir = New.ShadeBeforeAir;
         Frame.LowWriter = New.LowWriter;
         Frame.LowComposite = New.LowComposite;
         Frame.Haze = New.Haze;
@@ -225,6 +231,7 @@ namespace FrontRoomsAirRenderer
         };
         ApplyAmbient(RenderFrame.TitleAmbientBeforeAir);
         ApplyAmbient(RenderFrame.AmbientBeforeAir);
+        ApplyAmbient(RenderFrame.ShadeBeforeAir);
 
         const auto* SceneTextures = Inputs.SceneTextures.SceneTextures->GetContents();
         if (!SceneTextures || !SceneTextures->SceneDepthTexture) return AmbientScene;
@@ -277,6 +284,7 @@ namespace FrontRoomsAirRenderer
         March->NoiseOrigin = .01f * FVector3f(RenderFrame.OriginCm.X * Axes.X + RenderFrame.OriginCm.Y * Axes.Y,
             0., RenderFrame.OriginCm.X * Axes.Z + RenderFrame.OriginCm.Y * Axes.W);
         March->TimeSeconds = RenderFrame.WorldSeconds;
+        March->HazeScale = FMath::Max(CVarHaze.GetValueOnRenderThread(), 0.f);
         March->ToneGrid = RenderFrame.ToneGrid;
         March->LampGrid = RenderFrame.LampGrid;
         March->SkyRgb = RenderFrame.Sky;

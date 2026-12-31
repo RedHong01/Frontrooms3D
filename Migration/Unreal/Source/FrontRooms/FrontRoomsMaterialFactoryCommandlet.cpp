@@ -1,4 +1,5 @@
 #include "FrontRoomsMaterialFactoryCommandlet.h"
+#include "FrontRoomsGlassMaterial.h"
 #include "FrontRoomsStationPaperDateGeometry.h"
 #include "FrontRoomsStationKeyPlateMaterialFactory.h"
 #include "FrontRoomsPhoneCardPrint.h"
@@ -14,6 +15,9 @@
 #include "FrontRoomsWindowFoilMaterials.h"
 #include "FrontRoomsStructuresSP3Materials.h"
 #include "FrontRoomsDoorBreakLodMaterials.h"
+#include "FrontRoomsBreakDust.h"
+#include "FrontRoomsCreaseShade.h"
+#include "FrontRoomsPlayerBody.h"
 #include "FrontRoomsSurfaceBinding.h"
 #include "FrontRoomsRunFarShorePresentation.h"
 #include "FrontRoomsRunDreamRunOptics.h"
@@ -377,6 +381,12 @@ int32 UFrontRoomsMaterialFactoryCommandlet::Main(const FString& Params)
         UE_LOG(LogTemp, Display, TEXT("FrontRooms stair fixture materials saved: %s."), bSaved ? TEXT("yes") : TEXT("no"));
         return bSaved ? 0 : 3;
     }
+    if (FParse::Param(*Params, TEXT("PlayerBodyOnly")))
+        return FrontRoomsPlayerBodyMesh::Generate() ? 0 : 3;
+    if (FParse::Param(*Params, TEXT("BreakDustOnly")))
+        return FrontRoomsBreakDustAssets::Generate() ? 0 : 3;
+    if (FParse::Param(*Params, TEXT("CreaseShadeOnly")))
+        return UFrontRoomsCreaseShade::Generate() ? 0 : 3;
     if (FParse::Param(*Params, TEXT("DoorLeafLodFadeOnly")))
         return FrontRoomsDoorBreakLodMaterials::Generate() ? 0 : 3;
     if (FParse::Param(*Params, TEXT("WindowFoilLeadOnly")))
@@ -687,6 +697,11 @@ int32 UFrontRoomsMaterialFactoryCommandlet::Main(const FString& Params)
             return !FPackageName::DoesPackageExist(FrontRoomsOfficeKitLod::FadeMaterialPath(*Material).GetLongPackageName());
         });
         return Materials.IsEmpty() || FrontRoomsOfficeKitLod::BakeMaterialInterfaces(Materials) ? 0 : 3;
+    }
+    if (FParse::Param(*Params, TEXT("GlassOnly")))
+    {
+        const TArray<TSharedPtr<FJsonValue>>* Panes = nullptr;
+        return Root->TryGetArrayField(TEXT("materials"), Panes) && Panes && FrontRoomsGlassMaterial::Generate(*Panes) ? 0 : 3;
     }
     if (FParse::Param(*Params, TEXT("PlacardLensOnly")))
     {

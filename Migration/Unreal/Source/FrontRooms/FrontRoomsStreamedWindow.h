@@ -5,6 +5,7 @@
 #include "FrontRoomsWindowFracture.h"
 #include "FrontRoomsGlassFoilMesh.h"
 #include "../../../UnrealCore/FrontRoomsWindow.hpp"
+#include "FrontRoomsWindowBits.h"
 #include "FrontRoomsStreamedWindow.generated.h"
 
 class UBoxComponent;
@@ -123,8 +124,6 @@ private:
     TObjectPtr<UMaterialInterface> SatinBrass;
     UPROPERTY()
     TObjectPtr<UMaterialInterface> GlassSurface;
-    UPROPERTY()
-    TObjectPtr<UMaterialInterface> GlassEdge;
 
     UPROPERTY(Transient)
     TObjectPtr<UStaticMesh> FractureFinsAsset;
@@ -156,6 +155,8 @@ private:
 
     FFrontRoomsDoorEdgeKey EdgeKey;
     FFrontRoomsWindowRest Rest;
+    FFrontRoomsWindowBits GlassBits;
+    int32 RestoredStage = 0;
     EFrontRoomsWindowTarget TargetHeld = EFrontRoomsWindowTarget::None;
     FVector StrikeDirection = FVector::ZeroVector;
     bool bSashPryEnabled = false;

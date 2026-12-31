@@ -11,7 +11,6 @@
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
-#include "MaterialShaderPrecompileMode.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionSceneTexture.h"
@@ -83,7 +82,7 @@ namespace
         Read->RebuildOutputs();
         Material->GetEditorOnlyData()->EmissiveColor.Connect(0, Read);
         Material->PostEditChange();
-        Material->CacheShaders(EMaterialShaderPrecompileMode::Synchronous);
+        FrontRoomsSurfaceBinding::PrepareForDraw(Material);
         return Material;
     }
 
@@ -197,7 +196,7 @@ namespace
             Metal.UseConstant = true;
             Metal.Constant = 1.f;
             FlatControl->PostEditChange();
-            FlatControl->CacheShaders(EMaterialShaderPrecompileMode::Synchronous);
+            FrontRoomsSurfaceBinding::PrepareForDraw(FlatControl.Get());
 
             const FName MaskControlName = MakeUniqueObjectName(&Mesh, UMaterial::StaticClass(), TEXT("FixtureMaskControl"));
             MaskControl.Reset(DuplicateObject<UMaterial>(Surface.Get(), &Mesh, MaskControlName));
@@ -223,7 +222,7 @@ namespace
             SourceMetallic = FScalarMaterialInput();
             SourceMetallic.Connect(3, Mask);
             MaskControl->PostEditChange();
-            MaskControl->CacheShaders(EMaterialShaderPrecompileMode::Synchronous);
+            FrontRoomsSurfaceBinding::PrepareForDraw(MaskControl.Get());
 
             Mesh.EmptyOverrideMaterials();
             Mesh.SetStaticMesh(FrontRoomsSurfaceBinding::PrepareMeshForDraw(Model));

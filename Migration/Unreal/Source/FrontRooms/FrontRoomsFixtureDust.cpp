@@ -4,7 +4,9 @@
 #include "Engine/CollisionProfile.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/Actor.h"
+#include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "UObject/UObjectIterator.h"
 
 #if WITH_EDITOR
 #include "AssetRegistry/AssetRegistryModule.h"
@@ -34,10 +36,32 @@ namespace FrontRoomsFixtureDust
             TEXT("/Game/FrontRooms/UnityImported/Materials/M_FrontRoomsFixtureDust.M_FrontRoomsFixtureDust");
         constexpr double Length = 1.7;
         constexpr double Tail = 2.2 * (0.05 + .24 * Length);
+
+        // How thick the lit dust under a lamp is, and how much of it comes and goes in clouds. The owner chose it softer than
+        // the original's .1 and .8, which hung round the lamps like smoke.
+        void ShowLook(IConsoleVariable*);
+        TAutoConsoleVariable<float> CVarDensity(TEXT("FrontRooms.LampDust.Density"), .07f,
+            TEXT("Thickness of the lit dust under a lamp."), FConsoleVariableDelegate::CreateStatic(&ShowLook));
+        TAutoConsoleVariable<float> CVarClouds(TEXT("FrontRooms.LampDust.Clouds"), .4f,
+            TEXT("Share of the dust under a lamp that comes and goes in clouds; 0 is an even haze."),
+            FConsoleVariableDelegate::CreateStatic(&ShowLook));
+
+        void SetLook(UMaterialInstanceDynamic& Instance)
+        {
+            Instance.SetVectorParameterValue(TEXT("DustLook"), FLinearColor(FMath::Max(CVarDensity.GetValueOnGameThread(), 0.f),
+                FMath::Clamp(CVarClouds.GetValueOnGameThread(), 0.f, 1.f), 0.f, 0.f));
+        }
+
+        void ShowLook(IConsoleVariable*)
+        {
+            if (!UObjectInitialized()) return;
+            for (TObjectIterator<UMaterialInstanceDynamic> It; It; ++It)
+                if (It->Parent && It->Parent->GetPathName() == MaterialPath) SetLook(**It);
+        }
     }
 
     UStaticMeshComponent* Create(AActor& Owner, USceneComponent& Parent, FVector LensLocal, FLinearColor Tint,
-        FVector2D SourceLensMetres, FVector2D LensHalfMetres)
+        FVector2D SourceLensMetres, FVector2D LensHalfMetres, int32 SeedOffset)
     {
         UMaterialInterface* Source = LoadObject<UMaterialInterface>(nullptr, MaterialPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
         UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
@@ -58,7 +82,7 @@ namespace FrontRoomsFixtureDust
         Volume->bVisibleInRayTracing = false;
         auto* Instance = UMaterialInstanceDynamic::Create(Source, Volume);
         const int32 Seed = (FMath::FloorToInt(SourceLensMetres.X * 7.31) * 31 +
-            FMath::FloorToInt(SourceLensMetres.Y * 5.17) * 17) & 255;
+            FMath::FloorToInt(SourceLensMetres.Y * 5.17) * 17 + SeedOffset) & 255;
         const auto Quantize = [](float Value, int32 Steps)
         {
             return static_cast<float>(FMath::RoundToInt(FMath::Clamp(Value, 0.f, 1.f) * Steps)) / Steps;
@@ -66,6 +90,7 @@ namespace FrontRoomsFixtureDust
         Instance->SetVectorParameterValue(TEXT("DustTintSeed"),
             FLinearColor(Quantize(Tint.R, 31), Quantize(Tint.G, 63), Quantize(Tint.B, 31), static_cast<float>(Seed)));
         Instance->SetVectorParameterValue(TEXT("DustLensHalf"), FVector(LensHalfMetres, 0.0));
+        SetLook(*Instance);
         Volume->SetMaterial(0, Instance);
         Volume->RegisterComponent();
         return Volume;
@@ -136,11 +161,11 @@ float sum = 0.0;
     float3 q = float3(p.y, p.z * 1.7, p.x) * .6;
     float w = .62 * Texture3DSampleLevel(DustNoise, DustNoiseSampler, q + n1, 0).r
             + .38 * Texture3DSampleLevel(DustNoise, DustNoiseSampler, q * 2.7 + n2, 0).r;
-    float dust = lerp(1.0, 2.0 * smoothstep(.30, .80, w), .8);
+    float dust = lerp(1.0, 2.0 * smoothstep(.30, .80, w), DustLook.y);
     sum += side * down / (1.0 + (h*h) / .25) * x * sqrt(x) * dust * smoothstep(.05, .35, t);
     t += stepM;
 }
-return DustTintSeed.rgb * (DustLevel * .1 * sum * stepM);
+return DustTintSeed.rgb * (DustLevel * DustLook.x * sum * stepM);
 )FR");
 
         float Lattice(int32 X, int32 Y, int32 Z, uint32 Salt)
@@ -260,6 +285,10 @@ return DustTintSeed.rgb * (DustLevel * .1 * sum * stepM);
         LensHalf->ParameterName = TEXT("DustLensHalf");
         LensHalf->DefaultValue = FLinearColor(LongLensHalfMetres.X, LongLensHalfMetres.Y, 0.f);
         Connect(*Custom, TEXT("DustLensHalf"), *LensHalf);
+        auto* Look = Add<UMaterialExpressionVectorParameter>(*Material, 225);
+        Look->ParameterName = TEXT("DustLook");
+        Look->DefaultValue = FLinearColor(.1f, .8f, 0.f, 0.f);
+        Connect(*Custom, TEXT("DustLook"), *Look, 5);
         auto* Level = Add<UMaterialExpressionScalarParameter>(*Material, 270);
         Level->ParameterName = TEXT("DustLevel");
         Connect(*Custom, TEXT("DustLevel"), *Level);

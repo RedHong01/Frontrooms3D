@@ -38,7 +38,7 @@ bool FrontRoomsRunGoalMaterial::Generate(const TArray<TSharedPtr<FJsonValue>>& P
     Material->GetExpressionCollection().Empty();
     Material->MaterialDomain = MD_Surface;
     Material->SetShadingModel(MSM_DefaultLit);
-    FrontRoomsTitleDoorMaterials::BuildReceptionWiredGlass(*Material, (*Source)->AsObject());
+    FrontRoomsTitleDoorMaterials::BuildDoorLite(*Material, (*Source)->AsObject());
     Material->PostEditChange();
     Material->MarkPackageDirty();
     if (bNew) FAssetRegistryModule::AssetCreated(Material);

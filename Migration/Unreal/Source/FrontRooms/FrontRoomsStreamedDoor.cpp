@@ -236,6 +236,7 @@ void AFrontRoomsStreamedDoor::InitializeDoor(const FFrontRoomsDoorEdgeKey& Key, 
     }
     BreakFrame.Reset();
     DoorDebris.Reset();
+    DoorDust.Reset();
     RelayJoltClock = -1.f;
     LockedBodyApproach = {};
     LockedBodyRattleAge = -1.f;
@@ -262,6 +263,8 @@ void AFrontRoomsStreamedDoor::InitializeDoor(const FFrontRoomsDoorEdgeKey& Key, 
     InitializeAppearance(Material);
     if (RelayDamage >= 1) ApplyRelayDamage(true);
     PoseLeaf();
+    RestoreDust();
+    PrepareBreak();
 }
 
 void AFrontRoomsStreamedDoor::InitializeAppearance(UMaterialInterface* FallbackMaterial)
@@ -732,8 +735,10 @@ bool AFrontRoomsStreamedDoor::StrikeForRelay(int32 BlowIndex, int32 BlowCount, f
     if (bRelayProtected || bBroken || BlowIndex < 0 || BlowCount <= BlowIndex) return false;
     if (GetWorld()) SuppressHingeUntil = GetWorld()->GetTimeSeconds() + 1.0;
     QuietDoor();
+    const int32 StruckBefore = KeptRelayBlows;
     KeptRelayBlows = FMath::Max(KeptRelayBlows, BlowIndex + 1);
     const int32 Stage = FMath::Max(0, 4 - (BlowCount - 1 - BlowIndex));
+    if (ShedsDust()) DoorDust.Strike(*GetRootComponent(), DustDoor(), Stage, StruckBefore, Stage > RelayDamage);
     if (DamageSourceSide == 0.f) DamageSourceSide = -SwingDirection;
     FarLampLevel = FMath::Clamp(SourceLamp, 0.f, 1.f);
     DoorLeakPulse = 1.f;
@@ -768,6 +773,7 @@ bool AFrontRoomsStreamedDoor::BreakForRelay(FVector Feet)
     RelayBreachClosedStage = FMath::Max(0, RelayDamage);
     RelayDamage = 4;
     ApplyRelayDamage();
+    if (ShedsDust()) DoorDust.Break(*GetRootComponent(), DustDoor());
     EnsureRelayBreachLight();
     RelayBreachAge = 0.f;
     UpdateRelayBreachLight(0.f);
@@ -789,13 +795,7 @@ void AFrontRoomsStreamedDoor::ApplyRelayDamage(bool bRestoring)
     if (DamageSourceSide == 0.f) DamageSourceSide = -SwingDirection;
     const float BurstDirection = -DamageSourceSide;
     BreakFrame.Apply(*FrameMesh, RelayDamage, BurstDirection);
-    const uint64 Bits = (static_cast<uint64>(static_cast<uint32>(EdgeKey.Cell.X)) << 33) |
-        (static_cast<uint64>(static_cast<uint32>(EdgeKey.Cell.Y) & 0x7fffffffu) << 1) | uint64(!EdgeKey.bNorth);
-    uint64 Mix = Bits * 0x9E3779B97F4A7C15ull ^ 0xC2B2AE3D27D4EB4Full;
-    Mix = (Mix ^ (Mix >> 30)) * 0xBF58476D1CE4E5B9ull;
-    Mix = (Mix ^ (Mix >> 27)) * 0x94D049BB133111EBull;
-    const uint32 Hash = static_cast<uint32>(Mix ^ (Mix >> 31));
-
+    const uint64 Bits = BreakEdge();
     const bool bBackOfHouse = DoorFinish == EFrontRoomsDoorFinish::BackOfHouse;
     const bool bSteel = UsesSteelBreakFamily();
     const bool bRunGoal = IsRunGoal();
@@ -804,7 +804,7 @@ void AFrontRoomsStreamedDoor::ApplyRelayDamage(bool bRestoring)
     const TCHAR* Family = bReception ? ReceptionBody : bBackOfHouse ? TEXT("Kit_DoorLeafBreak_SteelLouvre_DA") :
         bRunGoal ? TEXT("Kit_DoorLeafBreak_Ward_DA") : TEXT("Kit_DoorLeafBreak_Veneer_DA");
     const TCHAR* MotifFamily = bSteel ? TEXT("Kit_DoorLeafBreak_Steel_DA") : TEXT("Kit_DoorLeafBreak_Veneer_DA");
-    const int32 MotifIndex = Hash % 3u;
+    const int32 MotifIndex = BreakRoll(Bits, 1) % 3u;
     const FString Motif = FString::Printf(TEXT("%s_M%d"), MotifFamily, MotifIndex);
     const TCHAR* Stages[] = {TEXT("M"), TEXT("D1"), TEXT("D2"), TEXT("TORN")};
     const TCHAR* Stage = Stages[FMath::Clamp(RelayDamage - 1, 0, 3)];
@@ -872,7 +872,9 @@ void AFrontRoomsStreamedDoor::ApplyRelayDamage(bool bRestoring)
     }
     if (bBackOfHouse)
         LouvreMesh->AttachToComponent(BrokenBody, FAttachmentTransformRules::KeepRelativeTransform);
-    BrokenDoorLeak->SetStaticMesh(PrepareMeshForDraw(LoadPart(Motif, FString::Printf(TEXT("leak_%s"), Stage))));
+    // A torn leaf has no card for the light behind it any more, and a steel one only gets its first with the second blow.
+    const bool bLeaks = RelayDamage < 4 && (RelayDamage > 1 || !bSteel);
+    BrokenDoorLeak->SetStaticMesh(PrepareMeshForDraw(bLeaks ? LoadPart(Motif, FString::Printf(TEXT("leak_%s"), Stage)) : nullptr));
     if (BrokenDoorLeak->GetStaticMesh() && !BrokenDoorLeakMaterial)
     {
         if (auto* Material = LoadObject<UMaterialInterface>(nullptr, FrontRoomsDoorLeakMaterial::ObjectPath, nullptr, LOAD_NoWarn))
@@ -918,7 +920,7 @@ void AFrontRoomsStreamedDoor::EnsureRelayBreachLight()
 bool AFrontRoomsStreamedDoor::HasRelayVisualMotion() const
 {
     return RelayJoltClock >= 0.f || LockedBodyRattleAge >= 0.f || IsRelayBreachFading() || DoorDebris.IsPlaying() ||
-        (HasRelayLeakVisual() && DoorLeakPulse > 0.f);
+        DoorDust.IsPlaying() || (HasRelayLeakVisual() && DoorLeakPulse > 0.f);
 }
 
 bool AFrontRoomsStreamedDoor::IsRelayBreachFading() const
@@ -1089,6 +1091,7 @@ void AFrontRoomsStreamedDoor::AdvanceMotion(float DeltaSeconds, TOptional<FVecto
     UpdateDoorLeak(Dt);
     if (IsRelayBreachFading()) UpdateRelayBreachLight(Dt);
     DoorDebris.Tick(Dt);
+    if (Dt > 0.f) DoorDust.Tick(Dt, bBroken ? Angle * -SwingDirection * DamageSourceSide : 0.f, Crooked / 3.f);
     if (RelayJoltClock >= 0.f)
     {
         RelayJoltClock += Dt;
@@ -1284,6 +1287,7 @@ void AFrontRoomsStreamedDoor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
     LeafBreakLod.Reset();
     BreakFrame.Reset();
+    DoorDust.Reset();
     QuietDoor();
     Super::EndPlay(EndPlayReason);
 }
