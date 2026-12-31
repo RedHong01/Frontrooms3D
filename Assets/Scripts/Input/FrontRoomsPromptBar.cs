@@ -13,7 +13,10 @@ using PadButton = FrontRoomsInput.PadButton;
 /// follow the device in hand (D1): a key is the desktop kit's keycap (Set·D: a 24 px square keyline, IBM Plex Mono 13); a pad
 /// button is its own shape: a disc with A B X Y (a PlayStation pad's ✕ ○ □ △ drawn as strokes, a Nintendo pad's letters by its
 /// places), pills for the shoulders, triggers, a d-pad with the arms in use filled, MENU as a pill with three lines (a Nintendo
-/// pad's + in a disc). Monochrome paper on the sheet's ink: on the sheets colour is never the cue.
+/// pad's + in a disc), and a stick pressed in (2026-12-24: a click of the left stick is SPRINT) as the face buttons' disc, the cap
+/// seen from above, with the pad's own name for it (LS, RS; L3, R3 on PlayStation) a little low under its press mark, a filled
+/// wedge that hangs from the rim and points down into the cap. Never a pill: LS in one stood beside LB as a third shoulder and
+/// read as the stick pushed. Monochrome paper on the sheet's ink: on the sheets colour is never the cue.
 /// A press fills its glyph, legend in ink, and drops it 1 px (D4; Reduce Motion keeps the fill, not the drop) while the button
 /// is held and for at least 0.12 s; the screen acts on the same press as it always has, so nothing waits for the chip. A chip
 /// whose button does nothing here is drawn at 40 % and keeps its place, so the pair never moves. A hold fills a ring round the
@@ -85,6 +88,10 @@ public sealed class FrontRoomsPromptBar
     const float VerbGap = 8f;        // glyph to word
     const float ChipGap = 32f;       // chip to chip
     const float PillW = 38f, PillH = 18f, MenuW = 30f, TriggerW = 32f;
+    // A stick pressed in: its press mark's point, this far over the cap's middle (a half, so the mark's 45 degree sides step by
+    // whole px at 1x: 6, 4, 2), and how far its name hangs below the others', 3.4 px of air under the point. Picked from drawn
+    // variants at 1x, 2x and the handhelds' scales on the sheet, the light stair door and dark wallpaper (W/pad_remap/glyph).
+    const float PressTip = 6.5f, StickDrop = 1f;
     const float DimAlpha = .4f;      // a chip whose button does nothing here
     const float EdgeAlpha = .5f, LegendAlpha = .8f, VerbAlpha = .75f, ArmAlpha = .45f;
     const float PressHold = .12f;    // a tap shows its press at least this long (D4)
@@ -96,7 +103,7 @@ public sealed class FrontRoomsPromptBar
     // only cue).
     const float PressKeyline = 2f;
 
-    enum Shape { Keycap, Face, Pill, Trigger, Dpad, Menu, NintendoMenu }
+    enum Shape { Keycap, Face, Pill, Trigger, Dpad, Menu, NintendoMenu, Stick }
 
     // A glyph to draw and what presses it: keys by Key, a pad button by place, or d-pad arms (with the left stick past half a tilt).
     sealed class GlyphSpec
@@ -106,8 +113,9 @@ public sealed class FrontRoomsPromptBar
         public int Mark = -1;         // 0-3 ✕ ○ □ △ on a face disc; d-pad arms: 1 vertical, 2 horizontal, 3 all
         public Key[] Keys;
         public PadButton? Button;
-        public string Path;           // the END RUN key as bound
-        public ButtonControl Control; // Path's control, found once (again if its device went)
+        public string Path;           // the END RUN key as bound; a bound key's, or a pad control's with no PadButton (a stick's press)
+        public bool OnPad;            // Path is a pad's: read on the pad in hand, as Button is
+        public ButtonControl Control; // Path's control, found once (again if its device went, or another pad is in hand)
         public int Arms;              // Role.Paths' d-pad: the arms that press it (up 1, down 2, left 4, right 8), never the stick
     }
 
@@ -191,10 +199,10 @@ public sealed class FrontRoomsPromptBar
     /// chip, a third strength after the sheets' and Solid's (平面视觉 2026-11-04 07:3x, "one drawn set with a context rule": on a
     /// white door, L* 76, an unfilled chip's paper edge and legend melt into the paint). At rest the shape is filled paper,
     /// its own paper edge, and every mark ink (the legend in Plex Mono Bold, ✕ ○ □ △ at a 2 px stroke, the d-pad's arms in
-    /// use 1 px inside that edge, MENU's lines, an arrow: 平面视觉 2026-11-04, Regular's 1 px stroke read grey beside the
-    /// Bayon verb). The keyline is a 1 px ring of its own outside the shape, not an Outline, so nothing lies under the
-    /// paper: at 40 % or in its owner's fade the paper reads as one layer, edge included. A press fills it with the accent,
-    /// the marks still ink, widens the keyline to 2 px and drops it 1 px (Reduce Motion keeps the fill and the keyline, not
+    /// use and a stick's press mark 1 px inside that edge, MENU's lines, an arrow: 平面视觉 2026-11-04, Regular's 1 px stroke
+    /// read grey beside the Bayon verb). The keyline is a 1 px ring of its own outside the shape, not an Outline, so nothing lies
+    /// under the paper: at 40 % or in its owner's fade the paper reads as one layer, edge included. A press fills it with the
+    /// accent, the marks still ink, widens the keyline to 2 px and drops it 1 px (Reduce Motion keeps the fill and the keyline, not
     /// the drop, so a press never shows by its colour alone). The words stay paper at full strength. Wins over Solid. A chip
     /// whose button does nothing here keeps its 40 %.</summary>
     public bool Hud
@@ -574,7 +582,10 @@ public sealed class FrontRoomsPromptBar
         g.Legend.font = Hud ? BoldMono(mono) : mono;
         g.Legend.text = s.Legend ?? string.Empty;
         g.Legend.enabled = s.Legend != null;
+        // Every shape's legend is stretched over the glyph, and a stick's then hangs a little lower, under its press mark: set on
+        // each Dress, so a pooled glyph is back in the middle for its next shape.
         Stretch(g.Legend.rectTransform);
+        if (s.Shape == Shape.Stick) g.Legend.rectTransform.offsetMin = g.Legend.rectTransform.offsetMax = new Vector2(0f, -LegendDrop(g));
         float w, h;
         switch (s.Shape)
         {
@@ -618,6 +629,9 @@ public sealed class FrontRoomsPromptBar
         // MENU's three lines stay 1 px (at 2 px their 3 px pitch closes up, and the HUD never draws MENU).
         else if (s.Shape == Shape.NintendoMenu) mark = Hud ? MarkMask("solid plus", 22) : MarkMask("plus", 21);
         else if (s.Shape == Shape.Keycap && s.Mark >= 30) mark = Hud ? MarkMask("solid arrow" + s.Mark, s.Mark + 4) : MarkMask("arrow" + s.Mark, s.Mark);
+        // A stick's press mark is one filled wedge in every strength: 1 px inside the rim on the solid chip too, as the d-pad's
+        // arms are, so the paper goes round it (cut through the rim it left a bitten disc on dark wallpaper).
+        else if (s.Shape == Shape.Stick) mark = MarkMask("press", 40);
         g.Mark.texture = mark;
         g.Mark.enabled = mark != null;
         // The solid chip (Hud): no part has an Outline. Its keyline is a ring of its own 1 px outside the shape, under the
@@ -659,6 +673,15 @@ public sealed class FrontRoomsPromptBar
         }
         maskTpu = Super;
         maskTag = string.Empty;
+    }
+
+    // How far a stick's name hangs below the others', in the parent's units: StickDrop, a whole number of screen px and at least
+    // one, so the name is as sharp as the names beside it at every density (a fraction would blur its foot and its cap line).
+    float LegendDrop(GlyphView g)
+    {
+        var canvas = pixelDensity > 0f ? null : g.Legend.canvas;
+        var density = pixelDensity > 0f ? pixelDensity : canvas != null ? Mathf.Max(.01f, canvas.scaleFactor) : 1f;
+        return Mathf.Max(1f, Mathf.Round(StickDrop * scale * density)) / density;
     }
 
     void PaintGlyph(GlyphView g, bool pressed, float dim, bool reduced)
@@ -787,7 +810,8 @@ public sealed class FrontRoomsPromptBar
     }
 
     // A bound control's glyph: a key or a mouse button as a keycap with its name; a pad's face buttons, shoulders, triggers,
-    // d-pad and MENU by their shapes; anything else on a pad (a stick, its press, VIEW) as a pill with its name.
+    // d-pad and MENU by their shapes; a stick pressed in as its cap with the press mark, named as the pad in hand prints it (LS;
+    // L3 on PlayStation) and pressed by that stick's own button; anything else on a pad (VIEW, a stick) as a pill with its name.
     static GlyphSpec BoundSpec(string path)
     {
         var n = FrontRoomsInput.Normalise(path ?? string.Empty);
@@ -804,8 +828,11 @@ public sealed class FrontRoomsPromptBar
             case "lefttrigger": return new GlyphSpec { Shape = Shape.Trigger, Legend = FrontRoomsInput.PadName(PadButton.LeftTrigger), Button = PadButton.LeftTrigger };
             case "righttrigger": return new GlyphSpec { Shape = Shape.Trigger, Legend = FrontRoomsInput.PadName(PadButton.RightTrigger), Button = PadButton.RightTrigger };
             case "start": return new GlyphSpec { Shape = FrontRoomsInput.NintendoPad && !FrontRoomsInput.PlayStationPad ? Shape.NintendoMenu : Shape.Menu, Button = PadButton.Menu };
-            case "dpad/up": case "dpad/down": case "dpad/left": case "dpad/right": return new GlyphSpec { Shape = Shape.Dpad, Mark = n.EndsWith("up") || n.EndsWith("down") ? 1 : 2 };
-            default: return new GlyphSpec { Shape = Shape.Pill, Legend = FrontRoomsInput.KeyName(path), Path = path };
+            // Pressed by its own arm alone: without Arms it read as the menus' d-pad does, and an action on the left or right arm lit up as
+            // the player strafed.
+            case "dpad/up": case "dpad/down": case "dpad/left": case "dpad/right": return new GlyphSpec { Shape = Shape.Dpad, Mark = ArmAxis(DpadArm(n)), Arms = DpadArm(n) };
+            case "leftstickpress": case "rightstickpress": return new GlyphSpec { Shape = Shape.Stick, Legend = FrontRoomsInput.KeyName(path), Path = path, OnPad = true };
+            default: return new GlyphSpec { Shape = Shape.Pill, Legend = FrontRoomsInput.KeyName(path), Path = path, OnPad = true };
         }
     }
 
@@ -890,12 +917,14 @@ public sealed class FrontRoomsPromptBar
             foreach (var k in s.Keys) if (kb[k].isPressed) return true;
             return false;
         }
+        var pad = Gamepad.current;
         if (s.Path != null)
         {
-            if (s.Control == null || !s.Control.device.added) s.Control = InputSystem.FindControl(s.Path) as ButtonControl;
+            // A pad's own control is the pad's in hand, as the face buttons are: with two pads in, FindControl gives the first's.
+            if (s.Control == null || !s.Control.device.added || (s.OnPad && s.Control.device != pad))
+                s.Control = (!s.OnPad ? InputSystem.FindControl(s.Path) : pad != null ? InputControlPath.TryFindControl(pad, s.Path) : null) as ButtonControl;
             return s.Control != null && s.Control.isPressed;
         }
-        var pad = Gamepad.current;
         if (pad == null) return false;
         if (s.Shape == Shape.Dpad)
         {
@@ -961,6 +990,7 @@ public sealed class FrontRoomsPromptBar
         {
             case Shape.Face:
             case Shape.NintendoMenu:
+            case Shape.Stick:
                 return (p - new Vector2(w * .5f, h * .5f)).magnitude - w * .5f;
             case Shape.Pill:
             case Shape.Menu:
@@ -1002,7 +1032,7 @@ public sealed class FrontRoomsPromptBar
     // A mark in a 24 px band: 0-3 ✕ ○ □ △ (10 px, 1.1 px strokes; 4-7 the solid chip's, 2 px), 11-13 the d-pad's arms in
     // use (1 vertical, 2 horizontal, 3 all; 15-17 the solid chip's, 1 px inside the plus), 20 MENU's three lines (in the
     // 30 x 18 pill), 21 a Nintendo pad's + (in the disc; 22 the solid chip's, 2 px), 30-33 an arrow key's arrow (34-37 the
-    // solid chip's, 2 px).
+    // solid chip's, 2 px), 40 a stick's press mark, a filled wedge (the solid chip's too).
     static Texture2D MarkMask(string name, int kind)
     {
         name += maskTag;
@@ -1049,6 +1079,12 @@ public sealed class FrontRoomsPromptBar
                     d = Mathf.Min(Segment(q, -dir * 4.5f, tip), Mathf.Min(Segment(q, tip, tip - dir * 3.5f + side * 3.5f), Segment(q, tip, tip - dir * 3.5f - side * 3.5f))) - stroke;
                     break;
                 }
+                case 40:
+                    // The stick pressed in: a wedge that points down into the cap, its sides at 45 degrees from a point PressTip
+                    // over the middle, its top the keyline's inner edge, 1 px inside the rim: on the sheets it hangs from the
+                    // ring and the two never lie over each other, and a pressed cap or the solid chip keeps its paper round it.
+                    d = Mathf.Max((Mathf.Abs(q.x) + q.y + PressTip) * .70710678f, q.magnitude - (Band * .5f - 1f));
+                    break;
                 default:
                 {
                     // The arms in use, inside the plus's keyline: up and down 8 x 8 above and below the centre square, left

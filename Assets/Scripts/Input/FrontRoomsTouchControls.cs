@@ -150,6 +150,7 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
     const float UseLookSlop = 12f;
     const float ButtonCancelSlop = 18f;
     const float ScrollStartSlop = 6f;
+    const float TranscriptStickSpeed = 480f;    // the words TEXT opens, points a second with a stick at full tilt
     const float BaseLookDegreesPerPoint = .20f;
 
     public IFrontRoomsTouchHost Host { get; set; }
@@ -176,6 +177,11 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
     // far its text is scrolled.
     public bool TextChipShown { get; set; }
     public bool TranscriptShown { get; set; }
+    /// <summary>How far the TEXT chip reaches past its 44 pt on the left while a pad's or a keyboard's button stands beside the word (points; 0
+    /// by touch): a finger on the button is a finger on TEXT. The view sets it each frame, not while a finger is on the chip.</summary>
+    public float TextChipReach { get; set; }
+    bool OnTextChip(FrontRoomsTouchLayout L, Vector2 p, float slop) => FrontRoomsTouchLayout.Contains(L.TextChipCenter - new Vector2(TextChipReach * .5f, 0f),
+        new Vector2(L.TextChipHitSize + TextChipReach + slop, L.TextChipHitSize + slop), p);
     /// <summary>PH3's PHONE chip takes taps (a stored plan's close-up, on touch; the view sets it and its hit rect each frame).</summary>
     public bool PhoneChipShown { get; set; }
     /// <summary>The PHONE chip is on screen (fading in or out included): its hit rect takes a finger, which does nothing until
@@ -485,11 +491,15 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
     bool runLineSpent;
     int runBeganFrame = -1;
     // 系统设计 2026-12-05c: the frame a winded RUN pressed with the phone up (a run-line crossing or a RUN tap): RUN's press for
-    // that frame alone, with no run, so the host puts the phone away. The thumb past the line on a crossing the winded body
-    // refused (free again inside the ring, on a pull-back, a lift or with breath back), and a pad's or keyboard's RUN held on the
-    // last merged frame (MergePhysical).
+    // that frame alone, with no run, so the host puts the phone away (a RUN tap in a hide spot too, 2026-12-20). The thumb past the
+    // line on a crossing the winded body refused (free again inside the ring, on a pull-back, a lift or with breath back), and a pad's
+    // or keyboard's RUN held on the last merged frame (MergePhysical).
     int windedRunFrame = -1;
     bool windedPastLine, physRunWas;
+    // The thumb has been past the quiet circle since the RUN button went on (UpdateStick: back inside it the run eases off).
+    bool runPushed;
+    // The pad's hand-over waits: a row or CONTROLLER's map listened, and what was pressed there may still be held (Update).
+    bool padHeldOver;
     Vector2 moveFinger;
     // EXAMINE: the second finger of a pinch (with lookId) and its last spread.
     int pinchId = -1;
@@ -575,6 +585,8 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
 
     void OnEnable()
     {
+        FrontRooms3DGame.HideEntering += OnHideSpot;
+        FrontRooms3DGame.HideLeaving += OnHideSpot;
 #if UNITY_IOS || UNITY_ANDROID || UNITY_EDITOR
         if (!EnhancedTouchSupport.enabled)
         {
@@ -595,6 +607,8 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
 
     void OnDisable()
     {
+        FrontRooms3DGame.HideEntering -= OnHideSpot;
+        FrontRooms3DGame.HideLeaving -= OnHideSpot;
         ClearTouchState();
         FrontRoomsInput.ClearVirtualSnapshot();
         // The right edge goes back to the system with the layer (BUILD_BRIEF 3.8: claimed only while the band is live).
@@ -630,11 +644,17 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         // The pad or the keyboard in use went (2026-11-01): the stick, USE and pause come back at once; the game pauses the run.
         if (FrontRoomsInput.ChangeThisFrame == FrontRoomsInput.DeviceChange.InUseLost && Mode != InputMode.Touch) SetMode(InputMode.Touch);
         // Not while a row listens for a control (FrontRoomsBindCapture): a key pressed while the pad's list listens must not hand
-        // the sheet to the keyboard and move the focus.
-        if (!FrontRoomsBindCapture.Busy)
+        // the sheet to the keyboard and move the focus. Nor while CONTROLLER's map listens or asks (option B, 2026-12-20: the drawing
+        // holds still): the button being bound would sort the sheet again and scale it under the change just made. A trigger bound and
+        // still down reads as a use on the frames after, so the pad waits until it is let go, or for its next press: that hands over.
+        var capturing = FrontRoomsBindCapture.Busy || (PadMap != null && PadMap.Capturing);
+        var pad = UnityEngine.InputSystem.Gamepad.current;
+        if (capturing) padHeldOver = true;
+        else if (padHeldOver && (FrontRoomsInput.PadAtRest(pad) || FrontRoomsInput.PadPressed(pad))) padHeldOver = false;
+        if (!capturing)
         {
             var device = FrontRoomsInput.ExternalActivity();
-            if (device == FrontRoomsInput.Device.Gamepad) SetMode(InputMode.Gamepad);
+            if (device == FrontRoomsInput.Device.Gamepad) { if (!padHeldOver) SetMode(InputMode.Gamepad); }
             else if (device == FrontRoomsInput.Device.Keyboard) SetMode(InputMode.Keyboard);
         }
 #if UNITY_IOS || UNITY_ANDROID || UNITY_EDITOR
@@ -672,9 +692,9 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
     }
 
     /// <summary>系统设计's ruling 2026-12-05c (A79): a winded RUN pressed this frame with the phone up, a run-line crossing or a
-    /// tap on the RUN button: RUN's press for this frame alone (the snapshot's SprintHeld) and no run (Running stays off), so
-    /// FrontRoomsPhoneHost puts the phone away before the game reads the frame, and the game, refusing a winded run, gives the
-    /// normal walk until breath allows one ("RUN puts the phone away" has no exception).</summary>
+    /// tap on the RUN button (in a hide spot, with breath, too): RUN's press for this frame alone (the snapshot's SprintHeld) and no
+    /// run (Running stays off), so FrontRoomsPhoneHost puts the phone away before the game reads the frame, and the game, refusing a
+    /// winded run, gives the normal walk until breath allows one ("RUN puts the phone away" has no exception).</summary>
     bool WindedRunPressed => windedRunFrame == Time.frameCount;
 
     /// <summary>The nudge's drive ends (its time is up, a stroke or a key took over, the touches were cleared): no decision, the
@@ -762,7 +782,16 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         var settingsKey = p.SettingsDown;
         if (menuState == MenuState.Settings && SettingsPeek && (pause || settingsKey)) { SettingsPeek = false; pause = false; settingsKey = false; }
         var text = t.TextToggleDown;
-        if (p.TextToggleDown && menuState == MenuState.Inspect && TextChipShown) TranscriptToggled?.Invoke();
+        // TEXT is on the pad's SLOW button (2026-12-20). A terminal reads its own buttons by place, whatever they are bound to, so where
+        // SLOW was moved onto one of them the press is the terminal's alone; a keyboard's T is no key of its.
+        var textTaken = FrontRoomsInput.PhysicalPadText && FrontRoomsInspectTerminal.Owns
+            && TerminalReads(FrontRoomsInput.PathOf(FrontRoomsInput.Bind.PadSlow));
+        if (p.TextToggleDown && !textTaken && menuState == MenuState.Inspect && TextChipShown) TranscriptToggled?.Invoke();
+        // The words run past their panel on every phone (an iPhone 16 Pro shows 216 of the evacuation plan's 704 pt) and only a finger's
+        // drag scrolled them: a pad's left stick does too, as fast as it is tilted, and a keyboard's up and down arrows (S leaves). A
+        // close-up reads no MOVE of its own; a terminal's cursor is on it.
+        if (menuState == MenuState.Inspect && TranscriptShown && !FrontRoomsInspectTerminal.Owns && Mathf.Abs(p.Move.y) > .2f)
+            TranscriptScroll = Mathf.Clamp(TranscriptScroll - p.Move.y * TranscriptStickSpeed * FrontRoomsTouchMotion.Delta, 0f, TranscriptScrollMax);
         // 系统设计 2026-12-05c: a pad's or keyboard's RUN pressed while winded with the phone up passes for its frame alone, so the
         // host puts the phone away (no run: the game refuses it); its hold stays masked while winded, so one held into the raise
         // is no press.
@@ -791,6 +820,20 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
             // the same frame wins: the touch intents of that frame drop (review F3; GESTURE_SPEC 4.5).
             phoneRaiseDown: !p.PhoneDown && (t.PhoneRaiseDown || p.PhoneRaiseDown),
             phoneLowerDown: !p.PhoneDown && (t.PhoneLowerDown || p.PhoneLowerDown));
+    }
+
+    /// <summary>A pad button a terminal's close-up reads itself (FrontRoomsInspectTerminal: A selects, B cancels, X and MENU leave, LB
+    /// and RB page, the d-pad moves), any spelling.</summary>
+    public static bool TerminalReads(string padPath)
+    {
+        switch (FrontRoomsInput.Normalise(padPath))
+        {
+            case "<gamepad>/buttonsouth": case "<gamepad>/buttoneast": case "<gamepad>/buttonwest": case "<gamepad>/start":
+            case "<gamepad>/leftshoulder": case "<gamepad>/rightshoulder":
+            case "<gamepad>/dpad": case "<gamepad>/dpad/up": case "<gamepad>/dpad/down": case "<gamepad>/dpad/left": case "<gamepad>/dpad/right":
+                return true;
+        }
+        return false;
     }
 
     struct MenuNav
@@ -847,12 +890,22 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         return nav;
     }
 
-    // The frame a bind row's capture last read the devices (MergePhysical keeps that frame's presses out of the game).
+    // The frame a bind row's capture, or CONTROLLER's map listening (option B), last read the devices, or a finger answered the map
+    // (MergePhysical keeps that frame's presses out of the game).
     int captureFrame = -1;
 
     /// <summary>The menus with a pad or a keyboard: the sheet's rows and its RESUME / END RUN, END RUN's question, TRY AGAIN.</summary>
     void NavigateMenus()
     {
+        // A finger has just answered CONTROLLER's map in this frame (ProcessTouches): what a pad or a keyboard pressed in it was the
+        // capture's too, and a direction held waits for its release, as below.
+        if (captureFrame == Time.frameCount)
+        {
+            ReadMenuNav();
+            navRepeatAt = float.PositiveInfinity;
+            FrontRoomsInput.HoldPadMenu();
+            return;
+        }
         // A row listening for a control reads the devices itself (FrontRoomsBindCapture, 2026-11-01): no menu button acts
         // meanwhile. Before the touch check: a touch player taps a pad row too.
         if (menuState == MenuState.Settings && FrontRoomsBindCapture.Busy)
@@ -869,6 +922,9 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         // desktop's map page: no menu button acts meanwhile, and a direction held waits for its release.
         if (menuState == MenuState.Settings && PadMap != null && PadMap.Capturing)
         {
+            // Option B (Red 12-20: MENU cancels listening, never bound): the press that ends it, MENU, Esc or B, stays out of
+            // the game's frame as a bind row's does (MergePhysical), so cancelling never also closes the sheet and resumes.
+            captureFrame = Time.frameCount;
             ReadMenuNav();
             navRepeatAt = float.PositiveInfinity;
             PadMap.UpdateCapture();
@@ -1395,10 +1451,13 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
             if (!Running) { if (ahead && magnitude >= L.RunLineRadius) SetRunning(true); }
             else if (magnitude < r || offset.y < 0f) SetRunning(false);
         }
-        else if (!runStickMode && Running && offset.y <= 0f && magnitude > L.StickDeadZone)
+        else if (!runStickMode && Running)
         {
-            // A RUN-button run also ends on a pull back.
-            SetRunning(false);
+            // A RUN-button run also ends on a pull back, and as the thumb, once past the quiet circle, comes back inside it: easing off is
+            // how a run goes quiet, as a pad's does under half its tilt (2026-12-20, FrontRoomsInput.StickRunStep). A thumb that has not
+            // left the circle yet, set down on the stick after its tap on RUN, keeps it.
+            if (magnitude >= L.SlowRadius + L.SlowHysteresis) runPushed = true;
+            if ((offset.y <= 0f && magnitude > L.StickDeadZone) || (runPushed && magnitude < L.SlowRadius - L.SlowHysteresis)) SetRunning(false);
         }
         RunReach = Running ? 1f : canRun && ahead ? Mathf.Clamp01((magnitude - r) / Mathf.Max(1f, L.RunLineRadius - r)) : 0f;
 
@@ -1433,10 +1492,16 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
     {
         if (Running == value) return;
         Running = value;
+        runPushed = false;
         if (value) runBeganFrame = Time.frameCount;
         FrontRoomsMobileInteractionEvents.RunChanged(value);
         RunChanged?.Invoke(value);
     }
+
+    // Into a hide spot, or out of one: a RUN-button run ends (2026-12-20). The thumb can stay on the stick through the whole hide, and
+    // the run stayed on with it, so LEAVE burst out running; the pad's click and TOGGLE end there too (FrontRoomsInput.HookGait). The
+    // run line is the thumb's own reach past the ring and stays as it is.
+    void OnHideSpot(FrontRoomsHideSpot spot) { if (!runStickMode) SetRunning(false); }
 
     // -------------------------------------------------------------- settings
 
@@ -2116,7 +2181,14 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
             {
                 // A finger is no control to bind (2026-11-01): a touch anywhere ends a listening row; the tap still does what it does.
                 if (FrontRoomsBindCapture.Busy) FrontRoomsBindCapture.Cancel();
-                if (PadMap != null && PadMap.Capturing) PadMap.CancelCapture();
+                if (PadMap != null && PadMap.Capturing)
+                {
+                    // CONTROLLER's map draws its answers, SWAP and CANCEL (option B, 2026-12-20): a finger on one gives it, and that is all
+                    // the touch does. It has no finger here (Begin), so its slide and its lift are passed over below and choose nothing
+                    // under it; and what a pad or a keyboard pressed in this frame stays the capture's (NavigateMenus, MergePhysical).
+                    if (PadMapRect.Contains(p) && PadMap.PointerAnswer(PadMapPoint(p))) { captureFrame = Time.frameCount; continue; }
+                    PadMap.CancelCapture();
+                }
                 Begin(id, p);
                 continue;
             }
@@ -2286,7 +2358,7 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
                 // the right zone drags to look and pinches to zoom; a tap anywhere opens the full view and closes it. No pause button
                 // (BACK, the pull-back and Android Back all leave) and no RUN button. The TEXT chip sits in the pause slot when the
                 // close-up has a transcript (T6); a drag that starts on the panel scrolls it, anywhere else it looks (T7).
-                if (TextChipShown && FrontRoomsTouchLayout.Contains(L.TextChipCenter, new Vector2(L.TextChipHitSize, L.TextChipHitSize), p))
+                if (TextChipShown && OnTextChip(L, p, 0f))
                 {
                     f.Role = Role.Button;
                     f.Button = Button.TextChip;
@@ -2591,7 +2663,7 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
         switch (f.Button)
         {
             case Button.Pause: return !PauseHidden && FrontRoomsTouchLayout.Contains(L.PauseCenter, new Vector2(L.PauseHitSize + ButtonCancelSlop, L.PauseHitSize + ButtonCancelSlop), p);
-            case Button.TextChip: return FrontRoomsTouchLayout.Contains(L.TextChipCenter, new Vector2(L.TextChipHitSize + ButtonCancelSlop, L.TextChipHitSize + ButtonCancelSlop), p);
+            case Button.TextChip: return OnTextChip(L, p, ButtonCancelSlop);
             case Button.SprintToggle: return FrontRoomsTouchLayout.Contains(L.SprintButtonCenter, L.SprintButtonHitRadius + ButtonCancelSlop, p);
             case Button.PhoneBack: return FrontRoomsTouchLayout.Contains(UseCenterNow, L.UseHitRadius + ButtonCancelSlop, p);
             case Button.PhoneChip: return PhoneChipShown && FrontRoomsTouchLayout.Contains(PhoneChipHit.center, PhoneChipHit.size + new Vector2(ButtonCancelSlop, ButtonCancelSlop), p);
@@ -3170,7 +3242,8 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
                 // A raise ends a run, so with the phone up a tap turns RUN on: RUN, which puts the phone away (A79). Winded the tap
                 // turns nothing on, but with the phone up it is RUN's press for this frame, which puts the phone away with no run
                 // (系统设计 2026-12-05c).
-                if (!Winded) SetRunning(!Running);
+                // In a hide spot the same (2026-12-20): a run turned on behind the door would burst out at LEAVE.
+                if (!Winded && !FrontRoomsInput.InHideSpot) SetRunning(!Running);
                 else if (FrontRoomsPhone.Raised) windedRunFrame = Time.frameCount;
                 break;
             case Button.PhoneBack:
@@ -3212,12 +3285,14 @@ public sealed class FrontRoomsTouchControls : MonoBehaviour
                 break;
             case Button.PadMapTap:
             {
-                // A callout is chosen by a tap; the chosen one tapped again listens for a button (as a click on the desktop's map).
+                // A callout is chosen by a tap; the chosen one tapped again listens for a button (as a click on the desktop's map). A tap
+                // on a fixed one chooses nothing, and shows its note where the phone has no room to draw it (option B, 2026-12-20: PeekAt).
                 var mapAt = PadMapPoint(f.Start);
                 foreach (var s in slots) if (!s.Header && s.Row != null && s.Row.Key == FrontRoomsSettingsMenu.Key.PadMap) ActiveSettingsRow = s.Id;
                 if (PadMap == null) break;
                 var at = PadMap.ActionAt(mapAt);
-                if (at >= 0 && at == PadMap.Focus) PadMap.BeginCapture();
+                if (at < 0) PadMap.PeekAt(mapAt);
+                else if (at == PadMap.Focus) PadMap.BeginCapture();
                 else if (PadMap.FocusAt(mapAt)) followChosen = true;
                 break;
             }

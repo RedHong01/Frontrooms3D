@@ -1624,12 +1624,19 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
             var focus = i == Focus && corner == Corner.None;
             // A map row's bar stays at its name: its graph has its own bars.
             var barH = v.Unfolds ? v.RestH : v.H;
-            v.Bar.color = new Color(Accent.r, Accent.g, Accent.b, dealing ? 0f : focus ? 1f : Mathf.Min(1f, Mathf.Max(o, f) * 4f));
-            PlaceIn(v.Bar.rectTransform, 0f, 0f, 4f, barH);
+            // Interaction option B (Red 12-20): the open map row's bar is the path, not the cursor: a 2 px paper bar while the cursor
+            // is inside its map (and while the map folds away with the cursor gone), the 4 px yellow bar again once the row has the
+            // list's focus back. The open tab stays brand yellow (Red 12-11).
+            var path = rows[i].Kind == Kind.Page && v.Unfolds && ((pageOpen && IsRowOf(rows[i], page)) || !focus);
+            var hue = path ? Paper : Accent;
+            var barW = path ? 2f : 4f;
+            v.Bar.color = new Color(hue.r, hue.g, hue.b, dealing ? 0f : focus ? 1f : Mathf.Min(1f, Mathf.Max(o, f) * 4f));
+            PlaceIn(v.Bar.rectTransform, 0f, 0f, barW, barH);
             // Opening, the bar waits for its row to land, or for a key that moves the focus (DESIGN.md §3).
             if (dealing && focus && (!openDeal || now >= openBarAt || Focus != openBarFocus))
             {
-                PlaceIn(dealBar.rectTransform, 0f, v.Y, 4f, barH);
+                dealBar.color = hue;
+                PlaceIn(dealBar.rectTransform, 0f, v.Y, barW, barH);
                 dealt = true;
             }
             if (v.Opens) AnimateOpen(v, rows[i], o, now, w, i == Focus || i == hoverRow);
@@ -1791,10 +1798,101 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
             page.Animate();
             if (defaultsArmedUntil > 0f && Time.unscaledTime >= defaultsArmedUntil) { defaultsArmedUntil = -1f; DrawPageDetail(); }
         }
+        // Interaction option B (Red 12-20): the sheet behind an open map dims while it listens or asks (DimSheet, below).
+        DimSheet();
         AnimateGlass(FrontRoomsTouchMotion.Now);
         RenderPreview();
         // The cover is decided last, after this frame's glass (SetCover).
         SetCover();
+    }
+
+    // Interaction option B (Red 12-20): while the open map listens or asks, one ink layer read at .66 covers the sheet behind it (the
+    // tabs, the rows, the corner's buttons), with a window where the map's clip shows (the map dims its own drawing round the
+    // socket, FrontRoomsKeyMapView) and under the prompt line, which stays bright with today's words; in 0.12 s, at once under
+    // Reduce Motion. Self-contained: this block and its call in Update come out together.
+    SheetDim sheetDim;
+    readonly FrontRoomsTouchMotion.Value sheetDimIn = new FrontRoomsTouchMotion.Value();
+    static readonly Vector3[] dimCorners = new Vector3[4];
+
+    void DimSheet()
+    {
+        var on = pageOpen && page != null && page.Capturing;
+        if (sheetDim == null)
+        {
+            if (!on) return;
+            var rt = Node(root, "Sheet dim (a map listening)");
+            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
+            rt.offsetMin = new Vector2(-Mathf.Max(0f, frameInset), 0f); rt.offsetMax = new Vector2(Mathf.Max(0f, frameInset), 0f);
+            fullScreen.Add(rt);
+            sheetDim = rt.gameObject.AddComponent<SheetDim>();
+            sheetDim.raycastTarget = false;
+            sheetDim.color = new Color(Ink.r, Ink.g, Ink.b, 0f);
+            rt.gameObject.SetActive(false);
+        }
+        sheetDimIn.To(on ? 1f : 0f, FrontRoomsHandheld.ReduceMotion ? 0f : .12f, FrontRoomsTouchMotion.Ease.OutCubic);
+        var a = sheetDimIn.Current;
+        var shown = a > .001f && page != null;
+        if (sheetDim.gameObject.activeSelf != shown)
+        {
+            sheetDim.gameObject.SetActive(shown);
+            // Over every part of the sheet, under the prompt line and its notices (they keep their place: nothing overlaps them).
+            if (shown) { sheetDim.transform.SetAsLastSibling(); hints.transform.SetAsLastSibling(); bar.Root.SetAsLastSibling(); }
+        }
+        if (!shown) return;
+        // What the eye reads, as an alpha (Pa): ink over the sheet, in linear light, as the map's own dim.
+        sheetDim.color = new Color(Ink.r, Ink.g, Ink.b, (1f - Pa(1f - .66f)) * a);
+        // The window: the open map's clip as the list's mask shows it, in the dim's own space.
+        var clip = Inside(ClipOf(page), sheetDim.rectTransform);
+        var list = Inside(listMask, sheetDim.rectTransform);
+        sheetDim.Window = Rect.MinMaxRect(Mathf.Max(clip.xMin, list.xMin), Mathf.Max(clip.yMin, list.yMin), Mathf.Min(clip.xMax, list.xMax), Mathf.Min(clip.yMax, list.yMax));
+    }
+
+    // A rect's corners in another's local space (both axis-aligned on the canvas).
+    static Rect Inside(RectTransform r, RectTransform space)
+    {
+        r.GetWorldCorners(dimCorners);
+        var a = space.InverseTransformPoint(dimCorners[0]);
+        var b = space.InverseTransformPoint(dimCorners[2]);
+        return Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y));
+    }
+
+    // Ink over its whole rect but a window (in its own local space): one layer, the map's clip left clear. A Graphic of its own names its
+    // CanvasRenderer, as Image does: without one it draws nothing in the Editor (12-24, the first captures).
+    [RequireComponent(typeof(CanvasRenderer))]
+    sealed class SheetDim : MaskableGraphic
+    {
+        Rect window;
+
+        public Rect Window
+        {
+            get => window;
+            set { if (value == window) return; window = value; SetVerticesDirty(); }
+        }
+
+        protected override void OnPopulateMesh(VertexHelper vh)
+        {
+            vh.Clear();
+            var r = rectTransform.rect;
+            var w = Rect.MinMaxRect(Mathf.Max(window.xMin, r.xMin), Mathf.Max(window.yMin, r.yMin), Mathf.Min(window.xMax, r.xMax), Mathf.Min(window.yMax, r.yMax));
+            if (w.width <= 0f || w.height <= 0f) { Quad(vh, r); return; }
+            Quad(vh, Rect.MinMaxRect(r.xMin, w.yMax, r.xMax, r.yMax));
+            Quad(vh, Rect.MinMaxRect(r.xMin, r.yMin, r.xMax, w.yMin));
+            Quad(vh, Rect.MinMaxRect(r.xMin, w.yMin, w.xMin, w.yMax));
+            Quad(vh, Rect.MinMaxRect(w.xMax, w.yMin, r.xMax, w.yMax));
+        }
+
+        void Quad(VertexHelper vh, Rect q)
+        {
+            if (q.width <= 0f || q.height <= 0f) return;
+            var i = vh.currentVertCount;
+            Color32 c = color;
+            vh.AddVert(new Vector3(q.xMin, q.yMin), c, Vector2.zero);
+            vh.AddVert(new Vector3(q.xMin, q.yMax), c, Vector2.zero);
+            vh.AddVert(new Vector3(q.xMax, q.yMax), c, Vector2.zero);
+            vh.AddVert(new Vector3(q.xMax, q.yMin), c, Vector2.zero);
+            vh.AddTriangle(i, i + 1, i + 2);
+            vh.AddTriangle(i + 2, i + 3, i);
+        }
     }
 
     // ------------------------------------------------------------- draw
@@ -2276,6 +2374,19 @@ public sealed class FrontRoomsDesktopSettingsView : MonoBehaviour, IPointerDownH
                     var x = right - capW;
                     var cap = Txt(caps, tokens[i], mono, 13, new Color(Paper.r, Paper.g, Paper.b, .8f), TextAnchor.MiddleCenter);
                     PlaceIn(cap.rectTransform, x, mid - 12f, capW, 24f);
+                    // Interaction part 2 (Red 12-20, the new pad layout): a stick pressed in (SPRINT's LS, L3) wears the press mark the
+                    // prompts and the map give it, a wedge pointing down from its cap's edge, or LS reads as the stick pushed.
+                    if (r.Key == FrontRoomsSettingsMenu.Key.PadMap && i < FrontRoomsInput.PadBinds.Length
+                        && FrontRoomsInput.IsStickPress(FrontRoomsInput.PathOf(FrontRoomsInput.PadBinds[i])))
+                    {
+                        PlaceIn(cap.rectTransform, x, mid - 11f, capW, 24f);
+                        var wedge = new GameObject("press mark", typeof(RectTransform)).AddComponent<RawImage>();
+                        wedge.transform.SetParent(caps, false);
+                        wedge.raycastTarget = false;
+                        wedge.texture = FrontRoomsKeyMapView.PressWedge;
+                        wedge.color = new Color(Paper.r, Paper.g, Paper.b, .8f);
+                        PlaceIn(wedge.rectTransform, Mathf.Round(x + capW * .5f - 4.5f), mid - 11f, 9f, 5f);
+                    }
                     foreach (var e in new[] { new Rect(x, mid - 12f, capW, 1f), new Rect(x, mid + 11f, capW, 1f), new Rect(x, mid - 12f, 1f, 24f), new Rect(x + capW - 1f, mid - 12f, 1f, 24f) })
                         PlaceIn(Img(caps, Paper, .5f).rectTransform, e.x, e.y, e.width, e.height);
                     right = x - 6f;

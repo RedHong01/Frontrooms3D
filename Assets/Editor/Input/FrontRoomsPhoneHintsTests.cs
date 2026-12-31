@@ -3,6 +3,8 @@
 // use sets its own bit on its own device only, the bits in the tutorial's order), every table keeping the words lines' dot,
 // and the prompt bar's Role.Paths glyphs the hint lines draw (a keycap a key, a key given twice drawn once, an empty path
 // nothing, PageUp as PG UP, d-pad arms in a row as one plus, arrays compared by reference, PixelDensity leaving the layout),
+// the pad's two page keys, LB and RB (2026-12-20: the screens wrapping both ways, the SCREENS hint's pair, what is left of it when
+// SPRINT or USE sits on a shoulder; under a bindings key of its own, the player's never read or written),
 // and the column's place by side and view (A78, BUILD_BRIEF 2.6: on the raised phone's inner side on a handheld and, since Red's
 // answer of 2026-12-05 08:07:22 put the desktop's phone at the right too, on every desktop, three lines kept under the
 // stamina dashes under the crosshair). EditMode, no scene. Batch: -executeMethod FrontRoomsPhoneHintsTests.RunBatch
@@ -13,9 +15,12 @@
 // hints' 60 s clocks.
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using UnityEditor;
 using UnityEngine;
+using Bind = FrontRoomsInput.Bind;
 using Hint = FrontRoomsPhoneHints.Hint;
+using Page = FrontRoomsPhonePage;
 using Prompt = FrontRoomsPromptBar.Prompt;
 
 public static class FrontRoomsPhoneHintsTests
@@ -70,6 +75,7 @@ public static class FrontRoomsPhoneHintsTests
             Flags();
             Words();
             Bars();
+            Pages();
             Placement();
         }
         catch (Exception e)
@@ -221,6 +227,10 @@ public static class FrontRoomsPhoneHintsTests
             Check(Near(Width(bar, digits), 80f), "1 2 3: three keycaps, 80 units (" + bar.Width + ")");
             Check(Near(Width(bar, new[] { "<Keyboard>/1", "<Keyboard>/1" }), 24f), "a key given twice is drawn once (" + bar.Width + ")");
             Check(Near(Width(bar, new[] { null, "", "<Keyboard>/1" }), 24f), "an empty path draws nothing (" + bar.Width + ")");
+            // The pad's SCREENS pair (2026-12-20): no wider than the keyboard's three digits, so it stands wherever they fit (an iPhone SE).
+            var pair = Width(bar, new[] { "<gamepad>/leftshoulder", "<gamepad>/rightshoulder" });
+            var alone = Width(bar, new[] { "", "<gamepad>/rightshoulder" });
+            Check(pair <= 80.01f && pair > alone && Near(pair, 2f * alone + 4f), "LB RB: two pills of one width, no wider than 1 2 3 (" + pair + "); one alone " + alone);
             Check(Near(Width(bar, new[] { "<Gamepad>/dpad/up", "<Gamepad>/dpad/down" }), 24f), "two d-pad arms in a row: one plus (" + bar.Width + ")");
             Check(Near(Width(bar, new[] { "<Gamepad>/dpad/left", "<Gamepad>/buttonNorth", "<Gamepad>/dpad/right" }), 80f),
                 "d-pad arms apart stay apart (" + bar.Width + ")");
@@ -243,6 +253,105 @@ public static class FrontRoomsPhoneHintsTests
             UnityEngine.Object.DestroyImmediate(go);
         }
     }
+
+    // The pad turns the phone's screens with its shoulders (the new default pad layout, Red's yes 2026-12-20): LB the one before, RB the
+    // next, wrapping at both ends. The SCREENS hint shows the two of them, or the one the bindings leave, and counts while there is one. A
+    // binding on a shoulder sends the page key to the button that binding left, but never to a stick's press: SPRINT's own is clicked by
+    // the thumb that walks, so with SPRINT on LB there is no key for the screen before, and RB still goes round.
+    static void Pages()
+    {
+        var wrong = new List<string>();
+        if (FrontRoomsPhoneView.PageAfter(Page.Map, 1) != Page.Notes || FrontRoomsPhoneView.PageAfter(Page.Notes, 1) != Page.Documents) wrong.Add("RB is not the next");
+        if (FrontRoomsPhoneView.PageAfter(Page.Documents, -1) != Page.Notes || FrontRoomsPhoneView.PageAfter(Page.Notes, -1) != Page.Map) wrong.Add("LB is not the one before");
+        if (FrontRoomsPhoneView.PageAfter(Page.Documents, 1) != Page.Map) wrong.Add("RB does not wrap (" + FrontRoomsPhoneView.PageAfter(Page.Documents, 1) + ")");
+        if (FrontRoomsPhoneView.PageAfter(Page.Map, -1) != Page.Documents) wrong.Add("LB does not wrap (" + FrontRoomsPhoneView.PageAfter(Page.Map, -1) + ")");
+        Check(wrong.Count == 0, "LB and RB turn the screens, wrapping both ways" + (wrong.Count > 0 ? ": " + string.Join(", ", wrong.ToArray()) : ""));
+
+        const string TestPrefKey = "FrontRooms.KeyBindings.PhoneHintsTests";
+        const string LB = "<gamepad>/leftshoulder", RB = "<gamepad>/rightshoulder";
+        var playerKey = FrontRoomsInput.BindingsPrefKey;
+        var go = new GameObject("phone hints test keys") { hideFlags = HideFlags.HideAndDontSave };
+        FrontRoomsInput.BindingsPrefKey = TestPrefKey;
+        PlayerPrefs.DeleteKey(TestPrefKey);
+        FrontRoomsInput.Shutdown();
+        try
+        {
+            // Never woken (Edit mode): only its keys are asked for.
+            var hints = go.AddComponent<FrontRoomsPhoneHints>();
+            Check(ScreenKeys(hints) == LB + " " + RB && Counts(), "the pad's SCREENS hint is the pair LB RB, the one before first (" + ScreenKeys(hints) + ")");
+            FrontRoomsInput.Assign(Bind.PadSprint, LB);
+            Check(ScreenKeys(hints) == " " + RB && Counts(), "SPRINT on LB: no key for the screen before, not L3; RB alone is shown (" + ScreenKeys(hints) + ")");
+            FrontRoomsInput.ResetAllPadBinds();
+            FrontRoomsInput.Assign(Bind.PadSprint, RB);
+            Check(ScreenKeys(hints) == LB + " " && Counts(), "SPRINT on RB: LB alone is shown (" + ScreenKeys(hints) + ")");
+            FrontRoomsInput.ResetAllPadBinds();
+            FrontRoomsInput.Assign(Bind.PadUse, LB);
+            Check(ScreenKeys(hints) == "<gamepad>/buttonsouth " + RB, "USE on LB: the screen before moves to the A it left (" + ScreenKeys(hints) + ")");
+            FrontRoomsInput.SwapInto(Bind.PadSprint, "<Gamepad>/buttonSouth");
+            Check(ScreenKeys(hints) == " " + RB, "USE on LB and SPRINT on A: the chain ends on L3, so no key (" + ScreenKeys(hints) + ")");
+            // The stamps have one key and no other way round: they follow SPRINT off X to the click it left (a save from before 2026-12-20 too).
+            FrontRoomsInput.ResetAllPadBinds();
+            FrontRoomsInput.Assign(Bind.PadSprint, "<Gamepad>/buttonWest");
+            Resolve();
+            var stamp = ((string[])ViewField("shortcutPath"))[(int)ViewField("PadCycle")];
+            Check(stamp == "<gamepad>/leftstickpress" && ScreenKeys(hints) == LB + " " + RB, "SPRINT on X: LS cycles the stamps (" + stamp + ")");
+            FrontRoomsInput.ResetAllPadBinds();
+            Check(ScreenKeys(hints) == LB + " " + RB, "DEFAULTS brings the pair back (" + ScreenKeys(hints) + ")");
+            // The keys in the constants' order: from PadPage up a pad's, under it a keyboard's (each is looked for on its own device).
+            var homes = (string[])ViewField("ShortcutHome");
+            int next = (int)ViewField("PadPage"), before = (int)ViewField("PadPagePrev");
+            var strays = "";
+            for (var k = 0; k < homes.Length; k++) if (!homes[k].StartsWith(k >= next ? "<gamepad>/" : "<keyboard>/", StringComparison.Ordinal)) strays += k + " " + homes[k] + " ";
+            Check(homes.Length == (int)ViewField("ShortcutCount") && strays.Length == 0 && homes[next] == RB && homes[before] == LB,
+                "the phone's keys stand in the constants' order, the pad's from PadPage up (" + homes.Length + (strays.Length > 0 ? ", strays " + strays : "") + ")");
+            // The hint counts for PHONE HINTS while either of the two has a key.
+            var paths = (string[])ViewField("shortcutPath");
+            paths[next] = "";
+            var one = Counts();
+            paths[before] = "";
+            var none = Counts();
+            paths[next] = RB;
+            var other = Counts();
+            Check(one && other && !none, "SCREENS counts with either shoulder's key, not with none (" + one + ", " + other + ", " + none + ")");
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(go);
+            PlayerPrefs.DeleteKey(TestPrefKey);
+            FrontRoomsInput.BindingsPrefKey = playerKey;
+            FrontRoomsInput.Shutdown();
+            // The phone's keys as the player's own bindings have them again.
+            Array.Clear((string[])ViewField("boundSeen"), 0, ((string[])ViewField("boundSeen")).Length);
+            Resolve();
+        }
+    }
+
+    const BindingFlags Any = BindingFlags.Static | BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+
+    static object ViewField(string name)
+    {
+        var f = typeof(FrontRoomsPhoneView).GetField(name, Any);
+        if (f == null) throw new MissingFieldException("FrontRoomsPhoneView", name);
+        return f.GetValue(null);
+    }
+
+    static object Ask(Type type, string name, object on, params object[] args)
+    {
+        var m = type.GetMethod(name, Any);
+        if (m == null) throw new MissingMethodException(type.Name, name);
+        return m.Invoke(on, args);
+    }
+
+    // The phone's keys worked out from the bindings as they are now, as its own frame does, with no device in.
+    static void Resolve() => Ask(typeof(FrontRoomsPhoneView), "EnsureShortcuts", null, null, null);
+
+    static string ScreenKeys(FrontRoomsPhoneHints hints)
+    {
+        Resolve();
+        return string.Join(" ", (string[])Ask(typeof(FrontRoomsPhoneHints), "Paths", hints, Hint.Screens, true));
+    }
+
+    static bool Counts() => ((int)Ask(typeof(FrontRoomsPhoneHints), "Showable", null, true) & (1 << (int)Hint.Screens)) != 0;
 
     // A78 (BUILD_BRIEF 2.6 and 3.11, build_now B10; check G1, 12-05): the column's place by side and view, through the placement
     // Layout runs (FrontRoomsPhoneHints.PlaceColumn, ColumnEdge, ColumnBox), on each view's raised glass and body at Lift 1 and the

@@ -34,7 +34,8 @@ public sealed partial class FrontRoomsKeyMapView
         public RawImage Glyph;        // ✕ ○ □ △ on the face buttons, shown instead of Legend on a PlayStation pad
         public PadButton? Button;     // names the legend (PadName)
         public bool Decoration;       // body, wells: never in use, never a target, never a wall for leaders
-        public readonly Tween Chosen = new Tween(), Drain = new Tween(), Asked = new Tween(), Pop = new Tween(1f);
+        public Vector4 Radii;         // its corners (map units, as its masks), for a dashed ring round it (option B, Red 12-20)
+        public readonly Tween Chosen = new Tween(), Pop = new Tween(1f);
         public bool Has(string normalisedPath)
         {
             if (Paths == null) return false;
@@ -68,6 +69,7 @@ public sealed partial class FrontRoomsKeyMapView
     public void ResetAll()
     {
         if (padBoard) FrontRoomsInput.ResetAllPadBinds(); else FrontRoomsInput.ResetAllBinds();
+        ClearChanges();
         Refresh();
     }
 
@@ -90,8 +92,8 @@ public sealed partial class FrontRoomsKeyMapView
         var diamond = new Vector2(702.5f, 307.5f);
         PadDecoration(bodyMask, new Rect(360f, 236f, 456f, 364f));
         var well = new Vector4(35.5f, 35.5f, 35.5f, 35.5f);
-        PadDecoration(PadMask(71f, 71f, well, true), new Rect(438f, 272f, 71f, 71f));
-        PadDecoration(PadMask(71f, 71f, well, true), new Rect(611f, 384f, 71f, 71f));
+        PadDecoration(PadMask(71f, 71f, well, true), new Rect(438f, 272f, 71f, 71f), well);
+        PadDecoration(PadMask(71f, 71f, well, true), new Rect(611f, 384f, 71f, 71f), well);
         var trigger = new Vector4(16f, 16f, 4f, 4f);
         var shoulder = new Vector4(11.5f, 11.5f, 11.5f, 11.5f);
         var small = new Vector4(7.5f, 7.5f, 7.5f, 7.5f);
@@ -104,7 +106,8 @@ public sealed partial class FrontRoomsKeyMapView
         // VIEW and MENU are too small for a word: no legend (MENU is SETTINGS', labelled above the pad).
         PadControl(new[] { "select" }, new Rect(550f, 262f, 25f, 15f), small, null, Mirror(new Rect(550f, 262f, 25f, 15f)));
         PadControl(new[] { "start" }, new Rect(601f, 262f, 25f, 15f), small, null, Mirror(new Rect(601f, 262f, 25f, 15f)));
-        // A stick is its tilt first, then its press: choosing the cap chooses MOVE or LOOK, never what is bound to L3 or R3.
+        // A stick is its tilt first, then its press. Its cap chooses the first of them a player can change (ActionAt, 2026-12-20): SPRINT
+        // on the left stick by default, on the right one whatever R3 holds.
         PadControl(new[] { "leftStick", "leftStickPress" }, new Rect(446f, 280f, 55f, 55f), cap, null);
         PadControl(new[] { "buttonNorth" }, new Rect(685f, 242f, 35f, 35f), face, PadButton.North, diamond);
         PadControl(new[] { "buttonWest" }, new Rect(637f, 290f, 35f, 35f), face, PadButton.West, diamond);
@@ -120,9 +123,9 @@ public sealed partial class FrontRoomsKeyMapView
     }
 
     /// <summary>A body part drawn as a 25 % keyline, set once: never in use, never a target, never a wall.</summary>
-    void PadDecoration(Texture2D texture, Rect rect)
+    void PadDecoration(Texture2D texture, Rect rect, Vector4 radii = default(Vector4))
     {
-        var part = new PadPart { Home = rect, Axis = rect.center, Decoration = true };
+        var part = new PadPart { Home = rect, Axis = rect.center, Decoration = true, Radii = radii };
         part.Edge = PadImage("pad · decoration", texture, .25f);
         PlaceUnits(part.Edge.rectTransform, rect, part.Axis);
         padParts.Add(part);
@@ -134,7 +137,7 @@ public sealed partial class FrontRoomsKeyMapView
     /// by default).</summary>
     void PadControl(string[] controls, Rect rect, Vector4 radii, PadButton? button, Vector2? axis = null)
     {
-        var part = new PadPart { Home = rect, Axis = axis ?? rect.center, Radius = Mathf.Max(Mathf.Max(radii.x, radii.y), Mathf.Max(radii.z, radii.w)), Button = button, Paths = new string[controls.Length] };
+        var part = new PadPart { Home = rect, Axis = axis ?? rect.center, Radius = Mathf.Max(Mathf.Max(radii.x, radii.y), Mathf.Max(radii.z, radii.w)), Radii = radii, Button = button, Paths = new string[controls.Length] };
         for (var i = 0; i < controls.Length; i++) part.Paths[i] = FrontRoomsInput.Normalise(PadPath(controls[i]));
         part.Fill = PadImage("pad · " + controls[0], PadMask(rect.width, rect.height, radii, false), 0f);
         part.Edge = PadImage("pad · " + controls[0] + " edge", PadMask(rect.width, rect.height, radii, true), .25f);
@@ -152,7 +155,7 @@ public sealed partial class FrontRoomsKeyMapView
     void PadKey(string label, string control, Rect rect)
     {
         // On touch about the d-pad's centre square (517, 407, 25 × 25), so its four keys stay even (Snap).
-        var v = new KeyView { Def = new KeyDef { Label = label, Path = PadPath(control) }, Home = rect, Axis = new Vector2(529.5f, 419.5f) };
+        var v = new KeyView { Def = new KeyDef { Label = label, Path = PadPath(control) }, Norm = FrontRoomsInput.Normalise(PadPath(control)), Home = rect, Axis = new Vector2(529.5f, 419.5f) };
         v.Fill = Img(root, paper, 0f);
         for (var e = 0; e < 4; e++) v.Edges[e] = Img(root, paper, .25f);
         v.Legend = Txt(root, LegendFor(v.Def), mono, 13, paper, TextAnchor.MiddleCenter);
@@ -173,8 +176,10 @@ public sealed partial class FrontRoomsKeyMapView
     /// <summary>
     /// The pad's callouts, in reading order: the right column from USE (the focus when the page opens), then the left
     /// column, then SETTINGS over the pad. Every leader is one straight segment to its control's edge on the control's middle
-    /// row or column and crosses no control; it starts inside the label's bar, so the chosen one meets it. Free by default, with
-    /// no label: X, Y, RB, VIEW, R3 and the d-pad's left and right.
+    /// row or column (SPRINT and MOVE share the left stick, one over and one under its middle row) and crosses no control; it
+    /// starts inside the label's bar, so the chosen one meets it. Free by default, with no label: X, LB, RB, R3 and the d-pad's
+    /// left and right (LB since 2026-12-20: SPRINT is the left stick's click); while one listens the free ones are found from the
+    /// bindings and marked (option B, FreePadPaths).
     /// </summary>
     void BuildPadCallouts()
     {
@@ -202,14 +207,17 @@ public sealed partial class FrontRoomsKeyMapView
         Add("SLOW", false, 308f, 162f, new Vector2(316f, 172f), new Vector2(424f, 172f), PadPath("leftTrigger"),
             "Hold it to walk slowly at any tilt. Slow steps are not heard; a normal walk is. A door still makes a sound.", null,
             new[] { Bind.PadSlow });
-        // SPRINT keeps L3 as its locked second button (the stick pressed while walking runs too). Under SLOW (VL584) its desktop
-        // words sit 10 units lower, so its bar clears SLOW's, and its leader meets LB lower in the pill: at row 225 the pill's
-        // round left end is at x 409. Touch keeps LB's middle row: there the stacking puts SPRINT under SLOW on an elbow.
-        var sprintRow = ts < 1f ? 215f : 225f;
-        Add("SPRINT", false, 308f, sprintRow - 10f, new Vector2(316f, sprintRow), new Vector2(ts < 1f ? 404f : 409f, sprintRow), PadPath("leftShoulder"),
-            "Hold it to run, forward only. Running is loud: it carries further than a walk.", null,
-            new[] { Bind.PadSprint }, FrontRoomsInput.PadLockPath);
-        Add("MOVE", false, 308f, 297f, new Vector2(316f, 307f), new Vector2(446f, 307f), PadPath("leftStick"),
+        // SPRINT is a click of the left stick (2026-12-20, Red's yes to the new default pad layout; LB is free on foot), so it
+        // shares the stick with MOVE. Desktop: the two labels stand 45 units apart about the stick's middle row (307), so their
+        // bars clear at the page's 1.3, and each leader runs level to the cap's edge on its own row (22 units off the middle the
+        // 27.5-unit cap's edge is at x 457). Touch, whose words keep their size: MOVE keeps the middle row and SPRINT stands
+        // between it and SLOW, clear of both at a tablet's scale (.6 to .8), on an elbow to the cap's upper left (LeaderTo).
+        var click = ts < 1f ? 227f : 285f;
+        var tilt = ts < 1f ? 307f : 330f;
+        Add("SPRINT", false, 308f, click - 10f, new Vector2(316f, click), new Vector2(458f, 285f), PadPath("leftStickPress"),
+            "Click it as you walk ahead and you run until you ease off, stop or turn aside. Running is loud: it carries further than a walk.", null,
+            new[] { Bind.PadSprint });
+        Add("MOVE", false, 308f, tilt - 10f, new Vector2(316f, tilt), new Vector2(ts < 1f ? 446f : 458f, tilt), PadPath("leftStick"),
             "The left stick walks. Tilted less than halfway it is the slow walk, whose steps are not heard; further, a normal walk, which is.",
             "THE LEFT STICK ALWAYS WALKS", new Bind[0], PadPath("leftStick"));
         Add("ZOOM STEP", false, 308f, 379f, new Vector2(316f, 389f), new Vector2(517f, 389f), PadPath("dpad/up"),
@@ -248,19 +256,16 @@ public sealed partial class FrontRoomsKeyMapView
 
     // ------------------------------------------------------------- the pad at run time
 
-    /// <summary>Refresh's pad half: the chosen action's buttons, the one being changed (C1) and the one asked about (D2b).</summary>
-    void RefreshPads(HashSet<string> chosen, string target)
+    /// <summary>Refresh's pad half: the chosen action's buttons, yellow while the cursor rests on it. Option B (Red 12-20): the
+    /// button being changed and the one asked about are lifted over the dim instead (LayoutStates), none empties.</summary>
+    void RefreshPads(HashSet<string> chosen)
     {
-        var asked = State == CaptureState.Asking ? FrontRoomsInput.Normalise(askPath) : null;
         foreach (var part in padParts)
         {
             if (part.Decoration) continue;
             var lit = false;
             foreach (var n in part.Paths) if (chosen.Contains(n)) { lit = true; break; }
             part.Chosen.To(lit ? 1f : 0f, Reduced ? 0f : .16f, Ease.OutCubic);
-            // C1: the button being changed empties to a yellow keyline. Asking: the other action's button is outlined too.
-            part.Drain.To(target != null && part.Has(target) ? 1f : 0f, Reduced ? 0f : .12f, Ease.OutCubic);
-            part.Asked.To(asked != null && part.Has(asked) ? 1f : 0f, Reduced ? 0f : .12f, Ease.OutCubic);
         }
     }
 
@@ -268,20 +273,18 @@ public sealed partial class FrontRoomsKeyMapView
     void AnimatePads()
     {
         // Another pad in hand (a PlayStation or a Nintendo pad for an Xbox pad, or a second pad used): the names follow at once.
-        if (FrontRoomsInput.PadNames != legendsNames) UpdatePadLegends();
+        if (FrontRoomsInput.PadNames != legendsNames) { UpdatePadLegends(); Relayout(); }
         foreach (var part in padParts)
         {
             if (part.Decoration) { part.Edge.color = new Color(paper.r, paper.g, paper.b, .25f * keysIn); continue; }
             var inUse = part.Chosen.Current > .001f;
             foreach (var n in part.Paths) if (bound.Contains(n)) { inUse = true; break; }
             var chosen = part.Chosen.Current;
-            var drain = part.Drain.Current;
-            var fillAlpha = (inUse ? 1f : 0f) * (1f - drain) * fillsIn;
+            var fillAlpha = (inUse ? 1f : 0f) * fillsIn;
             var fill = Color.Lerp(paper, accent, chosen);
             part.Fill.color = new Color(fill.r, fill.g, fill.b, fillAlpha);
-            var outline = Mathf.Max(drain, part.Asked.Current);
-            part.Edge.color = outline > .001f ? new Color(accent.r, accent.g, accent.b, outline) : new Color(paper.r, paper.g, paper.b, (inUse ? 1f - fillsIn : 1f) * .25f * keysIn);
-            var word = WordOn(fillAlpha, drain);
+            part.Edge.color = new Color(paper.r, paper.g, paper.b, (inUse ? 1f - fillsIn : 1f) * .25f * keysIn);
+            var word = WordOn(fillAlpha);
             if (part.Legend != null) part.Legend.color = word;
             if (part.Glyph != null) part.Glyph.color = word;
             PlacePad(part, part.Home, part.Pop.Current);
@@ -321,7 +324,9 @@ public sealed partial class FrontRoomsKeyMapView
             case "BACK": return FrontRoomsLanguage.T("LEAVES A CLOSE-UP");
             case "ZOOM": return FrontRoomsLanguage.T("CLOSE-UPS");
             case "LOOK": return FrontRoomsLanguage.T("THE RIGHT STICK");
-            case "SPRINT": return SprintNote;
+            // A tablet's labels keep their size while its drawing shrinks to the list: its words are the shorter pair, no wider than
+            // MOVE's under them (the longer would take an eighth off the whole controller).
+            case "SPRINT": return StickSprint ? FrontRoomsLanguage.T(ts < 1f && showNotes ? "CLICK \u00B7 FORWARD ONLY" : "CLICK \u00B7 RUNS TILL YOU EASE OFF") : SprintNote;
             case "SLOW": return SlowNote;
             case "MOVE": return FrontRoomsLanguage.T(FrontRooms3DGame.BodyDoorsActive ? "HALF TILT · QUIET STEPS" : "HALF TILT · UNHEARD");
             case "ZOOM STEP": return FrontRoomsLanguage.T("D-PAD · CLOSE-UPS");
@@ -330,6 +335,10 @@ public sealed partial class FrontRoomsKeyMapView
         }
         return "";
     }
+
+    // SPRINT is a stick's click (its default since 2026-12-20): one click runs until the tilt eases off, whatever HOLD or TOGGLE
+    // says (they are for keys and other buttons), so its note says so.
+    static bool StickSprint => FrontRoomsInput.IsStickPress(FrontRoomsInput.PathOf(Bind.PadSprint));
 
     string PadBody()
     {
@@ -357,7 +366,6 @@ public sealed partial class FrontRoomsKeyMapView
         if (c.IsFixed) return Row("FIXED") + FrontRoomsLanguage.F(c.FixedNote, FrontRoomsInput.PadName(PadButton.Menu));
         var b = c.Binds[0];
         var meta = Row("BUTTON") + FrontRoomsInput.KeyName(FrontRoomsInput.PathOf(b));
-        if (c.Action == "SPRINT") meta += "\n" + Row("ALSO") + FrontRoomsLanguage.F("{0} (LOCKED)", FrontRoomsInput.KeyName(FrontRoomsInput.PadLockPath));
         if (c.Action == "USE") meta += "\n" + Row("IN A CLOSE-UP") + FrontRoomsLanguage.F("{0} OR {1} BACK", FrontRoomsInput.KeyName(FrontRoomsInput.PathOf(Bind.PadUse)) + ", " + FrontRoomsInput.KeyName(FrontRoomsInput.PathOf(Bind.PadBack))).Replace("{1}", FrontRoomsInput.PadName(PadButton.Menu));
         // As the keyboard's; with no pad the page cannot listen (only a pad's buttons are captured here), so the line that says
         // how to change says CONNECT A CONTROLLER instead (PRESS A BUTTON in a browser). A changed button still goes back with

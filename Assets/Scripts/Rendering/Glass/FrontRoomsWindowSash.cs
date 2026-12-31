@@ -708,7 +708,7 @@ public sealed class FrontRoomsWindowSash : MonoBehaviour
             var normal = Vector3.Cross(b - a, c - a);
             if (normal.sqrMagnitude < 1e-20f) return;
             var flip = Vector3.Dot(normal, outward) < 0f;
-            normal = normal.normalized * (flip ? -1f : 1f);
+            normal = FrontRoomsSurfaces.FaceNormal(normal, outward) * (flip ? -1f : 1f);
             var i0 = Add(a, normal, Planar(a, normal, uAxis));
             var i1 = Add(b, normal, Planar(b, normal, uAxis));
             var i2 = Add(c, normal, Planar(c, normal, uAxis));

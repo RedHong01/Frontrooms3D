@@ -161,7 +161,9 @@ public sealed class FrontRoomsPhoneHints : MonoBehaviour
         var m = AllBits;
         if (pad) m &= ~Bit(Hint.Pointer);
         else if (Application.platform == RuntimePlatform.IPhonePlayer) m &= IosKeyBits;
-        if (!AnyShortcut(pad ? FrontRoomsPhoneView.PadPage : FrontRoomsPhoneView.KeyPage1, pad ? 1 : 3)) m &= ~Bit(Hint.Screens);
+        // A pad's two page keys, LB and RB, stand apart in the phone's list of keys: one of them is enough (RB alone wraps round).
+        if (!(pad ? AnyShortcut(FrontRoomsPhoneView.PadPage, 1) || AnyShortcut(FrontRoomsPhoneView.PadPagePrev, 1) : AnyShortcut(FrontRoomsPhoneView.KeyPage1, 3)))
+            m &= ~Bit(Hint.Screens);
         if (!AnyShortcut(pad ? FrontRoomsPhoneView.PadFloorDown : FrontRoomsPhoneView.KeyFloorDown, 2)) m &= ~Bit(Hint.Floor);
         if (!AnyShortcut(pad ? FrontRoomsPhoneView.PadCycle : FrontRoomsPhoneView.KeyCycle, 1)) m &= ~Bit(Hint.Stamp);
         return m;
@@ -856,7 +858,8 @@ public sealed class FrontRoomsPhoneHints : MonoBehaviour
         {
             case Hint.Phone: a = FrontRoomsInput.PathOf(pad ? FrontRoomsInput.Bind.PadPhone : FrontRoomsInput.Bind.Phone); break;   // as bound (12-11)
             case Hint.Screens:
-                if (pad) a = Shortcut(FrontRoomsPhoneView.PadPage);
+                // the one before, then the next, as the menus' LB RB; one the bindings left without a key draws nothing (2026-12-20)
+                if (pad) { a = Shortcut(FrontRoomsPhoneView.PadPagePrev); b = Shortcut(FrontRoomsPhoneView.PadPage); n = 2; }
                 else { a = Shortcut(FrontRoomsPhoneView.KeyPage1); b = Shortcut(FrontRoomsPhoneView.KeyPage2); c = Shortcut(FrontRoomsPhoneView.KeyPage3); n = 3; }
                 break;
             case Hint.Floor:

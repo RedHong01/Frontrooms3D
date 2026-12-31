@@ -1,7 +1,8 @@
 # Snow TV: the picture turns into an old snowy TV as the Relay nears (options)
 
-Line 游戏视觉 (game visual), side session visual_snow (`local_54b79c14`, account E), 2026-12-19 (America/Los_Angeles).
-A clone-only prototype on `W/proj_unlock`. Nothing is landed; landing needs Red's 「批准落地」 in this session's chat.
+Line 游戏视觉 (game visual), side session visual_snow (`local_54b79c14`, account E), 2026-12-19 (America/Los_Angeles); section 10 added 2026-12-24.
+
+**Outcome: Red picked 平衡版 (12-19). This full-screen prototype itself never landed; its balanced snow, lines and bend are in main since 2026-12-20 inside the warning look, with the snow and the lines drawn on the walls and the floor (10.8).** Sections 1-9 are rounds 1 and 2 as they stood on 12-19.
 
 ## 1. The ask
 
@@ -97,12 +98,131 @@ Same family. r4 drives by the walking-path distance through its zone rings (27 m
 
 The lighting chat's own audit of its zonesR5 TV films (12-19, sent here after the films went to Red; films in `~/FrontRooms_Internal/lighting_zones/films/zonesR5/`, T1-T3 = `R4.Bn1T{1,2,3}.Q4`): all pass the tile flash check, but per pixel T3's snow flickers more than 3 times a second over 71-83 % of a one-third-frame box (WCAG fails at 25 %), so T3 should not be picked as it is; T1's "grey" darkens the picture (median luminance 0.71 of T0 at 18 m, 0.27 at 12 m) instead of desaturating it, so black and white only arrives when the picture is already black; the snow is strong enough to hide the Relay from about 13 m and the scene from about 12 m; its values step every third frame (the path field rebuilds every 0.1 s), a possible faint 10 Hz pulse. A and B here desaturate by Rec.709 luma (no darkening), keep the snow light and zero-mean, and ease every frame.
 
-## 9. For Red
+## 9. For Red (rounds 1 and 2; answered, see 10.8)
 
 1. A or B. B adds the screen interference Red named in the visual chat; A is the calmer one.
 2. Strength: more or less snow, an earlier or later start (now grey from about 30 m, snow from about 21 m, interference from about 13 m).
 3. Which lamps underneath: these films sit on v2 (the lamps fail as it nears, very dark at contact). On the lighting chat's always-lit zones the snow would read as snow on a lit picture.
 4. After Red picks, landing needs: the shipping route in section 7, the snow cap on bright pixels, Reduce Flashing from the OS setting, an on-device cost check on iPhone and iPad, and Red's 「批准落地」 in this session's chat.
+
+## 10. Round 3: an old monitor's vertical stripes, a distorted picture, and Red's two new rules
+
+### 10.1 The asks
+
+- Red, 12-19 15:2x in this side session's chat: 「同时我希望可以看一下是否能够做那种，老师显示器的竖纹，以及distorted的那种感觉，但是要做平衡能够让玩家看的清路。」 (老师 is a pinyin slip for 老式: an old-style monitor's vertical stripes, and that distorted feeling, balanced so the player can still see the way.)
+- Red, 15:4x in 游戏光照分区设计 (forwarded): 「目前黑白和雪花应该是在能够保证玩家可以看的清路的情况下去做的。」 A rule for the whole effect, not one frame.
+- Red, 15:5x in 游戏光照分区设计 (forwarded): 「目前的任何变色就不要再是色相上的变化了，而是从有颜色变成黑白」. Colour only drains to grey; no tint, no hue shift.
+
+### 10.2 What changed
+
+| | Round 3 |
+|---|---|
+| Every look | Neutral grey: the cool tube tint is gone (the rule above), and so is B's colour fringe. The snow is lighter (0.07 -> 0.05 at the catch) and capped on bright pixels: the step +-a at perceptual level q is at most 0.02 / q, so one pixel's snow never swings 0.08 of relative luminance (a flash needs 0.10), and bright arrows and signs keep less snow on them. Corners 0.30 -> 0.15. Nothing in the pass darkens the road (the zone lamps already do near the Relay). |
+| **竖纹 (s)** | Fine vertical stripes fixed to the glass: a sinusoid on whole output columns (6 px on the 1280 x 720 film and a desk, 5 on a handheld), added last, zero-mean, in the perceptual (gamma-2) space, with the grey ramp (from about 30 m). The step is capped by the pixel's level, d = min(0.010, max(0.0064, 0.026 q)): visible on dark walls, where a multiplicative stripe vanished (offline crops 15:3x), and under ITU-R BT.1702's harmful-pattern luminance on any display. The dark stripes thin the snow by up to 60 %, so the snow shows through the light ones, as through a tube's grille. The scan lines are off while the stripes are on (one pattern). Off when the pass draws below output resolution (render scale under 1 without STP). |
+| **扭曲 (w)** | The bend: each line shifts sideways by a smooth wave down the screen, as a set's picture bends with its hum: one cycle per height riding up with the hum bar (0.06 Hz) plus a 1.5-cycle ripple drifting down (0.10 Hz: research r6/r7, under the 0.2-0.4 Hz band where visual sway sickens most). 0.7 % of the width at the picture's sides at the catch (verticals tilt at most about 5 degrees), from about 20 m (severity 0.45). None in the middle 35 % of the width, growing to full at the outer 7.5 % (research r7: readability comes from a still centre, not a small amplitude). Its amplitude is slewed (full in 4 s at the fastest). The stripes do not move with it. |
+| B in round 3 | The ghost 0.20 -> 0.10 (research r7: a same-shape double that close hides far arrows). |
+| Reduce Flashing | Colour shift only, as before: no snow, stripes, bend or interference. An OS Reduce Motion switch should drop the bend too (for landing). |
+
+`SS_SNOW` takes the modifiers after the option letter: `as`, `aw`, `asw`, `bsw`.
+
+### 10.3 Presets (Red, 16:3x: 「除了你现在录制的，我也希望你录制平衡板，激进版，保守版这几个预览」)
+
+`SS_SNOW_LEVEL` 1, 2 (default) or 3. Every level keeps Red's two rules and the flash limits; the middle 35 % stays still at every level.
+
+| | 保守版 (1) | 平衡版 (2) | 激进版 (3) |
+|---|---|---|---|
+| Base | A + stripes + bend | A + stripes + bend | B (ghost, hum bar, tears) + stripes + bend |
+| Snow at the catch | 0.035, from about 20 m | 0.05, from about 21.6 m | 0.07 (round 2's), from about 26 m; the bright-pixel cap holds |
+| Corners | 0.10 | 0.15 | 0.25 |
+| Stripes' largest step / dark-wall floor | 0.007 / 0.0045 | 0.010 / 0.0064 | 0.016 / 0.0064 (the floor is the 3000 cd/m2 bound) |
+| Snow thinned on the dark stripes | 50 % | 60 % | 75 % |
+| Bend at the sides | 0.4 % W, from about 17 m | 0.7 % W, from about 20 m | 1.0 % W, from about 23 m, full in 5 s at the fastest |
+
+### 10.4 Photosafety
+
+The stripes' bound (derived; review 12-19 checked it). A perceptual step +-d at level p gives light and dark stripes 4pd apart in linear light and Michelson about 2d/p (2.2 d/p on a gamma-2.2 panel). Above the floor, d <= 0.026 p keeps Michelson under 1/17 at any brightness; at the floor (0.0064) the dark stripes' difference stays under 20 cd/m2 up to a 3000 cd/m2 screen while the darker stripe is under 160. A fixed 0.010, the first draft, reached BT.1702's pattern luminance on an iPhone outdoors at 2000 cd/m2 (review). Where the picture is near black the contrast is high but the light stripe is a few cd/m2.
+
+The bend (review 12-19, three reviewers, confirmed): its own frequencies bound how fast the picture moves, not how often a pixel over fine detail changes, since a pixel crosses every edge the shift sweeps over. warp_chart.py, full-contrast black and white stripes moved by the bend alone (the 2 and 4 px bands cancel in the 0.1-degree box; the outer columns the bend pulls past the edge are left out). Balanced (0.7 % W), held and with the severity stepping from 0 to 1 (the slew's case), the same: at the sides at most 1 flash in any second for every period; in any 3 s, 1 for 12 px and wider, 2 for 6-8 px, 4 for the 3 px band; in the middle none at all. Aggressive (1.0 % W): at the sides at most 2 in a second (3 px band), 3 in 3 s at 6 px, 1 from 12 px; none in the middle. Before the review's fixes (0.8 % W, a 0.25 Hz ripple, a quarter kept in the middle, no slew) a severity step gave 3 flashes in a second on 3 px content. WCAG's 3 a second is not reached; the house's one per 3 s is not met on 3-8 px full-contrast detail at the sides, and only a near-still bend could meet it. The films below are the measure for the game's own pictures.
+
+Films (round 3, final code; the tile check = flash_check.py, flashes a second at 0.10; per pixel = pixel_flash.py after the 4 x 4 box, share of a 10-degree tile):
+
+| Film | Tile check | Per pixel over 3/s | Per pixel 2+/s |
+|---|---|---|---|
+| Ladder: A (round 3 base) | 1 (the catch, 28.3 s) | 0.0 % | 4.4 % |
+| Ladder: A + stripes | 1 (the catch) | 0.0 % | 4.3 % |
+| Ladder: A + bend | 1 (the catch) | 0.0 % | 4.1 % |
+| Ladder: A + stripes + bend (平衡版) | 1 (the catch) | 0.0 % | 4.2 % |
+| Ladder: B + stripes + bend | 1 (the catch) | 0.0 % | 4.3 % |
+| Ladder: A + stripes + bend, Reduce Flashing | 0 | 0.0 % | 0.5 % |
+| Arrows: A + stripes + bend | 1 (the catch) | 0.0 % | 13.2 % |
+| Arrows: B + stripes + bend | 1 (the catch) | 0.0 % | 13.2 % |
+| Ladder: 保守版 (level 1) | 1 (the catch) | 0.0 % | 4.4 % |
+| Ladder: 激进版 (level 3, B) | 1 (the catch) | 0.0 % | 3.2 % |
+| Arrows: A (round 3 base) | 1 (the catch) | 0.0 % | 12.0 % |
+| Arrows: 保守版 | 1 (the catch) | 0.1 % | 14.0 % |
+| Arrows: 激进版 | 1 (the catch) | 0.1 % | 12.4 % |
+
+Over the whole frame, round 3's A has 0.8 % of pixels that ever reach 2 flashes a second, against 1.2 % for round 2's A (mostly near the catch, where v2's lamps strike; the set's gain lifts the picture and so its flicker a little). The 2+/s share on the arrows wall (13 %, round 2 9.8 %) sits on the bright wall in the middle of the frame.
+
+### 10.5 Readability (Red's rule)
+
+`snow_tv/read_check.py`: every run replays the same Relay path, so a film's frame k and T0's frame k are the same moment. In the road box (the middle 40 % of the width, the lower 55 % of the height), for the frames at severity 0.75 and over (13 m and closer) and at 1 (3 m and closer): the mean light against T0 (1.0 = no darker) and the correlation of the two films' edges after a 4 x 4 box (1.0 = every edge where it was).
+
+| Film | Light vs T0 (13 m- / 3 m-) | Edges kept (13 m- / 3 m-) |
+|---|---|---|
+| Ladder: A, round 2 | 2.05 / 2.06 | 0.75 / 0.67 |
+| Ladder: A, round 3 base | 2.20 / 2.21 | 0.85 / 0.78 |
+| Ladder: A + stripes | 2.28 / 2.28 | 0.91 / 0.86 |
+| Ladder: A + bend | 2.20 / 2.21 | 0.85 / 0.78 |
+| Ladder: A + stripes + bend (平衡版) | 2.28 / 2.28 | 0.91 / 0.86 |
+| Ladder: B + stripes + bend | 2.29 / 2.30 | 0.89 / 0.84 |
+| Ladder: Reduce Flashing | 1.71 / 1.67 | 0.97 / 0.98 |
+| Arrows: A, round 2 | 2.05 / 2.06 | 0.67 / 0.67 |
+| Arrows: A + stripes + bend | 2.27 / 2.28 | 0.86 / 0.86 |
+| Ladder: 保守版 | 2.29 / 2.30 | 0.94 / 0.91 |
+| Ladder: 激进版 | 2.25 / 2.26 | 0.84 / 0.78 |
+| Arrows: A, round 3 base | 2.20 / 2.21 | 0.78 / 0.78 |
+| Arrows: 保守版 | 2.29 / 2.30 | 0.91 / 0.91 |
+| Arrows: B + stripes + bend | 2.29 / 2.30 | 0.84 / 0.84 |
+| Arrows: 激进版 | 2.25 / 2.26 | 0.77 / 0.78 |
+
+All round-3 films and these readings are under the old long troffer L03 (main at 12-19 10:07). Red chose the square L11 in the Q2 layout for the whole game on 12-19 18:27 (系统设计, A111; research/relay_pursuit/50_lamp_territory.md section 10): re-check the 3 m edges and the light under L11 Q2 before this look lands (done in round 4, 10.8) (Q2 keeps one Light per cell, so the floor changes little; the lenses change).
+
+The pass never darkens the road (light 1.7-2.3 times T0's; v2's lamps fail near the Relay, the TV's gain and lifted grey bring the road back). The still centre means the bend costs the road box nothing (A + bend = A). The stripes help: their dark columns thin the snow.
+
+### 10.6 Films
+
+On the drive, `Work/FrontRoomsVisualWork/structures_assets/snow_tv/deliver_r3/` (every film with the game's own sound, v2 + the tubes' strike; built by `snow_tv/deliver_r3.zsh`, captions by `snow_strip.py restrip`): grids 4 and 5 compare the presets (保守版 | 平衡版 | 激进版 | today's v2) on the ladder and on the arrows wall; grids 1-3 the round-3 looks; eleven singles; a close-up still of the stripes at 18, 12 and 3 m (own size and 3x). Run folders: `Work/FrontRooms_Internal/visual/films/snowTv{a3,as,aw,asw,bsw,aswrf,aasw,absw,aa3,l1,l3,al1,al3}`, T0 in `snowTv{t0,at0}` (round 2). The balanced films (asw, aasw) were filmed before `SS_SNOW_LEVEL` existed; level 2 keeps their values, so they carry the 平衡版 caption. Captions redrawn 18:1x without Unity (`snow_strip.py restrip`): the preset or look as a tag, a line that ends before the time read-out, the held notes in Chinese.
+
+### 10.7 For Red
+
+Asked in this side session's chat (account A, local_64eff215), 12-19 18:2x; nothing said in the E chat (local_54b79c14) carries over (rule 14):
+
+1. Which preset: 保守版, 平衡版 (recommended: closest to 「要做平衡能够让玩家看的清路」, stripes and bend visible, road edges 86 % at 3 m) or 激进版 (strongest, B's interference, road edges 78 % at 3 m). This also answers round 2's A-or-B question: 保守版 and 平衡版 are A, 激进版 is B; a mix is possible.
+2. Whether the whole-screen grey should start later or stop short of full grey, so the lighting chat's local desaturation near the Relay stays visible inside 13 m (recommended: keep as is: the local grey reads at 13-30 m, the whole screen says "it is close" inside 13 m).
+3. Landing into the game only on Red's own 「批准落地」 in that chat.
+
+Red's answers are in 10.8.
+
+Research for this round: `Work/FrontRoomsVisualWork/structures_assets/snow_tv/research_r3/` r5 (what Red means), r6 (limits for stripes and a slow bend), r7 (readability). A synthesis (r8) was cut by the 16:27 reboot and is not needed: the parameters were settled from r5-r7 and the code review (workflow wf_647fa2f1, three reviewers and a verifier for each), whose findings were all fixed before the final films.
+
+### 10.8 Outcome (written 2026-12-24)
+
+- **Round 3 went to Red** 12-19 18:21-18:22 (account A, local_64eff215). Asked whether the presets should be filmed again once the new lamps exist, Red said 18:49: 「到时重拍」.
+- **Round 4** (account B, local_ff903ff8, sent 22:28): the three presets over the square L11 lamps in the Q2 layout, beside the lamps alone, on the approach and at a fork (`snow_tv/deliver_r4/`, numbers in `snow_tv/scratch_r4/checks_r4.txt`).
+
+| Against the new lamps alone | 保守版 | 平衡版 | 激进版 | The lamps alone |
+|---|---|---|---|---|
+| Approach: per pixel over 3/s (WCAG fails at 25 %) | 0.2 % | 0.1 % | 0.1 % | 0.1 % |
+| Fork: per pixel over 3/s | 12.9 % | 11.0 % | 12.7 % | 11.3 % |
+| Approach / fork: road edges kept, 13 m and closer (median) | 0.98 / 0.96 | 0.98 / 0.94 | 0.97 / 0.92 | |
+| Approach / fork: road light (median; lowest frame) | 1.53; 0.64 / 1.40; 0.60 | 1.52; 1.41 / 1.39; 0.61 | 1.49; 0.65 / 1.36; 0.55 | |
+
+  The tile check gives at most 1 flash a second for all of them. At the fork the flicker is the lamps' own.
+- **Red's pick**, 12-19 22:31: 「这个先阶段性选择平衡板，然后再按照我之前和你说的那个思路进行优化」. 平衡版, then worked on by the idea Red had given the same evening: an effect lies on the walls and the floor and follows the model, it does not float on the screen.
+- **What is in main.** This full-screen prototype never landed. Its balanced values did, inside the warning look (警戒画面), on Red's 「我预览了目前这样可以，给我直接合并到主工程。」 (12-20 02:06): landed 12-20 03:47, then 12:26, 12:32 and 14:44 (LANDINGS). The snow (0.05) and the upright lines (0.010) are drawn on the walls and the floor of the black and white squares (`FrontRoomsWarnSurface.shader`, `ZdSurfTv`), with this round's caps word for word: the snow at most 0.02 / q, the lines min(0.010, max(0.0064, 0.026 q)), the snow thinned by up to 60 % on the dark lines. The bend (0.007, 4 s slew) stays on the screen. Reduce Flashing drops all three; Reduce Motion drops the bend.
+- **Where to change them now:** `snow`, `lines` and `bend` in `Tools/warn_look/params.py`, or Red's tuning console. State and open points: `Work/FrontRoomsVisualWork/lighting_zones/README.md`.
+- `FrontRoomsSnowTv*` stays in `Work/FrontRoomsVisualWork/structures_assets/snow_tv/` as the record. It is out of `proj_unlock` (checked 12-24).
 
 ## Sources
 

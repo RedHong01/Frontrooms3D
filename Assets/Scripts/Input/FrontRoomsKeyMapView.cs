@@ -5,6 +5,7 @@ using UnityEngine.UI;
 using Bind = FrontRoomsInput.Bind;
 using BindCheck = FrontRoomsInput.BindCheck;
 using Ease = FrontRoomsTouchMotion.Ease;
+using PadButton = FrontRoomsInput.PadButton;
 using Tween = FrontRoomsTouchMotion.Value;
 
 /// <summary>
@@ -20,6 +21,12 @@ using Tween = FrontRoomsTouchMotion.Value;
 /// type in ink, as its key and leader cross-fade to yellow, and no bar travels; C1 the key being changed empties, D1 the new key
 /// settles and its leader is drawn again. Reduce Motion: short fades only.
 /// CONTROLS / CONTROLLER (2026-10-31) is the same view drawn on a pad: its board lives in FrontRoomsKeyMapView.Pad.cs.
+/// Option B (Red 12-20 picked B, in place; W/pad_remap/spec_b.txt): Red could not tell the cursor, the listening and the swap
+/// question apart, so one yellow fill on screen is the cursor and its bar says what A does; a fixed action is never a stop; while
+/// it listens the chosen label becomes a dark socket in a breathing accent frame with [now] -> [?] and the rest of the page dims;
+/// a taken button frames its owner and asks under the socket; a change shows [old] -> [new] for 2 s. The drawing never moves
+/// when the state changes: Bounds reads the labels at rest, and a state's wider bar keeps inside the page's own clip (Room). No
+/// countdown: it listens until a press or a cancel.
 /// </summary>
 public sealed partial class FrontRoomsKeyMapView
 {
@@ -30,6 +37,7 @@ public sealed partial class FrontRoomsKeyMapView
     const float U = 40f, KeySize = 35f, KX = 228f, KY = 176f, MX = 1016f, MY = 192f;
     static readonly float[] RowY = { KY, KY + 56f, KY + 96f, KY + 136f, KY + 176f, KY + 216f };
     const string LeftClick = "<Mouse>/leftButton", RightClick = "<Mouse>/rightButton", Wheel = "<Mouse>/scroll/y", MouseLook = "<Mouse>/delta";
+    static readonly string MouseLookPath = FrontRoomsInput.Normalise(MouseLook);
 
     struct KeyDef
     {
@@ -41,26 +49,29 @@ public sealed partial class FrontRoomsKeyMapView
     sealed class KeyView
     {
         public KeyDef Def;
+        // Its path, normalised once (Animate reads it every frame).
+        public string Norm;
         public Rect Home;
         // The centre it is drawn about on touch: its cluster's (the d-pad's), so a cluster stays even at any scale (Snap).
         public Vector2 Axis;
         public Image Fill;
         public readonly Image[] Edges = new Image[4];
         public Text Legend;
+        // Option B (Red 12-20): no key empties any more (C1's drain and the asked keyline); while the map listens the key being
+        // changed is lifted over the dim in paper with a dashed ring (LayoutStates).
         public readonly Tween Chosen = new Tween();
-        public readonly Tween Drain = new Tween();
-        public readonly Tween Asked = new Tween();
         public readonly Tween Pop = new Tween(1f);
     }
 
     sealed class MousePart
     {
-        public string Path;
+        public string Path, Norm;
         public RawImage Image;
         public Rect Rect;
+        // Its corners (map units, as Mask takes them), for the dashed ring of a button being changed.
+        public Vector4 Radii;
         public bool Outline;
         public readonly Tween Chosen = new Tween();
-        public readonly Tween Drain = new Tween();
     }
 
     sealed class Callout
@@ -87,7 +98,25 @@ public sealed partial class FrontRoomsKeyMapView
         public readonly List<Rect> SegRects = new List<Rect>();
         public float Length;
         public readonly Tween Grow = new Tween(1f);
+        // Its bar at rest (the words of its own note, 14 px a side), in map units: hit tests, the layout's walls and the leaders'
+        // routes read it, so no state (a socket, a flash) ever moves another label or a leader.
         public Rect Hit;
+        // Option B (Red 12-20): its bar as drawn now, in px: the cursor's bar holds what A does, the socket its equation, an
+        // owner's frame its own. Slide: how far a socket or a frame too wide for the page's clip stands in from its label's place
+        // (px, its words with it); HintParts: what of A's hint the bar has room for (HintNone, HintGlyphOnly, HintWhole).
+        public Rect Shown;
+        public float Slide;
+        public int HintParts;
+        // Where its equation stands while it is the socket or an owner's frame (StateBar).
+        public int Equation;
+        // Under the line or the question of the label that listens or asks: its words and its leader go while they stand there, so no
+        // word is cut in half (LayoutCovered).
+        public readonly Tween Covered = new Tween();
+        // A change it was given (4.2): from and to, shown as glyphs in its note's place for ChangeSeconds from ChangedAt; and
+        // whether it is off its defaults (its dot), read when the bindings can change (Refresh), not every frame.
+        public string ChangedFrom, ChangedTo, ChangeCaption;
+        public float ChangedAt = -100f;
+        public bool IsChanged;
         // Its padlock, or where its changed dot shows, in map units (touch: Bounds holds it).
         public Rect Mark;
         public string RoutedTo;
@@ -101,6 +130,12 @@ public sealed partial class FrontRoomsKeyMapView
     // The CONTROLLER board (2026-10-31): a pad drawn instead of the keyboard and the mouse.
     readonly bool padBoard;
     readonly RectTransform root;
+    // The host's clip round the map (null in a test): what the page shows of it (Room).
+    readonly RectMask2D clip;
+    float roomLeft = float.NegativeInfinity, roomRight = float.PositiveInfinity;
+    // The desktop's extent at rest, held while the page stays open (Bounds).
+    Rect rest;
+    bool restKnown;
     readonly CanvasGroup group;
     readonly List<KeyView> keys = new List<KeyView>();
     readonly List<MousePart> mouse = new List<MousePart>();
@@ -126,13 +161,31 @@ public sealed partial class FrontRoomsKeyMapView
         {
             if (showNotes == value) return;
             showNotes = value;
+            restKnown = false;
             foreach (var c in callouts) LayoutLabel(c);
             Refresh(false);
         }
     }
 
-    /// <summary>The chosen callout's note as its label shows it (a flash, PRESS A BUTTON while it listens).</summary>
-    public string ChosenNote => Chosen.Note ?? string.Empty;
+    /// <summary>The chosen callout's note as its label shows it (a flash, PRESS A BUTTON while it listens). On the phone, whose
+    /// labels have no note line, also a change's [old] -> [new] for its 2 s (option B, 4.2) as names, and for a moment the note of
+    /// a fixed action the player tapped (PeekAt). A flash wins over both.</summary>
+    public string ChosenNote
+    {
+        get
+        {
+            var now = FrontRoomsTouchMotion.Now;
+            if (!showNotes && !Flashing)
+            {
+                if (now < peekUntil && peekNote != null) return peekNote;
+                if (Chosen.ChangedFrom != null && now < Chosen.ChangedAt + ChangeSeconds) return Chosen.ChangeCaption;
+            }
+            return Chosen.Note ?? string.Empty;
+        }
+    }
+
+    // A flash (FIXED, X IS FIXED, CONNECT A CONTROLLER) is up on the chosen label.
+    bool Flashing => message != null && FrontRoomsTouchMotion.Now < messageUntil;
     // The reveal's clock and where it stands (UpdateReveal).
     float revealAt = -100f, keysIn = 1f, fillsIn = 1f, leadersIn = 1f, calloutsIn = 1f;
     HashSet<string> bound = new HashSet<string>();
@@ -140,11 +193,23 @@ public sealed partial class FrontRoomsKeyMapView
     int step;
     Bind askOwner;
     string askPath, message;
+    // listenStarted is the socket frame's breathing clock (option B), never a deadline: listening waits for a press or a cancel
+    // (Red 12-20, spec 2.4: 2024-2026 games run no countdown; B's mock-up drew a draining line, dropped).
     float messageUntil, listenStarted;
+    // The phone's peek at a fixed action (PeekAt): its words and until when.
+    string peekNote;
+    float peekUntil = -100f;
+    // The label the cursor has just left: its bar keeps its width and its hint while it fades out (0.12 s), then rests.
+    Callout leaving;
+    // The frame a click or a tap answered in (PointerAnswer), and the one a capture began in.
+    int answeredFrame = -1, beganFrame = -1;
 
     public int Focus { get; private set; }
     public CaptureState State { get; private set; }
-    public bool Capturing => State != CaptureState.Idle;
+    /// <summary>Listening for a control or asking about one. Also true to the end of the frame a click or a tap answered in, so the
+    /// host never reads that same press as a click on the list or the map under the answer.</summary>
+    public bool Capturing => Live || answeredFrame == Time.frameCount;
+    bool Live => State != CaptureState.Idle;
     public RectTransform Root => root;
     /// <summary>Folding: still drawn, fading out, until it hides itself.</summary>
     public bool Closing { get; private set; }
@@ -160,6 +225,7 @@ public sealed partial class FrontRoomsKeyMapView
         this.bayon = bayon; this.mono = mono; this.paper = paper; this.ink = ink; this.accent = accent;
         ts = textScale > 0f ? textScale : 1f;
         padBoard = pad;
+        clip = parent != null ? parent.GetComponent<RectMask2D>() : null;
         root = Node(parent, pad ? "Key map (CONTROLS / CONTROLLER)" : "Key map (CONTROLS / KEYBOARD & MOUSE)");
         root.anchorMin = root.anchorMax = new Vector2(0f, 1f);
         root.pivot = new Vector2(0f, 1f);
@@ -169,8 +235,12 @@ public sealed partial class FrontRoomsKeyMapView
         group.blocksRaycasts = false;
         if (pad) { BuildPad(); BuildPadCallouts(); }
         else { BuildKeys(); BuildMouse(); BuildCallouts(); }
-        Focus = 0;
-        callouts[0].Bar.Snap(1f);
+        // Option B (Red 12-20, spec 1.3): the first stop is the first action in reading order a player can change (USE on the
+        // pad, W A S D's MOVE on the keyboard), never a fixed one.
+        Focus = FirstChoice();
+        callouts[Focus].Bar.Snap(1f);
+        // The states' layer last, over the whole drawing (the dim, the socket, the question).
+        BuildStates();
         root.gameObject.SetActive(false);
     }
 
@@ -233,7 +303,7 @@ public sealed partial class FrontRoomsKeyMapView
     {
         foreach (var k in Layout())
         {
-            var v = new KeyView { Def = k, Home = KeyRect(k), Axis = KeyRect(k).center };
+            var v = new KeyView { Def = k, Norm = FrontRoomsInput.Normalise(k.Path), Home = KeyRect(k), Axis = KeyRect(k).center };
             v.Fill = Img(root, paper, 0f);
             for (var e = 0; e < 4; e++) v.Edges[e] = Img(root, paper, .25f);
             if (k.Label.Length > 0) v.Legend = Txt(root, LegendFor(k), mono, 13, paper, TextAnchor.MiddleCenter);
@@ -349,7 +419,7 @@ public sealed partial class FrontRoomsKeyMapView
         img.raycastTarget = false;
         img.texture = Mask(w, h, radii, outline);
         PlaceUnits(img.rectTransform, new Rect(x, y, w, h));
-        return new MousePart { Path = path, Image = img, Rect = new Rect(x, y, w, h), Outline = outline };
+        return new MousePart { Path = path, Norm = FrontRoomsInput.Normalise(path), Image = img, Rect = new Rect(x, y, w, h), Radii = radii, Outline = outline };
     }
 
     void BuildCallouts()
@@ -419,7 +489,9 @@ public sealed partial class FrontRoomsKeyMapView
         FrontRoomsLanguage.Style(c.ActionText, action);
         c.NoteText = Txt(root, "", mono, Mathf.Max(11, Mathf.RoundToInt(NoteSize * ts)), new Color(paper.r, paper.g, paper.b, .75f), anchor);
         FrontRoomsLanguage.Style(c.NoteText);
+        // The changed mark: a 6 px round dot (option B, 1.5; the 6 px square read as a stray pixel).
         c.Dot = Img(root, paper, 0f);
+        c.Dot.sprite = DotSprite;
         if (c.IsFixed)
         {
             // A padlock (research: fixed keys carry one): a 5 × 3 shackle in a keyline over a 7 × 5 body.
@@ -439,8 +511,12 @@ public sealed partial class FrontRoomsKeyMapView
         c.ActionText.alignment = anchor;
         c.NoteText.alignment = anchor;
         var aw = FrontRoomsSettingsMenu.TextWidth(FrontRoomsLanguage.T(c.Action), ActionSize * ts, false) + 2f;
-        var nw = showNotes ? FrontRoomsSettingsMenu.TextWidth(c.Note, Mathf.Max(11, Mathf.RoundToInt(NoteSize * ts)), true) + 2f : 0f;
-        var w = Mathf.Max(aw, nw);
+        var nw = showNotes ? FrontRoomsSettingsMenu.TextWidth(c.Note, NotePx, true) + 2f : 0f;
+        // Its own note at rest (option B, 1.2): the bar's resting width, Hit, never follows a transient note (PRESS A BUTTON, a
+        // flash), so the layout's walls, the leaders' routes and the host's centring never move with one (Red 12-20: listening
+        // moved the whole pad 23 px right).
+        var rest = RestNote(c);
+        var rw = !showNotes ? 0f : rest == c.Note ? nw : FrontRoomsSettingsMenu.TextWidth(rest, NotePx, true) + 2f;
         // The label's anchor scales with the drawing; its words stay their size.
         var x = Mathf.Round(c.LabelX * k);
         var y = Mathf.Round(c.LabelY * k);
@@ -448,11 +524,27 @@ public sealed partial class FrontRoomsKeyMapView
         Place(c.ActionText.rectTransform, ax, y, aw, 26f * ts);
         Place(c.NoteText.rectTransform, c.OnRight ? x : x - nw, y + 25f * ts, nw, 18f * ts);
         // The bar: 14 px past the words at each side, 6 over and 8 under them (the mock's pads, around Bayon's own leading); on
-        // touch with the action word alone, even about its caps (BarTop).
-        var left = c.OnRight ? x : x - w;
-        var bar = new Rect(left - 14f * ts, BarTop(y), w + 28f * ts, BarHeight);
-        Place(c.Under.rectTransform, bar.x, bar.y, bar.width, bar.height);
-        c.Hit = new Rect(bar.x / k, bar.y / k, bar.width / k, bar.height / k);
+        // touch with the action word alone, even about its caps (BarTop). Hit is the bar at rest.
+        var top = BarTop(y);
+        var restW = Mathf.Max(aw, rw);
+        var hit = new Rect((c.OnRight ? x : x - restW) - 14f * ts, top, restW + 28f * ts, BarHeight);
+        c.Hit = new Rect(hit.x / k, hit.y / k, hit.width / k, hit.height / k);
+        // As drawn now (option B): its words (a change's glyphs may stand in its note's place, 4.2), then on its outer side, past a
+        // 24 px gap, what A does on the cursor's bar (1.4), or the socket's or an owner's equation (2.3, 3.2).
+        var words = Mathf.Max(aw, Mathf.Max(nw, ChangeShowing(c) ? ChangeWidth(c.ChangedFrom, c.ChangedTo) : 0f));
+        c.HintParts = HintNone;
+        c.Equation = EqPast;
+        if (c.IsFixed) SetShown(c, words + 28f * ts);
+        else if (c == Chosen && Live)
+        {
+            // The socket is the cursor's bar grown to fit its equation (2.1): never narrower than the bar it was, unless the page
+            // has no room for that.
+            var need = StateBar(c, aw, words, CurrentPath, State == CaptureState.Asking ? askPath : null);
+            SetShown(c, Mathf.Max(need, Mathf.Min(BarWidth(restW, HintWidth(HintWhole), 12f * ts), OpenRoom(c))));
+        }
+        else if (c == AskedOwner) SetShown(c, StateBar(c, aw, words, askPath, CurrentPath));
+        else if (c == Chosen || c == leaving) SetShown(c, CursorBar(c, aw, words));
+        else SetShown(c, words + 28f * ts);
         // The changed dot (settings' rule: a changed row shows a dot before its control) and the padlock sit before the action word.
         var dot = c.OnRight ? ax + aw + 8f * ts : ax - 12f * ts;
         var padlock = c.OnRight ? ax + aw + 8f * ts : ax - 13f * ts;
@@ -512,9 +604,22 @@ public sealed partial class FrontRoomsKeyMapView
     {
         // A flash shows in every state (2026-10-31: one made while Idle, FIXED or CONNECT A CONTROLLER, used to be lost).
         if (c == Chosen && message != null && FrontRoomsTouchMotion.Now < messageUntil) return message;
-        if (c == Chosen && State == CaptureState.Listening)
-            return c.Binds.Length > 1 ? FrontRoomsLanguage.T("PRESS A KEY") + " · " + PartWord(c.Binds[step]) + " " + (step + 1) + "/" + c.Binds.Length : FrontRoomsLanguage.T(padBoard ? "PRESS A BUTTON" : "PRESS A KEY");
-        if (c == Chosen && State == CaptureState.Asking) return FrontRoomsLanguage.F("SWAP WITH {0}?", FrontRoomsLanguage.T(ActionOf(askOwner)));
+        if (c == Chosen && State == CaptureState.Listening) return ListenNote(c, step);
+        // Option B (Red 12-20, 3.1): the socket says whose button was pressed (B IS BACK'S); the box under it asks SWAP WITH BACK?.
+        if (c == Chosen && State == CaptureState.Asking)
+            return FrontRoomsLanguage.F("{0} IS {1}'S", FrontRoomsInput.KeyName(askPath)).Replace("{1}", FrontRoomsLanguage.T(ActionOf(askOwner)));
+        return RestNote(c);
+    }
+
+    // The socket's note while it listens for step i: PRESS A BUTTON or PRESS A KEY; MOVE's four steps name theirs
+    // (PRESS A KEY \u00B7 FORWARD 1/4, today's words).
+    string ListenNote(Callout c, int i) => c.Binds.Length > 1
+        ? FrontRoomsLanguage.T("PRESS A KEY") + " \u00B7 " + PartWord(c.Binds[i]) + " " + (i + 1) + "/" + c.Binds.Length
+        : FrontRoomsLanguage.T(padBoard ? "PRESS A BUTTON" : "PRESS A KEY");
+
+    // A label's own note, what its action does: what it reads whenever nothing happens to it.
+    string RestNote(Callout c)
+    {
         if (padBoard) return PadNote(c);
         if (c.Action == "MOVE" && !c.IsFixed)
         {
@@ -574,17 +679,122 @@ public sealed partial class FrontRoomsKeyMapView
         Closing = false;
         if (!on) CancelCapture();
         root.gameObject.SetActive(on);
+        restKnown = false;
         if (on) Refresh(true);
     }
 
-    /// <summary>Places the map at (x, y) of its parent, in px (top-left, y down).</summary>
-    public void PlaceAt(float x, float y) => root.anchoredPosition = new Vector2(x, -y);
+    /// <summary>Places the map at (x, y) of its parent, in px (top-left, y down). Where that leaves the wider bars another room, they
+    /// are laid out again (Room).</summary>
+    public void PlaceAt(float x, float y)
+    {
+        root.anchoredPosition = new Vector2(x, -y);
+        if (ReadRoom()) Relayout();
+    }
+
+    // What the host's clip shows of the map, x in px from root's left edge, 2 px inside it (a socket's frame is 2 px wide). The
+    // drawing is fitted and centred by its labels at rest, so a bar that a state makes wider has only what is left beside them: it
+    // keeps inside this instead of shrinking or moving the drawing (12-24: reserving every label's widest state in Bounds drew an
+    // iPad's controller 40 % smaller). True when it changed.
+    bool ReadRoom()
+    {
+        var left = float.NegativeInfinity;
+        var right = float.PositiveInfinity;
+        if (clip != null)
+        {
+            var w = clip.rectTransform.rect.width;
+            if (w > 1f)
+            {
+                left = Mathf.Ceil(-root.anchoredPosition.x) + 2f;
+                right = Mathf.Floor(w - root.anchoredPosition.x) - 2f;
+            }
+        }
+        if (left == roomLeft && right == roomRight) return false;
+        roomLeft = left;
+        roomRight = right;
+        return true;
+    }
+
+    // The edge a label's bar grows out from, px: 14 past its words' side toward the drawing, in whole px so a frame's 1 or 2 px
+    // lines stay sharp; and how wide its bar can be from there inside the page.
+    float InnerEdge(Callout c) => Mathf.Round(Mathf.Round(c.LabelX * k) + (c.OnRight ? -14f : 14f) * ts);
+    float RoomOf(Callout c) => c.OnRight ? roomRight - InnerEdge(c) : InnerEdge(c) - roomLeft;
+
+    // The same up to the next label on its side whose leader or words stand on its rows, 8 px clear (SPRINT's bar under the keyboard, with
+    // START beside it: Spanish ran over its first letters). A bar's form follows it (CursorBar, StateBar); only the page's edge moves one.
+    float OpenRoom(Callout c)
+    {
+        var inner = InnerEdge(c);
+        var room = RoomOf(c);
+        var top = BarTop(Mathf.Round(c.LabelY * k));
+        foreach (var o in callouts)
+        {
+            if (o == c || o.OnRight != c.OnRight || Mathf.Abs(BarTop(Mathf.Round(o.LabelY * k)) - top) >= BarHeight) continue;
+            var near = c.OnRight ? Mathf.Min(InnerEdge(o), o.From.x * k) - inner : inner - Mathf.Max(InnerEdge(o), o.From.x * k);
+            if (near > 14f * ts) room = Mathf.Min(room, near - 8f * ts);
+        }
+        return room;
+    }
+
+    // A label's bar as drawn, w px wide, out from its inner edge; one too wide for the page stands in by what is missing.
+    void SetShown(Callout c, float w)
+    {
+        w = Mathf.Ceil(w - .01f);
+        var inner = InnerEdge(c);
+        var over = Mathf.Max(0f, Mathf.Ceil(w - RoomOf(c)));
+        c.Slide = c.OnRight ? -over : over;
+        var top = BarTop(Mathf.Round(c.LabelY * k));
+        var y = Mathf.Round(top);
+        c.Shown = new Rect((c.OnRight ? inner : inner - w) + c.Slide, y, w, Mathf.Round(top + BarHeight) - y);
+        Place(c.Under.rectTransform, c.Shown.x, c.Shown.y, c.Shown.width, c.Shown.height);
+    }
+
+    // The cursor's bar: its words with what A does past them (the approved sheet's); where the page has less room, the hint beside
+    // the short action word over the note, then its glyph alone, then none. The bar at rest always fits, so the words never move.
+    float CursorBar(Callout c, float aw, float words)
+    {
+        var plain = words + 28f * ts;
+        var room = OpenRoom(c);
+        c.HintParts = HintWhole;
+        var w = BarWidth(words, HintWidth(HintWhole), 12f * ts);
+        if (w <= room) return w;
+        w = Mathf.Max(plain, BarWidth(aw, HintWidth(HintWhole), 12f * ts));
+        if (w <= room) return w;
+        c.HintParts = HintGlyphOnly;
+        w = Mathf.Max(plain, BarWidth(aw, HintWidth(HintGlyphOnly), 12f * ts));
+        if (w <= room) return w;
+        c.HintParts = HintNone;
+        return plain;
+    }
+
+    // The socket's or an owner's bar with its equation [from] -> [to]: past its words (2.3, 3.2), and where the page has less room, as
+    // CursorBar puts A's hint, on the title line beside the short action word, over the note; there in a change's small glyphs; and last in
+    // the note's own line, as a change stands (4.2). A frame that stood in from the page's edge instead covered the very control it is
+    // about (12-24: SLOW's lay on Shift, BACK's on B). The phone's labels have no note, so theirs is always past the word.
+    float StateBar(Callout c, float aw, float words, string from, string to)
+    {
+        c.Equation = EqPast;
+        var w = BarWidth(words, EquationWidth(from, to), 14f * ts);
+        var room = OpenRoom(c);
+        if (w <= room || !showNotes) return w;
+        c.Equation = EqOnTitle;
+        w = Mathf.Max(words + 28f * ts, BarWidth(aw, EquationWidth(from, to), 14f * ts));
+        if (w <= room) return w;
+        // The small glyphs stand 10 px from the word.
+        c.Equation = EqSmall;
+        w = Mathf.Max(words + 28f * ts, aw + ChangeWidth(from, to) + 38f * ts);
+        // A flash answers the key just pressed (2.2: X IS FIXED): for its 1.4 s it keeps the note's line, the bar standing in if it must.
+        if (w <= room || (c == Chosen && Flashing)) return w;
+        c.Equation = EqAsNote;
+        return Mathf.Max(aw, ChangeWidth(from, to)) + 28f * ts;
+    }
 
     /// <summary>The drawing's scale, px per map unit (1.45 is the spec's 58 px pitch): lays everything out again.</summary>
     public void SetScale(float scale)
     {
         if (Mathf.Approximately(k, scale)) return;
         k = scale;
+        restKnown = false;
+        ReadRoom();
         root.sizeDelta = new Vector2(Width * k, Height * k);
         foreach (var m in mouse) PlaceUnits(m.Image.rectTransform, m.Rect);
         foreach (var part in padParts) if (part.Decoration) PlaceUnits(part.Edge.rectTransform, part.Home, part.Axis);
@@ -595,29 +805,55 @@ public sealed partial class FrontRoomsKeyMapView
         // The desktop's legends too: RelabelLegends fits them at the scale of that moment, and a smaller drawing later (a short
         // list: 32:9 before the HUD scaler's match 1, 12-11) left BACKSPACE's word over its cap.
         FitLegends();
+        LayoutStates();
         Animate();
     }
 
-    /// <summary>What the drawing covers now, labels included, in px from its origin.</summary>
+    /// <summary>What the drawing covers, labels included, in px from its origin: each label at rest, under its own note (option B,
+    /// 1.2), so the hosts, which fit the map to it and centre it every frame, never move it when the state, the choice or a flash
+    /// changes. On the desktop it is held while the page stays open: a swap that sends a longer label to the other column does not
+    /// move the drawing either; and the pad's page counts as far on one side of the pad's middle as on the other, so the pad stands
+    /// in the middle of the page (the approved sheets) whatever its labels say. Touch, fitted to a narrow list, takes the labels as
+    /// they are.</summary>
     public Rect Bounds
     {
         get
         {
-            var xMin = float.MaxValue; var yMin = float.MaxValue; var xMax = float.MinValue; var yMax = float.MinValue;
-            void Add(Rect r) { xMin = Mathf.Min(xMin, r.xMin); yMin = Mathf.Min(yMin, r.yMin); xMax = Mathf.Max(xMax, r.xMax); yMax = Mathf.Max(yMax, r.yMax); }
-            foreach (var c in callouts) Add(c.Hit);
-            // Touch: each label's padlock or changed dot too, which can stand past its bar (11-04: an OnRight padlock ended 2.36 pt
-            // past it with the notes off, the phone's LOOK 0.92 pt past the map the sheet fitted).
-            if (ts < 1f) foreach (var c in callouts) Add(c.Mark);
-            foreach (var v in keys) Add(v.Home);
-            foreach (var m in mouse) Add(m.Rect);
-            foreach (var part in padParts) Add(part.Home);
-            return new Rect(xMin * k, yMin * k, (xMax - xMin) * k, (yMax - yMin) * k);
+            if (ts < 1f) return Extent();
+            if (!restKnown)
+            {
+                rest = Extent();
+                if (padBoard)
+                {
+                    var half = Mathf.Max(PadMiddle * k - rest.xMin, rest.xMax - PadMiddle * k);
+                    rest = new Rect(PadMiddle * k - half, rest.y, 2f * half, rest.height);
+                }
+                restKnown = true;
+            }
+            return rest;
         }
     }
 
-    /// <summary>The chosen action's label, in px from the drawing's origin (the list follows it).</summary>
-    public Rect ChosenRect => new Rect(Chosen.Hit.x * k, Chosen.Hit.y * k, Chosen.Hit.width * k, Chosen.Hit.height * k);
+    // The middle column of the pad's drawing, map units (BuildPad mirrors the shoulders, triggers, VIEW and MENU about it).
+    const float PadMiddle = 588f;
+
+    Rect Extent()
+    {
+        var xMin = float.MaxValue; var yMin = float.MaxValue; var xMax = float.MinValue; var yMax = float.MinValue;
+        void Add(Rect r) { xMin = Mathf.Min(xMin, r.xMin); yMin = Mathf.Min(yMin, r.yMin); xMax = Mathf.Max(xMax, r.xMax); yMax = Mathf.Max(yMax, r.yMax); }
+        foreach (var c in callouts) Add(c.Hit);
+        // Touch: each label's padlock or changed dot too, which can stand past its bar (11-04: an OnRight padlock ended 2.36 pt
+        // past it with the notes off, the phone's LOOK 0.92 pt past the map the sheet fitted).
+        if (ts < 1f) foreach (var c in callouts) Add(c.Mark);
+        foreach (var v in keys) Add(v.Home);
+        foreach (var m in mouse) Add(m.Rect);
+        foreach (var part in padParts) Add(part.Home);
+        return new Rect(xMin * k, yMin * k, (xMax - xMin) * k, (yMax - yMin) * k);
+    }
+
+    /// <summary>The chosen action's label as drawn (its bar with what A does, or the socket), in px from the drawing's origin (the
+    /// list follows it).</summary>
+    public Rect ChosenRect => Chosen.Shown;
 
     /// <summary>Touch: the words the map sets, for the touch sheet's list edges (FrontRoomsTouchControlsView.TickEdgeWords, 平面视觉
     /// 11-04: a word an edge leaves less than half its caps of is hidden whole, its drawing clipped): each callout's action word and
@@ -642,16 +878,29 @@ public sealed partial class FrontRoomsKeyMapView
         foreach (var part in padParts) if (part.Legend != null) { words.Add(part.Legend); bars.Add(null); marks.Add(null); leaders.Add(null); }
     }
 
-    /// <summary>Chooses the action named <paramref name="action"/> (the first one, for MOVE).</summary>
-    public void Choose(string action)
+    /// <summary>Chooses the action named <paramref name="action"/> (the first one a player can change, for MOVE): false, and the
+    /// choice kept, for a fixed one, which is never a stop (option B, Red 12-20).</summary>
+    public bool Choose(string action)
     {
-        for (var i = 0; i < callouts.Count; i++) if (callouts[i].Action == action) { SetFocus(i, true); return; }
+        for (var i = 0; i < callouts.Count; i++) if (callouts[i].Action == action && !callouts[i].IsFixed) { SetFocus(i, true); return true; }
+        return false;
+    }
+
+    // The first action in reading order the cursor can stop on: a fixed one never is (spec 1.3).
+    int FirstChoice()
+    {
+        for (var i = 0; i < callouts.Count; i++) if (!callouts[i].IsFixed) return i;
+        return 0;
     }
 
     void SetFocus(int i, bool snap)
     {
+        if (i < 0 || i >= callouts.Count || callouts[i].IsFixed) return;
         // A flash belongs to the action it was made on: it never follows the focus.
         message = null;
+        peekUntil = -100f;
+        // The bar it leaves fades where it is, as wide as it was, its hint with it (the one it came from before that just rests).
+        leaving = snap || Reduced || i == Focus ? null : Chosen;
         Focus = i;
         // Its bar fades in under it in 0.16 s; the one it leaves fades back in 0.12 s. No bar travels (Red, 2026-11-01).
         foreach (var c in callouts)
@@ -668,6 +917,10 @@ public sealed partial class FrontRoomsKeyMapView
     public void PlayOpen()
     {
         Closing = false;
+        restKnown = false;
+        // Option B (spec 1.3): an opening page starts on its first action a player can change (USE), whatever was chosen before.
+        var first = FirstChoice();
+        if (Focus != first) SetFocus(first, true);
         revealAt = FrontRoomsTouchMotion.Now;
         fade.Snap(1f);
         // This frame too: the first open would otherwise draw one frame at full strength.
@@ -702,36 +955,36 @@ public sealed partial class FrontRoomsKeyMapView
     }
 
     // A key's or a button's word: ink on its fill, else paper, fading in with the keys.
-    Color WordOn(float fillAlpha, float drain)
+    Color WordOn(float fillAlpha)
     {
-        var word = Color.Lerp(new Color(paper.r, paper.g, paper.b, drain > .5f ? .6f : .35f), new Color(ink.r, ink.g, ink.b, 1f), Mathf.Clamp01((fillAlpha - .3f) / .4f));
+        var word = Color.Lerp(new Color(paper.r, paper.g, paper.b, .35f), new Color(ink.r, ink.g, ink.b, 1f), Mathf.Clamp01((fillAlpha - .3f) / .4f));
         word.a *= keysIn;
         return word;
     }
 
     public void Refresh(bool reread = false)
     {
-        if (legendLanguage != FrontRoomsLanguage.Current) RelabelLegends();
+        if (legendLanguage != FrontRoomsLanguage.Current) { RelabelLegends(); restKnown = false; }
+        // Another pad's names before the states copy them (the lifted controls' legends).
+        else if (padBoard && FrontRoomsInput.PadNames != legendsNames) UpdatePadLegends();
+        ReadRoom();
         bound = padBoard ? FrontRoomsInput.PadBoundPaths() : FrontRoomsInput.DesktopBoundPaths();
+        // Option B (Red 12-20, 1.1): the chosen action's keys are yellow while the cursor rests on it. While it listens or asks the
+        // one yellow is the socket's frame, the key being changed is lifted over the dim in paper (LayoutStates), and nothing
+        // refills yellow (it did while asking: only listening held it empty).
         var chosen = new HashSet<string>();
-        foreach (var p in PathsOf(Chosen)) chosen.Add(FrontRoomsInput.Normalise(p));
-        var target = State == CaptureState.Listening && Chosen.Binds.Length > 0 ? FrontRoomsInput.Normalise(FrontRoomsInput.PathOf(Chosen.Binds[step])) : null;
+        if (State == CaptureState.Idle) foreach (var p in PathsOf(Chosen)) chosen.Add(FrontRoomsInput.Normalise(p));
         foreach (var v in keys)
-        {
-            var path = FrontRoomsInput.Normalise(v.Def.Path);
-            v.Chosen.To(chosen.Contains(path) ? 1f : 0f, Reduced ? 0f : .16f, Ease.OutCubic);
-            // C1: the key being changed empties to a yellow keyline. Asking: the other action's key is outlined too.
-            v.Drain.To(path == target ? 1f : 0f, Reduced ? 0f : .12f, Ease.OutCubic);
-            v.Asked.To(State == CaptureState.Asking && path == FrontRoomsInput.Normalise(askPath) ? 1f : 0f, Reduced ? 0f : .12f, Ease.OutCubic);
-        }
+            v.Chosen.To(chosen.Contains(FrontRoomsInput.Normalise(v.Def.Path)) ? 1f : 0f, Reduced ? 0f : .16f, Ease.OutCubic);
         foreach (var m in mouse)
         {
             if (m.Path == "ring") continue;
-            var path = FrontRoomsInput.Normalise(m.Path);
-            m.Chosen.To(chosen.Contains(path) ? 1f : 0f, Reduced ? 0f : .16f, Ease.OutCubic);
-            m.Drain.To(path == target ? 1f : 0f, Reduced ? 0f : .12f, Ease.OutCubic);
+            m.Chosen.To(chosen.Contains(FrontRoomsInput.Normalise(m.Path)) ? 1f : 0f, Reduced ? 0f : .16f, Ease.OutCubic);
         }
-        if (padBoard) RefreshPads(chosen, target);
+        if (padBoard) RefreshPads(chosen);
+        // The states come and go in 0.12 s, the question with them; under Reduce Motion at once (spec 6.3).
+        captureIn.To(Live ? 1f : 0f, Reduced ? 0f : StateFade, Ease.OutCubic);
+        askIn.To(State == CaptureState.Asking ? 1f : 0f, Reduced ? 0f : StateFade, Ease.OutCubic);
         var moved = AssignSlots();
         if (ts < 1f && Declutter()) moved = true;
         // Every label in its new place, and every leader about to move cleared, before any leader is routed: the router
@@ -741,7 +994,9 @@ public sealed partial class FrontRoomsKeyMapView
         var grow = new List<bool>();
         foreach (var c in callouts)
         {
-            c.Dot.color = new Color(paper.r, paper.g, paper.b, Changed(c) ? .8f : 0f);
+            c.IsChanged = Changed(c);
+            // A change whose control the action no longer has says nothing true (the touch sheet's DEFAULTS resets the bindings itself).
+            if (c.ChangedTo != null && !Has(c, c.ChangedTo)) c.ChangedAt = -100f;
             LayoutLabel(c);
             var routeTo = LeaderTarget(c);
             if (!reread && !moved && c.RoutedTo == routeTo) continue;
@@ -758,6 +1013,7 @@ public sealed partial class FrontRoomsKeyMapView
                 var routeTo = LeaderTarget(pending[i]);
                 if ((routeTo == FrontRoomsInput.Normalise(pending[i].Slot.DefaultTarget)) == (pass == 0)) Route(pending[i], routeTo, grow[i]);
             }
+        LayoutStates();
         Animate();
     }
 
@@ -823,7 +1079,16 @@ public sealed partial class FrontRoomsKeyMapView
 
     /// <summary>A label's bar top, its words' top at px <paramref name="y"/>: 4·ts over the words, or on touch with the action word
     /// alone (the phone, VL498) even about its caps, 7.9 pt over and under them (11-04 r0: 11.8 over and 4.4 under).</summary>
-    float BarTop(float y) => ts < 1f && !showNotes ? y + CapMiddlePx - BarHeight * .5f : y - 4f * ts;
+    float BarTop(float y) => ts < 1f && !showNotes ? y + CapMiddlePx - BarHeight * .5f : y - 4f * ts + NoteDrop;
+
+    // Chinese, Japanese and Korean set the note at 16 px or more, 3 px further down than Plex Mono 13: the bar hangs that much lower, so a
+    // frame's 2 px line keeps off the note (12-24: 1 px was left under it) and the words stand in its middle.
+    float NoteDrop => showNotes && FrontRoomsLanguage.Current.MetaFace != null ? 3f : 0f;
+
+    // The middle of the title's line in a bar with a note (a glyph there keeps off the frame over it: with NoteDrop it stands 2 px lower
+    // than the words went up), and of the note's, where a change's glyphs stand, px.
+    float TitleLine(Rect bar) => bar.y - NoteDrop / 3f + 17f * ts;
+    float NoteLine(Rect bar) => bar.y - NoteDrop + 40f * ts;
 
     /// <summary>
     /// Touch (ts < 1, 平面视觉 VL498 and 11-04): the words keep their size while the drawing shrinks, so labels can meet. From the
@@ -988,9 +1253,15 @@ public sealed partial class FrontRoomsKeyMapView
         return false;
     }
 
-    // Touch: the middle row (px) of a target's control as drawn, where its label's caps sit (Declutter); else the row of map units y.
-    float PartRow(string target, float y) =>
-        DrawnAt(FrontRoomsInput.Normalise(target), out var r, out _, out _) ? r.y + Mathf.Floor((r.height - 1f) * .5f) : Mathf.Round(y * k);
+    // Touch: the row (px) of a target's control as drawn that a leader at map units y meets, where its label's caps sit (Declutter):
+    // its middle row, and as far off it as y is off the control's own middle row (SPRINT over MOVE on the left stick); else the row
+    // of map units y.
+    float PartRow(string target, float y)
+    {
+        var path = FrontRoomsInput.Normalise(target);
+        if (!DrawnAt(path, out var r, out _, out _)) return Mathf.Round(y * k);
+        return r.y + Mathf.Floor((r.height - 1f) * .5f) + Mathf.Round((y - Mathf.Floor(TargetRect(path).center.y)) * k);
+    }
 
     /// <summary>Touch: how far inside its drawn rect (whole px, corners of <paramref name="radius"/> px) a control's edge stands on
     /// px row <paramref name="y"/>, at the row's middle: 0 where the edge runs straight, MaxValue on a row outside it.</summary>
@@ -1110,6 +1381,12 @@ public sealed partial class FrontRoomsKeyMapView
         return 0;
     }
 
+    static bool Has(Callout c, string path)
+    {
+        foreach (var b in c.Binds) if (FrontRoomsInput.Normalise(FrontRoomsInput.PathOf(b)) == FrontRoomsInput.Normalise(path)) return true;
+        return false;
+    }
+
     static bool Changed(Callout c)
     {
         foreach (var b in c.Binds) if (!FrontRoomsInput.IsDefault(b)) return true;
@@ -1127,7 +1404,8 @@ public sealed partial class FrontRoomsKeyMapView
 
     static string LeaderTarget(Callout c) => FrontRoomsInput.Normalise(c.Binds.Length > 0 ? FrontRoomsInput.PathOf(c.Binds[0]) : c.Fixed.Length > 0 ? c.DefaultTarget : "");
 
-    /// <summary>Per frame while the page is open: the tweens.</summary>
+    /// <summary>Per frame while the page is open: the tweens. Nothing in it allocates (option B, spec 6.4): its strings, sets and
+    /// shapes are made when the state changes (Refresh, LayoutStates).</summary>
     public void Animate()
     {
         if (!root.gameObject.activeInHierarchy) return;
@@ -1137,51 +1415,59 @@ public sealed partial class FrontRoomsKeyMapView
         var now = FrontRoomsTouchMotion.Now;
         foreach (var v in keys)
         {
-            var path = FrontRoomsInput.Normalise(v.Def.Path);
-            var inUse = bound.Contains(path) || v.Chosen.Current > .001f;
+            var inUse = bound.Contains(v.Norm) || v.Chosen.Current > .001f;
             var chosen = v.Chosen.Current;
-            var drain = v.Drain.Current;
             // A key in use shows its keyline until its fill has come in.
-            var fillAlpha = (inUse ? 1f : 0f) * (1f - drain) * fillsIn;
+            var fillAlpha = (inUse ? 1f : 0f) * fillsIn;
             var fill = Color.Lerp(paper, accent, chosen);
             v.Fill.color = new Color(fill.r, fill.g, fill.b, fillAlpha);
-            var outline = Mathf.Max(drain, v.Asked.Current);
-            var edge = outline > .001f ? new Color(accent.r, accent.g, accent.b, outline) : new Color(paper.r, paper.g, paper.b, (inUse ? 1f - fillsIn : 1f) * .25f * keysIn);
+            var edge = new Color(paper.r, paper.g, paper.b, (inUse ? 1f - fillsIn : 1f) * .25f * keysIn);
             foreach (var e in v.Edges) e.color = edge;
-            if (v.Legend != null) v.Legend.color = WordOn(fillAlpha, drain);
+            if (v.Legend != null) v.Legend.color = WordOn(fillAlpha);
             PlaceKey(v, v.Home, v.Pop.Current);
         }
         foreach (var m in mouse)
         {
             if (m.Path == "ring") { m.Image.color = new Color(ink.r, ink.g, ink.b, keysIn); continue; }
-            var path = FrontRoomsInput.Normalise(m.Path);
-            var inUse = bound.Contains(path) || path == FrontRoomsInput.Normalise(MouseLook);
-            var c = Color.Lerp(paper, accent, Mathf.Max(m.Chosen.Current, m.Drain.Current));
-            var alpha = m.Outline ? (inUse ? .5f : .25f) : (inUse ? Mathf.Lerp(.25f, 1f, fillsIn) : .25f) * (1f - .75f * m.Drain.Current);
+            var inUse = bound.Contains(m.Norm) || m.Norm == MouseLookPath;
+            var c = Color.Lerp(paper, accent, m.Chosen.Current);
+            var alpha = m.Outline ? (inUse ? .5f : .25f) : inUse ? Mathf.Lerp(.25f, 1f, fillsIn) : .25f;
             if (m.Chosen.Current > .5f) alpha = 1f;
             m.Image.color = new Color(c.r, c.g, c.b, alpha * keysIn);
         }
         if (padBoard) AnimatePads();
+        // Option B: while the map listens or asks the chosen label is the socket over the dim, and an asked owner its frame
+        // (AnimateStates); their own bar, words and dot fade out under them, as the socket fades in.
+        var cap = captureIn.Current;
+        var ask = askIn.Current;
+        var owner = AskedOwner;
         foreach (var c in callouts)
         {
-            // The note pulses (1 Hz) while it waits for a key: C1, the word itself moves, nothing is added.
-            var listening = c == Chosen && State != CaptureState.Idle;
-            var pulse = listening && !Reduced ? .55f + .45f * (.5f + .5f * Mathf.Cos((now - listenStarted) * Mathf.PI * 2f)) : 1f;
-            // The label fades in as one (bar, word, note, padlock, changed dot); on its bar the type is ink. A fixed action reads
-            // quieter, its padlock says why.
+            // The label fades in as one (bar, word, note, padlock, changed dot); on its bar the type is ink. A fixed action is
+            // never a stop (spec 1.3): its words and the padlock that says why read at 55 %.
             var hot = c.Bar.Current;
             var type = Color.Lerp(paper, ink, hot);
-            c.Under.color = new Color(accent.r, accent.g, accent.b, hot * calloutsIn);
-            c.NoteText.color = new Color(type.r, type.g, type.b, (listening ? pulse : Mathf.Lerp(.8f, 1f, hot)) * calloutsIn);
-            c.ActionText.color = new Color(type.r, type.g, type.b, (c.IsFixed ? Mathf.Lerp(.62f, 1f, hot) : 1f) * calloutsIn);
-            foreach (var l in c.Lock) l.color = new Color(type.r, type.g, type.b, .75f * calloutsIn);
-            c.Dot.color = new Color(type.r, type.g, type.b, Changed(c) ? .8f * calloutsIn : 0f);
-            // A flash (FIXED, CONNECT A CONTROLLER, X IS FIXED) is drawn while it lasts, in any state, and cleared once.
-            var flashing = c == Chosen && message != null;
-            if (flashing && FrontRoomsTouchMotion.Now >= messageUntil) message = null;
-            if (listening || flashing) LayoutLabel(c);
+            var seen = (1f - c.Covered.Current) * calloutsIn;
+            var under = (c == Chosen ? 1f - cap : 1f) * (c == owner ? 1f - ask : 1f) * seen;
+            // Under the dim it is as bright as the rest: quieted twice, its words all but went while its leader and its control stayed.
+            var quiet = c.IsFixed ? Mathf.Lerp(FixedStrength, 1f, cap) : 1f;
+            c.Under.color = new Color(accent.r, accent.g, accent.b, hot * under);
+            // A change's glyphs stand in its note's place for 2 s (4.2); under the dim they go and the note is back (a walk key
+            // swapped while MOVE goes on to its next one).
+            var note = (ChangeShowing(c) ? cap : 1f) * Mathf.Lerp(.8f, 1f, hot) * quiet;
+            c.NoteText.color = new Color(type.r, type.g, type.b, note * under);
+            c.ActionText.color = new Color(type.r, type.g, type.b, quiet * under);
+            foreach (var l in c.Lock) l.color = new Color(type.r, type.g, type.b, quiet * seen);
+            c.Dot.color = new Color(type.r, type.g, type.b, c.IsChanged ? under : 0f);
             DrawLeader(c);
         }
+        // A flash (FIXED, CONNECT A CONTROLLER, X IS FIXED) is drawn while it lasts, in any state, and cleared once; a change's
+        // glyphs give the note back after 2 s. Each lays its label out once when it ends, never every frame.
+        if (message != null && now >= messageUntil) { message = null; Relayout(); }
+        if (changeUntil > 0f && now >= changeUntil) { changeUntil = 0f; Relayout(); }
+        // The bar the cursor left has faded: its label rests again.
+        if (leaving != null && leaving.Bar.Current <= .001f) { leaving = null; Relayout(); }
+        AnimateStates(now, cap, ask);
     }
 
     // ------------------------------------------------------------- capture (remapping)
@@ -1193,10 +1479,14 @@ public sealed partial class FrontRoomsKeyMapView
         if (Chosen.IsFixed) { Flash(FrontRoomsLanguage.T("FIXED")); return false; }
         if (padBoard && Gamepad.current == null) { Flash(FrontRoomsLanguage.T(BrowserPads ? "PRESS A BUTTON" : "CONNECT A CONTROLLER")); return false; }
         State = CaptureState.Listening;
+        beganFrame = Time.frameCount;
         step = 0;
         armed = false;
         message = null;
         listenStarted = FrontRoomsTouchMotion.Now;
+        // A change still showing its glyphs gives its note back: the socket is the one thing that speaks now.
+        ClearChanges();
+        peekUntil = -100f;
         FrontRoomsInput.SuspendGameplay = true;
         Refresh();
         return true;
@@ -1215,14 +1505,24 @@ public sealed partial class FrontRoomsKeyMapView
     {
         message = text;
         messageUntil = FrontRoomsTouchMotion.Now + 1.4f;
-        LayoutLabel(Chosen);
+        Relayout();
+    }
+
+    // The labels laid out again where their words changed with no binding or state behind it (a flash, a change's glyphs
+    // ending) or the page's room did, and the states drawn from them: Hit, the label at rest, stays, so nothing else moves.
+    void Relayout()
+    {
+        foreach (var c in callouts) LayoutLabel(c);
+        LayoutStates();
     }
 
     /// <summary>
     /// One frame of listening (the page calls it instead of its own keys): Esc cancels; a key or mouse button (on the
-    /// CONTROLLER page a pad button) is checked and bound, or (taken by another action) asked about: Enter, a click or a
-    /// pad's A swaps, Esc, a pad's MENU or B cancels. A pad's MENU (never bound) cancels on both pages, B too on the keyboard
-    /// page, where no pad button binds; these cancel at once, also before listening starts. Listening starts only once the
+    /// CONTROLLER page a pad button) is checked and bound, or (taken by another action) asked about: Enter, Space or a pad's
+    /// confirm swaps, Esc, a pad's MENU or its back cancels, and a click does what the answer under it says (SWAP, CANCEL, the
+    /// CANCEL line; anywhere else it answers nothing: before option B drew them any click swapped). A pad's MENU (never bound)
+    /// cancels on both pages, B too on the keyboard page, where no pad button binds; these cancel at once, also before
+    /// listening starts. Listening starts only once the
     /// key, click or button that opened it is released (research: never capture the opening press; on the keyboard page only
     /// a pad's A counts). The pad unplugged while the CONTROLLER page listens or asks ends it.
     /// </summary>
@@ -1240,6 +1540,8 @@ public sealed partial class FrontRoomsKeyMapView
         // ConsumeEscape, B closes an idle page), and a pad held down must never leave Esc unheard.
         var padBack = gp != null && FrontRoomsInput.PadControl(gp, FrontRoomsInput.BackButton).wasPressedThisFrame && (!padBoard || State == CaptureState.Asking);
         if ((kb != null && kb.escapeKey.wasPressedThisFrame) || (gp != null && gp.startButton.wasPressedThisFrame) || padBack) { CancelCapture(); return; }
+        // A click on an answer counts too while something is still held (a pad resting on a trigger); the click that opened this is none.
+        if (ms != null && ms.leftButton.wasPressedThisFrame && beganFrame != Time.frameCount && PointerAnswer(MousePoint(ms))) return;
         if (!armed)
         {
             // The pad page waits for every pad button; the keyboard page only for the pad's A that may have opened it, so a pad
@@ -1252,7 +1554,7 @@ public sealed partial class FrontRoomsKeyMapView
         if (State == CaptureState.Asking)
         {
             var yes = (kb != null && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame))
-                || (ms != null && ms.leftButton.wasPressedThisFrame) || (gp != null && FrontRoomsInput.PadControl(gp, FrontRoomsInput.ConfirmButton).wasPressedThisFrame);
+                || (gp != null && FrontRoomsInput.PadControl(gp, FrontRoomsInput.ConfirmButton).wasPressedThisFrame);
             if (yes) { Commit(true); }
             return;
         }
@@ -1266,7 +1568,7 @@ public sealed partial class FrontRoomsKeyMapView
             case BindCheck.Locked: Flash(FrontRoomsLanguage.F("{0} IS {1}'S", FrontRoomsInput.KeyName(path)).Replace("{1}", FrontRoomsLanguage.T(lockedName))); return;
             case BindCheck.Taken:
             {
-                // A swap would hand this action's key to the owner, and a locked key (ZOOM's LEFT CLICK, the pad SPRINT's L3)
+                // A swap would hand this action's key to the owner, and a locked key (ZOOM's LEFT CLICK, the pad PHONE's VIEW)
                 // may not go to it (2026-10-31): no question; the flash says whose key it is, and nothing changes.
                 var mine = FrontRoomsInput.PathOf(b);
                 if (FrontRoomsInput.CheckBind(owner, mine, out _, out var holder) == BindCheck.Locked)
@@ -1290,7 +1592,12 @@ public sealed partial class FrontRoomsKeyMapView
     void Commit(bool swap)
     {
         var b = Chosen.Binds[step];
+        var was = FrontRoomsInput.PathOf(b);
+        var owner = swap ? AskedOwner : null;
         if (swap) FrontRoomsInput.SwapInto(b, askPath); else FrontRoomsInput.Assign(b, askPath);
+        // Option B (4.2): for 2 s the changed label shows its change in its note's place, [old] -> [new]; a swap's owner its own.
+        ShowChange(Chosen, was, askPath);
+        if (owner != null) ShowChange(owner, askPath, FrontRoomsInput.PathOf(askOwner));
         // D1: the new key settles (a 0.92 → 1 pop) and its leader is drawn again; a swapped key does the same.
         Settle(askPath);
         if (swap) Settle(FrontRoomsInput.PathOf(askOwner));
@@ -1320,8 +1627,16 @@ public sealed partial class FrontRoomsKeyMapView
     {
         if (Chosen.IsFixed || !Changed(Chosen)) return false;
         foreach (var b in Chosen.Binds) { FrontRoomsInput.ResetBind(b); Settle(FrontRoomsInput.PathOf(b)); }
+        ClearChanges();
         Refresh();
         return true;
+    }
+
+    // No label shows a change any more: a reset within its 2 s would leave [old] -> [new] standing over a binding gone back.
+    void ClearChanges()
+    {
+        changeUntil = 0f;
+        foreach (var c in callouts) c.ChangedAt = -100f;
     }
 
     // ------------------------------------------------------------- the detail column
@@ -1354,11 +1669,14 @@ public sealed partial class FrontRoomsKeyMapView
         ? (FrontRoomsSettings.SlowToggle ? "TOGGLE · QUIET STEPS" : "HOLD · QUIET STEPS")
         : (FrontRoomsSettings.SlowToggle ? "TOGGLE · UNHEARD" : "HOLD · UNHEARD"));
 
-    /// <summary>TOGGLE's sentence for SPRINT or SLOW in place of HOLD's (null: the callout's own).</summary>
+    /// <summary>TOGGLE's sentence for SPRINT or SLOW in place of HOLD's (null: the callout's own). On the pad the callout's own is
+    /// the stick's click (2026-12-20); SPRINT moved to a button reads as the keyboard's, HOLD or TOGGLE.</summary>
     string GaitExplain(Callout c)
     {
+        if (c.Action == "SPRINT" && padBoard && StickSprint) return null;
         if (c.Action == "SPRINT" && FrontRoomsSettings.SprintToggle)
             return "Press it to run, forward only, and again to walk; stopping walks too. Running is loud: it carries further than a walk.";
+        if (c.Action == "SPRINT" && padBoard) return "Hold it to run, forward only. Running is loud: it carries further than a walk.";
         if (c.Action == "SLOW" && FrontRoomsSettings.SlowToggle)
             return padBoard
                 ? "Press it to walk slowly at any tilt, and again to walk; a run ends it too. Slow steps are not heard; a normal walk is. A door still makes a sound."
@@ -1405,18 +1723,20 @@ public sealed partial class FrontRoomsKeyMapView
     /// <summary>← →: the next action left to right, by the key or button each one names (Red: "从左往右"), stopping at the ends.</summary>
     public void Step(int direction)
     {
+        // Option B (spec 1.3): a fixed action is not a stop; the cursor steps over it to the next action a player can change.
         var order = new List<int>();
-        for (var i = 0; i < callouts.Count; i++) order.Add(i);
+        for (var i = 0; i < callouts.Count; i++) if (!callouts[i].IsFixed || i == Focus) order.Add(i);
         order.Sort((a, b) =>
         {
             var by = TargetRect(LeaderTarget(callouts[a])).center.x.CompareTo(TargetRect(LeaderTarget(callouts[b])).center.x);
             return by != 0 ? by : a.CompareTo(b);
         });
         var at = order.IndexOf(Focus) + direction;
+        while (at >= 0 && at < order.Count && callouts[order[at]].IsFixed) at += direction;
         if (at >= 0 && at < order.Count) SetFocus(order[at], false);
     }
 
-    /// <summary>Arrows, W A S D: the nearest action that way (reading the labels as points on the map).</summary>
+    /// <summary>Arrows, W A S D: the nearest action that way (reading the labels as points on the map); a fixed one is no stop.</summary>
     public void Navigate(Vector2 direction)
     {
         var here = NavPoint(Chosen);
@@ -1424,7 +1744,7 @@ public sealed partial class FrontRoomsKeyMapView
         var bestCost = float.MaxValue;
         for (var i = 0; i < callouts.Count; i++)
         {
-            if (i == Focus) continue;
+            if (i == Focus || callouts[i].IsFixed) continue;
             var d = NavPoint(callouts[i]) - here;
             var along = Vector2.Dot(d, direction);
             if (along <= 1f) continue;
@@ -1439,30 +1759,102 @@ public sealed partial class FrontRoomsKeyMapView
     // right ones start at 868), so ← and → cross to the other column instead of to a narrower note in the same one (2026-10-31).
     Vector2 NavPoint(Callout c) => padBoard ? new Vector2(c.LabelX, c.Hit.center.y) : c.Hit.center;
 
-    /// <summary>The action under a point of the map (its label, or one of its keys or buttons), or -1.</summary>
+    /// <summary>The action under a point of the map (its label, or one of its keys or buttons), or -1. A fixed action is never a
+    /// stop (option B, spec 1.3): its label and its controls choose nothing, so hovering or clicking them leaves the choice where
+    /// it is. The chosen label counts as drawn (its bar with what A does reaches past its rest).</summary>
     public int ActionAt(Vector2 mapPoint)
     {
-        for (var i = 0; i < callouts.Count; i++) if (callouts[i].Hit.Contains(mapPoint)) return i;
+        var px = mapPoint * k;
+        if (!Chosen.IsFixed && Chosen.Shown.Contains(px)) return Focus;
+        for (var i = 0; i < callouts.Count; i++) if (!callouts[i].IsFixed && callouts[i].Hit.Contains(mapPoint)) return i;
         string path = null;
         foreach (var v in keys) if (v.Home.Contains(mapPoint)) { path = v.Def.Path; break; }
         if (path == null) foreach (var m in mouse) if (m.Path != "ring" && m.Rect.Contains(mapPoint)) { path = m.Path; break; }
-        // The pad board (2026-10-31): a part's paths in order, primary first: the left stick is MOVE before SPRINT's L3.
+        // The pad board (2026-10-31): a part's paths in order, primary first, and the first action a player can change among them
+        // (2026-12-20): the left stick is SPRINT's, whose click it is by default, since MOVE, its tilt, is fixed; the right stick
+        // whatever R3 holds; VIEW is PHONE's.
         if (path == null && padBoard)
             foreach (var part in padParts)
             {
                 if (part.Decoration || !part.Home.Contains(mapPoint)) continue;
                 foreach (var n in part.Paths)
                     for (var i = 0; i < callouts.Count; i++)
+                    {
+                        if (callouts[i].IsFixed) continue;
                         foreach (var q in PathsOf(callouts[i]))
                             if (FrontRoomsInput.Normalise(q) == n) return i;
+                    }
                 return -1;
             }
         if (path == null) return -1;
+        // A key: the first action a player can change that it serves (Space is START's and may be ZOOM's too).
         var p = FrontRoomsInput.Normalise(path);
         for (var i = 0; i < callouts.Count; i++)
+        {
+            if (callouts[i].IsFixed) continue;
             foreach (var q in PathsOf(callouts[i]))
                 if (FrontRoomsInput.Normalise(q) == p) return i;
+        }
         return -1;
+    }
+
+    /// <summary>While it listens or asks: a click or a tap at a point of the map (map units) on one of the answers drawn there, SWAP,
+    /// CANCEL or the line under the socket. True when it answered; anywhere else nothing happens.</summary>
+    public bool PointerAnswer(Vector2 mapPoint)
+    {
+        if (!Live) return false;
+        var px = mapPoint * k;
+        // A finger takes 10 pt round an answer (its chip is 23 pt tall), a pointer 2 px.
+        var slop = ts < 1f ? 10f : 2f;
+        var swap = State == CaptureState.Asking && Near(swapAt, px, slop);
+        var cancel = Near(cancelAt, px, slop);
+        // On the question's box but beside its answers: nothing, and nothing under it either.
+        if (!swap && !cancel && !(State == CaptureState.Asking && Near(questionAt, px, 0f))) return false;
+        answeredFrame = Time.frameCount;
+        if (swap) Commit(true); else if (cancel) CancelCapture();
+        return true;
+    }
+
+    static bool Near(Rect r, Vector2 p, float slop) =>
+        r.width > 0f && p.x >= r.xMin - slop && p.x <= r.xMax + slop && p.y >= r.yMin - slop && p.y <= r.yMax + slop;
+
+    // The pointer on the map, map units (top-left origin, y down); far off it where the map has no canvas.
+    Vector2 MousePoint(Mouse ms)
+    {
+        var canvas = root.GetComponentInParent<Canvas>();
+        if (canvas == null) return new Vector2(-1e6f, -1e6f);
+        canvas = canvas.rootCanvas;
+        var eye = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+        RectTransformUtility.ScreenPointToLocalPointInRectangle(root, ms.position.ReadValue(), eye, out var p);
+        return new Vector2(p.x, -p.y) / Mathf.Max(.01f, k);
+    }
+
+    /// <summary>The phone, whose labels have no note line: a tap on a fixed action's label or control shows its note under the drawing
+    /// for a moment (ChosenNote), and the choice stays. Nothing where the notes are drawn.</summary>
+    public void PeekAt(Vector2 mapPoint)
+    {
+        if (showNotes || Live) return;
+        foreach (var c in callouts)
+        {
+            if (!c.IsFixed || !(c.Hit.Contains(mapPoint) || HoldsPoint(c, mapPoint))) continue;
+            // Made once here, not each frame the host reads it.
+            peekNote = FrontRoomsLanguage.T(c.Action) + "  \u00B7  " + RestNote(c);
+            peekUntil = FrontRoomsTouchMotion.Now + ChangeSeconds;
+            return;
+        }
+        peekUntil = -100f;
+    }
+
+    // One of an action's own controls lies under a point of the map.
+    bool HoldsPoint(Callout c, Vector2 mapPoint)
+    {
+        foreach (var path in PathsOf(c))
+        {
+            var n = FrontRoomsInput.Normalise(path);
+            foreach (var v in keys) if (v.Norm == n && v.Home.Contains(mapPoint)) return true;
+            foreach (var part in padParts) if (!part.Decoration && part.Has(n) && part.Home.Contains(mapPoint)) return true;
+        }
+        return false;
     }
 
     public bool FocusAt(Vector2 mapPoint)
@@ -1491,6 +1883,8 @@ public sealed partial class FrontRoomsKeyMapView
         c.Length = 0f;
         foreach (var r in c.SegRects) c.Length += Mathf.Max(r.width, r.height);
         while (c.Segs.Count < c.SegRects.Count) c.Segs.Add(Img(root, paper, .6f));
+        // A new run goes on top of root: the states' layer stays over it (the dim covers every leader but the socket's).
+        if (layer != null && c.Segs.Count > 0 && c.Segs[c.Segs.Count - 1].transform.GetSiblingIndex() > layer.GetSiblingIndex()) layer.SetAsLastSibling();
         for (var i = c.SegRects.Count; i < c.Segs.Count; i++) c.Segs[i].enabled = false;
         if (animate && !Reduced) c.Grow.Restart(0f, 1f, .16f, Ease.OutCubic);
         DrawLeader(c);
@@ -1523,11 +1917,15 @@ public sealed partial class FrontRoomsKeyMapView
             return;
         }
         var right = q.x > part.center.x;
-        var px = right ? part.xMax : part.x;
-        var row = part.y + Mathf.Floor((part.height - 1f) * .5f);
+        // The row it meets the control on: the middle one, or its own where two labels share a control (SPRINT's click and MOVE's
+        // tilt on the left stick), and the control's edge there, in from the drawn rect's on a round cap.
+        var row = PartRow(c.Slot.DefaultTarget, c.Slot.OwnTo.y);
+        var edgeIn = Mathf.Min(EdgeInset(part, radius, row), Mathf.Max(0f, radius));
+        var side = right ? part.xMax : part.x;
+        var px = right ? side - Mathf.Round(edgeIn) : side + Mathf.Round(edgeIn);
         // On its own row the run reaches into the px the edge stands in, so it meets the control's ink.
         var inset = EdgeInset(part, radius, q.y);
-        if (inset <= 1f && LevelRun(c, part, q, right ? px - Mathf.Round(inset) : px + Mathf.Round(inset), q.y)) return;
+        if (inset <= Mathf.Max(1f, edgeIn) && LevelRun(c, part, q, right ? side - Mathf.Round(inset) : side + Mathf.Round(inset), q.y)) return;
         if (Mathf.Abs(q.y - row) <= LeaderSlack && LevelRun(c, part, q, px, row)) return;
         var bar = new Rect(c.Hit.x * k, c.Hit.y * k, c.Hit.width * k, c.Hit.height * k);
         // The stub out of the control: as many px clear of it (and of a stick's well) before the bend, and the bend as many px
@@ -1636,11 +2034,12 @@ public sealed partial class FrontRoomsKeyMapView
 
     float Bend(Callout c)
     {
-        if (!Level(c.Slot)) return 0f;
+        // From above (SETTINGS to MENU): straight down, no bend.
+        if (Mathf.Abs(c.Slot.OwnFrom.x - c.Slot.OwnTo.x) < .01f) return 0f;
         var y = Mathf.Round(c.From.y * k);
         // Level on its label's own row (LeaderTo): no bend.
         if (DrawnAt(FrontRoomsInput.Normalise(c.Slot.DefaultTarget), out var part, out _, out var radius) && EdgeInset(part, radius, y) <= 1f) return 0f;
-        var gap = Mathf.Abs(y - PartRow(c.Slot.DefaultTarget, c.Slot.OwnFrom.y));
+        var gap = Mathf.Abs(y - PartRow(c.Slot.DefaultTarget, c.Slot.OwnTo.y));
         return gap <= LeaderSlack ? 0f : gap;
     }
 
@@ -1656,7 +2055,7 @@ public sealed partial class FrontRoomsKeyMapView
             if (left <= 0f) { img.enabled = false; continue; }
             img.enabled = true;
             var hue = Color.Lerp(paper, accent, c.Bar.Current);
-            img.color = new Color(hue.r, hue.g, hue.b, Mathf.Lerp(.6f, .9f, c.Bar.Current) * leadersIn);
+            img.color = new Color(hue.r, hue.g, hue.b, Mathf.Lerp(.6f, .9f, c.Bar.Current) * leadersIn * (1f - c.Covered.Current));
             var show = Mathf.Min(len, left);
             left -= len;
             var horizontal = r.width > r.height;
@@ -1865,6 +2264,1848 @@ public sealed partial class FrontRoomsKeyMapView
     {
         foreach (var v in keys) if (v.Def.Path == path) return v.Def;
         return default;
+    }
+
+    // ------------------------------------------------------------- the states (option B, Red 12-20; W/pad_remap/spec_b.txt)
+
+    // The states come and go in 0.12 s (at once under Reduce Motion); a change's glyphs show for 2 s.
+    const float StateFade = .12f, ChangeSeconds = 2f;
+    // Strengths as the eye reads them on the approved sheets, turned into alphas: the game blends its UI in linear light (the
+    // sheet's own Pa, SETTINGS_MOTION.md), where paper at .55 reads .76 and ink at .66 leaves 62 % of the paper under it. A light
+    // mark over the dark takes Pa, ink over anything Ia.
+    static float Pa(float seen) => Mathf.Pow(Mathf.Clamp01(seen), 2.2f);
+    static float Ia(float seen) => 1f - Pa(1f - seen);
+    // The dim is ink read at .66, the socket's and the question's fill ink at .94 (spec, COLOURS); a fixed action's words read at
+    // 55 %; the free controls' marks are the mock's paper (232, 229, 220); the socket's glow starts at a tenth, measured on it.
+    static readonly float DimAlpha = Ia(.66f), SocketAlpha = Ia(.94f), FixedStrength = Pa(.55f), FreeAlpha = Pa(.92f), GlowAlpha = Pa(.11f);
+    // The glow's reach past the socket, px (its sprite's border).
+    const float GlowReach = 24f;
+    // What of A's hint a cursor's bar has room for (Callout.HintParts): nothing, the button alone, or the button and CHANGE.
+    const int HintNone = 0, HintGlyphOnly = 1, HintWhole = 2;
+    // Where a frame's equation stands (Callout.Equation): past its words, on the title line, there in small glyphs, or in the note's place.
+    const int EqPast = 0, EqOnTitle = 1, EqSmall = 2, EqAsNote = 3;
+    // Ink on the accent (A CHANGE, SWAP, the pressed control's name, a change on the cursor's bar) is set in the medium weight: in linear
+    // light dark type on a bright ground thins out, and SWAP read fainter than CANCEL beside it (12-24, against the approved sheets). Its
+    // letters are as wide as the regular's.
+    static Font monoMedium;
+    Font InkMono
+    {
+        get
+        {
+            if (monoMedium == null) monoMedium = Resources.Load<Font>("Fonts/IBMPlexMono-Medium");
+            return monoMedium != null ? monoMedium : mono;
+        }
+    }
+    readonly Tween captureIn = new Tween(), askIn = new Tween();
+    float changeUntil;
+
+    // A control's glyph in the states' words (option B): a ring or a disc round the control's name (a PlayStation pad's face
+    // buttons their marks, a stick pressed in its name under a wedge from the rim, a long name a pill), a keycap on the keyboard page,
+    // or the dashed ring of the control to come with its "?"; MENU as the prompt bar draws it (a pill with three lines; a Nintendo
+    // pad's + in a ring).
+    sealed class GlyphView
+    {
+        public RawImage Shape, Mark;
+        public Image Box;
+        public readonly Image[] Edges = new Image[4];
+        public Text Word;
+        // A keycap (the keyboard page), a disc filled with the accent (the pressed control), MENU's pill.
+        public bool Keycap, Filled, Menu;
+    }
+
+    // A label drawn over the dim: the socket (2.1, the chosen label while it listens or asks) or an asked owner's frame (3.2).
+    sealed class LabelFrame
+    {
+        public Image Fill, Dot;
+        public readonly Image[] Edges = new Image[4];
+        public Text Title, Note;
+        public GlyphView From, To;
+        public RawImage Arrow;
+        // Its leader over the dim, made in Leaders (under every frame, so a frame covers the stub inside a label).
+        public readonly List<Image> Leader = new List<Image>();
+        public Transform Leaders;
+        public bool Changed;
+    }
+
+    // A control lifted over the dim: its own drawing again, undimmed (a free one as it is, the one being changed in paper, the one
+    // pressed in the accent), with its dashed outline and its FREE label.
+    sealed class Lift
+    {
+        public RawImage Fill, Edge, Glyph, Well, Dash;
+        public Image Box;
+        public readonly Image[] Edges = new Image[4];
+        public Text Legend, Label;
+        public PadPart Part, WellPart;
+        public KeyView Key;
+        public MousePart Mouse, Wheel;
+        // What it takes on the page, its dashed outline with it, px: the question and the line under the socket keep off it. Round: that
+        // is a circle (a face button's ring, a stick's well).
+        public Rect Around;
+        public bool Round;
+    }
+
+    // An answer under the question (3.3): its glyph and word, filled accent where A acts now, else outlined.
+    sealed class Chip
+    {
+        public Image Fill;
+        public readonly Image[] Edges = new Image[4];
+        public GlyphView Glyph;
+        public Text Word;
+    }
+
+    // A change's glyphs in a label's note line (4.2).
+    sealed class ChangeView
+    {
+        public GlyphView From, To;
+        public RawImage Arrow;
+        public Callout Of;
+    }
+
+    // What A does on a cursor's bar (1.4).
+    sealed class HintView
+    {
+        public GlyphView Glyph;
+        public Text Word;
+        public Callout Of;
+    }
+
+    RectTransform layer, captureNode, idleNode;
+    Image dim, glow;
+    LabelFrame socket, ownerFrame;
+    bool ownerShown;
+    readonly List<Lift> freeLifts = new List<Lift>();
+    Lift nowLift, pressedLift;
+    RawImage swapArrow;
+    // The swap's arrow in short pieces, px, its heads and 1 px round it with them: what must keep off it keeps off the curve, not off the
+    // whole box a long diagonal spans.
+    readonly List<Rect> swapParts = new List<Rect>();
+    // The line under the socket while it listens (2.4), on a strip of the socket's ink so no label under it runs through its words,
+    // and the question box while it asks (3.3).
+    Image cancelBack;
+    GlyphView cancelGlyph;
+    Text cancelWord, freeWords;
+    Image askFill;
+    readonly Image[] askEdges = new Image[4];
+    Text askTitle;
+    Chip swapChip, cancelChip;
+    // Where a click or a tap answers, px (PointerAnswer): the SWAP chip; the CANCEL chip, or the CANCEL line while it listens; and the
+    // question's box round them.
+    Rect swapAt, cancelAt, questionAt;
+    // What a box beside the socket must not hide (Beside).
+    readonly List<Rect> keep = new List<Rect>();
+    // What A does, on the cursor's bar and on the bar it has just left while that fades.
+    readonly HintView[] hints = new HintView[2];
+    // A swap changes two labels; the walk's four keys can each swap with another within their 2 s.
+    readonly ChangeView[] changes = new ChangeView[5];
+    // Shapes that follow the drawing's scale (the controls' dashed rings, the swap's arrow), made when a state needs them, shared
+    // by the maps as the pad's masks are (a sheet is built again with every scene), and dropped once there are many: a window
+    // dragged through sizes leaves none behind.
+    static readonly Dictionary<string, Texture2D> drawn = new Dictionary<string, Texture2D>();
+
+    // The words' sizes: the states' glyphs on the cursor's bar 20 px tall (r 10), in an equation 22 (r 11), in a note line 16;
+    // their names in Plex Mono at about half that; the hint's and the labels' words 11, the line's 12, the answers' 13.
+    float HintGlyph => Mathf.Round(20f * ts);
+    float EqGlyph => Mathf.Round(22f * ts);
+    float NoteGlyph => Mathf.Round(16f * ts);
+    int NotePx => Mathf.Max(11, Mathf.RoundToInt(NoteSize * ts));
+    int TinyPx => Mathf.Max(9, Mathf.RoundToInt(11f * ts));
+    int SmallPx => Mathf.Max(9, Mathf.RoundToInt(12f * ts));
+    int ChipPx => Mathf.Max(10, Mathf.RoundToInt(13f * ts));
+    static int GlyphPx(float h) => Mathf.Max(8, Mathf.RoundToInt(h * .55f));
+
+    // The step being listened for: its control now.
+    string CurrentPath => Chosen.Binds.Length > 0 ? FrontRoomsInput.PathOf(Chosen.Binds[Mathf.Min(step, Chosen.Binds.Length - 1)]) : null;
+
+    /// <summary>The callout the asked button belongs to (askOwner's), when it is another label than the socket (MOVE's own other
+    /// keys are the socket's): drawn framed (3.2). Null otherwise.</summary>
+    Callout AskedOwner
+    {
+        get
+        {
+            if (State != CaptureState.Asking) return null;
+            foreach (var c in callouts)
+            {
+                if (c == Chosen) continue;
+                foreach (var b in c.Binds) if (b == askOwner) return c;
+            }
+            return null;
+        }
+    }
+
+    // The page can listen now: the keyboard page always, the CONTROLLER page with a pad in (the hint reads at 40 % without one,
+    // as the prompt bar's CHANGE chip does).
+    bool CanListen => !padBoard || Gamepad.current != null;
+
+    // A flash on the chosen label speaks before its change does (CONNECT A CONTROLLER within the 2 s).
+    bool ChangeShowing(Callout c) => showNotes && c.ChangedFrom != null && FrontRoomsTouchMotion.Now < c.ChangedAt + ChangeSeconds && !(c == Chosen && Flashing);
+
+    void ShowChange(Callout c, string from, string to)
+    {
+        c.ChangedFrom = from;
+        c.ChangedTo = to;
+        // The phone's caption (ChosenNote) says it in names, made once here rather than each frame it is read.
+        c.ChangeCaption = FrontRoomsInput.KeyName(from) + "  \u2192  " + FrontRoomsInput.KeyName(to);
+        c.ChangedAt = FrontRoomsTouchMotion.Now;
+        changeUntil = c.ChangedAt + ChangeSeconds;
+    }
+
+    // A label's bar with something on its outer side: 14 px, its words, a 24 px gap, that, and its pad (spec 1.4).
+    float BarWidth(float words, float extra, float pad) => 14f * ts + words + 24f * ts + extra + pad;
+
+    // What A does on the cursor's bar: the confirm glyph (an ENTER keycap on the keyboard page), 5 px, CHANGE letter-spaced 1; or
+    // the glyph alone.
+    float HintWidth(int parts)
+    {
+        if (parts == HintNone) return 0f;
+        var w = GlyphWidth(ConfirmPath, HintGlyph, false);
+        return parts == HintWhole ? w + 5f * ts + Tracked(FrontRoomsLanguage.T("CHANGE"), TinyPx, 1f) : w;
+    }
+
+    // [from] -> [to] (to null: the dashed "?"): 12 px either side of a 20 px arrow (the mock's 88 px at r 11).
+    float EquationWidth(string from, string to) => GlyphWidth(from, EqGlyph, false) + 44f * ts + GlyphWidth(to, EqGlyph, to == null);
+
+    // A change in a note line, [old] -> [new]: smaller glyphs, 6 px either side of a 14 px arrow.
+    float ChangeWidth(string from, string to) => GlyphWidth(from, NoteGlyph, false) + 26f * ts + GlyphWidth(to, NoteGlyph, false);
+
+    // Words letter-spaced by space px (Tracking), as wide as they draw.
+    static float Tracked(string s, int px, float space) =>
+        string.IsNullOrEmpty(s) ? 0f : FrontRoomsSettingsMenu.TextWidth(s, px, true) + space * Mathf.Max(0, s.Length - 1);
+
+    // A control's name in a glyph, as wide as it draws: Plex Mono in every language, .6 em a letter (a Chinese key's name falls back to a
+    // full em). TextWidth measures the language's own face at its least size: in Chinese an iPad's B came out a pill, on CANCEL's word.
+    static float NameWidth(string name, float h)
+    {
+        var ems = 0f;
+        foreach (var ch in name ?? string.Empty) ems += ch >= '\u2E80' ? 1f : .6f;
+        return ems * NamePx(name, h);
+    }
+
+    // Its size: a Chinese, Japanese or Korean key's name never under the board's own floor for one (VL582).
+    static int NamePx(string name, float h)
+    {
+        foreach (var ch in name ?? string.Empty) if (ch >= '\u2E80') return Mathf.Max(GlyphPx(h), CjkLegendFloor);
+        return GlyphPx(h);
+    }
+
+    float KeycapWidth(string name, float h) => Mathf.Max(h, Mathf.Round(NameWidth(name, h) + 14f * ts));
+
+    // A glyph's width at height h: a ring or a disc is round unless its name needs a pill; a key is a keycap as wide as its name.
+    // A stick pressed in is always its round cap: a pill is a shoulder's, and LS beside LB must not look alike.
+    float GlyphWidth(string path, float h, bool question)
+    {
+        if (question || string.IsNullOrEmpty(path)) return h;
+        if (!FrontRoomsInput.IsPadPath(path)) return KeycapWidth(FrontRoomsInput.KeyName(path), h);
+        if (PadMark(path) >= 0 || FrontRoomsInput.IsStickPress(path)) return h;
+        var w = NameWidth(PadWord(path), h);
+        return w + 8f * ts <= h ? h : Mathf.Round(w + 14f * ts);
+    }
+
+    // ---------------------------------------------------------------- building
+
+    /// <summary>The states' layer, last over the drawing: under it all that the dim covers; over the dim the controls lifted
+    /// out of it, the leaders and frames, the socket, its line or its question; apart from them, while the cursor rests, what A
+    /// does and a change's glyphs. Made once; everything in it is placed when the state changes (LayoutStates).</summary>
+    void BuildStates()
+    {
+        layer = Layer(root, "States (option B)");
+        captureNode = Layer(layer, "listening and asking");
+        idleNode = Layer(layer, "the cursor's words");
+        // The dim (2.5): ink over everything the map draws, as far as its clip shows (the host's own covers the sheet round it).
+        dim = Img(captureNode, ink, 0f);
+        Place(dim.rectTransform, -8192f, -8192f, 16384f, 16384f);
+        var lifts = Layer(captureNode, "controls over the dim");
+        for (var i = 0; i < 8; i++) freeLifts.Add(NewLift(lifts));
+        nowLift = NewLift(lifts);
+        pressedLift = NewLift(lifts);
+        swapArrow = Raw(captureNode, "swap arrow");
+        var leaders = Layer(captureNode, "leaders over the dim");
+        cancelBack = Img(captureNode, ink, 0f);
+        glow = Img(captureNode, accent, 0f);
+        glow.sprite = GlowSprite;
+        glow.type = Image.Type.Sliced;
+        glow.fillCenter = false;
+        ownerFrame = NewFrame(captureNode, leaders);
+        socket = NewFrame(captureNode, leaders);
+        cancelGlyph = NewGlyph(captureNode);
+        cancelWord = Word(captureNode, SmallPx, 1f);
+        freeWords = Word(captureNode, SmallPx, .5f);
+        askFill = Img(captureNode, ink, 0f);
+        for (var e = 0; e < 4; e++) askEdges[e] = Img(captureNode, paper, 0f);
+        askTitle = Txt(captureNode, "", bayon, Mathf.RoundToInt(ActionSize * ts), paper, TextAnchor.UpperLeft);
+        FrontRoomsLanguage.Style(askTitle);
+        swapChip = NewChip(captureNode, InkMono);
+        cancelChip = NewChip(captureNode, mono);
+        for (var i = 0; i < hints.Length; i++) hints[i] = new HintView { Glyph = NewGlyph(idleNode), Word = Word(idleNode, TinyPx, 1f, InkMono) };
+        for (var i = 0; i < changes.Length; i++)
+            changes[i] = new ChangeView { From = NewGlyph(idleNode), Arrow = Raw(idleNode, "change arrow"), To = NewGlyph(idleNode) };
+        captureNode.gameObject.SetActive(false);
+    }
+
+    // A node at its parent's origin: anchor and pivot at the top-left, no size, so Place puts things in it as in root.
+    static RectTransform Layer(Transform parent, string name)
+    {
+        var rt = Node(parent, name);
+        rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
+        rt.pivot = new Vector2(0f, 1f);
+        rt.anchoredPosition = Vector2.zero;
+        rt.sizeDelta = Vector2.zero;
+        return rt;
+    }
+
+    static RawImage Raw(Transform parent, string name)
+    {
+        var r = new GameObject(name, typeof(RectTransform)).AddComponent<RawImage>();
+        r.transform.SetParent(parent, false);
+        r.raycastTarget = false;
+        r.color = Color.clear;
+        r.enabled = false;
+        return r;
+    }
+
+    // A Plex Mono word of the states' (CHANGE, CANCEL, FREE), letter-spaced, in the language's face.
+    Text Word(Transform parent, int size, float space, Font face = null)
+    {
+        var t = Txt(parent, "", face != null ? face : mono, size, paper, TextAnchor.MiddleLeft);
+        FrontRoomsLanguage.Style(t);
+        t.gameObject.AddComponent<Tracking>().Space = space;
+        t.enabled = false;
+        return t;
+    }
+
+    GlyphView NewGlyph(Transform parent)
+    {
+        var g = new GlyphView { Shape = Raw(parent, "glyph"), Box = Img(parent, paper, 0f) };
+        for (var e = 0; e < 4; e++) g.Edges[e] = Img(parent, paper, 0f);
+        g.Mark = Raw(parent, "glyph mark");
+        // A control's name stays Plex Mono in every language, as the legends do.
+        g.Word = Txt(parent, "", mono, 12, paper, TextAnchor.MiddleCenter);
+        g.Box.enabled = false;
+        foreach (var e in g.Edges) e.enabled = false;
+        g.Word.enabled = false;
+        return g;
+    }
+
+    LabelFrame NewFrame(Transform parent, Transform leaders)
+    {
+        var f = new LabelFrame { Fill = Img(parent, ink, 0f), Leaders = leaders };
+        for (var e = 0; e < 4; e++) f.Edges[e] = Img(parent, paper, 0f);
+        f.Title = Txt(parent, "", bayon, Mathf.RoundToInt(ActionSize * ts), paper, TextAnchor.UpperLeft);
+        f.Note = Txt(parent, "", mono, NotePx, paper, TextAnchor.UpperLeft);
+        f.Dot = Img(parent, paper, 0f);
+        f.Dot.sprite = DotSprite;
+        f.From = NewGlyph(parent);
+        f.Arrow = Raw(parent, "equation arrow");
+        f.To = NewGlyph(parent);
+        return f;
+    }
+
+    Lift NewLift(Transform parent)
+    {
+        // The dashed ring under the control's own drawing: a mouse button's runs behind the wheel, whose slot cuts the button.
+        var l = new Lift { Well = Raw(parent, "lifted well"), Dash = Raw(parent, "dashed ring"), Fill = Raw(parent, "lifted fill"), Box = Img(parent, paper, 0f) };
+        for (var e = 0; e < 4; e++) l.Edges[e] = Img(parent, paper, 0f);
+        l.Edge = Raw(parent, "lifted edge");
+        l.Legend = Txt(parent, "", mono, 13, ink, TextAnchor.MiddleCenter);
+        l.Glyph = Raw(parent, "lifted glyph");
+        l.Label = Word(parent, TinyPx, 1f);
+        l.Box.enabled = false;
+        foreach (var e in l.Edges) e.enabled = false;
+        l.Legend.enabled = false;
+        return l;
+    }
+
+    Chip NewChip(Transform parent, Font face)
+    {
+        var c = new Chip { Fill = Img(parent, accent, 0f) };
+        for (var e = 0; e < 4; e++) c.Edges[e] = Img(parent, paper, 0f);
+        c.Glyph = NewGlyph(parent);
+        c.Word = Word(parent, ChipPx, 1f, face);
+        return c;
+    }
+
+    // ---------------------------------------------------------------- laying out (when the state, the choice or the scale changes)
+
+    /// <summary>Where the states draw, laid out when the state, the choice, the words or the scale change, never per frame. While
+    /// it listens or asks: the socket and the line or the question under it, an asked owner's frame, the controls lifted over the
+    /// dim, the swap's arrow. A state that ends keeps its last layout while it fades. While the cursor rests: what A does on its
+    /// bar, a change's glyphs.</summary>
+    void LayoutStates()
+    {
+        if (layer == null) return;
+        if (drawn.Count > 48)
+        {
+            // Everything that may show one of them goes dark first, and is drawn again below if it is still needed.
+            foreach (var l in freeLifts) l.Dash.enabled = false;
+            nowLift.Dash.enabled = pressedLift.Dash.enabled = swapArrow.enabled = false;
+            foreach (var t in drawn.Values)
+            {
+                if (t == null) continue;
+                if (Application.isPlaying) Object.Destroy(t); else Object.DestroyImmediate(t);
+            }
+            drawn.Clear();
+        }
+        layer.SetAsLastSibling();
+        swapAt = cancelAt = questionAt = default(Rect);
+        if (Live)
+        {
+            var c = Chosen;
+            var now = CurrentPath;
+            var asking = State == CaptureState.Asking;
+            var owner = AskedOwner;
+            // Two frames in one column stand at one width with their equations in one place, so those line up (the approved sheet's B -> A
+            // over A -> B).
+            if (OneColumn(c, owner))
+            {
+                if (c.Equation != EqAsNote && owner.Equation != EqAsNote) c.Equation = owner.Equation = Mathf.Max(c.Equation, owner.Equation);
+                // Only as wide as the page has room for, or the one that fits would stand in over its control for the other.
+                var w = Mathf.Min(Mathf.Max(c.Shown.width, owner.Shown.width), RoomOf(c));
+                SetShown(c, Mathf.Max(c.Shown.width, w));
+                SetShown(owner, Mathf.Max(owner.Shown.width, w));
+            }
+            // The control being changed first: while it listens the socket's leader ends at the ring round it.
+            LiftControl(nowLift, now, true);
+            LayoutFrame(socket, c, now, asking ? askPath : null, !asking, asking);
+            var bar = c.Shown;
+            Place(glow.rectTransform, bar.x - GlowReach, bar.y - GlowReach, bar.width + 2f * GlowReach, bar.height + 2f * GlowReach);
+            if (owner != null) LayoutFrame(ownerFrame, owner, askPath, now, false, false);
+            if (asking)
+            {
+                // MOVE's own keys ask with no other label: no frame (it keeps its last place while a past one fades).
+                ownerShown = owner != null;
+                // Its ring only fades out now: the question keeps off the control itself.
+                nowLift.Around = LiftedPx(nowLift);
+                LiftControl(pressedLift, askPath, false);
+                LayoutSwapArrow(now, askPath, owner);
+                LayoutQuestion(c, owner);
+            }
+            else
+            {
+                LayoutFree();
+                LayoutCancel(c);
+            }
+            LayoutCovered(asking ? PlacedRect(askFill) : PlacedRect(cancelBack));
+        }
+        else LayoutCovered(default(Rect));
+        LayoutHints();
+        LayoutChanges();
+    }
+
+    static bool OneColumn(Callout a, Callout b) => b != null && a.OnRight == b.OnRight && Mathf.Abs(a.LabelX - b.LabelX) < .5f;
+
+    static Rect PlacedRect(Image i)
+    {
+        var rt = i.rectTransform;
+        return new Rect(rt.anchoredPosition.x, -rt.anchoredPosition.y, rt.sizeDelta.x, rt.sizeDelta.y);
+    }
+
+    // The labels whose words the line or the question (over) or one of the two frames stands on go with their leaders while it does, and
+    // come back with it; no rect, none.
+    void LayoutCovered(Rect over)
+    {
+        var owner = AskedOwner;
+        foreach (var o in callouts)
+        {
+            var words = new Rect(o.Hit.x * k + 14f * ts, o.Hit.y * k + 4f * ts, o.Hit.width * k - 28f * ts, o.Hit.height * k - 8f * ts);
+            var hidden = over.width > 0f && o != Chosen && o != owner && (words.Overlaps(over) || words.Overlaps(Chosen.Shown) || (owner != null && words.Overlaps(owner.Shown)));
+            o.Covered.To(hidden ? 1f : 0f, Reduced ? 0f : StateFade, Ease.OutCubic);
+        }
+    }
+
+    // The socket (2.1) or an owner's frame (3.2): the callout's bar as drawn now, its words where its own are, its dot, its
+    // equation on its outer side, centred on the bar or where StateBar found room for it, and its leader over the dim, cut at the frame.
+    void LayoutFrame(LabelFrame f, Callout c, string from, string to, bool question, bool pressed)
+    {
+        var bar = c.Shown;
+        Place(f.Fill.rectTransform, bar.x, bar.y, bar.width, bar.height);
+        var edge = f == socket ? Mathf.Max(1f, Mathf.Round(2f * ts)) : 1f;
+        Frame(f.Edges, bar, edge);
+        CopyWords(f.Title, c.ActionText, c.Slide);
+        CopyWords(f.Note, c.NoteText, c.Slide);
+        f.Note.enabled = showNotes && c.Equation != EqAsNote;
+        f.Changed = c.IsChanged;
+        var d = c.Dot.rectTransform;
+        Place(f.Dot.rectTransform, d.anchoredPosition.x + c.Slide, -d.anchoredPosition.y, d.sizeDelta.x, d.sizeDelta.y);
+        var small = c.Equation >= EqSmall;
+        var wide = small ? ChangeWidth(from, question ? null : to) : EquationWidth(from, question ? null : to);
+        var x = c.OnRight ? bar.xMax - 14f * ts - wide : bar.x + 14f * ts;
+        var cy = c.Equation == EqPast ? bar.center.y : TitleLine(bar);
+        if (c.Equation == EqAsNote)
+        {
+            // Where the note starts, as a change does.
+            var words = Mathf.Round(c.LabelX * k) + c.Slide;
+            x = c.OnRight ? words : words - wide;
+            cy = NoteLine(bar);
+        }
+        LayoutEquation(f.From, f.Arrow, f.To, from, to, question, pressed, x, cy, small ? NoteGlyph : EqGlyph, (small ? 6f : 12f) * ts, (small ? 14f : 20f) * ts, small);
+        // A label's leader runs to the first of its controls: while MOVE asks for its second, third and fourth key the ring alone marks
+        // it. While it listens the line ends at that ring.
+        var leads = f != socket || FrontRoomsInput.Normalise(from ?? string.Empty) == LeaderTarget(c);
+        CopyLeader(c, f, bar, leads, f == socket && question ? nowLift : null);
+    }
+
+    // A label's words again where they are, dx px along with a frame that stands in from the page's edge (Callout.Slide).
+    static void CopyWords(Text to, Text from, float dx)
+    {
+        to.font = from.font;
+        to.fontSize = from.fontSize;
+        to.alignment = from.alignment;
+        to.text = from.text;
+        var a = from.rectTransform;
+        Place(to.rectTransform, a.anchoredPosition.x + dx, -a.anchoredPosition.y, a.sizeDelta.x, a.sizeDelta.y);
+    }
+
+    // [from] -> [to] from x (px) on the line cy, glyphs h tall, gap either side of an arrow length long; to the dashed "?"
+    // (question) or filled with the accent (pressed).
+    void LayoutEquation(GlyphView a, RawImage arrow, GlyphView b, string from, string to, bool question, bool pressed, float x, float cy, float h, float gap, float length, bool small)
+    {
+        x += SetGlyph(a, from, h, false, false, x, cy) + gap;
+        arrow.texture = ArrowTexture(length, small);
+        var aw = arrow.texture.width / (float)Texel;
+        var ah = arrow.texture.height / (float)Texel;
+        Place(arrow.rectTransform, Mathf.Round(x), Mathf.Round(cy - ah * .5f), aw, ah);
+        arrow.enabled = true;
+        x += length + gap;
+        SetGlyph(b, to, h, question, pressed, x, cy, pressed && !question);
+    }
+
+    // A glyph for path at x (its left), centred on cy, h tall: a ring, or a disc where filled; its name in the medium weight where it is
+    // ink on the accent (inked); returns its width. Its colours are painted per frame (PaintGlyph).
+    float SetGlyph(GlyphView g, string path, float h, bool question, bool filled, float x, float cy, bool inked = false)
+    {
+        var w = GlyphWidth(path, h, question);
+        x = Mathf.Round(x);
+        var y = Mathf.Round(cy - h * .5f);
+        var low = 0f;
+        g.Keycap = !question && !string.IsNullOrEmpty(path) && !FrontRoomsInput.IsPadPath(path);
+        g.Filled = filled && !question;
+        g.Menu = false;
+        g.Box.enabled = false;
+        foreach (var e in g.Edges) e.enabled = false;
+        g.Shape.enabled = !g.Keycap;
+        g.Mark.enabled = false;
+        if (g.Keycap)
+        {
+            Place(g.Box.rectTransform, x, y, w, h);
+            Frame(g.Edges, new Rect(x, y, w, h), 1f);
+            g.Word.text = FrontRoomsInput.KeyName(path);
+        }
+        else
+        {
+            g.Shape.texture = question ? RoundShape(w, h, h * .5f, Mathf.Max(1f, Mathf.Round(2f * ts)), 4f, 3f) : RoundShape(w, h, h * .5f, g.Filled ? 0f : 1f, 0f, 0f);
+            Place(g.Shape.rectTransform, x, y, w, h);
+            var mark = question ? -1 : PadMark(path);
+            if (mark >= 0)
+            {
+                // A PlayStation pad's face button: its mark, about 12 of a 22 px ring, as the prompt bar's.
+                var m = Mathf.Round(h * .58f);
+                g.Mark.texture = GlyphMask(mark);
+                Place(g.Mark.rectTransform, Mathf.Round(x + (w - m) * .5f), Mathf.Round(cy - m * .5f), m, m);
+                g.Mark.enabled = true;
+            }
+            else if (!question && FrontRoomsInput.IsStickPress(path))
+            {
+                // A stick pressed in: the prompt bar's glyph, its name a whole px or so low under a wedge that hangs from the rim.
+                g.Mark.texture = PressMark(h);
+                Place(g.Mark.rectTransform, x, y, w, h);
+                g.Mark.enabled = true;
+                low = Mathf.Max(1f, Mathf.Round(h / 24f));
+            }
+            g.Word.text = question ? "?" : mark >= 0 ? string.Empty : PadWord(path);
+        }
+        g.Word.font = inked ? InkMono : mono;
+        g.Word.fontSize = NamePx(g.Word.text, h);
+        Place(g.Word.rectTransform, x, y + low, w, h);
+        g.Word.enabled = g.Word.text.Length > 0;
+        return w;
+    }
+
+    // MENU as the prompt bar draws it (2.4): a 30 x 18 pill with three lines, a Nintendo pad's + in the 24 px disc; on the
+    // keyboard page ESC's keycap. Returns its width.
+    float SetCancelGlyph(GlyphView g, float x, float cy)
+    {
+        x = Mathf.Round(x);
+        if (!padBoard)
+        {
+            var name = FrontRoomsLanguage.T("ESC");
+            var h = Mathf.Round(18f * ts);
+            var w = KeycapWidth(name, h);
+            var y = Mathf.Round(cy - h * .5f);
+            g.Keycap = true;
+            g.Filled = false;
+            g.Menu = false;
+            g.Shape.enabled = false;
+            g.Mark.enabled = false;
+            g.Box.enabled = false;
+            Place(g.Box.rectTransform, x, y, w, h);
+            Frame(g.Edges, new Rect(x, y, w, h), 1f);
+            g.Word.font = mono;
+            g.Word.fontSize = NamePx(name, h);
+            g.Word.text = name;
+            Place(g.Word.rectTransform, x, y, w, h);
+            g.Word.enabled = true;
+            return w;
+        }
+        var nintendo = NintendoMenu;
+        var pw = nintendo ? Mathf.Round(24f * ts) : Mathf.Round(30f * ts);
+        var ph = nintendo ? pw : Mathf.Round(18f * ts);
+        var top = Mathf.Round(cy - ph * .5f);
+        g.Keycap = false;
+        g.Filled = false;
+        g.Menu = true;
+        g.Box.enabled = false;
+        g.Word.enabled = false;
+        g.Mark.enabled = false;
+        g.Shape.texture = RoundShape(pw, ph, ph * .5f, 1f, 0f, 0f);
+        Place(g.Shape.rectTransform, x, top, pw, ph);
+        g.Shape.enabled = true;
+        var mid = Mathf.Round(cy - .5f);
+        var line = Mathf.Round(10f * ts);
+        var lx = Mathf.Round(x + (pw - line) * .5f);
+        if (nintendo)
+        {
+            var arm = Mathf.Round(9f * ts);
+            var ax = Mathf.Round(x + (pw - arm) * .5f);
+            Place(g.Edges[0].rectTransform, ax, mid, arm, 1f);
+            Place(g.Edges[1].rectTransform, Mathf.Round(x + pw * .5f - .5f), Mathf.Round(cy - arm * .5f), 1f, arm);
+            g.Edges[0].enabled = g.Edges[1].enabled = true;
+            g.Edges[2].enabled = g.Edges[3].enabled = false;
+            return pw;
+        }
+        var pitch = Mathf.Max(2f, Mathf.Round(3f * ts));
+        for (var i = 0; i < 3; i++)
+        {
+            Place(g.Edges[i].rectTransform, lx, mid + (i - 1) * pitch, line, 1f);
+            g.Edges[i].enabled = true;
+        }
+        g.Edges[3].enabled = false;
+        return pw;
+    }
+
+    // Four edges, t px, inside r, each px drawn once (a frame at .6 shows no darker corners).
+    static void Frame(Image[] edges, Rect r, float t)
+    {
+        Place(edges[0].rectTransform, r.x, r.y, r.width, t);
+        Place(edges[1].rectTransform, r.x, r.yMax - t, r.width, t);
+        Place(edges[2].rectTransform, r.x, r.y + t, t, Mathf.Max(0f, r.height - 2f * t));
+        Place(edges[3].rectTransform, r.xMax - t, r.y + t, t, Mathf.Max(0f, r.height - 2f * t));
+        foreach (var e in edges) e.enabled = true;
+    }
+
+    // The callout's leader over the dim, at full length, in px as DrawLeader draws it, less what lies inside its frame (the
+    // leader starts inside its label: on a dark socket the stub would cross the frame) and inside the ring round its control, where one is
+    // given; none at all where it leads elsewhere (leads).
+    void CopyLeader(Callout c, LabelFrame f, Rect frame, bool leads, Lift ring)
+    {
+        var n = 0;
+        for (var i = 0; leads && i < c.SegRects.Count; i++)
+        {
+            var px = Drawn(c.SegRects[i]);
+            if (!Outside(ref px, frame) || (ring != null && !Outside(ref px, RingOver(ring, px)))) continue;
+            if (n == f.Leader.Count) f.Leader.Add(Img(f.Leaders, paper, 0f));
+            Place(f.Leader[n].rectTransform, px.x, px.y, px.width, px.height);
+            f.Leader[n].enabled = true;
+            n++;
+        }
+        for (var i = n; i < f.Leader.Count; i++) f.Leader[i].enabled = false;
+    }
+
+    // What a lifted control's ring takes of a run crossing it: its box, or the chord of a round one on the run's row or column, so the line
+    // ends on the ring itself.
+    static Rect RingOver(Lift l, Rect run)
+    {
+        var r = l.Around;
+        if (!l.Round) return r;
+        var level = run.width >= run.height;
+        var d = level ? run.center.y - r.center.y : run.center.x - r.center.x;
+        var half = Mathf.Sqrt(Mathf.Max(0f, r.width * r.width * .25f - d * d));
+        if (half < .5f) return default(Rect);
+        return level ? new Rect(r.center.x - half, r.y, 2f * half, r.height) : new Rect(r.x, r.center.y - half, r.width, 2f * half);
+    }
+
+    // A 1 px run (px) less the part of it inside hole: the longer piece left; false when nothing is.
+    static bool Outside(ref Rect run, Rect hole)
+    {
+        if (!run.Overlaps(hole)) return true;
+        if (run.width >= run.height)
+        {
+            var left = hole.x - run.x;
+            var right = run.xMax - hole.xMax;
+            if (left <= 0f && right <= 0f) return false;
+            run = left >= right ? new Rect(run.x, run.y, left, run.height) : new Rect(hole.xMax, run.y, right, run.height);
+            return true;
+        }
+        var up = hole.y - run.y;
+        var down = run.yMax - hole.yMax;
+        if (up <= 0f && down <= 0f) return false;
+        run = up >= down ? new Rect(run.x, run.y, run.width, up) : new Rect(run.x, hole.yMax, run.width, down);
+        return true;
+    }
+
+    // ---------------------------------------------------------------- the controls over the dim
+
+    /// <summary>The pad's controls no action holds that the step listening now could take (spec 2.4, 2.5), in the FREE line's
+    /// order: computed from the bindings and CheckBind, never listed by hand (by default X, LB, RB, RS's press, the d-pad's left
+    /// and right).</summary>
+    List<string> FreePadPaths()
+    {
+        var list = new List<string>();
+        if (!padBoard || Chosen.Binds.Length == 0) return list;
+        var b = Chosen.Binds[Mathf.Min(step, Chosen.Binds.Length - 1)];
+        foreach (var path in CapturedPadPaths)
+        {
+            if (bound.Contains(FrontRoomsInput.Normalise(path))) continue;
+            if (FrontRoomsInput.CheckBind(b, path, out _, out _) != BindCheck.Ok) continue;
+            list.Add(path);
+        }
+        return list;
+    }
+
+    // Every pad control a capture can take (FrontRoomsInput.PressedPadPath), faces, shoulders, triggers, presses, VIEW, d-pad.
+    static readonly string[] CapturedPadPaths =
+    {
+        "<Gamepad>/buttonSouth", "<Gamepad>/buttonEast", "<Gamepad>/buttonWest", "<Gamepad>/buttonNorth", "<Gamepad>/leftShoulder",
+        "<Gamepad>/rightShoulder", "<Gamepad>/leftTrigger", "<Gamepad>/rightTrigger", "<Gamepad>/leftStickPress", "<Gamepad>/rightStickPress",
+        "<Gamepad>/select", "<Gamepad>/dpad/up", "<Gamepad>/dpad/down", "<Gamepad>/dpad/left", "<Gamepad>/dpad/right",
+    };
+
+    // The free controls kept bright over the dim, each in a dashed paper outline 6 px out (a ring) or 5 (the rest), 1 px, dash 4
+    // gap 3, with its FREE label: under a face button, outside a shoulder or a trigger, "RS FREE" under a stick's well; the
+    // d-pad's keys and VIEW are outlined alone (2.5). A label that would touch a control, a ring or a word there takes another side.
+    void LayoutFree()
+    {
+        var free = FreePadPaths();
+        var used = 0;
+        lifted.Clear();
+        foreach (var path in free)
+        {
+            if (used == freeLifts.Count) break;
+            var l = freeLifts[used];
+            if (!LiftControl(l, path, false)) continue;
+            used++;
+            lifted.Add(path);
+            var n = FrontRoomsInput.Normalise(path);
+            var press = n.EndsWith("stickpress", System.StringComparison.Ordinal);
+            // A stick's press: its cap and its well, the well outlined.
+            var shape = press && l.WellPart != null ? Px(l.WellPart) : LiftedPx(l);
+            var round = press || n.Contains("button");
+            var off = RingOff(round ? 6f : 5f);
+            var ring = new Rect(shape.x - off, shape.y - off, shape.width + 2f * off, shape.height + 2f * off);
+            l.Dash.texture = DrawnShape(ring.width, ring.height, Corners(l, press, off), 1f, 4f, 3f);
+            Place(l.Dash.rectTransform, ring.x, ring.y, ring.width, ring.height);
+            l.Dash.enabled = true;
+            l.Around = ring;
+        }
+        for (var i = used; i < freeLifts.Count; i++) HideLift(freeLifts[i]);
+        // Their words, once every ring stands. On a drawing under half its size (a phone's, an iPhone Duo's) there is no room for them: the
+        // line under the socket names the same list.
+        freeNamed = ts >= 1f || k >= .5f;
+        keep.Clear();
+        foreach (var r in DrawnParts()) keep.Add(r);
+        foreach (var o in callouts) if (o != Chosen) keep.Add(new Rect(o.Hit.x * k + 14f * ts, o.Hit.y * k, o.Hit.width * k - 28f * ts, o.Hit.height * k));
+        keep.Add(Chosen.Shown);
+        keep.Add(nowLift.Around);
+        for (var i = 0; i < used; i++) keep.Add(freeLifts[i].Around);
+        for (var i = 0; i < used && freeNamed; i++) freeNamed = NameFree(freeLifts[i], lifted[i]);
+        if (!freeNamed) foreach (var l in freeLifts) l.Label.enabled = false;
+        // The same list under the socket, right-aligned (LayoutCancel).
+        freeNames.Clear();
+        foreach (var path in free) freeNames.Add(path);
+    }
+
+    // The word of one free control, in the first place clear of keep; false when it has none. True with no word for a d-pad key and VIEW.
+    bool NameFree(Lift l, string path)
+    {
+        var n = FrontRoomsInput.Normalise(path);
+        if (n.Contains("dpad") || n.EndsWith("select", System.StringComparison.Ordinal)) return true;
+        var press = FrontRoomsInput.IsStickPress(path);
+        var word = press ? FrontRoomsInput.KeyName(path) + " " + FrontRoomsLanguage.T("FREE") : FrontRoomsLanguage.T("FREE");
+        var w = Tracked(word, TinyPx, 1f);
+        var h = Mathf.Round(14f * ts);
+        var ring = l.Around;
+        // Beside a shoulder or a trigger, on its outer side first; under the rest first.
+        var beside = n.Contains("shoulder") || n.Contains("trigger");
+        var right = ring.center.x > PadMiddle * k;
+        for (var i = beside ? 1 : 0; i < 4; i++)
+        {
+            var side = i == 1 == right;
+            var at = i == 0 ? new Rect(Mathf.Round(ring.center.x - w * .5f), ring.yMax + 4f * ts, w, h)
+                : i == 3 ? new Rect(Mathf.Round(ring.center.x - w * .5f), ring.y - 4f * ts - h, w, h)
+                : new Rect(side ? ring.xMax + 8f * ts : ring.x - 8f * ts - w, Mathf.Round(ring.center.y - h * .5f), w, h);
+            // 3 px clear of everything but its own ring, which it stands 4 or 8 from.
+            var clear = true;
+            var round = Grown(at, 3f * ts);
+            foreach (var r in keep) clear &= r == ring || !r.Overlaps(round);
+            if (!clear) continue;
+            l.Label.text = word;
+            Place(l.Label.rectTransform, at.x, at.y, w + 4f, h);
+            l.Label.enabled = true;
+            keep.Add(at);
+            return true;
+        }
+        return false;
+    }
+
+    // How far a ring stands out from its control, px: with a small drawing (a phone's is .3 of the page's) nearer, or the rings of the face
+    // buttons, the shoulders and the d-pad run into each other.
+    float RingOff(float px) => ts >= 1f ? px : Mathf.Max(3f, Mathf.Round(px * Mathf.Min(1f, k / .65f)));
+
+    readonly List<string> freeNames = new List<string>();
+    // The free controls lifted now, in the order of freeLifts; whether the drawing names each of them.
+    readonly List<string> lifted = new List<string>();
+    bool freeNamed;
+
+    // A lifted control's corner radii for its dashed outline, px, grown by off (a square corner stays square).
+    Vector4 Corners(Lift l, bool well, float off)
+    {
+        Vector4 r;
+        if (well && l.WellPart != null) r = l.WellPart.Radii * k;
+        else if (l.Part != null) r = l.Part.Radii * k;
+        else if (l.Mouse != null) r = l.Mouse.Radii * k;
+        else r = Vector4.zero;
+        return new Vector4(r.x > 0f ? r.x + off : 0f, r.y > 0f ? r.y + off : 0f, r.z > 0f ? r.z + off : 0f, r.w > 0f ? r.w + off : 0f);
+    }
+
+    // A pad part as drawn, whole px (PlaceUnits; on touch about its cluster's axis).
+    Rect Px(PadPart part) => ts < 1f ? Snap(part.Home, part.Axis) : Whole(part.Home);
+
+    Rect LiftedPx(Lift l) => l.Part != null ? Px(l.Part) : l.Key != null ? (ts < 1f ? Snap(l.Key.Home, l.Key.Axis) : Whole(l.Key.Home)) : l.Mouse != null ? Whole(l.Mouse.Rect) : default;
+
+    /// <summary>Lifts the drawn control of path over the dim (a pad part, a keycap or a mouse button): false where the map draws
+    /// none (a numpad key). now: the control being changed, paper with a dashed accent ring 7 px out on the pad (3 on a key), round
+    /// the well where the control is a stick's press.</summary>
+    bool LiftControl(Lift l, string path, bool now)
+    {
+        HideLift(l);
+        if (string.IsNullOrEmpty(path)) return false;
+        var n = FrontRoomsInput.Normalise(path);
+        foreach (var part in padParts)
+        {
+            if (part.Decoration || !part.Has(n)) continue;
+            l.Part = part;
+            l.Fill.texture = part.Fill.texture;
+            PlaceUnits(l.Fill.rectTransform, part.Home, part.Axis);
+            l.Fill.enabled = true;
+            l.Edge.texture = part.Edge.texture;
+            PlaceUnits(l.Edge.rectTransform, part.Home, part.Axis);
+            l.Edge.enabled = true;
+            if (part.Legend != null)
+            {
+                CopyLegend(l.Legend, part.Legend);
+                PlaceUnits(l.Legend.rectTransform, part.Home, part.Axis);
+            }
+            if (part.Glyph != null && part.Glyph.enabled)
+            {
+                l.Glyph.texture = part.Glyph.texture;
+                var g = part.Glyph.rectTransform;
+                Place(l.Glyph.rectTransform, g.anchoredPosition.x, -g.anchoredPosition.y, g.sizeDelta.x, g.sizeDelta.y);
+                l.Glyph.enabled = true;
+            }
+            // A stick: its well too (its press is a free control's ring round it).
+            foreach (var d in padParts)
+            {
+                if (!d.Decoration || !d.Home.Contains(part.Home.center) || d.Home.width * d.Home.height >= 4f * part.Home.width * part.Home.height) continue;
+                l.WellPart = d;
+                l.Well.texture = d.Edge.texture;
+                PlaceUnits(l.Well.rectTransform, d.Home, d.Axis);
+                l.Well.enabled = true;
+            }
+            l.Around = Px(part);
+            if (now) Ring(l, RingOff(7f), FrontRoomsInput.IsStickPress(n));
+            return true;
+        }
+        foreach (var v in keys)
+        {
+            if (v.Norm != n) continue;
+            l.Key = v;
+            var r = ts < 1f ? Snap(v.Home, v.Axis) : Whole(v.Home);
+            Place(l.Box.rectTransform, r.x, r.y, r.width, r.height);
+            l.Box.enabled = true;
+            Frame(l.Edges, r, 1f);
+            if (v.Legend != null)
+            {
+                CopyLegend(l.Legend, v.Legend);
+                Place(l.Legend.rectTransform, r.x, r.y, r.width, r.height);
+            }
+            l.Around = r;
+            if (now) Ring(l, 3f, false);
+            return true;
+        }
+        foreach (var m in mouse)
+        {
+            if (m.Path == "ring" || m.Norm != n) continue;
+            l.Mouse = m;
+            l.Fill.texture = m.Image.texture;
+            PlaceUnits(l.Fill.rectTransform, m.Rect);
+            l.Fill.enabled = true;
+            // The wheel sits in a slot cut out of the two buttons: its ink ring and the wheel come up with a button, over it.
+            foreach (var o in mouse)
+            {
+                if (m.Outline || m.Path == Wheel) break;
+                if (o.Path == "ring")
+                {
+                    l.Edge.texture = o.Image.texture;
+                    PlaceUnits(l.Edge.rectTransform, o.Rect);
+                    l.Edge.enabled = true;
+                }
+                else if (o.Path == Wheel)
+                {
+                    l.Wheel = o;
+                    l.Glyph.texture = o.Image.texture;
+                    PlaceUnits(l.Glyph.rectTransform, o.Rect);
+                    l.Glyph.enabled = true;
+                }
+            }
+            l.Around = Whole(m.Rect);
+            if (now) Ring(l, 3f, false);
+            return true;
+        }
+        return false;
+    }
+
+    // The dashed accent ring round the control being changed, off px out (the mock's 2 px, dash 5, gap 4); a stick's press rings
+    // its well, as a free one does.
+    void Ring(Lift l, float off, bool press)
+    {
+        press &= l.WellPart != null;
+        var r = press ? Px(l.WellPart) : LiftedPx(l);
+        var ring = new Rect(r.x - off, r.y - off, r.width + 2f * off, r.height + 2f * off);
+        l.Dash.texture = DrawnShape(ring.width, ring.height, Corners(l, press, off), Mathf.Max(1f, Mathf.Round(2f * ts)), 5f, 4f);
+        Place(l.Dash.rectTransform, ring.x, ring.y, ring.width, ring.height);
+        l.Dash.enabled = true;
+        l.Around = ring;
+        l.Round = l.Part != null && (press || l.Part.Radius * 2f >= Mathf.Max(l.Part.Home.width, l.Part.Home.height) - .1f);
+    }
+
+    static void CopyLegend(Text to, Text from)
+    {
+        to.font = from.font;
+        to.fontSize = from.fontSize;
+        to.alignment = from.alignment;
+        to.text = from.text;
+        to.enabled = from.enabled;
+    }
+
+    static void HideLift(Lift l)
+    {
+        l.Part = l.WellPart = null;
+        l.Key = null;
+        l.Mouse = l.Wheel = null;
+        l.Around = default(Rect);
+        l.Round = false;
+        l.Fill.enabled = l.Edge.enabled = l.Glyph.enabled = l.Well.enabled = l.Dash.enabled = false;
+        l.Box.enabled = false;
+        foreach (var e in l.Edges) e.enabled = false;
+        l.Legend.enabled = false;
+        l.Label.enabled = false;
+    }
+
+    // The swap (3.4): a curved double-headed accent arrow, 2 px with 9 px heads, from one control to the other, 4 px off each,
+    // bulging outwards: away from the face buttons' middle for two of them (the mock's A and B), else from the drawing's (the
+    // pad's body, the keyboard's keys). Two controls with no room for it between them (E and R, Ctrl and Shift, LB and LT) get it
+    // over the gap: from the outer edge of one to the outer edge of the other. Where a frame stands on that side and would cover
+    // it (SLOW's label right beside Shift) it bulges the other way.
+    void LayoutSwapArrow(string from, string to, Callout owner)
+    {
+        swapArrow.enabled = false;
+        swapParts.Clear();
+        if (!ControlAt(from, out var ra, out var roundA) || !ControlAt(to, out var rb, out var roundB)) return;
+        var a = ra.center;
+        var b = rb.center;
+        var chord = b - a;
+        var length = chord.magnitude;
+        if (length < 1f) return;
+        var dir = chord / length;
+        var normal = new Vector2(-dir.y, dir.x);
+        var faces = FrontRoomsInput.Normalise(from).Contains("/button") && FrontRoomsInput.Normalise(to).Contains("/button");
+        var middle = (padBoard ? faces ? new Vector2(702.5f, 307.5f) : new Vector2(PadMiddle, 418f) : new Vector2(KX + 7.5f * U, RowY[3])) * k;
+        if (Vector2.Dot(normal, (a + b) * .5f - middle) < 0f) normal = -normal;
+        var head = 9f * ts;
+        Bow(ra, roundA, rb, roundB, dir, normal, out var p0, out var control, out var p1);
+        var covered = Covered(p0, control, p1, Chosen.Shown) + (owner != null ? Covered(p0, control, p1, owner.Shown) : 0);
+        if (covered > 0)
+        {
+            Bow(ra, roundA, rb, roundB, dir, -normal, out var q0, out var other, out var q1);
+            if (Covered(q0, other, q1, Chosen.Shown) + (owner != null ? Covered(q0, other, q1, owner.Shown) : 0) < covered) { p0 = q0; control = other; p1 = q1; }
+        }
+        var stroke = Mathf.Max(1f, Mathf.Round(2f * ts));
+        var points = new List<Vector2>(25);
+        for (var i = 0; i <= 24; i++)
+        {
+            var t = i / 24f;
+            var u = 1f - t;
+            points.Add(u * u * p0 + 2f * u * t * control + t * t * p1);
+        }
+        var box = Rect.MinMaxRect(float.MaxValue, float.MaxValue, float.MinValue, float.MinValue);
+        foreach (var p in points) box = Rect.MinMaxRect(Mathf.Min(box.xMin, p.x), Mathf.Min(box.yMin, p.y), Mathf.Max(box.xMax, p.x), Mathf.Max(box.yMax, p.y));
+        var x0 = Mathf.Floor(box.xMin - head - 2f);
+        var y0 = Mathf.Floor(box.yMin - head - 2f);
+        var w = Mathf.Ceil(box.xMax + head + 2f) - x0;
+        var h = Mathf.Ceil(box.yMax + head + 2f) - y0;
+        var segs = new List<Vector2>();
+        for (var i = 1; i < points.Count; i++) { segs.Add(points[i - 1] - new Vector2(x0, y0)); segs.Add(points[i] - new Vector2(x0, y0)); }
+        Head(segs, points[2], points[0], head, x0, y0);
+        Head(segs, points[points.Count - 3], points[points.Count - 1], head, x0, y0);
+        var key = "swap " + x0 + " " + y0 + " " + w + " " + h + " " + Mathf.Round(p0.x) + " " + Mathf.Round(p0.y) + " " + Mathf.Round(control.x) + " " + Mathf.Round(control.y) + " " + stroke;
+        if (!drawn.TryGetValue(key, out var tex) || tex == null) drawn[key] = tex = StrokeTexture(w, h, segs, stroke);
+        swapArrow.texture = tex;
+        Place(swapArrow.rectTransform, x0, y0, w, h);
+        swapArrow.enabled = true;
+        var by = stroke * .5f + 1f;
+        for (var i = 0; i + 3 < segs.Count; i += 4)
+        {
+            var min = Vector2.Min(Vector2.Min(segs[i], segs[i + 1]), Vector2.Min(segs[i + 2], segs[i + 3]));
+            var max = Vector2.Max(Vector2.Max(segs[i], segs[i + 1]), Vector2.Max(segs[i + 2], segs[i + 3]));
+            swapParts.Add(Rect.MinMaxRect(x0 + min.x - by, y0 + min.y - by, x0 + max.x + by, y0 + max.y + by));
+        }
+    }
+
+    // The swap arrow's curve (its two ends and the point it bends toward, px) bulging along normal: between the two controls where
+    // two heads and 8 px fit there, else over the gap, its top a head and 8 px past its ends.
+    void Bow(Rect ra, bool roundA, Rect rb, bool roundB, Vector2 dir, Vector2 normal, out Vector2 p0, out Vector2 control, out Vector2 p1)
+    {
+        var head = 9f * ts;
+        var off = 4f * ts;
+        p0 = ra.center + dir * (EdgeFrom(ra, roundA, dir) + off);
+        p1 = rb.center - dir * (EdgeFrom(rb, roundB, dir) + off);
+        var clear = Vector2.Dot(p1 - p0, dir);
+        var bulge = Mathf.Clamp(clear * .55f, 10f * ts, 40f * ts);
+        if (clear < 2f * head + 8f * ts)
+        {
+            p0 = ra.center + normal * (EdgeFrom(ra, roundA, normal) + off);
+            p1 = rb.center + normal * (EdgeFrom(rb, roundB, normal) + off);
+            bulge = 2f * (head + 8f * ts);
+        }
+        control = (p0 + p1) * .5f + normal * bulge;
+    }
+
+    // How much of that curve a frame would cover, in steps of a 24th.
+    static int Covered(Vector2 p0, Vector2 control, Vector2 p1, Rect frame)
+    {
+        var n = 0;
+        for (var i = 0; i <= 24; i++)
+        {
+            var t = i / 24f;
+            var u = 1f - t;
+            if (frame.Contains(u * u * p0 + 2f * u * t * control + t * t * p1)) n++;
+        }
+        return n;
+    }
+
+    // An arrow's head at tip, coming from from: two strokes back at .45 rad either side (the mock's).
+    static void Head(List<Vector2> segs, Vector2 from, Vector2 tip, float head, float x0, float y0)
+    {
+        var angle = Mathf.Atan2(tip.y - from.y, tip.x - from.x);
+        var o = new Vector2(x0, y0);
+        for (var s = -1; s <= 1; s += 2)
+        {
+            segs.Add(tip - o);
+            segs.Add(tip - o - head * new Vector2(Mathf.Cos(angle + s * .45f), Mathf.Sin(angle + s * .45f)));
+        }
+    }
+
+    // A control as drawn (px), and whether it is round (a face button, a stick's cap).
+    bool ControlAt(string path, out Rect drawnAt, out bool round)
+    {
+        drawnAt = default(Rect);
+        round = false;
+        if (string.IsNullOrEmpty(path)) return false;
+        var n = FrontRoomsInput.Normalise(path);
+        foreach (var part in padParts)
+        {
+            if (part.Decoration || !part.Has(n)) continue;
+            drawnAt = Px(part);
+            round = part.Radius * 2f >= Mathf.Max(part.Home.width, part.Home.height) - .1f;
+            return true;
+        }
+        foreach (var v in keys)
+            if (v.Norm == n) { drawnAt = ts < 1f ? Snap(v.Home, v.Axis) : Whole(v.Home); return true; }
+        // A mouse button by its top, over the wheel: from its middle the arrow would end on the wheel.
+        foreach (var m in mouse)
+            if (m.Path != "ring" && m.Norm == n) { drawnAt = Whole(m.Outline || m.Path == Wheel ? m.Rect : new Rect(m.Rect.x, m.Rect.y, m.Rect.width, 14f)); return true; }
+        return false;
+    }
+
+    // From a control's middle to its edge along dir (a unit vector), px.
+    static float EdgeFrom(Rect r, bool round, Vector2 dir)
+    {
+        if (round) return r.width * .5f;
+        var x = Mathf.Abs(dir.x) > .001f ? r.width * .5f / Mathf.Abs(dir.x) : float.MaxValue;
+        var y = Mathf.Abs(dir.y) > .001f ? r.height * .5f / Mathf.Abs(dir.y) : float.MaxValue;
+        return Mathf.Min(x, y);
+    }
+
+    // ---------------------------------------------------------------- under the socket
+
+    // Where a line or a box w x h px stands by the socket, clear of all that must stay in sight (keep: an asked owner's frame, the
+    // controls in question with their rings, the arrow between them): 8 px under it, its inner edge on the socket's; over it, as
+    // when the drawing ends first (the keyboard's bottom row); under or over an owner's frame in the same column (pair), which stands in
+    // the way when it is the next label; beside the socket on the outer side, then the inner, its foot or its head level with the
+    // socket's. Under or over a frame it stands nearer where the page ends (2 px at least) and up to twice as far where something to keep
+    // in sight reaches that far in; last, on the pad's other side, over the dimmed labels there (an iPhone's page with the prompt band up
+    // has no more room by the frames). Always inside the page, whose clip would cut it; with no clear place, the one that hides least
+    // (clear says which).
+    Rect Beside(Rect socketBar, bool onRight, float w, float h, Callout pair, out bool clear)
+    {
+        var gap = 8f * ts;
+        RoomRows(out var top, out var foot);
+        var best = new Rect(Mathf.Round(onRight ? socketBar.x : socketBar.xMax - w), Mathf.Round(socketBar.yMax + gap), w, h);
+        var least = float.MaxValue;
+        for (var i = 0; i < (padBoard ? 9 : 8); i++)
+        {
+            if (i / 2 == 1 && pair == null) continue;
+            var bar = i / 2 == 1 ? pair.Shown : socketBar;
+            var r = new Rect(Mathf.Round(onRight ? bar.x : bar.xMax - w), Mathf.Round(i % 2 == 0 ? bar.yMax + gap : bar.y - gap - h), w, h);
+            if (i == 8)
+            {
+                foreach (var o in callouts) if (o.OnRight != onRight) { r.x = onRight ? InnerEdge(o) - w : InnerEdge(o); break; }
+                r.y = Mathf.Max(top, Mathf.Min(bar.y, foot - h));
+            }
+            else if (i > 3)
+            {
+                r.x = Mathf.Round(i < 6 == onRight ? bar.xMax + gap : bar.x - gap - w);
+                r.y = Mathf.Round(i % 2 == 0 ? bar.yMax - h : bar.y);
+            }
+            else
+            {
+                // It may shift along the frame to stay on the page.
+                r.x = Mathf.Max(roomLeft, Mathf.Min(r.x, roomRight - w));
+                var over = i % 2 == 1;
+                var past = over ? top - r.y : r.yMax - foot;
+                if (past > 0f && past <= gap - 2f) r.y += over ? past : -past;
+                var away = 0f;
+                foreach (var o in keep)
+                {
+                    if (o.xMax <= r.x || o.x >= r.xMax || o.yMax <= r.y || o.y >= r.yMax) continue;
+                    var into = over ? r.yMax - o.y : o.yMax - r.y;
+                    if (into <= gap) away = Mathf.Max(away, Mathf.Ceil(into));
+                }
+                r.y += over ? -away : away;
+            }
+            if (r.x < roomLeft || r.xMax > roomRight || r.y < top || r.yMax > foot) continue;
+            var hides = 0f;
+            foreach (var o in keep)
+                hides += Mathf.Max(0f, Mathf.Min(r.xMax, o.xMax) - Mathf.Max(r.x, o.x)) * Mathf.Max(0f, Mathf.Min(r.yMax, o.yMax) - Mathf.Max(r.y, o.y));
+            if (hides < least) { least = hides; best = r; }
+            if (hides <= 0f) break;
+        }
+        clear = least <= 0f;
+        return best;
+    }
+
+    static readonly Vector3[] maskCorners = new Vector3[4];
+
+    // What the page shows of the map up and down, px from root's top edge, 2 px inside the host's clip and the mask of the list it unfolds
+    // in (an iPhone's row runs on under the prompt band); without a clip, or while its row still unfolds, the drawing and 4 px round it.
+    void RoomRows(out float top, out float foot)
+    {
+        var b = Bounds;
+        top = b.yMin - 4f;
+        foot = b.yMax + 4f;
+        var h = clip != null ? clip.rectTransform.rect.height : 0f;
+        if (h < b.height) return;
+        top = Mathf.Ceil(root.anchoredPosition.y) + 2f;
+        foot = Mathf.Floor(h + root.anchoredPosition.y) - 2f;
+        var list = clip.transform.parent != null ? clip.transform.parent.GetComponentInParent<RectMask2D>() : null;
+        if (list == null) return;
+        list.rectTransform.GetWorldCorners(maskCorners);
+        var from = Mathf.Ceil(-root.InverseTransformPoint(maskCorners[1]).y - .01f) + 2f;
+        var to = Mathf.Floor(-root.InverseTransformPoint(maskCorners[0]).y + .01f) - 2f;
+        // Not while the list still brings the row in: under half of the drawing in sight says nothing about where it will stand.
+        if (to - from < b.height * .5f) return;
+        top = Mathf.Max(top, from);
+        foot = Mathf.Min(foot, to);
+    }
+
+    static Rect Grown(Rect r, float by) => r.width > 0f ? new Rect(r.x - by, r.y - by, r.width + 2f * by, r.height + 2f * by) : r;
+
+    static bool NintendoMenu => FrontRoomsInput.NintendoPad && !FrontRoomsInput.PlayStationPad;
+
+    // Listening (2.4): MENU CANCEL (ESC CANCEL on the keyboard page) at the socket's left, and on the pad page FREE and the free
+    // controls' names right-aligned to its right; wider than the socket when the two need more room. Both on a strip of the
+    // socket's ink joined to it, so a label the line stands on never shows through it.
+    void LayoutCancel(Callout c)
+    {
+        var bar = c.Shown;
+        var h = Mathf.Round((padBoard && NintendoMenu ? 24f : 18f) * ts);
+        var word = FrontRoomsLanguage.T("CANCEL");
+        var ww = Tracked(word, SmallPx, 1f);
+        var gw = padBoard ? h > 20f * ts ? h : Mathf.Round(30f * ts) : KeycapWidth(FrontRoomsLanguage.T("ESC"), h);
+        var cancelW = gw + 9f * ts + ww;
+        var names = FreeLine();
+        // A touch screen draws the small type a little wider than it measures (9 px Plex Mono at 5.5 px a letter): 3 px more there.
+        var fw = names.Length > 0 ? Tracked(names, SmallPx, .5f) + (ts < 1f ? 3f : 0f) : 0f;
+        // On touch the names stand here where they fit under the socket, and wherever the drawing has no room for its own FREE words.
+        if (ts < 1f && freeNamed && cancelW + 24f * ts + fw > bar.width) { names = string.Empty; fw = 0f; }
+        // Its strip stands 6 px round it, so that keeps off the lifted controls too.
+        var rim = 6f * ts;
+        keep.Clear();
+        keep.Add(Grown(nowLift.Around, rim));
+        foreach (var l in freeLifts) if (l.Around.width > 0f) keep.Add(Grown(l.Around, rim));
+        var line = Beside(bar, c.OnRight, Mathf.Ceil(Mathf.Max(bar.width, cancelW + (fw > 0f ? 24f * ts + fw : 0f))), h, null, out var clear);
+        if (!clear && fw > 0f && ts < 1f)
+        {
+            // Too wide to stand clear of the controls: the rings on the drawing say it alone.
+            names = string.Empty;
+            fw = 0f;
+            line = Beside(bar, c.OnRight, Mathf.Ceil(Mathf.Max(bar.width, cancelW)), h, null, out clear);
+        }
+        var cy = line.center.y;
+        // On the keyboard page a leader leaves its label straight up or down at the inner end, across this line: there the line starts at the
+        // socket's words, or ends well before the leader, and its strip is only as wide as what it says.
+        var x = line.x + (!padBoard && c.OnRight ? 14f * ts : 0f);
+        SetCancelGlyph(cancelGlyph, x, cy);
+        cancelWord.text = word;
+        Place(cancelWord.rectTransform, Mathf.Round(x + gw + 9f * ts), line.y, ww + 4f, h);
+        cancelWord.enabled = true;
+        freeWords.text = names;
+        // Hung from the right edge as it draws (its letters keep whole px, so its measure is a few px off), its letter spacing past it.
+        freeWords.alignment = TextAnchor.MiddleRight;
+        Place(freeWords.rectTransform, line.xMax - fw - 16f, line.y, fw + 16f - .5f * Mathf.Max(0, names.Length - 1), h);
+        freeWords.enabled = fw > 0f;
+        cancelAt = new Rect(x, line.y, cancelW, h);
+        // The strip: the line with 6 px round it, out to the socket's edge where it stands under or over it, inside the page.
+        var end = padBoard ? line.xMax : x + cancelW;
+        var strip = Rect.MinMaxRect(Mathf.Max(roomLeft - 2f, x - (Mathf.Approximately(x, bar.x) ? 0f : rim)), line.y - rim,
+            Mathf.Min(roomRight + 2f, end + (Mathf.Approximately(end, bar.xMax) ? 0f : rim)), line.yMax + rim);
+        var joined = strip;
+        if (line.y >= bar.yMax) joined.yMin = bar.yMax;
+        else if (line.yMax <= bar.y) joined.yMax = bar.y;
+        // Not across a control that reaches in between them.
+        var between = joined.Overlaps(nowLift.Around);
+        foreach (var l in freeLifts) between |= l.Around.width > 0f && joined.Overlaps(l.Around);
+        if (!between) strip = joined;
+        Place(cancelBack.rectTransform, strip.x, strip.y, strip.width, strip.height);
+    }
+
+    // FREE and the free controls' names as the drawing has them: letters, LB, RS, the d-pad's arrows (one space between those).
+    string FreeLine()
+    {
+        if (!padBoard || freeNames.Count == 0) return string.Empty;
+        var s = FrontRoomsLanguage.T("FREE");
+        var lastPad = false;
+        foreach (var path in freeNames)
+        {
+            var dpad = FrontRoomsInput.Normalise(path).Contains("dpad");
+            s += (dpad && lastPad ? " " : "  ") + PadWord(path);
+            lastPad = dpad;
+        }
+        return s;
+    }
+
+    // Asking (3.3): the question box 8 px under the socket, as wide as the socket (wider when its words need it, outward), or where
+    // it hides neither control, their arrow nor the owner's frame (Beside): SWAP WITH the owner's action in Bayon 22, then
+    // [confirm] SWAP filled accent and [back] CANCEL outlined (ENTER and ESC keycaps on the keyboard page).
+    void LayoutQuestion(Callout c, Callout owner)
+    {
+        var bar = c.Shown;
+        var title = FrontRoomsLanguage.F("SWAP WITH {0}?", FrontRoomsLanguage.T(ActionOf(askOwner)));
+        askTitle.text = title;
+        var tw = FrontRoomsSettingsMenu.TextWidth(title, ActionSize * ts, false) + 2f;
+        var confirm = ConfirmPath;
+        var back = padBoard ? FaceButtonPath(FrontRoomsInput.BackButton) : "<Keyboard>/escape";
+        var swap = FrontRoomsLanguage.T("SWAP");
+        var cancel = FrontRoomsLanguage.T("CANCEL");
+        var g = HintGlyph;
+        var sw = ChipWidth(confirm, swap, g);
+        var cw = ChipWidth(back, cancel, g);
+        var inner = Mathf.Max(tw, sw + 36f * ts + cw);
+        var w = Mathf.Ceil(Mathf.Max(bar.width, inner + 30f * ts));
+        // A phone's page is little taller than its drawing: a box 12 px lower there.
+        var h = Mathf.Round((showNotes ? 84f : 72f) * ts);
+        keep.Clear();
+        keep.Add(bar);
+        if (owner != null) keep.Add(owner.Shown);
+        keep.Add(nowLift.Around);
+        keep.Add(pressedLift.Around);
+        keep.AddRange(swapParts);
+        // The phone's caption under the drawing (ChosenNote: B IS BACK'S), as the touch sheet sets it.
+        var note = showNotes ? 0f : FrontRoomsSettingsMenu.TextWidth(c.Note, 11f, true) + 8f;
+        if (note > 0f) keep.Add(new Rect(PadMiddle * k - note * .5f, Bounds.yMax + 6f, note, 14f));
+        var box = questionAt = Beside(bar, c.OnRight, w, h, OneColumn(c, owner) ? owner : null, out _);
+        var x = box.x;
+        var y = box.y;
+        Place(askFill.rectTransform, box.x, box.y, box.width, box.height);
+        Frame(askEdges, box, 1f);
+        askFill.enabled = true;
+        Place(askTitle.rectTransform, x + 15f * ts, y + 3f * ts, tw + 4f, 26f * ts);
+        askTitle.enabled = true;
+        var cy = y + (showNotes ? 58f : 50f) * ts;
+        swapAt = LayoutChip(swapChip, confirm, swap, x + 15f * ts, cy, sw, g, true);
+        cancelAt = LayoutChip(cancelChip, back, cancel, x + 15f * ts + sw + 36f * ts, cy, cw, g, false);
+    }
+
+    // The menus' confirm (D6: a Nintendo pad's east A): A's glyph on the pad page, ENTER's keycap on the keyboard page.
+    string ConfirmPath => padBoard ? FaceButtonPath(FrontRoomsInput.ConfirmButton) : "<Keyboard>/enter";
+
+    static string FaceButtonPath(PadButton b) => PadPath(b == PadButton.East ? "buttonEast" : b == PadButton.West ? "buttonWest" : b == PadButton.North ? "buttonNorth" : "buttonSouth");
+
+    // An answer: 30 px tall, its glyph's middle 16 px in, its word from 32 (on a keycap 6 past it), 16 px after it.
+    float ChipWidth(string path, string word, float g) =>
+        (FrontRoomsInput.IsPadPath(path) ? 32f * ts : 10f * ts + KeycapWidth(FrontRoomsInput.KeyName(path), g) + 6f * ts) + Tracked(word, ChipPx, 1f) + 16f * ts;
+
+    // Returns where it stands, px. inked: its words are ink on the accent (SWAP).
+    Rect LayoutChip(Chip chip, string path, string word, float x, float cy, float w, float g, bool inked)
+    {
+        x = Mathf.Round(x);
+        var h = Mathf.Round(30f * ts);
+        var r = new Rect(x, Mathf.Round(cy - h * .5f), Mathf.Round(w), h);
+        Place(chip.Fill.rectTransform, r.x, r.y, r.width, r.height);
+        chip.Fill.enabled = true;
+        Frame(chip.Edges, r, 1f);
+        var pad = FrontRoomsInput.IsPadPath(path);
+        var gx = pad ? x + 16f * ts - g * .5f : x + 10f * ts;
+        var gw = SetGlyph(chip.Glyph, path, g, false, false, gx, cy, inked);
+        var wx = pad ? x + 32f * ts : gx + gw + 6f * ts;
+        chip.Word.text = word;
+        var ww = Tracked(word, ChipPx, 1f);
+        Place(chip.Word.rectTransform, Mathf.Round(wx), r.y, ww + 4f, h);
+        chip.Word.enabled = true;
+        return r;
+    }
+
+    // ---------------------------------------------------------------- while the cursor rests
+
+    // What A does (1.4): on the cursor's bar, on the title line, at its outer end 12 px in: the confirm glyph (r 10, a 1 px
+    // ink ring; an ENTER keycap on the keyboard page), 5 px, CHANGE in Plex Mono 11, letter-spaced 1; what of it the bar has room
+    // for (CursorBar). Never on a fixed action. The bar the cursor has just left keeps its own while it fades. While the map listens
+    // it stands where it was and fades (AnimateStates).
+    void LayoutHints()
+    {
+        if (Live) return;
+        LayoutHint(hints[0], Chosen);
+        LayoutHint(hints[1], leaving);
+    }
+
+    void LayoutHint(HintView hint, Callout c)
+    {
+        HideGlyph(hint.Glyph);
+        hint.Word.enabled = false;
+        hint.Of = null;
+        if (c == null || c.IsFixed || c.HintParts == HintNone) return;
+        hint.Of = c;
+        var g = HintGlyph;
+        var confirm = ConfirmPath;
+        var bar = c.Shown;
+        var x = c.OnRight ? bar.xMax - 12f * ts - HintWidth(c.HintParts) : bar.x + 12f * ts;
+        // The bar of the action word alone (the phone's) is as tall as its one line.
+        var cy = showNotes ? TitleLine(bar) : bar.center.y;
+        var gw = SetGlyph(hint.Glyph, confirm, g, false, false, x, cy, true);
+        if (c.HintParts != HintWhole) return;
+        var word = FrontRoomsLanguage.T("CHANGE");
+        var h = Mathf.Round(16f * ts);
+        hint.Word.text = word;
+        Place(hint.Word.rectTransform, Mathf.Round(x + gw + 5f * ts), Mathf.Round(cy - h * .5f), Tracked(word, TinyPx, 1f) + 4f, h);
+        hint.Word.enabled = true;
+    }
+
+    // A change (4.2): in the changed labels' note lines, [old] -> [new] in small glyphs where the note starts (its words' anchor).
+    void LayoutChanges()
+    {
+        var n = 0;
+        foreach (var c in callouts)
+        {
+            if (n == changes.Length) break;
+            if (!ChangeShowing(c) || (c == Chosen && Live)) continue;
+            var v = changes[n++];
+            v.Of = c;
+            var w = ChangeWidth(c.ChangedFrom, c.ChangedTo);
+            var x = Mathf.Round(c.LabelX * k);
+            LayoutEquation(v.From, v.Arrow, v.To, c.ChangedFrom, c.ChangedTo, false, false, c.OnRight ? x : x - w, NoteLine(c.Shown), NoteGlyph, 6f * ts, 14f * ts, true);
+            // Ink on the cursor's yellow bar, paper on the other label's dark one.
+            if (c == Chosen) v.From.Word.font = v.To.Word.font = InkMono;
+        }
+        for (var i = n; i < changes.Length; i++)
+        {
+            var v = changes[i];
+            v.Of = null;
+            HideGlyph(v.From);
+            HideGlyph(v.To);
+            v.Arrow.enabled = false;
+        }
+    }
+
+    static void HideGlyph(GlyphView g)
+    {
+        g.Shape.enabled = g.Mark.enabled = g.Box.enabled = g.Word.enabled = false;
+        foreach (var e in g.Edges) e.enabled = false;
+    }
+
+    // ---------------------------------------------------------------- per frame (colours only, nothing made)
+
+    void AnimateStates(float now, float cap, float ask)
+    {
+        var on = cap > .001f || ask > .001f;
+        if (captureNode.gameObject.activeSelf != on) captureNode.gameObject.SetActive(on);
+        if (on)
+        {
+            dim.color = new Color(ink.r, ink.g, ink.b, DimAlpha * cap);
+            // The socket's frame breathes at 1 Hz, .65 to 1, steady under Reduce Motion (2.1); its glow does not move.
+            var breathe = Reduced ? 1f : Mathf.Lerp(BreathLow, 1f, .5f + .5f * Mathf.Cos((now - listenStarted) * Mathf.PI * 2f));
+            var labels = cap * calloutsIn;
+            glow.color = new Color(accent.r, accent.g, accent.b, GlowAlpha * labels);
+            PaintFrame(socket, labels, true, breathe);
+            PaintFrame(ownerFrame, (ownerShown ? ask : 0f) * calloutsIn, false, 1f);
+            // What only listening shows: gone while it asks, and not back for the fades' overlap as the question ends.
+            var listening = Mathf.Max(0f, cap - ask);
+            foreach (var l in freeLifts) PaintLift(l, listening, 0);
+            PaintLift(nowLift, cap, 1);
+            nowLift.Dash.color = new Color(accent.r, accent.g, accent.b, listening);
+            PaintLift(pressedLift, ask, 2);
+            swapArrow.color = new Color(accent.r, accent.g, accent.b, ask);
+            cancelBack.color = new Color(ink.r, ink.g, ink.b, SocketAlpha * listening);
+            PaintGlyph(cancelGlyph, paper, paper, paper, SoftAlpha * listening);
+            cancelWord.color = new Color(paper.r, paper.g, paper.b, listening);
+            freeWords.color = new Color(paper.r, paper.g, paper.b, SoftAlpha * listening);
+            askFill.color = new Color(ink.r, ink.g, ink.b, SocketAlpha * ask);
+            foreach (var e in askEdges) e.color = new Color(paper.r, paper.g, paper.b, QuestionEdge * ask);
+            askTitle.color = new Color(paper.r, paper.g, paper.b, ask);
+            PaintChip(swapChip, true, ask);
+            PaintChip(cancelChip, false, ask);
+        }
+        // What A does fades with its bar and goes as the socket comes; at 40 % where A cannot listen (no pad).
+        foreach (var h in hints)
+        {
+            var hint = h.Of == null ? 0f : h.Of.Bar.Current * (1f - cap) * calloutsIn * (CanListen ? 1f : NoPadHint);
+            PaintGlyph(h.Glyph, ink, ink, ink, hint);
+            h.Word.color = new Color(ink.r, ink.g, ink.b, hint);
+        }
+        foreach (var v in changes)
+        {
+            if (v.Of == null) continue;
+            // Ink on the cursor's yellow bar, else the note's paper; gone when its 2 s end (Animate lays the note out again).
+            var hot = v.Of.Bar.Current;
+            var showing = ChangeShowing(v.Of) ? 1f : 0f;
+            // Gone under the dim with every other label's words (2.5): a walk key swapped while MOVE listens on for its next.
+            var under = (1f - cap) * calloutsIn * showing;
+            var col = Color.Lerp(new Color(paper.r, paper.g, paper.b, .8f), new Color(ink.r, ink.g, ink.b, 1f), hot);
+            PaintGlyph(v.From, col, col, col, under);
+            PaintGlyph(v.To, col, col, col, under);
+            v.Arrow.color = new Color(col.r, col.g, col.b, col.a * under);
+        }
+    }
+
+    // Strengths as read (Pa, Ia), once: an owner's frame and CANCEL's outline .6, the question's .35, the quieter words .84, the
+    // hint without a pad .4 of the ink, the frame's breath from .65.
+    static readonly float FrameEdge = Pa(.6f), QuestionEdge = Pa(.35f), SoftAlpha = Pa(.84f), NoPadHint = Ia(.4f), BreathLow = Pa(.65f);
+
+    // A frame's colours: the socket's accent frame (breathing), title and dashed "?" or filled pressed glyph; an owner's paper
+    // frame at .6, paper title, its note softer, outlined glyphs; both on ink at .94 with an accent arrow and their leaders.
+    void PaintFrame(LabelFrame f, float a, bool isSocket, float breathe)
+    {
+        f.Fill.color = new Color(ink.r, ink.g, ink.b, SocketAlpha * a);
+        var edge = isSocket ? new Color(accent.r, accent.g, accent.b, breathe * a) : new Color(paper.r, paper.g, paper.b, FrameEdge * a);
+        foreach (var e in f.Edges) e.color = edge;
+        f.Title.color = isSocket ? new Color(accent.r, accent.g, accent.b, a) : new Color(paper.r, paper.g, paper.b, a);
+        f.Note.color = new Color(paper.r, paper.g, paper.b, (isSocket ? 1f : SoftAlpha) * a);
+        f.Dot.color = new Color(paper.r, paper.g, paper.b, f.Changed ? a : 0f);
+        PaintGlyph(f.From, paper, paper, paper, a);
+        f.Arrow.color = new Color(accent.r, accent.g, accent.b, a);
+        // The socket's: listening, the dashed "?" in the accent; asking, the pressed control filled accent, its name ink (3.1).
+        if (isSocket) PaintGlyph(f.To, accent, f.To.Filled ? ink : accent, accent, a);
+        else PaintGlyph(f.To, paper, paper, paper, a);
+        var lead = isSocket ? new Color(accent.r, accent.g, accent.b, .9f * a * leadersIn) : new Color(paper.r, paper.g, paper.b, .6f * a * leadersIn);
+        foreach (var s in f.Leader) s.color = lead;
+    }
+
+    // A glyph's colours: its ring or keyline, its name, its fill where it is filled, all at alpha a.
+    void PaintGlyph(GlyphView g, Color line, Color word, Color fill, float a)
+    {
+        var filled = g.Filled;
+        if (g.Keycap)
+        {
+            if (g.Box.enabled != filled) g.Box.enabled = filled;
+            g.Box.color = new Color(fill.r, fill.g, fill.b, a);
+            var e = filled ? new Color(fill.r, fill.g, fill.b, a) : new Color(line.r, line.g, line.b, line.a * a);
+            foreach (var x in g.Edges) x.color = e;
+        }
+        else if (g.Menu)
+        {
+            g.Shape.color = new Color(line.r, line.g, line.b, line.a * a);
+            foreach (var x in g.Edges) x.color = new Color(line.r, line.g, line.b, line.a * a);
+        }
+        else
+        {
+            // A filled glyph is its disc; a ring is its keyline (the same mask family, RoundShape).
+            g.Shape.color = filled ? new Color(fill.r, fill.g, fill.b, a) : new Color(line.r, line.g, line.b, line.a * a);
+        }
+        g.Word.color = new Color(word.r, word.g, word.b, word.a * a);
+        g.Mark.color = new Color(word.r, word.g, word.b, word.a * a);
+    }
+
+    // A lifted control's colours. 0 free: as the map draws it, undimmed, its outline and label paper. 1 the one being changed:
+    // paper, its name ink. 2 the one pressed while asking: the accent, its name ink.
+    void PaintLift(Lift l, float a, int role)
+    {
+        if (role == 0)
+        {
+            if (l.Part != null)
+            {
+                l.Fill.color = Alpha(l.Part.Fill.color, a);
+                l.Edge.color = Alpha(l.Part.Edge.color, a);
+                if (l.Part.Legend != null) l.Legend.color = Alpha(l.Part.Legend.color, a);
+                if (l.Part.Glyph != null) l.Glyph.color = Alpha(l.Part.Glyph.color, a);
+            }
+            else if (l.Key != null)
+            {
+                l.Box.color = Alpha(l.Key.Fill.color, a);
+                var e = Alpha(l.Key.Edges[0].color, a);
+                foreach (var x in l.Edges) x.color = e;
+                if (l.Key.Legend != null) l.Legend.color = Alpha(l.Key.Legend.color, a);
+            }
+            if (l.WellPart != null) l.Well.color = Alpha(l.WellPart.Edge.color, a);
+            l.Dash.color = new Color(paper.r, paper.g, paper.b, FreeAlpha * a);
+            l.Label.color = new Color(paper.r, paper.g, paper.b, FreeAlpha * a);
+            return;
+        }
+        var fill = role == 1 ? paper : accent;
+        l.Fill.color = new Color(fill.r, fill.g, fill.b, a * fillsIn);
+        l.Box.color = new Color(fill.r, fill.g, fill.b, a * fillsIn);
+        // A mouse button's edge and glyph are the wheel's ink slot and the wheel itself, in the map's own colour.
+        l.Edge.color = l.Wheel != null ? new Color(ink.r, ink.g, ink.b, a) : Color.clear;
+        foreach (var x in l.Edges) x.color = new Color(fill.r, fill.g, fill.b, a);
+        l.Legend.color = new Color(ink.r, ink.g, ink.b, a);
+        l.Glyph.color = l.Wheel != null ? Alpha(l.Wheel.Image.color, a) : new Color(ink.r, ink.g, ink.b, a);
+        if (l.WellPart != null) l.Well.color = Alpha(l.WellPart.Edge.color, a);
+    }
+
+    static Color Alpha(Color c, float a) => new Color(c.r, c.g, c.b, c.a * a);
+
+    // An answer's colours (3.3): SWAP, where A acts now, filled accent with ink words; CANCEL outlined paper at .6, paper words.
+    void PaintChip(Chip chip, bool filled, float a)
+    {
+        chip.Fill.color = new Color(accent.r, accent.g, accent.b, filled ? a : 0f);
+        chip.Fill.enabled = filled;
+        foreach (var e in chip.Edges) e.color = filled ? new Color(accent.r, accent.g, accent.b, a) : new Color(paper.r, paper.g, paper.b, FrameEdge * a);
+        var words = filled ? ink : paper;
+        PaintGlyph(chip.Glyph, words, words, words, a);
+        chip.Word.color = new Color(words.r, words.g, words.b, a);
+    }
+
+    // ---------------------------------------------------------------- names and marks
+
+    // A pad control's name in a glyph: the face buttons, shoulders, triggers and MENU as the pad prints them, a stick's press as
+    // KeyName has it (LS / RS, L3 / R3), the d-pad's directions as the drawing's arrows, VIEW by its name.
+    static string PadWord(string path)
+    {
+        var n = FrontRoomsInput.Normalise(path);
+        switch (n)
+        {
+            case "<gamepad>/dpad/up": return "\u2191";
+            case "<gamepad>/dpad/down": return "\u2193";
+            case "<gamepad>/dpad/left": return "\u2190";
+            case "<gamepad>/dpad/right": return "\u2192";
+        }
+        return FrontRoomsInput.KeyName(path);
+    }
+
+    // A PlayStation pad's face button: its mark's index (GlyphMask), else -1 (its name is a word).
+    static int PadMark(string path)
+    {
+        if (!FrontRoomsInput.PlayStationPad || string.IsNullOrEmpty(path)) return -1;
+        switch (FrontRoomsInput.Normalise(path))
+        {
+            case "<gamepad>/buttonsouth": return GlyphOf(PadButton.South);
+            case "<gamepad>/buttoneast": return GlyphOf(PadButton.East);
+            case "<gamepad>/buttonwest": return GlyphOf(PadButton.West);
+            case "<gamepad>/buttonnorth": return GlyphOf(PadButton.North);
+        }
+        return -1;
+    }
+
+    // ---------------------------------------------------------------- shapes
+
+    // Texels a px for the states' shapes (sharp at a 2x canvas).
+    const int Texel = 2;
+    static readonly Dictionary<string, Texture2D> stateShapes = new Dictionary<string, Texture2D>();
+    static Sprite dotSprite, glowSprite;
+
+    // A shape whose size does not follow the drawing's scale (a glyph's ring, a pill, the arrows): made once for the run.
+    static Texture2D RoundShape(float w, float h, float r, float stroke, float dash, float gap)
+    {
+        var key = w + "x" + h + " r" + r + " s" + stroke + " d" + dash + " g" + gap;
+        if (!stateShapes.TryGetValue(key, out var tex) || tex == null) stateShapes[key] = tex = ShapeTexture(w, h, new Vector4(r, r, r, r), stroke, dash, gap);
+        return tex;
+    }
+
+    // A shape that follows the drawing's scale (a control's dashed ring): the view's own, dropped when there are many.
+    Texture2D DrawnShape(float w, float h, Vector4 radii, float stroke, float dash, float gap)
+    {
+        w = Mathf.Round(w);
+        h = Mathf.Round(h);
+        var key = w + "x" + h + " " + radii + " s" + stroke + " d" + dash + " g" + gap;
+        if (!drawn.TryGetValue(key, out var tex) || tex == null) drawn[key] = tex = ShapeTexture(w, h, radii, stroke, dash, gap);
+        return tex;
+    }
+
+    // The equation's arrow: 20 px, 2 px, an open head 5 px back and 3.5 either side (the mock's arrow_right); a change's 14 px at
+    // 1.5 with a 4 px head.
+    Texture2D ArrowTexture(float length, bool small)
+    {
+        var stroke = small ? Mathf.Max(1f, 1.5f * ts) : Mathf.Max(1f, Mathf.Round(2f * ts));
+        var head = (small ? 4f : 5f) * ts;
+        var key = "arrow " + length + " " + stroke + " " + head;
+        if (stateShapes.TryGetValue(key, out var tex) && tex != null) return tex;
+        var w = Mathf.Ceil(length + 2f);
+        var h = Mathf.Ceil(head * 1.4f + stroke + 2f);
+        var cy = h * .5f;
+        var segs = new List<Vector2>
+        {
+            new Vector2(1f, cy), new Vector2(1f + length - stroke * .5f, cy),
+            new Vector2(1f + length - head, cy - head * .7f), new Vector2(1f + length - stroke * .5f, cy),
+            new Vector2(1f + length - head, cy + head * .7f), new Vector2(1f + length - stroke * .5f, cy),
+        };
+        stateShapes[key] = tex = StrokeTexture(w, h, segs, stroke);
+        return tex;
+    }
+
+    // The press mark of a stick pressed in (LS, L3), one geometry with the prompt bar's glyph (FrontRoomsPromptBar): a filled wedge
+    // pointing down from the rim, 45 degrees a side, inside the 1 px keyline of a ring h px tall; its point 6.5 of the bar's 24
+    // units over the middle, on a half px so that its steps stay whole.
+    static Texture2D PressMark(float h)
+    {
+        var key = "press " + h;
+        if (stateShapes.TryGetValue(key, out var tex) && tex != null) return tex;
+        var tip = Mathf.Floor(6.5f * h / 24f) + .5f;
+        stateShapes[key] = tex = Shaded(h, h, Texel, p =>
+        {
+            var q = new Vector2(p.x - h * .5f, p.y - h * .5f);
+            return Mathf.Max((Mathf.Abs(q.x) + q.y + tip) * .70710678f, q.magnitude - (h * .5f - 1f));
+        });
+        return tex;
+    }
+
+    /// <summary>The same mark for a square keycap (the settings row's caps, FrontRoomsDesktopSettingsView): the wedge alone, 9 px wide
+    /// and 4.5 deep in a box 9 x 5, for the cap's top edge.</summary>
+    public static Texture2D PressWedge
+    {
+        get
+        {
+            const string key = "press wedge";
+            if (stateShapes.TryGetValue(key, out var tex) && tex != null) return tex;
+            stateShapes[key] = tex = Shaded(9f, 5f, 4, p => (Mathf.Abs(p.x - 4.5f) + p.y - 4.5f) * .70710678f);
+            return tex;
+        }
+    }
+
+    // A white w x h px shape, anti-aliased from its signed distance in px (negative inside; p in px, y down) at texels a px.
+    static Texture2D Shaded(float w, float h, int texels, System.Func<Vector2, float> distance)
+    {
+        var tw = Mathf.Max(1, Mathf.CeilToInt(w * texels));
+        var th = Mathf.Max(1, Mathf.CeilToInt(h * texels));
+        var tex = new Texture2D(tw, th, TextureFormat.RGBA32, false) { name = "key map press mark", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave };
+        var pixels = new Color32[tw * th];
+        for (var j = 0; j < th; j++)
+        for (var i = 0; i < tw; i++)
+            pixels[j * tw + i] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(.5f - distance(new Vector2((i + .5f) / texels, (th - j - .5f) / texels)) * texels) * 255f));
+        tex.SetPixels32(pixels);
+        tex.Apply(false, true);
+        return tex;
+    }
+
+    /// <summary>The changed dot (1.5): a 6 px disc.</summary>
+    static Sprite DotSprite
+    {
+        get
+        {
+            if (dotSprite != null) return dotSprite;
+            var tex = ShapeTexture(6f, 6f, new Vector4(3f, 3f, 3f, 3f), 0f, 0f, 0f);
+            dotSprite = Sprite.Create(tex, new Rect(0f, 0f, tex.width, tex.height), new Vector2(.5f, .5f), 100f * Texel, 0, SpriteMeshType.FullRect);
+            dotSprite.hideFlags = HideFlags.HideAndDontSave;
+            return dotSprite;
+        }
+    }
+
+    /// <summary>The socket's glow (2.1): the accent falling off over GlowReach px outside a box, sliced so it fits any socket.</summary>
+    static Sprite GlowSprite
+    {
+        get
+        {
+            if (glowSprite != null) return glowSprite;
+            var b = (int)GlowReach;
+            var size = 2 * b + 8;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = "key map socket glow", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave };
+            var pixels = new Color32[size * size];
+            // A soft edge as the eye reads it, so its alpha is Pa of the falloff (linear light, as every strength here).
+            const float sigma = 9f;
+            for (var j = 0; j < size; j++)
+            for (var i = 0; i < size; i++)
+            {
+                var dx = Mathf.Max(0f, Mathf.Max(b - (i + .5f), (i + .5f) - (size - b)));
+                var dy = Mathf.Max(0f, Mathf.Max(b - (j + .5f), (j + .5f) - (size - b)));
+                var d = Mathf.Sqrt(dx * dx + dy * dy);
+                var a = Pa(Mathf.Exp(-d * d / (2f * sigma * sigma)));
+                pixels[j * size + i] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(a) * 255f));
+            }
+            tex.SetPixels32(pixels);
+            tex.Apply(false, true);
+            glowSprite = Sprite.Create(tex, new Rect(0f, 0f, size, size), new Vector2(.5f, .5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(b, b, b, b));
+            glowSprite.hideFlags = HideFlags.HideAndDontSave;
+            return glowSprite;
+        }
+    }
+
+    /// <summary>A w x h px box with its own radius per corner (x top-left, y top-right, z bottom-right, w bottom-left, px),
+    /// filled (stroke 0) or as an inside keyline stroke px wide, dashed when dash is above 0 (dash and gap px along its edge,
+    /// evened out so the pattern closes on itself), white, anti-aliased from the signed distance at Texel texels a px.</summary>
+    static Texture2D ShapeTexture(float w, float h, Vector4 radii, float stroke, float dash, float gap)
+    {
+        var tw = Mathf.Max(1, Mathf.CeilToInt(w * Texel));
+        var th = Mathf.Max(1, Mathf.CeilToInt(h * Texel));
+        var tex = new Texture2D(tw, th, TextureFormat.RGBA32, false) { name = "key map state shape", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave };
+        var pixels = new Color32[tw * th];
+        var r = ClampRadii(w, h, radii);
+        var length = Perimeter(w, h, r);
+        var period = dash > 0f ? length / Mathf.Max(1f, Mathf.Round(length / (dash + gap))) : 0f;
+        var on = dash > 0f ? period * dash / (dash + gap) : 0f;
+        for (var j = 0; j < th; j++)
+        for (var i = 0; i < tw; i++)
+        {
+            // Px, y down from the top-left.
+            var p = new Vector2((i + .5f) / Texel, (th - j - .5f) / Texel);
+            var d = BoxDistance(p, w, h, r);
+            var a = Mathf.Clamp01(.5f - d * Texel);
+            if (stroke > 0f) a -= Mathf.Clamp01(.5f - (d + stroke) * Texel);
+            if (dash > 0f && a > 0f)
+            {
+                var s = Mathf.Repeat(Along(p, w, h, r), period);
+                a *= Mathf.Clamp01(Mathf.Min(s, on - s) * Texel + .5f);
+            }
+            pixels[j * tw + i] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(a) * 255f));
+        }
+        tex.SetPixels32(pixels);
+        tex.Apply(false, true);
+        return tex;
+    }
+
+    // Strokes stroke px wide along segments (pairs of points, px, y down) in a w x h px box, white, anti-aliased as ShapeTexture.
+    // Each segment measures only the texels round it (a long swap arrow across the keyboard is a large box of mostly nothing).
+    static Texture2D StrokeTexture(float w, float h, List<Vector2> segs, float stroke)
+    {
+        var tw = Mathf.Max(1, Mathf.CeilToInt(w * Texel));
+        var th = Mathf.Max(1, Mathf.CeilToInt(h * Texel));
+        var tex = new Texture2D(tw, th, TextureFormat.RGBA32, false) { name = "key map state stroke", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave };
+        var near = new float[tw * th];
+        for (var i = 0; i < near.Length; i++) near[i] = float.MaxValue;
+        var reach = stroke * .5f + 1f;
+        for (var s = 0; s + 1 < segs.Count; s += 2)
+        {
+            var a = segs[s];
+            var b = segs[s + 1];
+            var i0 = Mathf.Max(0, Mathf.FloorToInt((Mathf.Min(a.x, b.x) - reach) * Texel));
+            var i1 = Mathf.Min(tw - 1, Mathf.CeilToInt((Mathf.Max(a.x, b.x) + reach) * Texel));
+            var j0 = Mathf.Max(0, Mathf.FloorToInt((Mathf.Min(a.y, b.y) - reach) * Texel));
+            var j1 = Mathf.Min(th - 1, Mathf.CeilToInt((Mathf.Max(a.y, b.y) + reach) * Texel));
+            for (var j = j0; j <= j1; j++)
+            for (var i = i0; i <= i1; i++)
+            {
+                // Px, y down; the texture's rows run up.
+                var d = Segment(new Vector2((i + .5f) / Texel, (j + .5f) / Texel), a, b);
+                var at = (th - 1 - j) * tw + i;
+                if (d < near[at]) near[at] = d;
+            }
+        }
+        var pixels = new Color32[tw * th];
+        for (var i = 0; i < pixels.Length; i++)
+            pixels[i] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01((stroke * .5f - near[i]) * Texel + .5f) * 255f));
+        tex.SetPixels32(pixels);
+        tex.Apply(false, true);
+        return tex;
+    }
+
+    // Radii a box can hold: a corner as wide as a whole side (the mouse buttons' quarter circles, as Mask draws them), two on one
+    // side never more than it.
+    static Vector4 ClampRadii(float w, float h, Vector4 r)
+    {
+        var m = Mathf.Min(w, h);
+        r = new Vector4(Mathf.Clamp(r.x, 0f, m), Mathf.Clamp(r.y, 0f, m), Mathf.Clamp(r.z, 0f, m), Mathf.Clamp(r.w, 0f, m));
+        var s = Mathf.Min(Mathf.Min(Fit(w, r.x + r.y), Fit(h, r.y + r.z)), Mathf.Min(Fit(w, r.z + r.w), Fit(h, r.w + r.x)));
+        return r * s;
+    }
+
+    static float Fit(float side, float sum) => sum > side ? side / sum : 1f;
+
+    // The distance (px) from p to the box's edge, negative inside, its corners cut by their discs (Mask's way: the box's own
+    // distance, or a corner's where p lies beyond that corner's centre both ways).
+    static float BoxDistance(Vector2 p, float w, float h, Vector4 r)
+    {
+        var d = Mathf.Max(Mathf.Max(-p.x, p.x - w), Mathf.Max(-p.y, p.y - h));
+        if (r.x > 0f && p.x < r.x && p.y < r.x) d = Mathf.Max(d, (p - new Vector2(r.x, r.x)).magnitude - r.x);
+        if (r.y > 0f && p.x > w - r.y && p.y < r.y) d = Mathf.Max(d, (p - new Vector2(w - r.y, r.y)).magnitude - r.y);
+        if (r.z > 0f && p.x > w - r.z && p.y > h - r.z) d = Mathf.Max(d, (p - new Vector2(w - r.z, h - r.z)).magnitude - r.z);
+        if (r.w > 0f && p.x < r.w && p.y > h - r.w) d = Mathf.Max(d, (p - new Vector2(r.w, h - r.w)).magnitude - r.w);
+        return d;
+    }
+
+    // The box's outline length.
+    static float Perimeter(float w, float h, Vector4 r) =>
+        2f * (w + h) - 2f * (r.x + r.y + r.z + r.w) + Mathf.PI * .5f * (r.x + r.y + r.z + r.w);
+
+    // Where p lies along the box's outline, px clockwise from the end of its top-left corner: by the corner it is in, else by the
+    // edge it is nearest.
+    static float Along(Vector2 p, float w, float h, Vector4 r)
+    {
+        var half = Mathf.PI * .5f;
+        var top = w - r.x - r.y;
+        var right = h - r.y - r.z;
+        var bottom = w - r.z - r.w;
+        var left = h - r.w - r.x;
+        var a1 = top;
+        var a2 = a1 + half * r.y + right;
+        var a3 = a2 + half * r.z + bottom;
+        var a4 = a3 + half * r.w + left;
+        if (r.y > 0f && p.x >= w - r.y && p.y <= r.y) return a1 + r.y * (Mathf.Atan2(p.y - r.y, p.x - (w - r.y)) + half);
+        if (r.z > 0f && p.x >= w - r.z && p.y >= h - r.z) return a2 + r.z * Mathf.Atan2(p.y - (h - r.z), p.x - (w - r.z));
+        if (r.w > 0f && p.x <= r.w && p.y >= h - r.w) return a3 + r.w * (Mathf.Atan2(p.y - (h - r.w), p.x - r.w) - half);
+        if (r.x > 0f && p.x <= r.x && p.y <= r.x)
+        {
+            var t = Mathf.Atan2(p.y - r.x, p.x - r.x);
+            if (t < 0f) t += 2f * Mathf.PI;
+            return a4 + r.x * (t - Mathf.PI);
+        }
+        var toTop = p.y;
+        var toBottom = h - p.y;
+        var toLeft = p.x;
+        var toRight = w - p.x;
+        var least = Mathf.Min(Mathf.Min(toTop, toBottom), Mathf.Min(toLeft, toRight));
+        if (least == toTop) return Mathf.Clamp(p.x - r.x, 0f, top);
+        if (least == toRight) return a1 + half * r.y + Mathf.Clamp(p.y - r.y, 0f, right);
+        if (least == toBottom) return a2 + half * r.z + Mathf.Clamp(w - r.z - p.x, 0f, bottom);
+        return a3 + half * r.w + Mathf.Clamp(h - r.w - p.y, 0f, left);
+    }
+
+    /// <summary>Letter spacing for one line of words (a Text has none): each glyph's quad moved right by Space px for each character
+    /// before it. The states' small words (CHANGE, CANCEL, FREE) are letter-spaced 1 (spec 1.4); the owner places them left
+    /// aligned and measures them with Tracked, which counts the spaces too. A Text makes no quad for a space
+    /// (FrontRoomsUITextLayout), so the quads are matched to the characters that have one.</summary>
+    sealed class Tracking : BaseMeshEffect
+    {
+        public float Space = 1f;
+        Text words;
+
+        public override void ModifyMesh(VertexHelper vh)
+        {
+            if (!IsActive() || Mathf.Approximately(Space, 0f)) return;
+            if (words == null) words = GetComponent<Text>();
+            var s = words != null ? words.text : null;
+            var quads = vh.currentVertCount / 4;
+            if (string.IsNullOrEmpty(s) || quads == 0) return;
+            var seen = 0;
+            foreach (var ch in s) if (!char.IsWhiteSpace(ch)) seen++;
+            var spaces = quads >= s.Length && quads != seen;
+            var v = new UIVertex();
+            var q = 0;
+            for (var i = 0; i < s.Length && q < quads; i++)
+            {
+                if (!spaces && char.IsWhiteSpace(s[i])) continue;
+                for (var n = 0; n < 4; n++)
+                {
+                    vh.PopulateUIVertex(ref v, q * 4 + n);
+                    v.position.x += i * Space;
+                    vh.SetUIVertex(v, q * 4 + n);
+                }
+                q++;
+            }
+        }
     }
 
     // ------------------------------------------------------------- drawing helpers

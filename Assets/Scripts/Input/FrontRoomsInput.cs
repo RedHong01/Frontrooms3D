@@ -17,6 +17,8 @@ public static class FrontRoomsInput
     {
         public readonly Vector2 Move;
         public readonly Vector2 Look;
+        /// <summary>RUN this frame (ReadGait): SPRINT held, toggled or clicked on; also, for its one frame, a press of it that starts no
+        /// run, so a raised phone still goes away (A79).</summary>
         public readonly bool SprintHeld;
         public readonly bool UseDown;
         public readonly bool UseHeld;
@@ -30,12 +32,13 @@ public static class FrontRoomsInput
         public readonly float Zoom;
         /// <summary>EXAMINE zoom toggle: the right mouse button on desktop, a double tap on touch.</summary>
         public readonly bool ZoomToggleDown;
-        /// <summary>EXAMINE's TEXT (the transcript): a pad's north button; touch has its TEXT chip.</summary>
+        /// <summary>EXAMINE's TEXT (the transcript), read by the handheld touch layer alone: the pad's SLOW button, LT unless it is moved
+        /// (2026-12-20; Y until then, which is only the phone's now), and a keyboard's T; touch has its TEXT chip.</summary>
         public readonly bool TextToggleDown;
         /// <summary>SLOW held (Red, 2026-10-30): the slow walk the Relay never hears. Shift on a keyboard; a pad's small stick
         /// tilt and the phone's ring are the slow gait on their own side.</summary>
         public readonly bool SlowHeld;
-        /// <summary>PHONE pressed this frame (交互设计, 2026-12-03, A72): Tab, a pad's RB (R1) or View; on touch PH3's PHONE chip,
+        /// <summary>PHONE pressed this frame (2026-12-03, A72): Tab, a pad's Y or View; on touch PH3's PHONE chip,
         /// the close-up's bring-back band and the docked bring-back (A78: the touch PHONE button is gone). It toggles.</summary>
         public readonly bool PhoneDown;
         /// <summary>PHONE held (HOLD TO RAISE in the settings): the key or button, or on touch the thumb that brought the phone in.</summary>
@@ -96,6 +99,7 @@ public static class FrontRoomsInput
     static InputAction moveAction;
     static InputAction lookAction;
     static InputAction sprintAction;
+    static InputAction sprintKeysAction;
     static InputAction slowAction;
     static InputAction useAction;
     static InputAction pauseAction;
@@ -109,11 +113,12 @@ public static class FrontRoomsInput
     static InputAction textToggleAction;
     static InputAction phoneAction;
 
-    /// <summary>The player phone's fixed controls (交互设计, 2026-12-03): Tab on a keyboard, RB (R1) on a pad and View (Select) as
-    /// its second button; LockedOwner names them PHONE, so no key-map target can move onto them.</summary>
+    /// <summary>The player phone's default controls (2026-12-03): Tab on a keyboard and Y on a pad, both rebindable since
+    /// 2026-12-11 (Bind.Phone, Bind.PadPhone), and View (Select) as the pad's second button, which LockedOwner keeps for PHONE.</summary>
     public const string PhoneKeyPath = "<Keyboard>/tab";
     // A90 (Red 2026-12-06 13:25:07 "…可以都是Y键", 13:30:12 "现在就做"; 系统设计's ruling): a pad's Y raises and lowers the phone (RB pages
-    // the screens while it is up, FrontRoomsPhoneView.ShortcutHome; View stays a second phone key).
+    // the screens while it is up and, since 2026-12-20, LB goes back through them, FrontRoomsPhoneView.ShortcutHome; View stays a
+    // second phone key).
     public const string PhonePadPath = "<Gamepad>/buttonNorth";
     public const string PhonePadSecondPath = "<Gamepad>/select";
 
@@ -198,6 +203,10 @@ public static class FrontRoomsInput
     /// <summary>The right stick's share of the physical frame's look, its own rows applied (CONTROLLER LOOK SPEED, INVERT
     /// CONTROLLER): a handheld's touch layer gives the rest (a mouse) LOOK SPEED and INVERT LOOK, never this share again.</summary>
     public static Vector2 PhysicalPadLook { get; private set; }
+
+    /// <summary>The physical frame's TEXT press is the pad's (SLOW's button), not a keyboard's T: in a terminal the touch layer drops it
+    /// when the terminal reads that button itself (FrontRoomsTouchControls.MergePhysical).</summary>
+    public static bool PhysicalPadText { get; private set; }
 
     /// <summary>
     /// A look this frame (degrees) from the mouse's and the right stick's own, with the CONTROLS tab's LOOK rows applied (Red 12-11;
@@ -404,7 +413,7 @@ public static class FrontRoomsInput
     {
         if (gameplay != null) gameplay.Disable();
         gameplay = null;
-        moveAction = lookAction = sprintAction = slowAction = useAction = null;
+        moveAction = lookAction = sprintAction = sprintKeysAction = slowAction = useAction = null;
         pauseAction = startAction = settingsAction = restartAction = null;
         shotBackAction = zoomAction = zoomToggleAction = null;
         phoneAction = null;
@@ -429,6 +438,10 @@ public static class FrontRoomsInput
         padHeld = Vector2Int.zero;
         mouseTravel = 0f;
         mouseTravelFrom = float.NegativeInfinity;
+        // No latch outlives its action; the pause and the hide spot are the game's and stay as its events left them.
+        EndRuns();
+        slowLatched = gaitMoved = false;
+        PhysicalPadText = false;
         // PlayStationPadOverride and NintendoPadOverride stay, as AppleKeysOverride does: the tests reload through here and keep
         // the forced names.
         initialized = false;
@@ -473,6 +486,11 @@ public static class FrontRoomsInput
         sprintAction = gameplay.AddAction("Sprint", InputActionType.Button);
         sprintAction.AddBinding("<Keyboard>/leftCtrl");
         sprintAction.AddBinding(SprintLockPath);
+        // SPRINT's two keys again, by themselves (2026-12-20): while a stick's press is SPRINT too, they hold and toggle without
+        // it (ReadSprint).
+        sprintKeysAction = gameplay.AddAction("Sprint Keys", InputActionType.Button);
+        sprintKeysAction.AddBinding("<Keyboard>/leftCtrl");
+        sprintKeysAction.AddBinding(SprintLockPath);
 
         slowAction = gameplay.AddAction("Slow", InputActionType.Button);
         slowAction.expectedControlType = "Button";
@@ -524,6 +542,7 @@ public static class FrontRoomsInput
         phoneAction.AddBinding(PhonePadPath);
         phoneAction.AddBinding(PhonePadSecondPath);
 
+        HookGait();
         gameplay.Enable();
         initialized = true;
         // After initialized: applying a saved key goes through ActionOf, which would build the map again.
@@ -561,8 +580,8 @@ public static class FrontRoomsInput
 
     /// <summary>
     /// The pad's controls the desktop game reads, as lower-case control paths ("&lt;gamepad&gt;/buttonsouth"), for the
-    /// CONTROLLER map (2026-10-31). Left out, as on the keyboard: the old Settings action, TEXT (Y: only the touch layer
-    /// reads it) and the title's START (A and MENU; MENU is PAUSE's anyway).
+    /// CONTROLLER map (2026-10-31). Left out, as on the keyboard: the old Settings action, TEXT (SLOW's own button, in the list as
+    /// SLOW's: only the touch layer reads it) and the title's START (A and MENU; MENU is PAUSE's anyway).
     /// </summary>
     public static System.Collections.Generic.HashSet<string> PadBoundPaths()
     {
@@ -591,8 +610,9 @@ public static class FrontRoomsInput
     /// get out, move, run and creep.
     /// Slow is last of the keys in the enum so saved names keep their values; <see cref="Binds"/> lists it after Sprint.
     /// The pad targets come after it (CONTROLS / CONTROLLER, 2026-10-31; Red 16:39 "键盘/手柄映射页…做完"): the pad's USE (A),
-    /// SPRINT (LB), BACK (B: out of a close-up) and ZOOM (RT), saved under their own names. MENU and both sticks stay
-    /// fixed, the d-pad's up and down step the zoom, and L3 stays SPRINT's locked second button. The pad's SLOW (LT) came last
+    /// SPRINT (a click of the left stick since 2026-12-20, Red's yes to the new default pad layout; LB before, which is free on foot
+    /// now), BACK (B: out of a close-up) and ZOOM (RT), saved under their own names. MENU and both sticks' tilts stay
+    /// fixed and the d-pad's up and down step the zoom; a stick's press is a button like any other. The pad's SLOW (LT) came last
     /// (2026-12-11, 10_research.md §5 item 4: a button for the slow walk besides the stick's small tilt). PHONE came after it,
     /// the key's (Tab) and the pad's (Y): rebindable since 2026-12-11 (§5 item 14); View stays the pad's locked second PHONE.
     /// </summary>
@@ -604,7 +624,8 @@ public static class FrontRoomsInput
     /// <summary>The keyboard and mouse targets (CONTROLS / KEYBOARD &amp; MOUSE), in the page's order.</summary>
     public static readonly Bind[] Binds = { Bind.Forward, Bind.Back, Bind.Left, Bind.Right, Bind.Sprint, Bind.Slow, Bind.Use, Bind.Restart, Bind.Zoom, Bind.Phone };
 
-    /// <summary>The pad targets (CONTROLS / CONTROLLER, 2026-10-31), in the order of the row's preview: A, LB, B, RT, then LT and Y.</summary>
+    /// <summary>The pad targets (CONTROLS / CONTROLLER, 2026-10-31), in the order of the row's preview: A, LS (the stick's press), B,
+    /// RT, then LT and Y.</summary>
     public static readonly Bind[] PadBinds = { Bind.PadUse, Bind.PadSprint, Bind.PadBack, Bind.PadZoom, Bind.PadSlow, Bind.PadPhone };
 
     /// <summary>A pad target (bound to a pad button; a key never binds it). PHONE (the key's) came after the pad's: not one.</summary>
@@ -613,8 +634,13 @@ public static class FrontRoomsInput
     /// <summary>A pad control ("&lt;Gamepad&gt;/buttonSouth", any spelling).</summary>
     public static bool IsPadPath(string path) => Normalise(path).StartsWith("<gamepad>/", System.StringComparison.Ordinal);
 
-    /// <summary>SPRINT's locked second pad button: L3, the left stick pressed (the map shows it with SPRINT, fixed).</summary>
-    public const string PadLockPath = "<Gamepad>/leftStickPress";
+    /// <summary>A stick pressed in (LS or RS on an Xbox pad, L3 or R3 on a PlayStation pad), any spelling: SPRINT's default since
+    /// 2026-12-20. Its name alone reads as the stick pushed, so the prompts and the maps draw it with a press mark.</summary>
+    public static bool IsStickPress(string path)
+    {
+        var p = Normalise(path);
+        return p == "<gamepad>/leftstickpress" || p == "<gamepad>/rightstickpress";
+    }
 
     // Conflicts and swaps are looked for on the target's own device only: a key never takes a pad target's place.
     static Bind[] BindsOf(Bind b) => IsPad(b) ? PadBinds : Binds;
@@ -682,8 +708,8 @@ public static class FrontRoomsInput
     }
 
     // The W A S D composite's parts are Move's bindings 1–4 (0 is the composite; the arrows' composite is 5–9). A pad
-    // target is its action's pad binding, added after the keys (AddGamepadBindings): 1, and 2 for SPRINT (3 is its L3) and for
-    // SLOW (after Left and Right Shift).
+    // target is its action's pad binding, added after the keys (AddGamepadBindings): 1, and 2 for SPRINT and SLOW (after their
+    // two keys each).
     // PHONE's are its own action's bindings 0 (Tab) and 1 (Y); 2, View, is its locked second (AddBinding order, Initialize).
     static int IndexOf(Bind b) => b == Bind.Forward ? 1 : b == Bind.Back ? 2 : b == Bind.Left ? 3 : b == Bind.Right ? 4
         : b == Bind.PadSprint || b == Bind.PadSlow ? 2 : IsPad(b) ? 1 : 0;
@@ -726,8 +752,9 @@ public static class FrontRoomsInput
     /// <summary>Who keeps a fixed or locked key: PAUSE (Esc), MOVE (the arrows), SPRINT (Right Ctrl; Right Option on Apple
     /// keyboards, where Right Ctrl is an ordinary key), SLOW (Right Shift), ZOOM STEP (the wheel), LOOK (the mouse's
     /// movement), ZOOM (LEFT CLICK: the close-up's full-view tap, 2026-10-31); on a pad (CONTROLLER, 2026-10-31) PAUSE
-    /// (MENU), MOVE (the left stick), LOOK (the right stick), ZOOM STEP (the d-pad's up and down) and SPRINT (L3); null for
-    /// any other key or button.</summary>
+    /// (MENU), MOVE (the left stick), LOOK (the right stick), ZOOM STEP (the d-pad's up and down) and PHONE (VIEW); null for
+    /// any other key or button, a stick's press among them (SPRINT's own default since 2026-12-20: until then L3 was locked to it as
+    /// its second button, and on a default a lock only undoes the swap a player asked for).</summary>
     public static string LockedOwner(string path)
     {
         switch (Normalise(path))
@@ -746,10 +773,9 @@ public static class FrontRoomsInput
             case "<gamepad>/leftstick": return "MOVE";
             case "<gamepad>/rightstick": return "LOOK";
             case "<gamepad>/dpad": case "<gamepad>/dpad/up": case "<gamepad>/dpad/down": return "ZOOM STEP";
-            case "<gamepad>/leftstickpress": return "SPRINT";
             // The player phone (2026-12-03): Tab and a pad's Y raise and lower it, rebindable since 2026-12-11 (Bind.Phone,
-            // Bind.PadPhone); a pad's View (Select) stays PHONE's locked second button (A90, 2026-12-06: Y in place of RB; RB is the
-            // phone's page key while it is up, a home that yields to a binding).
+            // Bind.PadPhone); a pad's View (Select) stays PHONE's locked second button (A90, 2026-12-06: Y in place of RB; LB and RB
+            // are the phone's page keys while it is up, homes that yield to a binding).
             case "<gamepad>/select": return "PHONE";
         }
         return null;
@@ -780,9 +806,9 @@ public static class FrontRoomsInput
         return BindCheck.Ok;
     }
 
-    // SPRINT may take its own locked key (Right Ctrl, Right Option on Apple) as its main key too, and the pad's SPRINT its
-    // L3; SLOW its own (Right Shift); ZOOM LEFT CLICK.
-    static bool OwnsLocked(Bind b, string lockedName) => (lockedName == "SPRINT" && (b == Bind.Sprint || b == Bind.PadSprint))
+    // SPRINT may take its own locked key (Right Ctrl, Right Option on Apple) as its main key too; SLOW its own (Right Shift); ZOOM
+    // LEFT CLICK; the pad's PHONE its VIEW.
+    static bool OwnsLocked(Bind b, string lockedName) => (lockedName == "SPRINT" && b == Bind.Sprint)
         || (b == Bind.Slow && lockedName == "SLOW") || (b == Bind.Zoom && lockedName == "ZOOM") || (b == Bind.PadPhone && lockedName == "PHONE");
 
     /// <summary>Binds <paramref name="b"/> to <paramref name="path"/> as it is (the caller checked it), and saves.</summary>
@@ -793,8 +819,8 @@ public static class FrontRoomsInput
     }
 
     /// <summary><paramref name="b"/> takes <paramref name="path"/> and the target that had it takes b's old key (or button:
-    /// a pad target swaps with pad targets only). A locked key b holds (ZOOM's LEFT CLICK, the pad SPRINT's L3, SPRINT's
-    /// Right Ctrl, SLOW's Right Shift) never goes to a target that may not hold it (2026-10-31): that target goes back to its
+    /// a pad target swaps with pad targets only). A locked key b holds (ZOOM's LEFT CLICK, SPRINT's Right Ctrl, SLOW's Right
+    /// Shift, the pad PHONE's VIEW) never goes to a target that may not hold it (2026-10-31): that target goes back to its
     /// own default instead, and any clash that leaves is resolved as at load. Saved.</summary>
     public static void SwapInto(Bind b, string path)
     {
@@ -834,16 +860,23 @@ public static class FrontRoomsInput
         SaveBindings();
     }
 
+    // Every change of a binding goes through here (a pick, a swap, a reset, a save read back), so what follows another action's
+    // control never falls out of step with it.
     static void Apply(Bind b, string path)
     {
-        var action = ActionOf(b);
-        var index = IndexOf(b);
+        Rebind(ActionOf(b), IndexOf(b), path);
+        // S also steps back out of a shot or a close-up: that key follows Back.
+        if (b == Bind.Back) Rebind(shotBackAction, 0, path);
+        else if (b == Bind.Sprint) Rebind(sprintKeysAction, 0, path);
+        // TEXT follows the pad's SLOW (2026-12-20): SLOW does nothing in a close-up, and no two targets share a button, so wherever
+        // SLOW goes TEXT never lands on another one's.
+        else if (b == Bind.PadSlow) Rebind(textToggleAction, 0, path);
+    }
+
+    static void Rebind(InputAction action, int index, string path)
+    {
         if (Same(path, action.bindings[index].path)) action.RemoveBindingOverride(index);
         else action.ApplyBindingOverride(index, path);
-        // S also steps back out of a shot or a close-up: that key follows Back.
-        if (b != Bind.Back) return;
-        if (Same(path, shotBackAction.bindings[0].path)) shotBackAction.RemoveBindingOverride(0);
-        else shotBackAction.ApplyBindingOverride(0, path);
     }
 
     // Saved by target name, not with the Input System's JSON: that names bindings by id, and a map made in code gets new
@@ -1112,7 +1145,9 @@ public static class FrontRoomsInput
     /// <summary>The five pairs of the T5 legend (2026-11-01: the touch legend names a pad's or a keyboard's controls with them).</summary>
     public enum LegendPart { Move, Look, Sprint, Slow, Use }
 
-    /// <summary>One pair of the T5 legend, with the player's bindings: on a pad "LEFT STICK  MOVE", "RIGHT STICK  LOOK", "LB  SPRINT",
+    /// <summary>One pair of the T5 legend, with the player's bindings. A stick's press says CLICK before its name (2026-12-20): only
+    /// words can stand here, and "LS  SPRINT" beside "LEFT STICK  MOVE" reads as the stick pushed; a button SPRINT is moved to is its
+    /// name alone, "LB  SPRINT". On a pad "LEFT STICK  MOVE", "RIGHT STICK  LOOK", "CLICK LS  SPRINT",
     /// "HALF TILT  SLOW", "A  USE"; on a keyboard "WASD  MOVE" (the walk's four names run together while each is one letter:
     /// ZQSD on AZERTY), "MOUSE  LOOK", "CTRL  SPRINT", "SHIFT  SLOW", "E  USE". Each pair goes through the tables.</summary>
     public static string LegendPair(LegendPart part, bool pad)
@@ -1126,7 +1161,11 @@ public static class FrontRoomsInput
                 return FrontRoomsLanguage.F("{0}  MOVE", f.Length == 1 && l.Length == 1 && b.Length == 1 && r.Length == 1 ? f + l + b + r : f + " " + l + " " + b + " " + r);
             }
             case LegendPart.Look: return FrontRoomsLanguage.F("{0}  LOOK", FrontRoomsLanguage.T(pad ? "RIGHT STICK" : "MOUSE"));
-            case LegendPart.Sprint: return FrontRoomsLanguage.F("{0}  SPRINT", ControlName(pad ? Bind.PadSprint : Bind.Sprint));
+            case LegendPart.Sprint:
+            {
+                var run = ControlName(pad ? Bind.PadSprint : Bind.Sprint);
+                return FrontRoomsLanguage.F("{0}  SPRINT", pad && IsStickPress(PathOf(Bind.PadSprint)) ? FrontRoomsLanguage.F("CLICK {0}", run) : run);
+            }
             case LegendPart.Slow: return FrontRoomsLanguage.F("{0}  SLOW", pad ? FrontRoomsLanguage.T("HALF TILT") : ControlName(Bind.Slow));
             default: return FrontRoomsLanguage.F("{0}  USE", pad ? ControlName(Bind.PadUse) : UseKey);
         }
@@ -1140,7 +1179,7 @@ public static class FrontRoomsInput
 
     /// <summary>The T5 controls legend for the device in use, with the player's bindings (2026-10-31, for the title and pause
     /// legend): "WASD  MOVE    MOUSE  LOOK    CTRL  SPRINT    SHIFT  SLOW    E  USE" on a keyboard with the defaults, "LEFT STICK
-    /// MOVE    RIGHT STICK  LOOK    LB  SPRINT    HALF TILT  SLOW    A  USE" on a pad: the five <see cref="LegendPair"/>s, four
+    /// MOVE    RIGHT STICK  LOOK    CLICK LS  SPRINT    HALF TILT  SLOW    A  USE" on a pad: the five <see cref="LegendPair"/>s, four
     /// spaces apart.</summary>
     public static string ControlsLegend()
     {
@@ -1161,8 +1200,9 @@ public static class FrontRoomsInput
     /// <summary>
     /// A controller (Red, 2026-10-29: phones and iPads play with a pad or a keyboard too; Mac and Windows get it as well).
     /// Each pad binding comes after the action's own, so the keyboard bindings keep their indices. The left stick's tilt
-    /// is the gait (under 0.5, FrontRooms3DGame.SlowTilt: the slow, unheard walk; LT too); LB or a held L3 runs; A uses (held: breaks glass);
-    /// MENU pauses; B steps back out of a close-up; Y is its TEXT; RT toggles its zoom and the d-pad steps it.
+    /// is the gait (under 0.5, FrontRooms3DGame.SlowTilt: the slow, unheard walk; LT too); a click of the left stick runs until the
+    /// tilt eases off (StickRunStep, 2026-12-20; LB ran until then, or L3 held down); A uses (held: breaks glass);
+    /// MENU pauses; B steps back out of a close-up; RT toggles its zoom and the d-pad steps it; its TEXT is on SLOW's button.
     /// Use's, Shot Back's and Zoom Toggle's binding 1 and Sprint's and Slow's binding 2 are the pad targets the player can rebind
     /// (CONTROLLER, 2026-10-31: IndexOf): do not reorder or insert bindings here. LT walks slowly at any tilt (2026-12-11).
     /// </summary>
@@ -1172,10 +1212,9 @@ public static class FrontRoomsInput
         lookStickAction = gameplay.AddAction("Look Stick", InputActionType.Value);
         lookStickAction.expectedControlType = "Vector2";
         lookStickAction.AddBinding("<Gamepad>/rightStick");
-        sprintAction.AddBinding("<Gamepad>/leftShoulder");
-        sprintAction.AddBinding(PadLockPath);
-        // SLOW on LT (2026-12-11): free in play, in a close-up (LB and RB page a terminal) and on the raised phone (RB pages it,
-        // X cycles its stamps), and under the same finger as SPRINT's LB.
+        sprintAction.AddBinding("<Gamepad>/leftStickPress");
+        // SLOW on LT (2026-12-11): free in play, in a close-up (LB and RB page a terminal) but for TEXT, which goes with it, and on
+        // the raised phone (LB and RB page it, X cycles its stamps).
         slowAction.AddBinding("<Gamepad>/leftTrigger");
         useAction.AddBinding("<Gamepad>/buttonSouth");
         pauseAction.AddBinding("<Gamepad>/start");
@@ -1184,9 +1223,11 @@ public static class FrontRoomsInput
         shotBackAction.AddBinding("<Gamepad>/buttonEast");
         zoomAction.AddCompositeBinding("1DAxis").With("Negative", "<Gamepad>/dpad/down").With("Positive", "<Gamepad>/dpad/up");
         zoomToggleAction.AddBinding("<Gamepad>/rightTrigger");
+        // TEXT on the pad's SLOW button (2026-12-20): its default is SLOW's and Apply keeps the two together. Until then it was Y, which
+        // in a stored plan's close-up is PHONE too (PH3), so the press left for the phone and a pad never opened the words there.
         textToggleAction = gameplay.AddAction("Text Toggle", InputActionType.Button);
         textToggleAction.expectedControlType = "Button";
-        textToggleAction.AddBinding("<Gamepad>/buttonNorth");
+        textToggleAction.AddBinding("<Gamepad>/leftTrigger");
         textToggleAction.AddBinding("<Keyboard>/t");
     }
 
@@ -1214,14 +1255,24 @@ public static class FrontRoomsInput
         return Device.None;
     }
 
-    static bool PadUsed(Gamepad pad)
+    static bool PadUsed(Gamepad pad) => PadTilted(pad) || PadPressed(pad);
+
+    // A stick or a trigger far enough to be a use: it stays one for as long as it is held there.
+    static bool PadTilted(Gamepad pad) => pad.leftStick.ReadValue().sqrMagnitude > .09f || pad.rightStick.ReadValue().sqrMagnitude > .09f
+        || pad.leftTrigger.ReadValue() > .3f || pad.rightTrigger.ReadValue() > .3f;
+
+    /// <summary>A button of the pad went down this frame, MENU and a stick's press too; false with no pad.</summary>
+    public static bool PadPressed(Gamepad pad)
     {
-        if (pad.leftStick.ReadValue().sqrMagnitude > .09f || pad.rightStick.ReadValue().sqrMagnitude > .09f) return true;
-        if (pad.leftTrigger.ReadValue() > .3f || pad.rightTrigger.ReadValue() > .3f) return true;
+        if (pad == null) return false;
         foreach (var control in pad.allControls)
             if (control is ButtonControl button && !button.synthetic && button.wasPressedThisFrame) return true;
         return false;
     }
+
+    /// <summary>Nothing of the pad is held: no button down, its sticks and triggers back where they are no use of it (true with no
+    /// pad).</summary>
+    public static bool PadAtRest(Gamepad pad) => pad == null || (!PadTilted(pad) && !PadButtonHeld(pad));
 
     /// <summary>The desktop player's device now (Mac, Windows, WebGL; prompts, the sheet's key lines and legends name its controls):
     /// the pad once its stick, trigger or a button is used, the keyboard and mouse again once a key is pressed, the mouse moves or
@@ -1621,6 +1672,8 @@ public static class FrontRoomsInput
         var look = mouse + pad;
 
         ReadGait(move, out var sprint, out var slow);
+        var text = textToggleAction.WasPressedThisFrame();
+        PhysicalPadText = text && PressedOnPad(textToggleAction);
 
         return new FrameSnapshot(
             move,
@@ -1637,15 +1690,24 @@ public static class FrontRoomsInput
             zoom,
             // A close-up's left click is a tap on it: the second tap (Red 2026-10-30), read only in a close-up.
             zoomToggleAction.WasPressedThisFrame() || (!FrontRoomsHandheld.Active && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame),
-            textToggleAction.WasPressedThisFrame(),
+            text,
             slow,
             phoneAction.WasPressedThisFrame(),
             phoneAction.IsPressed());
     }
 
-    // ---------------------------------------------------------------- SPRINT and SLOW: HOLD or TOGGLE (2026-12-11)
+    // ---------------------------------------------------------------- SPRINT and SLOW: HOLD, TOGGLE (2026-12-11), a click (2026-12-20)
 
     static bool sprintLatched, slowLatched, gaitMoved, gaitPaused, gaitHooked;
+    // SPRINT on a stick's press: where its run stands, and when a click still waiting for its push runs out (unscaled seconds).
+    static StickRun stickRun;
+    static float stickRunUntil;
+    // A toggled run begun on a pad's button, and whether the stick has pushed it to half tilt ahead since (PadToggleHolds).
+    static bool toggleOnPad, togglePushed;
+
+    /// <summary>The player is in a hide spot, from the start of the way in to the start of the way out (FrontRooms3DGame.HideEntering and
+    /// HideLeaving): no press latches a run there, SPRINT's or the touch RUN button's, so LEAVE walks.</summary>
+    internal static bool InHideSpot { get; private set; }
 
     /// <summary>
     /// One frame of a gait control (10_research.md §5 items 4 and 7). HOLD passes the control's own hold. TOGGLE: first
@@ -1659,41 +1721,154 @@ public static class FrontRoomsInput
         return on;
     }
 
+    /// <summary>A run on a stick's click: none, clicked and waiting for the push ahead, or running.</summary>
+    public enum StickRun { Off, Armed, On }
+
+    /// <summary>How long a stick's click waits for its push ahead (seconds, unscaled), and the tilt a run starts at and eases off under:
+    /// the game's own slow tilt (FrontRooms3DGame.SlowTilt), under which nothing runs.</summary>
+    public const float StickRunWindow = .25f, RunTilt = .5f;
+
     /// <summary>
-    /// SPRINT and SLOW as the frame reports them (SprintHeld, SlowHeld): their holds, or with TOGGLE their latches. A toggled
-    /// run ends as the touch RUN button's does (FrontRoomsTouchControls): the move let go after moving, a move that is not
-    /// ahead (sideways or back), breath running out (a winded press starts no run, but is RUN's press for its frame, which puts
-    /// a raised phone away: 系统设计 2026-12-05c), the phone coming up (A72; a press with it up is the set-aside, A79, and
-    /// starts the run as the host lowers it), a close-up, and SLOW's press. A toggled slow walk ends on SPRINT's press and keeps
-    /// through stops, close-ups and the phone. Presses count only in play: not under the pause sheet (LB and RB change its
-    /// tabs), in a close-up (LB and RB page a terminal) or, for SLOW, with the phone up (RB pages it). A new run starts both off.
+    /// One frame of SPRINT on a stick's press, its default on a pad since 2026-12-20 (Red's yes to the new layout): a click runs and
+    /// nothing is held down, as with the touch RUN button. In this order:
+    /// - <paramref name="end"/> lets go of it.
+    /// - A press, unless <paramref name="refuse"/>, waits StickRunWindow seconds from <paramref name="now"/> for its push
+    ///   (<paramref name="deadline"/>), wherever the stick is on its way round: backing off, strafing, at rest. One meanwhile waits anew.
+    /// - The push, half tilt or more ahead, turns the wait into the run, in the click's own frame when the stick is already there. Without
+    ///   one the wait runs out, so a stray click while creeping or standing comes to nothing.
+    /// - A run ends as the tilt eases under half, stops or turns sideways or back: a pad goes quiet that way, and a loud run never comes back
+    ///   past half with no click. While the wait of its last click is still on, such a dip is the click's own (a stick pressed in wobbles,
+    ///   most often back toward the palm): the run goes back to waiting for the push. So a second click does nothing to a run, and a thumb
+    ///   clicking in a panic never cancels its own escape.
+    /// </summary>
+    public static StickRun StickRunStep(StickRun state, bool pressed, bool refuse, bool end, Vector2 move, float now, ref float deadline)
+    {
+        if (end) state = StickRun.Off;
+        if (pressed && !refuse)
+        {
+            if (state != StickRun.On) state = StickRun.Armed;
+            deadline = now + StickRunWindow;
+        }
+        if (state == StickRun.On && !(AtRunTilt(move) && move.y > 0f)) state = now < deadline ? StickRun.Armed : StickRun.Off;
+        if (state == StickRun.Armed) return PushedAhead(move) ? StickRun.On : now < deadline ? StickRun.Armed : StickRun.Off;
+        return state;
+    }
+
+    /// <summary>What of the move ends a toggled run: let go after moving (<paramref name="stopped"/>), or no longer ahead, sideways or back
+    /// (a click's run reads its own, StickRunStep).</summary>
+    public static bool MoveEndsRun(Vector2 move, bool stopped) => stopped || (Moves(move) && move.y <= 0f);
+
+    /// <summary>A toggled run begun on a pad's button (<paramref name="onPad"/>) eases off as the stick's does: false once the stick has
+    /// pushed it to half tilt ahead (<paramref name="pushed"/>) and is back under half, still a move. A key's has no tilt to ease and
+    /// keeps on.</summary>
+    public static bool PadToggleHolds(bool onPad, Vector2 move, ref bool pushed)
+    {
+        if (PushedAhead(move)) pushed = true;
+        return !onPad || !pushed || AtRunTilt(move) || !Moves(move);
+    }
+
+    static bool Moves(Vector2 move) => move.sqrMagnitude > 1e-4f;
+
+    static bool AtRunTilt(Vector2 move) => move.sqrMagnitude >= RunTilt * RunTilt;
+
+    // Where a run starts, on every input: the touch stick's 70 degrees either side of straight ahead (FrontRooms3DGame.RunAhead).
+    static bool PushedAhead(Vector2 move) => AtRunTilt(move) && Vector2.Angle(Vector2.up, move) <= FrontRoomsTouchControls.RunHalfAngle;
+
+    // The game's moments the gait follows, as long as the game runs: the pause (presses are the sheet's), a hide spot and a new run.
+    // Hooked as the map is built, before the first scene, so a hide is heard on a phone played by touch alone as well.
+    static void HookGait()
+    {
+        if (gaitHooked) return;
+        gaitHooked = true;
+        FrontRooms3DGame.Paused += p => gaitPaused = p;
+        FrontRooms3DGame.MapRunStarted += (w, h) => { EndRuns(); slowLatched = gaitMoved = gaitPaused = InHideSpot = false; };
+        // Hiding ends every latched run: on the way in, and on the way out too, since the Relay's look can send the player back in with
+        // no new HideEntering (HideFlinchIn) and a press in there would latch one. So LEAVE with the stick held ahead, or TOGGLE left
+        // on, walks. A hide that ends in a catch has no way out: the next run starts everything off (MapRunStarted), and a run torn
+        // down leaves none behind.
+        FrontRooms3DGame.HideEntering += s => { EndRuns(); InHideSpot = true; };
+        FrontRooms3DGame.HideLeaving += s => { EndRuns(); InHideSpot = false; };
+        FrontRooms3DGame.MapRunEnded += () => { EndRuns(); InHideSpot = false; };
+    }
+
+    static void EndRuns()
+    {
+        sprintLatched = toggleOnPad = togglePushed = false;
+        stickRun = StickRun.Off;
+    }
+
+    /// <summary>
+    /// SPRINT and SLOW as the frame reports them (SprintHeld, SlowHeld). SPRINT on a key or a button is its hold, or with TOGGLE its
+    /// latch; on a stick's press it is one click's run (StickRunStep) whatever the SPRINT row says: HOLD and TOGGLE are for the rest.
+    /// A latched run of either kind ends as the touch RUN button's does (FrontRoomsTouchControls): the move let go after moving, a move
+    /// that is not ahead (sideways or back), breath running out, the phone coming up (A72; a press with it up is the set-aside, A79, and
+    /// starts the run as the host lowers it), a close-up, SLOW's press, a hide spot, a new run; and, begun on a pad, the tilt eased
+    /// under half. A press that starts no run (winded, in a hide spot, a click with no push) is still RUN's press for its frame, which
+    /// puts a raised phone away (A79; ruled 2026-12-05c). A toggled slow walk ends on SPRINT's press, or as a click's run begins (a stray
+    /// click leaves it), and keeps through stops, close-ups and the phone. Presses count only in play: not under the pause sheet (LB and
+    /// RB change its tabs), in a close-up (LB and RB page a terminal) or, for SLOW, with the phone up.
     /// </summary>
     static void ReadGait(Vector2 move, out bool sprint, out bool slow)
     {
-        if (!gaitHooked)
-        {
-            gaitHooked = true;
-            FrontRooms3DGame.Paused += p => gaitPaused = p;
-            FrontRooms3DGame.MapRunStarted += (w, h) => { sprintLatched = slowLatched = gaitMoved = gaitPaused = false; };
-        }
-        var moving = move.sqrMagnitude > 1e-4f;
-        var stopped = gaitMoved && !moving;
-        gaitMoved = moving;
-        var inPlay = !gaitPaused && !FrontRooms3DGame.InspectingNow;
+        var stopped = gaitMoved && !Moves(move);
+        gaitMoved = Moves(move);
+        var inspecting = FrontRooms3DGame.InspectingNow;
+        var inPlay = !gaitPaused && !inspecting;
         var phoneUp = FrontRoomsPhone.Raised;
         var winded = FrontRooms3DGame.PlayerWinded;
-        var sprintPressed = inPlay && sprintAction.WasPressedThisFrame();
+        ReadSprint(out var runHeld, out var runPressed, out var runOnPad, out var clicked);
+        runPressed &= inPlay;
+        clicked &= inPlay;
         var slowPressed = inPlay && !phoneUp && slowAction.WasPressedThisFrame();
 
+        var endRun = winded || phoneUp || inspecting || slowPressed;
+        var refuse = winded || InHideSpot;
         var sprintToggle = FrontRoomsSettings.SprintToggle;
-        var endRun = stopped || (moving && move.y <= 0f) || winded || phoneUp || FrontRooms3DGame.InspectingNow || slowPressed;
-        sprint = GaitLatch(sprintLatched, sprintToggle, sprintAction.IsPressed(), sprintPressed, endRun, winded);
+        sprint = GaitLatch(sprintLatched, sprintToggle, runHeld, runPressed, endRun || MoveEndsRun(move, stopped), refuse);
         sprintLatched = sprintToggle && sprint;
-        // Winded, TOGGLE's press is RUN's press for this frame alone, as HOLD's would be (the game refuses the run).
-        if (sprintToggle && sprintPressed && winded) sprint = true;
+        if (sprintLatched && runPressed) { toggleOnPad = runOnPad; togglePushed = false; }
+        if (sprintLatched && !PadToggleHolds(toggleOnPad, move, ref togglePushed)) sprint = sprintLatched = false;
+        // Refused, TOGGLE's press is RUN's press for this frame alone, as HOLD's would be (the game refuses the run).
+        if (sprintToggle && runPressed && refuse) sprint = true;
+
+        // The stick's click. A pause drops one still waiting for its push: the stick is the sheet's then.
+        var ran = stickRun == StickRun.On;
+        stickRun = StickRunStep(stickRun, clicked, refuse, endRun || (stickRun == StickRun.Armed && gaitPaused), move, Time.unscaledTime, ref stickRunUntil);
+        var running = stickRun == StickRun.On;
+        sprint |= running || clicked;
 
         var slowToggle = FrontRoomsSettings.SlowToggle;
-        slow = GaitLatch(slowLatched, slowToggle, slowAction.IsPressed(), slowPressed, sprintPressed, false);
+        slow = GaitLatch(slowLatched, slowToggle, slowAction.IsPressed(), slowPressed, runPressed || (running && !ran), false);
         slowLatched = slowToggle && slow;
+    }
+
+    // SPRINT's controls in two parts: the clicks of a stick (on any pad that is in), a run of their own, and the rest, its keys and any
+    // button it was moved to, which hold or toggle. With no stick among them the rest is the whole action. With one it is the keys
+    // alone, read apart, so a stick held in never hides a key's press, nor a key held down a click.
+    static void ReadSprint(out bool held, out bool pressed, out bool onPad, out bool clicked)
+    {
+        clicked = false;
+        var onStick = false;
+        var controls = sprintAction.controls;
+        for (var i = 0; i < controls.Count; i++)
+        {
+            if (!(controls[i] is ButtonControl button) || !(button.device is Gamepad pad)) continue;
+            if (button != pad.leftStickButton && button != pad.rightStickButton) continue;
+            onStick = true;
+            clicked |= button.wasPressedThisFrame;
+        }
+        var rest = onStick ? sprintKeysAction : sprintAction;
+        held = rest.IsPressed();
+        pressed = rest.WasPressedThisFrame();
+        onPad = pressed && !onStick && PressedOnPad(sprintAction);
+    }
+
+    // One of the action's controls on a pad went down this frame.
+    static bool PressedOnPad(InputAction action)
+    {
+        var controls = action.controls;
+        for (var i = 0; i < controls.Count; i++)
+            if (controls[i].device is Gamepad && controls[i] is ButtonControl button && button.wasPressedThisFrame) return true;
+        return false;
     }
 }

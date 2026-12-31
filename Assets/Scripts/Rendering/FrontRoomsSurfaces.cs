@@ -54,6 +54,17 @@ public static class FrontRoomsSurfaces
     public static Material CubicleFabric => Get("Office_Fabric");
     public static Material BlackedGlass => Get("Office_BlackedGlass");
 
+    /// <summary>
+    /// A flat face's unit normal from its cross product, however small the face is. Vector3.normalized gives (0, 0, 0) for a length
+    /// of 1e-5 or less, so a triangle under 5 mm2 or a quad under 10 mm2 got no normal; FrontRooms/Surface normalises it again, the
+    /// pixel is not a number, and bloom makes a white spot 300 px wide of it (12-24: the torn paper's edge). Mesh writers use this.
+    /// </summary>
+    public static Vector3 FaceNormal(Vector3 cross, Vector3 fallback)
+    {
+        var length = cross.magnitude;
+        return length > 1e-15f ? cross / length : fallback;
+    }
+
     public static Material Get(string name)
     {
         if (Cache.TryGetValue(name, out var cached) && cached != null) return cached;

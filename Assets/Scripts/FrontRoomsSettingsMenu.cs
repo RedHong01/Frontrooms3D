@@ -694,9 +694,9 @@ public static class FrontRoomsSettingsMenu
         return string.Join("|", names);
     }
 
-    /// <summary>The CONTROLLER row's caps (2026-10-31): USE, SPRINT, BACK, ZOOM and SLOW as bound now, named as the pad in hand
-    /// prints them (A LB B RT; CROSS L1 CIRCLE R2 on PlayStation), '|' between them (the desktop sheet's preview follows
-    /// FrontRoomsInput.PadBinds' order).</summary>
+    /// <summary>The CONTROLLER row's caps (2026-10-31): USE, SPRINT, BACK, ZOOM, SLOW and PHONE as bound now, named as the pad in
+    /// hand prints them (with the defaults A LS B RT LT Y; CROSS L3 CIRCLE R2 L2 TRIANGLE on PlayStation: SPRINT is the left
+    /// stick's click since 2026-12-20), '|' between them (the desktop sheet's preview follows FrontRoomsInput.PadBinds' order).</summary>
     static string PadPreview()
     {
         var binds = FrontRoomsInput.PadBinds;
@@ -903,8 +903,13 @@ public static class FrontRoomsSettingsMenu
     static Row SprintModeRow(bool pad)
     {
         var control = FrontRoomsInput.ControlName(pad ? FrontRoomsInput.Bind.PadSprint : FrontRoomsInput.Bind.Sprint);
-        var r = Get(Key.SprintMode, Kind.Segments, "SPRINT",
-            FrontRoomsLanguage.F("HOLD: you run while {0} is down. TOGGLE: {0} starts a run; {0} again, or stopping, ends it.", control), GaitNames);
+        // A stick pressed in (a pad's SPRINT by default since 2026-12-20, Red's new pad layout) reads neither choice: one click runs
+        // until the tilt eases off. So with a pad in hand the words say that, and what HOLD and TOGGLE are still for: a keyboard's
+        // SPRINT, or a pad's moved to a button, which reads the sentence below as before.
+        var click = pad && FrontRoomsInput.IsStickPress(FrontRoomsInput.PathOf(FrontRoomsInput.Bind.PadSprint));
+        var r = Get(Key.SprintMode, Kind.Segments, "SPRINT", FrontRoomsLanguage.F(click
+            ? "Click {0} as you walk and you run until you ease off. HOLD and TOGGLE are for keys and other buttons."
+            : "HOLD: you run while {0} is down. TOGGLE: {0} starts a run; {0} again, or stopping, ends it.", control), GaitNames);
         r.Index = FrontRoomsSettings.SprintToggle ? 1 : 0; r.DefaultIndex = 0;
         Note(r, SprintNotes);
         return r;

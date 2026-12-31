@@ -93,11 +93,15 @@ HOLD USE · BREAK GLASS	長押し · ガラスを割る
 HOLD keeps USE down to break a pane. TAP banks a little progress per tap, never faster than holding.	「長押し」：「使う」を押し続けてガラスを割ります。「タップ」：1回ごとに少し進みますが、長押しより速くはなりません。	UNSIGNED (localization ja 12-19, Red: 继续做本地化的翻译): was 長押し：「使う」を押し続けてガラスを割ります。タップ：1回ごとに少し進みますが、長押しより速くはなりません。
 HOLD keeps {0} down to break a pane. TAP banks a little progress per tap, never faster than holding.	「長押し」：{0}を押し続けてガラスを割ります。「タップ」：1回ごとに少し進みますが、長押しより速くはなりません。	UNSIGNED (localization ja 12-19, Red: 继续做本地化的翻译): was 長押し：{0}を押し続けてガラスを割ります。タップ：1回ごとに少し進みますが、長押しより速くはなりません。
 HOLD {0}	{0}長押し
+CLICK {0}	{0}押し込み	UNSIGNED (interaction 2026-12-24, Red 12-20 「同意推荐」: the new pad layout): AI draft; a stick's click where only words can stand, the title and pause legend ({0}: LS or L3); the word order of {0}長押し
 HOLD · FORWARD ONLY	長押し · 前進のみ
+CLICK · FORWARD ONLY	押し込み · 前進のみ	UNSIGNED (interaction 2026-12-24, Red 12-20 「同意推荐」: the new pad layout): AI draft; SPRINT's note on a tablet's CONTROLLER map, the shorter pair; the second half as HOLD's
+CLICK · RUNS TILL YOU EASE OFF	押し込み · 倒している間走る	UNSIGNED (interaction 2026-12-24, Red 12-20 「同意推荐」: the new pad layout): AI draft; SPRINT's note on the CONTROLLER map while it is a stick's click; 押し込み is a stick's click; 倒す is this table's tilt (戻す or 離す would read as letting go of the click)
 HOLD · UNHEARD	長押し · 聞こえない	signed 叙事设计 2026-12-11 (50 §7), was "長押し · 聞かれない": one word for all four UNHEARD labels: 聞こえない (inaudible), as the signed SLOW / HALF TILT rows; 聞かれない also reads as 'not asked' (叙事设计) | AI correction, was "長押し · 聞こえない": not heard by it, as 聞かれません in the sentences
 HUNT	狩り
 Higher is smoother but costs battery and heat. 40 FPS is a steady middle step here; iOS drops 120 in Low Power Mode or when hot.	高いほど滑らかですが、バッテリーの減りが早くなり、発熱も増えます。40 FPSは安定した中間の設定です。低電力モード中や高温時は、iOSが120 FPSを無効にします。	UNSIGNED (localization ja 12-19, Red: 继续做本地化的翻译): was 高いほど滑らかですが、電池と発熱の負担が増えます。40 FPSは安定した中間です。低電力モードや高温時、iOSは120を止めます。
 Hold it to run, forward only. Running is loud: it carries further than a walk.	長押しで走ります。前進のみです。走る音は大きく、歩くより遠くまで届きます。	signed 叙事设计 90 K2; AI draft 2026-11-01
+Click it as you walk ahead and you run until you ease off, stop or turn aside. Running is loud: it carries further than a walk.	前に歩きながら押し込むと走り出し、スティックを浅く戻すか、止まるか、横にそれるまで走り続けます。走る音は大きく、歩くより遠くまで届きます。	UNSIGNED (interaction 2026-12-24, Red 12-20 「同意推荐」: the new pad layout): AI draft; SPRINT's sentence on the CONTROLLER map while it is a stick's click; how loud a run is, as in its HOLD and TOGGLE sentences; 浅く as in MOVE's sentence (浅く倒す)
 Hold it to walk slowly. Slow steps are not heard; a normal walk is. A door still makes a sound.	長押しでゆっくり歩きます。ゆっくり歩く足音は聞こえません。通常の歩きは聞こえます。ドアの音は消えません。	UNSIGNED (localization ja 12-19, Red: 继续做本地化的翻译): was 長押しでゆっくり歩きます。ゆっくり歩く足音は聞かれません。通常の歩きは聞かれます。ドアの音は消えません。; signed 叙事设计 90 K1; AI draft 2026-11-01
 How far the view turns for each point you drag. 100% turns 0.20° per point.	ドラッグ1ポイントあたりの視点の回転量です。100%で1ポイント0.20°回ります。
 How much close-ups, shakes and dips move the camera. OFF keeps the view still; everything still happens.	クローズアップ、揺れ、沈み込みでカメラがどれだけ動くかです。「オフ」は視点を固定します。出来事はそのまま起こります。	UNSIGNED (localization ja 12-19, Red: 继续做本地化的翻译): was クローズアップ、揺れ、沈み込みでカメラがどれだけ動くかです。オフは視点を固定します。出来事はそのまま起こります。
@@ -521,8 +525,6 @@ CHARGE AT AN OUTLET	コンセントで充電	signed 叙事设计 2026-12-19 (97 
 RECHARGE	要充電	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 NO SVC	圏外	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 PHONE	携帯	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
-TAB  ·  PHONE	TAB  ·  携帯	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
-RB  ·  PHONE	RB  ·  携帯	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 TAKE CHARGER	充電器を取る	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 CHARGE PHONE	携帯を充電する	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 NO CHARGER	充電器なし	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
@@ -733,6 +735,7 @@ STICK UP · LOOK UP	スティックを上へ · 上を見る	signed 叙事设计
 STICK UP · LOOK DOWN	スティックを上へ · 下を見る	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
 # localization 2026-12-11 (run / slow-walk toggles, 交互设计 land_gait_toggles 17:28; Red 12-11 in chat local_4770431b: "批准落地"): rows for strings the code asks for and no table had.
 HOLD: you run while {0} is down. TOGGLE: {0} starts a run; {0} again, or stopping, ends it.	「長押し」：{0}を押している間走ります。「切り替え」：{0}で走り始め、もう一度{0}を押すか止まると終わります。	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
+Click {0} as you walk and you run until you ease off. HOLD and TOGGLE are for keys and other buttons.	歩きながら{0}を押し込むと走り出し、スティックを浅く戻すまで走り続けます。「長押し」と「切り替え」は、キーやほかのボタンで使うときの設定です。	UNSIGNED (interaction 2026-12-24, Red 12-20 「同意推荐」: the new pad layout): AI draft; the SPRINT row's sentence for a pad while SPRINT is a stick's click ({0}: LS or L3)
 HOLD: you walk slowly while {0} is down. TOGGLE: {0} starts the slow walk; {0} again, or a run, ends it.	「長押し」：{0}を押している間ゆっくり歩きます。「切り替え」：{0}でゆっくり歩き始め、もう一度{0}を押すか走ると終わります。	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
 STAYS ON	オンのまま	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
 TOGGLE · FORWARD ONLY	切り替え · 前進のみ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins

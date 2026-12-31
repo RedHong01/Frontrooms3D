@@ -418,7 +418,7 @@ public static partial class FrontRoomsInteractableKit
                 if (normal.sqrMagnitude < 1e-16f) normal = Vector3.Cross(c - a, d - a);
                 if (normal.sqrMagnitude < 1e-16f) return;
                 var flip = Vector3.Dot(normal, outward) < 0f;
-                normal = normal.normalized * (flip ? -1f : 1f);
+                normal = FrontRoomsSurfaces.FaceNormal(normal, outward) * (flip ? -1f : 1f);
                 var i = v.Count;
                 v.Add(a); v.Add(b); v.Add(c); v.Add(d);
                 for (var k = 0; k < 4; k++) n.Add(normal);
@@ -433,7 +433,7 @@ public static partial class FrontRoomsInteractableKit
                 var normal = Vector3.Cross(b - a, c - a);
                 if (normal.sqrMagnitude < 1e-16f) return;
                 var flip = Vector3.Dot(normal, outward) < 0f;
-                normal = normal.normalized * (flip ? -1f : 1f);
+                normal = FrontRoomsSurfaces.FaceNormal(normal, outward) * (flip ? -1f : 1f);
                 var i = v.Count;
                 v.Add(a); v.Add(b); v.Add(c);
                 for (var k = 0; k < 3; k++) n.Add(normal);

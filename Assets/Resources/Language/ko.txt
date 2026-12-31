@@ -93,11 +93,15 @@ HOLD USE · BREAK GLASS	길게 누르기 · 유리 깨기
 HOLD keeps USE down to break a pane. TAP banks a little progress per tap, never faster than holding.	길게 누르기: 사용을 계속 눌러 유리를 깹니다. 탭: 누를 때마다 조금씩 진행되며, 길게 누르기보다 빠르지는 않습니다.
 HOLD keeps {0} down to break a pane. TAP banks a little progress per tap, never faster than holding.	길게 누르기: {0} 키를 계속 눌러 유리를 깹니다. 탭: 누를 때마다 조금씩 진행되며, 길게 누르기보다 빠르지는 않습니다.
 HOLD {0}	{0} 길게 누르기
+CLICK {0}	{0} 누르기	UNSIGNED (interaction 2026-12-24, Red 12-20 「同意推荐」: the new pad layout): AI draft; a stick's click where only words can stand, the title and pause legend ({0}: LS or L3)
 HOLD · FORWARD ONLY	길게 누르기 · 전진만
+CLICK · FORWARD ONLY	누르기 · 전진만	UNSIGNED (interaction 2026-12-24, Red 12-20 「同意推荐」: the new pad layout): AI draft; SPRINT's note on a tablet's CONTROLLER map, the shorter pair; the second half as HOLD's
+CLICK · RUNS TILL YOU EASE OFF	누르기 · 스틱을 미는 동안 달림	UNSIGNED (interaction 2026-12-24, Red 12-20 「同意推荐」: the new pad layout): AI draft; SPRINT's note on the CONTROLLER map while it is a stick's click; 누르기 beside 길게 누르기 (HOLD); 밀다 is the stick's push in this table, so nobody holds the click
 HOLD · UNHEARD	길게 누르기 · 안 들림
 HUNT	사냥
 Higher is smoother but costs battery and heat. 40 FPS is a steady middle step here; iOS drops 120 in Low Power Mode or when hot.	높을수록 부드럽지만 배터리와 발열 부담이 큽니다. 40 FPS는 안정적인 중간 단계입니다. 저전력 모드나 고온일 때 iOS는 120을 끕니다.
 Hold it to run, forward only. Running is loud: it carries further than a walk.	길게 눌러 달립니다. 앞으로만 달릴 수 있습니다. 달리는 소리는 커서 걸을 때보다 멀리까지 들립니다.	UNSIGNED (localization ko 12-19, Red: 继续做本地化的翻译): was 길게 눌러 달립니다. 앞으로만 달릴 수 있습니다. 달리기는 시끄러워서 걸을 때보다 멀리 퍼집니다.; signed 叙事设计 90 K2; AI draft 2026-11-01
+Click it as you walk ahead and you run until you ease off, stop or turn aside. Running is loud: it carries further than a walk.	앞으로 걸으면서 한 번 누르면 달리기 시작하고, 스틱을 덜 밀거나 멈추거나 옆으로 움직일 때까지 계속 달립니다. 달리는 소리는 커서 걸을 때보다 멀리까지 들립니다.	UNSIGNED (interaction 2026-12-24, Red 12-20 「同意推荐」: the new pad layout): AI draft; SPRINT's sentence on the CONTROLLER map while it is a stick's click; how loud a run is, as in its HOLD and TOGGLE sentences; 한 번: one press, not a hold (길게 누르기)
 Hold it to walk slowly. Slow steps are not heard; a normal walk is. A door still makes a sound.	길게 눌러 천천히 걷습니다. 천천히 걷는 발소리는 들리지 않고, 보통 걸음은 들립니다. 문에서는 여전히 소리가 납니다.	signed 叙事设计 90 K1; AI draft 2026-11-01
 How far the view turns for each point you drag. 100% turns 0.20° per point.	드래그한 포인트당 시점이 도는 정도입니다. 100%는 포인트당 0.20° 돕니다.
 How much close-ups, shakes and dips move the camera. OFF keeps the view still; everything still happens.	클로즈업, 흔들림, 내려앉음이 카메라를 움직이는 정도입니다. 끔은 시점을 고정합니다. 모든 일은 그대로 일어납니다.	UNSIGNED (localization ko 12-19, Red: 继续做本地化的翻译): was 클로즈업, 흔들림, 내려앉음이 카메라를 움직이는 정도입니다. 끔은 시점을 고정합니다. 일은 그대로 일어납니다.
@@ -521,8 +525,6 @@ CHARGE AT AN OUTLET	콘센트에서 충전	signed 叙事设计 2026-12-19 (97 se
 RECHARGE	충전 필요	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 NO SVC	통화권 이탈	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 PHONE	전화기	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
-TAB  ·  PHONE	TAB  ·  전화기	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
-RB  ·  PHONE	RB  ·  전화기	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 TAKE CHARGER	충전기 가져가기	UNSIGNED (localization ko 12-19, Red: 继续做本地化的翻译): was 충전기 줍기; signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 CHARGE PHONE	전화기 충전	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 NO CHARGER	충전기 없음	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
@@ -733,6 +735,7 @@ STICK UP · LOOK UP	스틱 위로 · 위를 봄	signed 叙事设计 2026-12-11 (
 STICK UP · LOOK DOWN	스틱 위로 · 아래를 봄	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
 # localization 2026-12-11 (run / slow-walk toggles, 交互设计 land_gait_toggles 17:28; Red 12-11 in chat local_4770431b: "批准落地"): rows for strings the code asks for and no table had.
 HOLD: you run while {0} is down. TOGGLE: {0} starts a run; {0} again, or stopping, ends it.	‘길게 누르기’: {0} 누르고 있는 동안 달립니다. ‘전환’: {0} 누르면 달리기 시작, {0} 다시 누르거나 멈추면 끝납니다.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
+Click {0} as you walk and you run until you ease off. HOLD and TOGGLE are for keys and other buttons.	걸으면서 {0} 한 번 누르면 달리기 시작하고, 스틱을 덜 밀 때까지 계속 달립니다. ‘길게 누르기’와 ‘전환’은 키나 다른 버튼에 쓰는 설정입니다.	UNSIGNED (interaction 2026-12-24, Red 12-20 「同意推荐」: the new pad layout): AI draft; the SPRINT row's sentence for a pad while SPRINT is a stick's click ({0}: LS or L3); no particle after {0}, as in the HOLD row
 HOLD: you walk slowly while {0} is down. TOGGLE: {0} starts the slow walk; {0} again, or a run, ends it.	‘길게 누르기’: {0} 누르고 있는 동안 천천히 걷습니다. ‘전환’: {0} 누르면 천천히 걷기 시작, {0} 다시 누르거나 달리면 끝납니다.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
 STAYS ON	계속 켜짐	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
 TOGGLE · FORWARD ONLY	전환 · 전진만	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins

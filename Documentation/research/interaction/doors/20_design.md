@@ -426,7 +426,7 @@ The 2.0 s window replaces V5's 0.5 s after-sprint grace for the player (FastAfte
 |---|---|---|---|---|---|
 | Slow | 1.44 m/s (× 0.8 while pushing) | SQUEEZE | Shift + W | stick tilt under 0.5 (SlowTilt, FrontRooms3DGame.cs:2266) | thumb inside the 36 pt ring (× 1.4 on iPad) |
 | Walk | 3.2 m/s | PUSH | W | tilt 0.5 or more | thumb beyond 36 pt |
-| Sprint | 5.5 m/s | BARGE | Ctrl (or its locked key) + W | LB or L3 + forward tilt 0.5 or more | past the 84 pt run line within 70° (RunHalfAngle, FrontRoomsTouchControls.cs:125), or RUN button + tilt 0.5 or more |
+| Sprint | 5.5 m/s | BARGE | Ctrl (or its locked key) + W | the left stick's click (LS; L3 on PlayStation) with a forward tilt of 0.5 or more (LB or L3, held, until 2026-12-20) | past the 84 pt run line within 70° (RunHalfAngle, FrontRoomsTouchControls.cs:125), or RUN button + tilt 0.5 or more |
 
    - Winded refuses the sprint on every device.
    - The run-line haptic (Rigid 0.8) doubles as "the next door will barge".

@@ -132,7 +132,7 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
 
     /// <summary>The run's view (never the settings preview), or null between runs.</summary>
     internal static FrontRoomsPhoneView RunView => live;
-    /// <summary>The key the phone's action <paramref name="k"/> (KeyPage1 ... PadFloorUp) is on now, lower case; "" when the
+    /// <summary>The key the phone's action <paramref name="k"/> (KeyPage1 ... PadPagePrev) is on now, lower case; "" when the
     /// bindings left it none on its device; its own key before the first resolve.</summary>
     internal static string ShortcutPathOf(int k) => shortcutPath[k] ?? ShortcutHome[k];
     internal int StampArmed => stampArmed;
@@ -1314,7 +1314,8 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
             return;
         }
 
-        // Screens: 1 2 3 on a keyboard, Y (north) on a pad; each of the phone's keys, or the key it moved to (Shortcuts).
+        // Screens: 1 2 3 on a keyboard, LB (the one before) and RB (the next) on a pad; each of the phone's keys, or the key it
+        // moved to (Shortcuts).
         // N30: each key line below tells the key hints when it did something (FrontRoomsPhoneHints.Used), keys and pad apart,
         // after the line's own check that it acted; the pointer and a finger never do (they reach the actions elsewhere).
         EnsureShortcuts(kb, pad);
@@ -1324,8 +1325,10 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         else if (Pressed(KeyPage3)) Show(FrontRoomsPhonePage.Documents);
         if (page != pageWas) FrontRoomsPhoneHints.Used(FrontRoomsPhoneHints.Hint.Screens, false);
         pageWas = page;
-        // the pad's Y always deals from the right, Documents to Map too (SPEC section 6: the key decides, read before the wrap)
-        if (Pressed(PadPage)) Show((FrontRoomsPhonePage)(((int)page + 1) % 3), 1);
+        // The pad's shoulders, as in the menus' tabs and a terminal's pages: RB always deals from the right, Documents to Map too, and LB
+        // from the left, Map to Documents too (SPEC section 6: the key decides, read before the wrap). Both in one frame are no page.
+        var turn = (Pressed(PadPage) ? 1 : 0) - (Pressed(PadPagePrev) ? 1 : 0);
+        if (turn != 0) Show(PageAfter(page, turn), turn);
         if (page != pageWas) FrontRoomsPhoneHints.Used(FrontRoomsPhoneHints.Hint.Screens, true);
 
         var wheelStep = WheelStep(mouse, touchMode);
@@ -1415,18 +1418,23 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
 
     // ------------------------------------------------------------------ the phone's own keys (review 12-03)
 
-    // The phone's fixed keys: 1 2 3, Q, [ and ] on a keyboard; a pad's Y (north), X (west) and the d-pad's left and right.
+    // The phone's fixed keys: 1 2 3, Q, [ and ] on a keyboard; a pad's LB and RB, X (west) and the d-pad's left and right.
     // The key map leaves them free, so a binding the world still reads with the phone up can sit on one: the walk, END RUN,
     // SPRINT (its press puts the phone away, A79), and USE and BACK, which the phone takes. One press then did two things (USE
     // on X armed a stamp and placed it at once).
     // Such a key stays the binding's, and the phone's action moves to the key that binding left, following the chain when
     // that key is taken too: USE on X, so X places and A cycles the stamps. With no key left on the device the action stays
-    // on the pointer and the touch screen.
+    // on the pointer and the touch screen; so too a pad's page key whose chain ends on a stick's press (2026-12-20: SPRINT's default, left by
+    // a SPRINT moved onto LB): the thumb that walks clicks it, and RB alone still reaches every screen. The stamps and the levels have no
+    // second key, so they take it: SPRINT on X, and LS cycles the stamps.
     internal const int KeyPage1 = 0, KeyPage2 = 1, KeyPage3 = 2, KeyCycle = 3, KeyFloorDown = 4, KeyFloorUp = 5, PadPage = 6, PadCycle = 7,
-        PadFloorDown = 8, PadFloorUp = 9, ShortcutCount = 10;
+        PadFloorDown = 8, PadFloorUp = 9, PadPagePrev = 10, ShortcutCount = 11;
+    // In the constants' order: every index from PadPage up is the pad's.
     static readonly string[] ShortcutHome = { "<keyboard>/1", "<keyboard>/2", "<keyboard>/3", "<keyboard>/q", "<keyboard>/leftbracket",
-        "<keyboard>/rightbracket", "<gamepad>/rightshoulder", "<gamepad>/buttonwest", "<gamepad>/dpad/left", "<gamepad>/dpad/right" };
-    // A90 (2026-12-06): the pad's page key is RB (was Y, which now raises and lowers the phone).
+        "<keyboard>/rightbracket", "<gamepad>/rightshoulder", "<gamepad>/buttonwest", "<gamepad>/dpad/left", "<gamepad>/dpad/right",
+        "<gamepad>/leftshoulder" };
+    // A90 (2026-12-06): the pad's next screen is RB (was Y, which now raises and lowers the phone). LB is the one before since 2026-12-20
+    // (Red's yes to the new default pad layout): until then it was SPRINT's, so reaching for "back" put the phone away and ran.
     // What the world reads with the phone up (FrontRoomsInput.PhoneLocked passes the walk and END RUN; the phone reads USE
     // and BACK raw; the host reads SPRINT's press, the set-aside, A79). SLOW and ZOOM are zeroed or held while it is up, so a
     // phone key on one of them does one thing.
@@ -1480,7 +1488,7 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     }
 
     /// <summary>The key the phone's action <paramref name="k"/> is on: its own, or the one the binding that took it left
-    /// (lower case; empty when the chain leaves the device or runs in a circle).</summary>
+    /// (lower case; empty when the chain leaves the device or runs in a circle, and for a page key that ends on a stick's press).</summary>
     static string ResolveShortcut(int k)
     {
         var binds = k >= PadPage ? LivePadBinds : LiveKeyBinds;
@@ -1491,7 +1499,7 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
             var taker = -1;
             for (var b = 0; b < binds.Length && taker < 0; b++)
                 if (FrontRoomsInput.Normalise(FrontRoomsInput.PathOf(binds[b])) == path) taker = b;
-            if (taker < 0) return path.StartsWith(device, StringComparison.Ordinal) ? path : string.Empty;
+            if (taker < 0) return path.StartsWith(device, StringComparison.Ordinal) && !((k == PadPage || k == PadPagePrev) && FrontRoomsInput.IsStickPress(path)) ? path : string.Empty;
             path = FrontRoomsInput.Normalise(FrontRoomsInput.DefaultPathOf(binds[taker]));
         }
         return string.Empty;
@@ -1641,6 +1649,13 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
 
     // A key or a soft key: the deal's side is the key's place against the page shown (SPEC section 9.1: sign(new - old)).
     void Show(FrontRoomsPhonePage s) => Show(s, Math.Sign((int)s - (int)page));
+
+    static readonly int PageCount = Enum.GetValues(typeof(FrontRoomsPhonePage)).Length;
+
+    /// <summary>The page <paramref name="step"/> after <paramref name="from"/> in the phone's order, or before it with a minus, wrapping at
+    /// both ends: a pad's RB (+1) and LB (-1). Pure, for the tests.</summary>
+    public static FrontRoomsPhonePage PageAfter(FrontRoomsPhonePage from, int step) =>
+        (FrontRoomsPhonePage)((((int)from + step) % PageCount + PageCount) % PageCount);
 
     /// <summary>The page <paramref name="s"/>; a change deals the new page in from <paramref name="side"/> (+1 the right, -1
     /// the left: 4 · 重新发牌, option B, DealBegin), or cuts to it with 0 (RaiseOnMap's, in the dark raise).</summary>
@@ -2401,7 +2416,7 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
     /// A78 (GESTURE_SPEC 5; BUILD_BRIEF 3.5; sim/lifecycle_sim.py is its model): the axis is chosen as a motion starts and kept
     /// until it ends (FrontRoomsPhone.LiftAxis: Aside wherever 游戏视觉's body maps it, AsideBodyReady, the desktop too since D2,
     /// Red 2026-12-05 08:07:22 "右边 + D2"; else Vertical). Aside on a desktop is a handheld's keys' path exactly: Tab, a pad's RB
-    /// or View, RUN, a raise from code and the cradle's raise; a mouse has no stroke (the strokes are the touch layer's).
+    /// (Y since A90) or View, RUN, a raise from code and the cradle's raise; a mouse has no stroke (the strokes are the touch layer's).
     /// Vertical (the fallback while AsideBodyReady is false: before their body attaches, or a build where it never sets it; a
     /// stroke drives nothing, its commit plays this path verbatim):
     /// up over the raise's 0.35 s, down in FrontRoomsPhone.LowerDrawSeconds (0.30 s since 12-05 08:09; control is the player's
@@ -3787,8 +3802,8 @@ public sealed class FrontRoomsPhoneView : MonoBehaviour
         EnsureMetrics();
         // One screen when asked; else map, notes and documents in turn, slowly, so each setting shows on each.
         var t = Time.unscaledTime - previewStarted;
-        if (previewPage >= 0) page = (FrontRoomsPhonePage)Mathf.Clamp(previewPage, 0, 2);
-        else page = FrontRoomsHandheld.ReduceMotion ? FrontRoomsPhonePage.Map : (FrontRoomsPhonePage)(Mathf.FloorToInt(t / 2.6f) % 3);
+        if (previewPage >= 0) page = (FrontRoomsPhonePage)Mathf.Clamp(previewPage, 0, PageCount - 1);
+        else page = FrontRoomsHandheld.ReduceMotion ? FrontRoomsPhonePage.Map : (FrontRoomsPhonePage)(Mathf.FloorToInt(t / 2.6f) % PageCount);
         drawLift = 1f;
         // rect is the player's whole screen: the screen in pixels, scaled to fit it, stands at its bottom centre. The root is
         // the screen's size in pixels; its mask cuts the body below the bottom edge, as the game's screen does.

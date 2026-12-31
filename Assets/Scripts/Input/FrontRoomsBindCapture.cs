@@ -9,7 +9,7 @@ using BindCheck = FrontRoomsInput.BindCheck;
 /// iPhone or an iPad a pad's or a keyboard's own list heads CONTROLS while it is the scheme in hand, one row per target whose
 /// button is its control as bound. A or a tap on a row listens (its button reads PRESS A BUTTON / PRESS A KEY); the next
 /// control binds; a control another target has asks SWAP WITH BACK? (A, Enter or Space swaps; B, Esc or MENU cancels); a
-/// fixed or locked one says so for a moment (D-PAD UP IS FIXED, LS IS SPRINT'S) and listening goes on. The rules are the
+/// fixed or locked one says so for a moment (D-PAD UP IS FIXED, VIEW IS PHONE'S) and listening goes on. The rules are the
 /// desktop key map's (FrontRoomsInput.CheckBind, SwapInto); the desktop map pages keep their own capture
 /// (FrontRoomsKeyMapView.UpdateCapture), which this never touches. While it listens the game reads no physical input
 /// (SuspendGameplay), so the press being bound never also pauses, uses or goes back.

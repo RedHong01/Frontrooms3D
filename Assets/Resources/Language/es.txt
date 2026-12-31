@@ -93,11 +93,15 @@ HOLD USE · BREAK GLASS	MANTENER USAR · ROMPER CRISTAL
 HOLD keeps USE down to break a pane. TAP banks a little progress per tap, never faster than holding.	MANTENER deja USAR pulsado para romper un cristal. TOCAR acumula un poco de progreso por toque, nunca más rápido que mantener.
 HOLD keeps {0} down to break a pane. TAP banks a little progress per tap, never faster than holding.	MANTENER deja {0} pulsado para romper un cristal. TOCAR acumula un poco de progreso por toque, nunca más rápido que mantener.
 HOLD {0}	MANTENER {0}
+CLICK {0}	CLIC EN {0}	UNSIGNED (interaction 2026-12-24, Red 12-20 「同意推荐」: the new pad layout): AI draft; a stick's click where only words can stand, the title and pause legend ({0}: LS or L3)
 HOLD · FORWARD ONLY	MANTENER · SOLO HACIA DELANTE
+CLICK · FORWARD ONLY	CLIC · SOLO HACIA DELANTE	UNSIGNED (interaction 2026-12-24, Red 12-20 「同意推荐」: the new pad layout): AI draft; SPRINT's note on a tablet's CONTROLLER map, the shorter pair; the second half as HOLD's
+CLICK · RUNS TILL YOU EASE OFF	CLIC · CORRES HASTA QUE AFLOJES	UNSIGNED (interaction 2026-12-24, Red 12-20 「同意推荐」: the new pad layout): AI draft; SPRINT's note on the CONTROLLER map while it is a stick's click; CLIC as CLIC IZQUIERDO; aflojar eases the stick, soltar would read as letting go of the click
 HOLD · UNHEARD	MANTENER · SIN RUIDO
 HUNT	CAZA
 Higher is smoother but costs battery and heat. 40 FPS is a steady middle step here; iOS drops 120 in Low Power Mode or when hot.	Más alto es más fluido, pero gasta batería y calienta. 40 FPS es aquí un punto medio estable; iOS desactiva 120 en el modo de bajo consumo o si el dispositivo se calienta.	UNSIGNED (localization es 12-19, Red: 继续做本地化的翻译): was Más alto es más fluido, pero gasta batería y calienta. 40 FPS es aquí un punto medio estable; iOS quita 120 en bajo consumo o con calor.
 Hold it to run, forward only. Running is loud: it carries further than a walk.	Mantenla para correr, solo hacia delante. Correr hace ruido: se oye más lejos que caminar.	signed 叙事设计 90 K2; AI draft 2026-11-01
+Click it as you walk ahead and you run until you ease off, stop or turn aside. Running is loud: it carries further than a walk.	Haz clic en el stick al caminar hacia delante y correrás hasta que aflojes, te pares o te desvíes. Correr hace ruido: se oye más lejos que caminar.	UNSIGNED (interaction 2026-12-24, Red 12-20 「同意推荐」: the new pad layout): AI draft; SPRINT's sentence on the CONTROLLER map while it is a stick's click; how loud a run is, as in its HOLD and TOGGLE sentences
 Hold it to walk slowly. Slow steps are not heard; a normal walk is. A door still makes a sound.	Mantenla para caminar despacio. Los pasos lentos no se oyen; un paso normal, sí. Una puerta sigue haciendo ruido.	signed 叙事设计 90 K1; AI draft 2026-11-01
 How far the view turns for each point you drag. 100% turns 0.20° per point.	Cuánto gira la vista por cada punto que arrastras. 100% gira 0,20° por punto.
 How much close-ups, shakes and dips move the camera. OFF keeps the view still; everything still happens.	Cuánto mueven la cámara los primeros planos, sacudidas y cabeceos. DESACT. deja la vista quieta; todo sigue ocurriendo.	UNSIGNED (localization es 12-19, Red: 继续做本地化的翻译): was Cuánto mueven la cámara los primeros planos, sacudidas y caídas. DESACT. deja la vista quieta; todo sigue ocurriendo.
@@ -521,8 +525,6 @@ CHARGE AT AN OUTLET	CARGUE EN UN ENCHUFE	signed 叙事设计 2026-12-19 (97 sect
 RECHARGE	RECARGUE	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 NO SVC	SIN SEÑAL	signed 叙事设计 97 §3.3 (status line: 11 columns or fewer); phone world text, 97 §3; AI draft 2026-12-03
 PHONE	TELÉFONO	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
-TAB  ·  PHONE	TAB  ·  TELÉFONO	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
-RB  ·  PHONE	RB  ·  TELÉFONO	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 TAKE CHARGER	RECOGER CARGADOR	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 CHARGE PHONE	CARGAR TELÉFONO	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 NO CHARGER	SIN CARGADOR	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
@@ -733,6 +735,7 @@ STICK UP · LOOK UP	STICK ARRIBA · MIRAR ARRIBA	signed 叙事设计 2026-12-11 
 STICK UP · LOOK DOWN	STICK ARRIBA · MIRAR ABAJO	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
 # localization 2026-12-11 (run / slow-walk toggles, 交互设计 land_gait_toggles 17:28; Red 12-11 in chat local_4770431b: "批准落地"): rows for strings the code asks for and no table had.
 HOLD: you run while {0} is down. TOGGLE: {0} starts a run; {0} again, or stopping, ends it.	MANTENER: corres mientras mantienes {0}. ALTERNAR: {0} empieza a correr; {0} otra vez, o pararte, lo termina.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
+Click {0} as you walk and you run until you ease off. HOLD and TOGGLE are for keys and other buttons.	Haz clic en {0} al caminar y correrás hasta que aflojes. MANTENER y ALTERNAR son para las teclas y los demás botones.	UNSIGNED (interaction 2026-12-24, Red 12-20 「同意推荐」: the new pad layout): AI draft; the SPRINT row's sentence for a pad while SPRINT is a stick's click ({0}: LS or L3)
 HOLD: you walk slowly while {0} is down. TOGGLE: {0} starts the slow walk; {0} again, or a run, ends it.	MANTENER: caminas despacio mientras mantienes {0}. ALTERNAR: {0} empieza el paso lento; {0} otra vez, o correr, lo termina.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
 STAYS ON	ACTIVO	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
 TOGGLE · FORWARD ONLY	ALTERNAR · SOLO HACIA DELANTE	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins

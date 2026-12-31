@@ -27,6 +27,7 @@ In the pause, ends the run and goes straight back to the title; nothing asks fir
 Pauses the run and opens this page; Esc again goes back to the game. In a close-up it steps back; on a page like this one it goes back a level.
 Hold it to walk slowly. Slow steps are not heard; a normal walk is. A door still makes a sound.
 Hold it to run, forward only. Running is loud: it carries further than a walk.
+Click it as you walk ahead and you run until you ease off, stop or turn aside. Running is loud: it carries further than a walk.
 On the title screen, starts the run.
 The arrow keys walk too, whatever W A S D become, so the walk can never be lost.
 In a close-up, this fills the screen with what you are looking at, and again goes back.
@@ -236,8 +237,6 @@ DN
 PRESS A BUTTON
 # The in-game phone's words that reach T through a variable (97 §3, §3.1, §5; checked against the core in main, 2026-12-03).
 PHONE
-TAB  ·  PHONE
-RB  ·  PHONE
 TAKE CHARGER
 CHARGE PHONE
 NO CHARGER

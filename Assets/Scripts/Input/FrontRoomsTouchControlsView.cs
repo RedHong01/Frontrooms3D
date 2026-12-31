@@ -47,6 +47,9 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     // MapPad.
     RectTransform padClip;
     FrontRoomsKeyMapView padMap;
+    // Where the map's drawing stands across the list, and whether its row was open in the last frame.
+    readonly MotionValue padMapX = new MotionValue();
+    bool padMapSettled;
     bool padMapShown;
     // The list's width, height and bottom inset the map was last fitted to; on an unfold its scale is checked again.
     Vector3 padMapFitRoom;
@@ -232,6 +235,25 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     CanvasGroup textChipGroup, panelGroup;
     readonly MotionValue textChipAlpha = new MotionValue();
     readonly MotionValue panelAlpha = new MotionValue();
+    // The TEXT chip's button, left of its word while a pad or a keyboard is in hand (part 2, Red 12-20): one glyph of the HUD's
+    // solid chip, T on the keys (FrontRoomsInput binds it and no page moves it), on a pad the button SLOW is bound to, which TEXT
+    // rides on. The bar compares the paths' arrays by reference, so the pad's is made again only when SLOW moves: a steady frame
+    // makes nothing, a rebind redraws.
+    FrontRoomsPromptBar textKeyBar;
+    readonly FrontRoomsPromptBar.Prompt[] textKeyPrompt = new FrontRoomsPromptBar.Prompt[1];
+    static readonly string[] TextKeys = { "<Keyboard>/t" };
+    string textPadPath;
+    // SLOW's button is one a terminal reads itself, so in a terminal it does not turn the words (FrontRoomsTouchControls).
+    bool textPadTaken;
+    readonly MotionValue textKeyAlpha = new MotionValue();
+    // The chip's paper: past the word's caps on each side and over and under them (G10); past the button on its left.
+    const float TextChipPadX = 10f, TextChipPadY = 7f, TextKeyPad = 7f;
+    // The word's caps and what they were read for: Caps makes a string for its cache's key on every call, and the chip is placed
+    // every frame of a close-up.
+    Vector4 textChipCaps;
+    string textChipCapsWord;
+    Font textChipCapsFace;
+    float textChipCapsPpu;
 
     // ------------------------------------------------------ PH3's PHONE chip (教程设计 40 beat 1.1; 关卡设计's PhoneChipOffered)
     RectTransform phoneChipRoot;
@@ -245,7 +267,10 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     // The chip: its height; how long after it shows it takes taps; how long the hint row stays quiet before it shows; its
     // glide when TEXT reframes (the reframe's 0.40 to 0.55 s, met in the middle); the band past its sides that is its own.
     const float PhoneChipHeight = 30f, PhoneChipArm = .25f, PhoneChipQuiet = .3f, PhoneChipTravel = .475f, PhoneChipBand = 12f;
-    string panelKey;
+    // What the panel's words were laid out for.
+    string[] panelLines;
+    bool panelGlow;
+    int panelWide;
     float panelContentHeight;
     /// <summary>The placard's phosphor ink (平面视觉 G9): a glow line's colour and its 2 pt rule.</summary>
     static readonly Color Phosphor = Hex(0xD6DEBD);
@@ -752,6 +777,10 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         controlsGroup = controlsLayer.gameObject.AddComponent<CanvasGroup>();
         controlsGroup.alpha = 0f;
         controlsGroup.blocksRaycasts = false;
+        // The close-up's TEXT chip and its words have a layer of their own (2026-12-24): a pad's or a keyboard's first use sends the
+        // controls away whole (TickControlsSwitch), and TEXT is theirs as much as a finger's. In the controls' layer the panel they
+        // opened left with the stick: the camera made room for words that never showed.
+        var closeUpText = Layer("Close-up text");
         menuLayer = Layer("Menus");
         menuGroup = menuLayer.gameObject.AddComponent<CanvasGroup>();
 
@@ -762,7 +791,7 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         BuildSprintToggle(controlsLayer);
         BuildEdgeMark(controlsLayer);
         BuildAsideCue(controlsLayer);
-        BuildExamineText(controlsLayer);
+        BuildExamineText(closeUpText);
         BuildPhoneChip(controlsLayer);
         BuildMenus();
         BuildPeek();
@@ -868,7 +897,7 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         return outline;
     }
 
-    /// <summary>The TEXT chip and the transcript panel of a close-up (EXAMINE T6/T7; 平面视觉 G9/G10).</summary>
+    /// <summary>The TEXT chip with its button and the transcript panel of a close-up (EXAMINE T6/T7; 平面视觉 G9/G10).</summary>
     void BuildExamineText(Transform parent)
     {
         textChipRoot = Node("TEXT chip", parent, new Vector2(48f, 26f));
@@ -878,6 +907,14 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         textChipFill.sprite = FrontRoomsTouchSprites.Solid();
         textChipLabel = Txt("label", textChipRoot, "TEXT", bayon, 17, Paper, TextAnchor.MiddleCenter, new Vector2(80f, 22f));
         textChipKeyline = Keyline(textChipLabel, FrontRoomsHudStyle.KeylineDistance);
+        // Its button (TickTextKey), over the chip's paper: the HUD's solid chip, right-anchored, so whatever its shape it ends where
+        // the word's own paper begins.
+        textKeyBar = FrontRoomsPromptBar.Create(textChipRoot, plex, Paper, FrontRoomsHudStyle.KeylineColor, BarScale);
+        textKeyBar.Root.anchorMin = textKeyBar.Root.anchorMax = new Vector2(.5f, .5f);
+        textKeyBar.RightToLeft = true;
+        textKeyBar.Hud = true;
+        textKeyBar.Keyline = true;
+        textKeyBar.Group.alpha = 0f;
 
         panelRoot = Node("Transcript panel", parent, new Vector2(270f, 216f));
         panelGroup = panelRoot.gameObject.AddComponent<CanvasGroup>();
@@ -976,7 +1013,8 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     /// <summary>
     /// The TEXT chip shows in a close-up whose target has a transcript; while it is on, the panel shows the transcript: region
     /// heads (lines starting U+0002, 游戏视觉's format) in IBM Plex Mono 11/14 caps, lines in Source Serif 4 17/20, glow lines
-    /// (U+0001) in phosphor ink with a 2 pt rule, only below the ink gate. A drag on the panel scrolls it.
+    /// (U+0001) in phosphor ink with a 2 pt rule, only below the ink gate. A drag on the panel scrolls it. The chip and the panel
+    /// show with a finger, a pad or a keyboard in hand.
     /// </summary>
     void TickExamineText(FrontRoomsTouchLayout L)
     {
@@ -990,23 +1028,11 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         controls.TextChipShown = hasText;
         controls.TranscriptShown = on;
 
-        // The chip (G10): off, the paper word with the HUD keyline and no fill; on, a paper chip with the word in ink.
-        // With a pad or a keyboard the chip steps aside: Y (TRIANGLE) or T is TEXT.
-        var chipShown = hasText && !controls.ExternalInput;
-        textChipAlpha.To(chipShown ? 1f : 0f, Dur(chipShown ? .18f : .12f), chipShown ? Ease.OutCubic : Ease.InCubic);
+        // The chip stays whatever is in hand (Red 12-20): it is what says that this close-up has words, and beside its word stands
+        // the button that turns them (TickTextKey). It answers a tap with a pad in hand too.
+        textChipAlpha.To(hasText ? 1f : 0f, Dur(hasText ? .18f : .12f), hasText ? Ease.OutCubic : Ease.InCubic);
         textChipGroup.alpha = textChipAlpha;
-        var caps = Caps(textChipLabel);
-        // It gives way to a rounded corner or a cutout as the HUD does: eased, snapped while hidden.
-        var textChipGive = L.TextChipCenter - L.TextChipCenterBase;
-        GiveWay(textChipGiveX, textChipGive.x, textChipAlpha.Current < .01f);
-        GiveWay(textChipGiveY, textChipGive.y, textChipAlpha.Current < .01f);
-        textChipRoot.anchoredPosition = L.TextChipCenterBase + new Vector2(textChipGiveX, textChipGiveY);
-        textChipRoot.localScale = Vector3.one * (controls.PressedButton == FrontRoomsTouchControls.Button.TextChip ? .94f : 1f);
-        textChipFill.rectTransform.anchoredPosition = new Vector2(caps.x, caps.y);
-        textChipFill.rectTransform.sizeDelta = new Vector2(caps.z + 20f, caps.w + 14f);
-        textChipFill.color = WithAlpha(Paper, on ? 1f : 0f);
-        textChipLabel.color = on ? Ink : Paper;
-        textChipKeyline.enabled = !on;
+        if (hasText || textChipAlpha.Current > .001f) TickTextChip(L, hasText, on);
 
         // The panel (G9): the right 36 % of the safe area, a reading surface.
         panelAlpha.To(on ? 1f : 0f, Dur(on ? .18f : .12f), on ? Ease.OutCubic : Ease.InCubic);
@@ -1020,12 +1046,16 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         var glow = FrontRoomsInspectLook.OwnLight < GlowGate;
         if (on)
         {
-            var key = id + "|" + glow + "|" + Mathf.RoundToInt(rect.width) + "|" + lines.Length;
-            if (key != panelKey)
+            // By content: a terminal writes its words again for every page and every step of its bar, often with as many lines as the last
+            // (its next memo stood beside the words of the one before).
+            var wide = Mathf.RoundToInt(rect.width);
+            if (glow != panelGlow || wide != panelWide || !SameWords(lines, panelLines))
             {
                 BuildTranscript(lines, glow, rect.width);
-                panelKey = key;
+                panelGlow = glow;
+                panelWide = wide;
             }
+            panelLines = lines;
         }
         controls.TranscriptScrollMax = Mathf.Max(0f, panelContentHeight - rect.height);
         var scroll = Mathf.Clamp(controls.TranscriptScroll, 0f, controls.TranscriptScrollMax);
@@ -1036,6 +1066,92 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         panelFadeBottom.rectTransform.sizeDelta = new Vector2(rect.width, 12f);
         panelFadeTop.color = WithAlpha(CardColor, scroll > .5f ? .97f : 0f);
         panelFadeBottom.color = WithAlpha(CardColor, scroll < controls.TranscriptScrollMax - .5f ? .97f : 0f);
+    }
+
+    /// <summary>The TEXT chip while it shows or fades (G10): off, the paper word with the HUD keyline and no fill; on, a paper chip with
+    /// the word in ink. With a button beside the word the paper takes both in, so the two stay one control.</summary>
+    void TickTextChip(FrontRoomsTouchLayout L, bool shown, bool on)
+    {
+        var ppu = textChipLabel.pixelsPerUnit;
+        if (ppu != textChipCapsPpu || textChipLabel.text != textChipCapsWord || textChipLabel.font != textChipCapsFace)
+        {
+            textChipCaps = Caps(textChipLabel);
+            // Nothing measured yet: again next frame.
+            if (textChipCaps.z > 0f) { textChipCapsPpu = ppu; textChipCapsWord = textChipLabel.text; textChipCapsFace = textChipLabel.font; }
+        }
+        var caps = textChipCaps;
+        // It gives way to a rounded corner or a cutout as the HUD does: eased, snapped while hidden.
+        var textChipGive = L.TextChipCenter - L.TextChipCenterBase;
+        GiveWay(textChipGiveX, textChipGive.x, textChipAlpha.Current < .01f);
+        GiveWay(textChipGiveY, textChipGive.y, textChipAlpha.Current < .01f);
+        textChipRoot.anchoredPosition = L.TextChipCenterBase + new Vector2(textChipGiveX, textChipGiveY);
+        textChipRoot.localScale = Vector3.one * (controls.PressedButton == FrontRoomsTouchControls.Button.TextChip ? .94f : 1f);
+        var reach = TickTextKey(shown, new Vector2(caps.x - caps.z * .5f - TextChipPadX, caps.y));
+        // The button is pressed with the word. Held while a finger is on the chip: that touch has just sent the glyph away.
+        if (controls.PressedButton != FrontRoomsTouchControls.Button.TextChip)
+            controls.TextChipReach = reach > 0f ? Mathf.Max(0f, reach + caps.z * .5f + TextChipPadX - caps.x - L.TextChipHitSize * .5f) : 0f;
+        textChipFill.rectTransform.anchoredPosition = new Vector2(caps.x - reach * .5f, caps.y);
+        textChipFill.rectTransform.sizeDelta = new Vector2(caps.z + 2f * TextChipPadX + reach, caps.w + 2f * TextChipPadY);
+        textChipFill.color = WithAlpha(Paper, on ? 1f : 0f);
+        textChipLabel.color = on ? Ink : Paper;
+        textChipKeyline.enabled = !on;
+    }
+
+    /// <summary>
+    /// The button that turns TEXT, beside its word (part 2, plan 5.5): T with a keyboard in hand, with a pad SLOW's button as the
+    /// player bound it. None by touch, and none in a terminal that reads that button itself (A, B, X, LB, RB, MENU, the d-pad: the
+    /// touch layer drops TEXT's press there, FrontRoomsTouchControls.TerminalReads). It stands as the HUD's USE chip does beside its
+    /// verb, 10 pt from the word's caps, and never moves for a press or for the words: the glyph itself answers its button (the
+    /// accent, the wider keyline, the drop). The chip hangs at the screen's top right corner and has already cleared a rounded
+    /// corner or a camera there, so to the left of it the glyph is further into the safe area, inside the height of the chip's
+    /// paper and so clear of the words' panel under it.
+    /// <paramref name="edge"/>: the word's own paper's left edge and the caps' middle, from the chip's centre. Returns how far the
+    /// chip's paper reaches past that edge to hold the glyph, 0 without one.
+    /// </summary>
+    float TickTextKey(bool shown, Vector2 edge)
+    {
+        var slow = FrontRoomsInput.PathOf(FrontRoomsInput.Bind.PadSlow);
+        if (slow != textPadPath)
+        {
+            textPadPath = slow;
+            textPadTaken = FrontRoomsTouchControls.TerminalReads(slow);
+            textKeyPrompt[0] = FrontRoomsPromptBar.Prompt.Paths(TextKeys, new[] { slow }, null);
+        }
+        if (shown)
+        {
+            var taken = controls.Mode == FrontRoomsTouchControls.InputMode.Gamepad && textPadTaken && FrontRoomsInspectTerminal.Owns;
+            var there = controls.ExternalInput && !taken;
+            // There from the chip's first frame, so the two fade in as one; on its own when the device in hand changes under it.
+            if (textChipAlpha.Current < .01f) textKeyAlpha.Snap(there ? 1f : 0f);
+            else textKeyAlpha.To(there ? 1f : 0f, Dur(there ? .18f : .12f), there ? Ease.OutCubic : Ease.InCubic);
+        }
+        var alpha = textKeyAlpha.Current;
+        textKeyBar.Group.alpha = alpha;
+        if (alpha <= .001f && textKeyAlpha.Target < .5f) return 0f;
+        // Fading out for a finger it keeps the glyph it had: by touch the bar would draw the keys' T on its way out.
+        if (textKeyAlpha.Target > .5f && controls.ExternalInput)
+        {
+            textKeyBar.Set(textKeyPrompt);
+            textKeyBar.Tick();
+        }
+        var width = textKeyBar.Width;
+        if (width <= 0f) return 0f;
+        // Its left end and its band's foot on whole px, as the HUD's chip stands (FrontRoomsKeyHud.LayoutChipLine).
+        var px = Mathf.Max(.01f, FrontRoomsHandheld.PointScale);
+        var at = textChipRoot.anchoredPosition;
+        var half = textKeyBar.Root.sizeDelta.y * .5f;
+        var left = Mathf.Round((at.x + edge.x - width) * px) / px - at.x;
+        var foot = Mathf.Round((at.y + edge.y - half) * px) / px - at.y;
+        textKeyBar.Root.anchoredPosition = new Vector2(left + width, foot + half);
+        return (width + TextKeyPad) * alpha;
+    }
+
+    static bool SameWords(string[] a, string[] b)
+    {
+        if (ReferenceEquals(a, b)) return true;
+        if (a == null || b == null || a.Length != b.Length) return false;
+        for (var i = 0; i < a.Length; i++) if (a[i] != b[i]) return false;
+        return true;
     }
 
     /// <summary>Lays the transcript out top-down as on the board (EX01): 16 pt padding, 12 pt between regions, 4 pt between lines (G9).
@@ -4127,6 +4243,7 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         var barAlpha = 0f;
         var barRect = default(Rect);
         var barSlot = 0;
+        var barPath = false;
         while (rows.Count < slots.Count) rows.Add(null);
         for (var i = 0; i < slots.Count; i++)
         {
@@ -4234,13 +4351,19 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
             var barAt = new Vector2(-width * .5f - 14f, s.Fold > 0f ? firstY : 0f);
             // While cards are dealt every row's own bar is at 0 and one deal bar stands at the focused (or open) row, apart from
             // the cards, where the row's bar is at rest (SPEC §8.4).
-            r.Bar.color = WithAlpha(Accent, dealing ? 0f : barA);
-            r.Bar.rectTransform.sizeDelta = new Vector2(4f, rowBarH);
-            r.Bar.rectTransform.anchoredPosition = barAt;
+            // Option B (Red 12-20, spec 1.1 and 5.1): CONTROLLER's bar is the path, not the cursor, while its map is out: a 2 pt paper
+            // bar at the same left edge (and while the map folds away with the cursor gone); the 4 pt yellow bar once the row has the
+            // focus back. The open tab stays yellow.
+            var mapPath = row != null && row.Kind == FrontRoomsSettingsMenu.Kind.Page && s.Fold > 0f && (controls.MapUnfolded || !focus);
+            r.Bar.color = WithAlpha(mapPath ? Paper : Accent, dealing ? 0f : barA);
+            r.Bar.rectTransform.sizeDelta = new Vector2(mapPath ? 2f : 4f, rowBarH);
+            r.Bar.rectTransform.anchoredPosition = mapPath ? barAt - new Vector2(1f, 0f) : barAt;
             if (dealing && barA > barAlpha)
             {
                 barAlpha = barA;
-                barRect = new Rect(pos + barAt - new Vector2(2f, rowBarH * .5f), new Vector2(4f, rowBarH));
+                // As the row's own bar is at rest: the open map's row has the path's, 2 pt from the same left edge.
+                barPath = mapPath;
+                barRect = new Rect(pos + barAt - new Vector2(2f, rowBarH * .5f), new Vector2(mapPath ? 2f : 4f, rowBarH));
                 barSlot = SlotOf(i);
             }
             r.Underlay.color = WithAlpha(Paper, .07f * Mathf.Min(1f, s.Open * 1.5f));
@@ -4274,7 +4397,7 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         {
             dealBar.rectTransform.sizeDelta = barRect.size;
             dealBar.rectTransform.anchoredPosition = barRect.center;
-            dealBar.color = WithAlpha(Accent, barAlpha);
+            dealBar.color = WithAlpha(barPath ? Paper : Accent, barAlpha);
         }
         // A tablet's picture column is card 0 (SPEC §8.6): dealt with the first row, its x on the column, its alpha on detailGroup
         // (TickPhonePreview).
@@ -5295,7 +5418,7 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
     }
 
     /// <summary>CONTROLLER's map in its row (E4c; SETTINGS_MOTION.md: "On the phone the controller fills the 710 pt list"): made
-    /// once the row is listed, folded and hidden, under its own clip in the list's mask, as wide as the list, its words at the touch
+    /// once the row is listed, folded and hidden, under its own clip in the list's mask, as wide as that mask, its words at the touch
     /// sizes; the clip is the part of the row unfolded so far, so the graph fades in only there (as the desktop's, VL487 D-3). It
     /// plays its reveal as the model unfolds it and its fade as it folds; the model reads where it is for taps and the list's
     /// follow.</summary>
@@ -5384,16 +5507,27 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         // The row's top on screen; the clip is its unfolded part, from under its head down to its foot as it is now.
         var top = slot.Rect.yMax + controls.SettingsScroll;
         var shownH = Mathf.Max(0f, slot.Rect.height - slot.Rest);
-        var clip = new Rect(list.x - 16f, top - slot.Rest - shownH, list.width + 24f, shownH);
+        // As wide as the list's mask, 16 pt past the list on both sides: the drawing is fitted to the list by its labels at rest,
+        // and a wider bar (the cursor's hint, a socket, a frame) has this much beside it before it stands in over its leader
+        // (KeyMapView's Room, which reads this clip). Not on into a tablet's picture column, empty while the map is out: the mask
+        // is the group switch's old hand's too (DealOut), and a listening label on the right would gain only what it steps in (14 pt
+        // in English).
+        var clip = new Rect(list.x - 16f, top - slot.Rest - shownH, list.width + 32f, shownH);
         padClip.anchoredPosition = clip.center - listMaskRect.center;
         padClip.sizeDelta = clip.size;
-        // Centred on the list on whole points, and inside it at both sides wherever it fits (FitPadMap; a chosen label's note can
-        // change its width meanwhile: PRESS A BUTTON, a flash).
+        // Centred on the list on whole points, and inside it at both sides wherever it fits (FitPadMap). The Bounds are the labels at
+        // rest, each under its own note (option B, 12-20), so neither the choice, a flash, listening nor asking moves the drawing or
+        // its scale; a bind that sends a label to the other column can change them.
         var x = Mathf.Round(list.x + (list.width - b.width) * .5f - b.x);
         var xFrom = Mathf.Ceil(list.x - b.x - .001f);
         var xTo = Mathf.Floor(list.xMax - b.xMax + .001f);
         if (xFrom <= xTo) x = Mathf.Clamp(x, xFrom, xTo);
-        var origin = new Vector2(x, Mathf.Round(top - slot.Rest - PadMapPad + b.y));
+        // A swap that sends a longer label to the other column moves the drawing: in 0.22 s, never in one frame (USE with SLOW was a jump of
+        // 30 pt on an iPad); at once under Reduce Motion, and on an unfold, a new list size or another language.
+        if (padMapSettled && !changed && slot.Fold >= 1f && !Reduced) padMapX.To(x, .22f, Ease.OutCubic);
+        else padMapX.Snap(x);
+        padMapSettled = slot.Fold >= 1f;
+        var origin = new Vector2(Mathf.Round(padMapX.Current), Mathf.Round(top - slot.Rest - PadMapPad + b.y));
         padMap.PlaceAt(origin.x - clip.xMin, clip.yMax - origin.y);
         padMap.Animate();
         // The chosen callout's note under the drawing on the phone, brighter while it listens: centred on the pad's middle, half
@@ -5416,8 +5550,8 @@ public sealed class FrontRoomsTouchControlsView : MonoBehaviour
         controls.PadMapChosenRect = new Rect(origin.x + cr.x, origin.y - cr.yMax, cr.width, cr.height);
     }
 
-    /// <summary>Sets the map to the largest scale, at most 1.45x and at least .3x, at which its Bounds (every label with its bar where
-    /// Declutter put it, every part) lie inside the list's width with the drawing on whole points, and on the phone within
+    /// <summary>Sets the map to the largest scale, at most 1.45x and at least .3x, at which its Bounds (every label with its resting
+    /// bar where Declutter put it, every part) lie inside the list's width with the drawing on whole points, and on the phone within
     /// <paramref name="tall"/>. The words keep their size while the drawing scales, so the Bounds grow along a line that does not
     /// start at 0, and the scale times room over size falls short of it (11-04: three such passes left an iPad's map 6 pt wider than
     /// its list, the USE bar 2.6 pt past its right edge and MOVE's 3.6 pt past its left). From 1x each try aims where the line

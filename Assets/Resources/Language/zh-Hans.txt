@@ -93,11 +93,15 @@ HOLD USE · BREAK GLASS	按住使用 · 砸玻璃
 HOLD keeps USE down to break a pane. TAP banks a little progress per tap, never faster than holding.	按住：一直按住“使用”来砸碎玻璃。点按：每点一下累积一点进度，不会比按住更快。
 HOLD keeps {0} down to break a pane. TAP banks a little progress per tap, never faster than holding.	按住：一直按住 {0} 来砸碎玻璃。点按：每按一下累积一点进度，不会比按住更快。
 HOLD {0}	按住 {0}
+CLICK {0}	按下 {0}	UNSIGNED (interaction 2026-12-24, Red 12-20 「同意推荐」: the new pad layout): AI draft; a stick's click where only words can stand, the title and pause legend ({0}: LS or L3)
 HOLD · FORWARD ONLY	按住 · 只能向前
+CLICK · FORWARD ONLY	按下 · 只能向前	UNSIGNED (interaction 2026-12-24, Red 12-20 「同意推荐」: the new pad layout): AI draft; SPRINT's note on a tablet's CONTROLLER map, the shorter pair; the second half as HOLD's
+CLICK · RUNS TILL YOU EASE OFF	按下 · 一直奔跑，放松摇杆即停	UNSIGNED (interaction 2026-12-24, Red 12-20 「同意推荐」: the new pad layout): AI draft; SPRINT's note on the CONTROLLER map while it is a stick's click; 按下 beside 按住 (HOLD); 放松摇杆 eases the stick, 松开 would read as letting go of the click
 HOLD · UNHEARD	按住 · 不被听见
 HUNT	猎杀
 Higher is smoother but costs battery and heat. 40 FPS is a steady middle step here; iOS drops 120 in Low Power Mode or when hot.	越高越流畅，但更耗电、更发热。40 FPS 是稳定的中间档；低电量模式下或机身过热时，iOS 会取消 120 FPS。
 Hold it to run, forward only. Running is loud: it carries further than a walk.	按住奔跑，只能向前。奔跑声很响：比走路传得更远。	UNSIGNED (localization zh-Hans 12-19, Red: 继续做本地化的翻译): was 按住奔跑，只能向前。跑步很响：比走路传得更远。; signed 叙事设计 90 K2; AI draft 2026-11-01
+Click it as you walk ahead and you run until you ease off, stop or turn aside. Running is loud: it carries further than a walk.	向前走时按一下，就会一直奔跑，直到你放松摇杆、停下或往侧面走。奔跑声很响：比走路传得更远。	UNSIGNED (interaction 2026-12-24, Red 12-20 「同意推荐」: the new pad layout): AI draft; SPRINT's sentence on the CONTROLLER map while it is a stick's click; how loud a run is, as in its HOLD and TOGGLE sentences; 按一下 as in the TOGGLE sentence: one press, not a hold
 Hold it to walk slowly. Slow steps are not heard; a normal walk is. A door still makes a sound.	按住慢走。慢走的脚步不会被听见；正常走路会。门仍会发出声音。	signed 叙事设计 90 K1; AI draft 2026-11-01
 How far the view turns for each point you drag. 100% turns 0.20° per point.	每拖动一个屏幕点，视角转动的幅度。100% 时每点转 0.20°。	UNSIGNED (localization zh-Hans 12-19, Red: 继续做本地化的翻译): was 每拖动一点时视角转动的幅度。100% 时每点转 0.20°。
 How much close-ups, shakes and dips move the camera. OFF keeps the view still; everything still happens.	特写、震动和下沉对镜头的影响程度。关闭后视角保持不动，事件照常发生。
@@ -521,8 +525,6 @@ CHARGE AT AN OUTLET	请到插座充电	signed 叙事设计 2026-12-19 (97 sectio
 RECHARGE	请充电	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 NO SVC	无服务	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 PHONE	手机	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
-TAB  ·  PHONE	TAB  ·  手机	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
-RB  ·  PHONE	RB  ·  手机	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 TAKE CHARGER	拾取充电器	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 CHARGE PHONE	给手机充电	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
 NO CHARGER	无充电器	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
@@ -733,6 +735,7 @@ STICK UP · LOOK UP	摇杆上推 · 抬头	signed 叙事设计 2026-12-11 (50 §
 STICK UP · LOOK DOWN	摇杆上推 · 低头	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
 # localization 2026-12-11 (run / slow-walk toggles, 交互设计 land_gait_toggles 17:28; Red 12-11 in chat local_4770431b: "批准落地"): rows for strings the code asks for and no table had.
 HOLD: you run while {0} is down. TOGGLE: {0} starts a run; {0} again, or stopping, ends it.	按住：按住 {0} 时奔跑。切换：按 {0} 开始奔跑；再按 {0} 或停下即结束。	UNSIGNED (localization zh-Hans 12-19, Red: 继续做本地化的翻译): was “按住”：按住 {0} 时奔跑。“切换”：按 {0} 开始奔跑；再按 {0} 或停下即结束。; signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
+Click {0} as you walk and you run until you ease off. HOLD and TOGGLE are for keys and other buttons.	走路时按一下 {0}，就会一直奔跑，直到你放松摇杆。“按住”和“切换”用于按键和其他按钮。	UNSIGNED (interaction 2026-12-24, Red 12-20 「同意推荐」: the new pad layout): AI draft; the SPRINT row's sentence for a pad while SPRINT is a stick's click ({0}: LS or L3)
 HOLD: you walk slowly while {0} is down. TOGGLE: {0} starts the slow walk; {0} again, or a run, ends it.	按住：按住 {0} 时慢走。切换：按 {0} 开始慢走；再按 {0} 或奔跑即结束。	UNSIGNED (localization zh-Hans 12-19, Red: 继续做本地化的翻译): was “按住”：按住 {0} 时慢走。“切换”：按 {0} 开始慢走；再按 {0} 或奔跑即结束。; signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
 STAYS ON	保持开启	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
 TOGGLE · FORWARD ONLY	切换 · 只能向前	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins

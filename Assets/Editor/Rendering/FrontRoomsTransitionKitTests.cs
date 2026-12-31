@@ -216,6 +216,35 @@ public static class FrontRoomsTransitionKitTests
         return string.Join("|", parts);
     }
 
+    /// <summary>12-24, the white spot: a vertex normal without a length is a NaN pixel in FrontRooms/Surface and 300 px of bloom.
+    /// The torn paper's edge had them (Vector3.normalized gives zero for a face under 10 mm2). Every mesh of the built map.</summary>
+    static void CheckNormals(GameObject root, string tier)
+    {
+        int meshes = 0, vertices = 0, bad = 0;
+        var where = new Dictionary<string, int>();
+        foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
+        {
+            if (mf.sharedMesh == null || mf.sharedMesh.vertexCount == 0) continue;
+            meshes++;
+            // the Editor's own reader: it also reads a mesh whose copy on the CPU has been let go
+            using (var data = MeshUtility.AcquireReadOnlyMeshData(mf.sharedMesh))
+            using (var normals = new Unity.Collections.NativeArray<Vector3>(data[0].vertexCount, Unity.Collections.Allocator.Temp))
+            {
+                if (!data[0].HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Normal)) continue;
+                data[0].GetNormals(normals);
+                foreach (var n in normals)
+                {
+                    vertices++;
+                    if (n.sqrMagnitude > .25f) continue;   // false for NaN too
+                    bad++;
+                    int had; where.TryGetValue(mf.name, out had); where[mf.name] = had + 1;
+                }
+            }
+        }
+        Check(vertices > 0 && bad == 0, "meshes, " + tier + ": every vertex normal has its length (" + bad + " of " + vertices + " without, in " + meshes + " meshes"
+            + (bad > 0 ? ": " + string.Join(", ", where.OrderByDescending(k => k.Value).Take(6).Select(k => k.Key + " " + k.Value)) : "") + ")");
+    }
+
     static void Built(List<GameObject> roots, List<FrontRoomsLevelProfile> profiles)
     {
         var shotArea = new Vector3(793.5f, 0f, 601.5f);
@@ -231,6 +260,7 @@ public static class FrontRoomsTransitionKitTests
         int KitWith(GameObject root, Material m) => root.GetComponentsInChildren<Transform>(true).Where(t => t.name == "Transitions").SelectMany(t => t.GetComponentsInChildren<MeshRenderer>(true)).Count(r => m != null && r.sharedMaterial == m);
         var pickCove = KitWith(pick.root, cove);
         Check(FrontRoomsTransitionKit.TransitionMesh.NonFinite == 0, "meshes: no kit triangle with a non-finite corner (" + FrontRoomsTransitionKit.TransitionMesh.NonFinite + " dropped)");
+        CheckNormals(pick.root, "desktop");
         Check(renderers > 0 && FrontRoomsTransitionKit.FrameKit.Count.portals + FrontRoomsTransitionKit.FrameKit.Count.casedArches + FrontRoomsTransitionKit.FrameKit.Count.doorFrames > 0,
             "the kits build on today's map (" + renderers + " kit renderers, " + props + " props; " + FrontRoomsTransitionKit.FrameKit.Count + ")");
 
@@ -283,6 +313,7 @@ public static class FrontRoomsTransitionKitTests
             + "; props " + FrontRoomsTransitionKit.StatProps + ", cells " + FrontRoomsTransitionKit.StatCellsTaken + ", pieces " + FrontRoomsTransitionKit.StatPiecesTaken + ")");
         Check(FrontRoomsTransitionKit.StatTris < pickTris, "phone tier: fewer kit triangles than the desktop (paper and fray at " + FrontRoomsTransitionKit.PhoneStepMm + " mm): "
             + FrontRoomsTransitionKit.StatTris + " vs " + pickTris);
+        CheckNormals(phone.root, "phone tier");
         var phoneProps = phone.root.GetComponentsInChildren<Transform>(true).Where(t => t.name.StartsWith("Renovation prop")).ToList();
         int lod1Lead = 0, withLods = 0;
         foreach (var t in phoneProps)

@@ -997,7 +997,7 @@ public static partial class FrontRoomsTransitionKit
         {
             if (!Finite(a) || !Finite(b) || !Finite(c2) || !Finite(d)) { Count("dropped non-finite"); return; }
             var face = Vector3.Cross(b - a, d - a);
-            var nn = face.sqrMagnitude > 1e-12f ? face.normalized : nrm;
+            var nn = face.sqrMagnitude > 1e-12f ? FrontRoomsSurfaces.FaceNormal(face, nrm) : nrm;   // the lip's quads are 1 to 40 mm2
             if (Vector3.Dot(nn, nrm) < 0f) nn = -nn;
             var i = r.v.Count;
             r.v.Add(a); r.v.Add(b); r.v.Add(c2); r.v.Add(d);

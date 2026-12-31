@@ -10,7 +10,8 @@
   - No video was watched frame by frame, so no timestamp is given anywhere.
   - Their notes (about 390 KB, every source tagged) stay outside the repo, in the 游戏视觉 session's notes folder: `~/Library/Application Support/Claude/side-session-notes/local_e781f716-7aaa-41c3-80af-2398edf64a15/research_notes/恐怖游戏 墙面威胁标记 调研/`.
   - Project facts were read in main, read-only, on 12-19.
-- **Status:** research only. Nothing was built, and no project file other than this one was changed.
+- **Status:** the research of 12-19, kept as it was written. The wall damage that came out of it has been in main since 2026-12-20: read "What was built", after the films, before using Parts 4 and 5 as a plan.
+- **Settled since:** three choices the Conclusion leaves open. Walls may show the Relay within 12 m and in sight, the rooms it has walked through stay bare, and the dark circuits are retired (RULES rule 11; A110, A113, A115).
 - **Where it lives:** `Frontrooms3D/Documentation/research/wallpaper_motion/`, beside `32_pattern_native_hints.md`. Project paths below start at the `Frontrooms3D/` root, except the chase-signals doc, which is in the course folder's own `Documentation/Course/`.
 - **Companion:** the chase-signals doc decides what each signal says: W1-W3, R1-R3 and the ladder. This doc supplies the wall's art for it.
 
@@ -766,8 +767,8 @@ The strongest single finding is that W2 does two jobs. It is the wall's "where i
 
 **Why these films.**
 - Red asked for them in this side session: 「先拍 D1 和 D2 给我看」, then 「Yes, you film them」.
-- Elsewhere the same morning he chose W1: rule 11 changed, and 「暗电路交给 W1 的痕迹」 (relayed by the course line).
-- So the films double as the W1 / W2 comparison he asked for in the course chat (09:28).
+- Elsewhere the same morning Red chose W1: rule 11 changed, and 「暗电路交给 W1 的痕迹」 (relayed by the course line).
+- So the films double as the W1 / W2 comparison Red asked for in the course chat (09:28).
 
 **How they were made.**
 - A clone-only component drives 游戏视觉's v3 FRPeel (`proto_v3_patch.py`) through its globals.
@@ -778,7 +779,7 @@ The strongest single finding is that W2 does two jobs. It is the wall's "where i
 - proj_unlock was restored after each batch.
 - Scripts: `W/structures_assets/threat_marks/` (FrontRoomsThreatMarksProto.cs, threat_films_patch.py, run_threat_films.zsh).
 
-**Films** (in `~/FrontRooms_Internal/visual/films/`, the internal disk):
+**Films** (in `~/FrontRooms_Internal/visual/films/`, since 12-19 a link to the Mac2026 drive):
 - Side by side, D1 = W2 left, D2 = W1 right: `threat_compare_{today,v2}_{l0,office}_d1_left_d2_right.mp4`.
 - A still sheet: `threat_compare_today_sheet.jpg`.
 - Single films with data strips: `filmsThreat{today,v2}{l0,office}{d1,d2}/`.
@@ -809,6 +810,52 @@ The strongest single finding is that W2 does two jobs. It is the wall's "where i
   - Fresh traces stay where it stood at the glass for 45-90 s.
   - The traces never flicker, and they are static under Reduce Motion.
 - **交互设计 · 手机地图.** W1 changes only lamp brightness or overrides, never the lamp mode (Off or Dead). The phone's dark style follows the mode, so a mode change would put a radar on the phone.
+
+## What was built (12-19 to 12-20)
+
+Red saw the films above and asked for more than ink and shading: 「…去做真实的墙面剥脱，或者墙纸脱落的那种效果。就像是我们在run房间做的那种砖块重组一样，更佳organic也更昂贵的做法…」. So Part 4's painted peel was dropped. What is in main is real geometry, made from the walls' own material.
+
+**Red's words that shaped it** (12-19 and 12-20, in this line's chats)
+
+| on | words |
+|---|---|
+| the office's cracks | 「…裂开的太小太细，以至于看起来像是蜂窝…纹路应该横跨更大的区域，间隔更大一些。…」, then 「目前的这个纹路不能太像是玻璃碎裂的纹路，要考虑基于墙面材料的曲折」 |
+| the paper | 「…首先让它的物理权重看上去更加合理一些…」 |
+| the office's wall and size | drywall behind the paint (「选这个」), the large loss (「用 B 大的」) |
+| the backs of what peels | 「这边墙皮背面的纹理还有质感记得也要做，不要只有正面」 |
+| approval | the wallpaper: 「可以，这个墙纸没问题了。直接进入主项目」; the office: 「进主工程」 |
+| what it means | rooms the Relay has walked through lose their paper, in the end all of it, and show no arrows; nothing is taken away there: 「只用墙纸提示」 |
+
+**What is in main** (landed 2026-12-20: wallpaper 02:17, rooms 03:21, office paint 03:36, a review's fixes 04:52; compared again on 12-24: unchanged)
+
+- **Where:** `Assets/Scripts/Rendering/WallDamage/` (9 scripts) and `Assets/Resources/WallDamage/` (three recordings of the wallpaper, one of the office, their maps and materials). One switch: `FrontRoomsWallDamage.On`.
+- **Recorded, not simulated.** The prototype moves the paper as a simulated sheet (26 ms a frame on average, 110 ms at worst) and needs 1 to 2.3 s to build one office wall. So the filmed result is recorded and played back, at about 0.06 ms a frame on average and 1 ms at worst (in the Editor, on an M-series Mac).
+- **In view:** where the Relay lingers 3 s or more, one wall comes down in about 19 s. What has fallen is gone once the player has seen it and left. The stripped wall stays.
+- **Out of view:** a room it has walked in for 1.5 s loses its wallpaper by the roll, in the Office its paint in ragged patches, only while the player is away and sees none of it. About 55, 75, 90 and 100 % is bare, by the player's visits (paint: 55, 75, 92 and 100 %), until the floor changes.
+- **Never stripped,** so that a bare wall never lies: the start area, the stairwell, the EXIT's surroundings, the station, a Run! room, the Office room with the terminal, and any room with an untaken zone key or the player's phone in it. Zones other than Level 0 and the Office keep their walls.
+- **Not checked:** a real phone, a player build, a long run with many stripped rooms, the title's warm pass. Phones show the bare board alone. On WebGL it is off.
+- **The rule:** RULES rule 11 (Walls, Arrows) and A115 in `Documentation/system_design/systems.json`.
+- **To change it:** the end of `W/structures_assets/threat_marks/prod/CONTRACT.txt` lists the numbers to turn, the film and check scripts and the packaging.
+
+**The game's four wall materials.** Red asked for more photos, centred on these: 「给我多寻找和下载一些例图，并且这个research应该主要围绕在我游戏中的这几种墙壁材料中」.
+
+| material | stands in | how it really fails | in the game |
+|---|---|---|---|
+| **A. Vinyl wallpaper** on primed drywall (`L0_Wallpaper`, `Exit_Wallpaper`) | Level 0, the EXIT | Lifts first at seams, corners and the ceiling line. Whole widths let go as one heavy sheet and stand 4-12 cm off the wall in cones and bells. Free ends are torn, only seams stay straight. It lands curled, never flat. | built, for Level 0 |
+| **B. Latex paint** on textured gypsum board (`Office_Wall`, `Station_Wall`) | the Office, the station | One long crack with branches; only the board joints run straight. Paint rarely falls as plates between cracks: it tears out as one lobed loss of 0.5-1 m, and the film hangs for 1-3 s before it drops. Older coat, primer, compound and torn board show in steps. | built, for the Office |
+| **C. Painted concrete block** (`Stair_Block`, `RunB_Block*`) | the stairwell, Run! B | The crack climbs the joints like stairs, one 0.2 m course per half block, never through a block. Paint lets go along the joints. Salt blisters the lowest 0.3-0.6 m. | not built |
+| **D. Painted hospital wall** (`Run_Wall`) | Run! rooms | Water comes first. Then the built lines crack: the rail, the ceiling line, the corners over the doors. Above the rail plates of 20-50 cm cup, below it shards of 5-30 cm curl. | not built |
+
+**C and D stay whole, by the rule of 12-20.** A bare wall says: it has been here, and nothing is left here for you. The stairwell is the safe zone, where the Relay never comes, and a Run! room counts as holding something for the player. Damage there would make the sign lie. If Red ever wants it as set dressing that cannot be taken for the sign, `DAMAGE_BY_MATERIAL.md` C3 and D3 rank the steps. The photos for D are European and Namibian masonry hospitals, so only part of them fits a US corridor of 1990.
+
+**The wall under the finish, around 1990,** was paper-faced gypsum board with taped joints and compound, not cement (high confidence; the primer and the paste's colour are less sure). Bare block belongs to stairs, service corridors and low buildings. That is why the bare walls in the game show board with joints every 1.2 m.
+
+**Evidence** (W = `/Volumes/Mac2026/Projects/FrontRooms/Work/FrontRoomsVisualWork`; internal reference only, never in the repo)
+
+- **Photos:** `W/structures_assets/threat_marks/refs/wall_cracks/` (15, general) and `refs/materials/` (46 in four folders, 8 of them Poly Haven scans). The `SOURCES` files beside them give each photo's source and licence.
+- **Videos:** `refs/videos/` (10 clips: paper stripped by hand, hanging, falling and peeling by itself, and torn board; for frame analysis only; `SOURCES.md`).
+- **Analysis:** `refs/analysis/DAMAGE_BY_MATERIAL.md`, `ANALYSIS.md` (cracks), `WALLPAPER_FROM_VIDEO.md` and `paper_physics.md`.
+- **The 1990 report:** `~/Library/Application Support/Claude/side-session-notes/local_e781f716-7aaa-41c3-80af-2398edf64a15/reports/1990年墙体基层质感.md`.
 
 ## SOURCES
 

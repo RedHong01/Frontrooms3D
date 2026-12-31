@@ -135,7 +135,7 @@ public static class FrontRoomsStationTrim
 
         public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d)
         {
-            var normal = Vector3.Cross(b - a, c - a).normalized;
+            var normal = FrontRoomsSurfaces.FaceNormal(Vector3.Cross(b - a, c - a), Vector3.up);
             var i = v.Count;
             foreach (var p in new[] { a, b, c, d })
             {
