@@ -1,4 +1,7 @@
 #include "FrontRoomsAmbientToneMaterial.h"
+#include "FrontRoomsPairStrip.h"
+#include "FrontRoomsTitleLightMaterial.h"
+#include "FrontRoomsWallRows.h"
 #include "../../../UnrealCore/FrontRoomsTitleLightGate.hpp"
 
 #include "Components/PostProcessComponent.h"
@@ -83,6 +86,7 @@ void FrontRoomsAmbientToneMaterial::UpdateTitle(UMaterialInstanceDynamic& Materi
     Material.SetVectorParameterValue(TitleArea,
         FLinearColor(Gate.center, Gate.lines[0], Gate.count, Gate.tone ? 1.f : 0.f));
     if (!Gate.tone || bMaskOnly) return;
+    FrontRoomsTitleLightMaterial::SetGate(Material, Gate);
     for (int32 Index = 0; Index < Gate.count; ++Index)
     {
         const auto& Room = Gate.rooms[Index];
@@ -141,6 +145,7 @@ float u = (p.x * 0.01 - TitleArea.y) / 12.0;
 bool inTitle = TitleArea.w > 0.5 && abs(p.y * 0.01 - TitleArea.x) < 5.75 &&
     p.z > -170.0 && p.z < 290.0 && u > 0.0 && u < TitleArea.z;
 float3 roomTone;
+float3 strip = 0.0;
 )FR");
 
     constexpr TCHAR TitleShader[] = TEXT(R"FR(
@@ -189,7 +194,7 @@ roomTone = room.rgb * lerp(AmbientShare.x, AmbientShare.y, fill) / lerp(0.3, 1.0
 // The authored trilight is symmetric around the vertical axis. UE Z is Unity's Y.
 float z = normal.z;
 float3 radiance = max(0.0, ProbeConstant.rgb + ProbeVertical.rgb * z + ProbeQuadratic.rgb * (z*z));
-float3 ambientDiffuse = DiffuseColor.rgb * saturate(MaterialOcclusion.r) * radiance * roomTone;
+float3 ambientDiffuse = DiffuseColor.rgb * saturate(MaterialOcclusion.r) * (radiance * roomTone + strip);
 return SceneColor.rgb + ambientDiffuse;
 )FR");
 
@@ -226,6 +231,16 @@ return SceneColor.rgb + ambientDiffuse;
         Connect(Node, Name, *Param, 5);
     }
 
+    bool TextureParameter(UMaterial& Material, UMaterialExpressionCustom& Node, FName Name, int32 Y)
+    {
+        auto* Texture = Add<UMaterialExpressionTextureObjectParameter>(Material, -520, Y);
+        Texture->ParameterName = Name;
+        Texture->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
+        Texture->SamplerType = SAMPLERTYPE_Color;
+        Connect(Node, Name, *Texture);
+        return Texture->Texture != nullptr;
+    }
+
     bool SaveAmbient(FrontRoomsAmbientToneMaterial::ERegion Region)
     {
         const bool bTitle = Region == FrontRoomsAmbientToneMaterial::ERegion::Title;
@@ -248,12 +263,12 @@ return SceneColor.rgb + ambientDiffuse;
         auto* Node = Add<UMaterialExpressionCustom>(*Material, 0, 0);
         Node->Description = TEXT("Unity trilight diffuse contribution");
         Node->Code = SharedShader;
-        if (bTitle) Node->Code += TitleShader;
+        if (bTitle) Node->Code += TitleShader + FrontRoomsPairStrip::TitleShader();
         else
         {
             Node->Code += TEXT("\nif (inTitle) return SceneColor.rgb;\n");
             if (bRun) Node->Code += RunShader;
-            Node->Code += MapShader;
+            Node->Code += MapShader + FrontRoomsPairStrip::MapShader();
         }
         Node->Code += AmbientShader;
         Node->OutputType = CMOT_Float3;
@@ -274,19 +289,20 @@ return SceneColor.rgb + ambientDiffuse;
         {
             for (int32 Index = 0; Index < UE_ARRAY_COUNT(TitleCoefficients); ++Index)
                 Parameter(*Material, *Node, TitleCoefficients[Index], FLinearColor::White, 1070 + Index * 130);
+            using FrontRoomsTitleLightMaterial::GateParameters;
+            for (int32 Index = 0; Index < UE_ARRAY_COUNT(GateParameters); ++Index)
+                Parameter(*Material, *Node, GateParameters[Index], FLinearColor::Transparent, 1720 + Index * 130);
         }
         else
         {
             Parameter(*Material, *Node, MapGrid, FLinearColor::Transparent, 1070);
             Parameter(*Material, *Node, MapAxes, FLinearColor::Transparent, 1200);
             Parameter(*Material, *Node, AmbientShare, FLinearColor(.3f, 1.f, 0.f, 0.f), 1980);
-            auto* Cells = Add<UMaterialExpressionTextureObjectParameter>(*Material, -520, 1330);
-            Cells->ParameterName = RoomCells;
-            Cells->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
-            if (!Cells->Texture) return false;
-            Cells->SamplerType = SAMPLERTYPE_Color;
-            Connect(*Node, RoomCells, *Cells);
+            if (!TextureParameter(*Material, *Node, RoomCells, 1330) ||
+                !TextureParameter(*Material, *Node, FrontRoomsWallRows::RowParameter, 2110)) return false;
         }
+        Parameter(*Material, *Node, FrontRoomsPairStrip::Parameter, FLinearColor::Transparent, 2240);
+        if (!TextureParameter(*Material, *Node, FrontRoomsPairStrip::TableParameter, 2370)) return false;
 
         if (bRun)
         {

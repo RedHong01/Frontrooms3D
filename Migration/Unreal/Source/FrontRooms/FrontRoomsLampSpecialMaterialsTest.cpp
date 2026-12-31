@@ -4,6 +4,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "FrontRoomsProceduralLighting.h"
+#include "FrontRoomsSquareLamps.h"
 #include "../../../UnrealCore/FrontRoomsMapGenerator.hpp"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/Engine.h"
@@ -29,14 +30,14 @@ bool FFrontRoomsLampSpecialMaterialsTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Wall box material tint is not applied twice to per-fixture RGB"),
         RelativeGlowDrive(EPart::WallBoxGlow, FLinearColor(1.5f, 1.62f, 1.68f)).Equals(FLinearColor::White));
 
-    for (const auto Part : {EPart::PendantGlow, EPart::WallBoxGlow, EPart::TrofferSoil})
+    for (const auto Part : {EPart::PendantGlow, EPart::WallBoxGlow, EPart::TrofferSoil, EPart::SquareSoil})
     {
         auto* Mesh = LoadMesh(Part);
         auto* Material = LoadMaterial(Part);
         if (!TestTrue(TEXT("The native lamp material and actual imported mesh both exist"), Mesh && Material)) return false;
         const int32 Slot = FindSlot(*Mesh, Part);
         TestTrue(TEXT("The original named FBX slot keeps the bound material"), Slot != INDEX_NONE && Mesh->GetMaterial(Slot) == Material);
-        const auto Expected = Part == EPart::TrofferSoil ? BLEND_Modulate : BLEND_Additive;
+        const auto Expected = Part == EPart::TrofferSoil || Part == EPart::SquareSoil ? BLEND_Modulate : BLEND_Additive;
         TestEqual(TEXT("The native material uses the authored compositing operation"), Material->GetBlendMode(), Expected);
     }
 
@@ -53,7 +54,9 @@ bool FFrontRoomsLampSpecialMaterialsTest::RunTest(const FString& Parameters)
             for (int32 DY = 0; DY < MapConstants::ChunkCells; ++DY)
                 for (int32 DX = 0; DX < MapConstants::ChunkCells; ++DX)
                 {
-                    if (Generator.ZoneOf(MapGenerator::Cell(Coord, DX, DY)).theme == ZoneTheme::Office)
+                    const ZoneInfo Zone = Generator.ZoneOf(MapGenerator::Cell(Coord, DX, DY));
+                    if (Zone.height != ZoneHeight::Standard) continue;
+                    if (Zone.theme == ZoneTheme::Office)
                         Office = FIntPoint(DX, DY);
                     else
                         Other = FIntPoint(DX, DY);
@@ -88,6 +91,7 @@ bool FFrontRoomsLampSpecialMaterialsTest::RunTest(const FString& Parameters)
 
     FChunk Built;
     ON_SCOPE_EXIT { DestroyChunk(*Owner, Built); };
+    TOptional<FrontRoomsSquareLamps::FForTest> Lamps(InPlace, true);
     BuildChunk(*Owner, *Root, Chunk, Generator, Built);
     auto* Pendant = Built.Fixtures.FindByPredicate([](const FFixture& Fixture) { return Fixture.ModelKind == EModelKind::Pendant; });
     if (!TestTrue(TEXT("Normal Office placement builds the imported ceiling glow"), Pendant && Pendant->Glow.IsValid()))
@@ -109,18 +113,36 @@ bool FFrontRoomsLampSpecialMaterialsTest::RunTest(const FString& Parameters)
         Channels.IsValidIndex(Start + 2) && FMath::IsNearlyEqual(Channels[Start], AuthoredDrive.R) &&
         FMath::IsNearlyEqual(Channels[Start + 1], AuthoredDrive.G) && FMath::IsNearlyEqual(Channels[Start + 2], AuthoredDrive.B));
 
-    const auto* SoilMesh = LoadMesh(EPart::TrofferSoil);
-    UInstancedStaticMeshComponent* SoilPart = nullptr;
-    for (const auto& Component : Built.Models)
-        if (Component.IsValid() && Component->GetStaticMesh() == SoilMesh) SoilPart = Component.Get();
-    if (!TestNotNull(TEXT("The standard troffer builds its actual standalone soil mesh"), SoilPart)) return false;
-    int32 StartCull, EndCull;
-    SoilPart->GetCullDistances(StartCull, EndCull);
-    FTransform Transform;
-    TestTrue(TEXT("Soil sits on the ceiling plane and follows the source 12m cull"),
-        SoilPart->GetInstanceTransform(0, Transform) && FMath::IsNearlyEqual(Transform.GetLocation().Z,
-            MapConstants::CeilingMeters(ZoneHeight::Standard) * 100.) &&
-        EndCull == TrofferSoilCullCm);
+    // The other lamp is a square pair with two stains, then the long troffer with one.
+    constexpr double Cell = MapConstants::CellSizeMeters * 100.;
+    const GridCoord At = MapGenerator::Cell(*TestChunk, TrofferCell.X, TrofferCell.Y);
+    const FVector Middle((At.y + .5) * Cell, (At.x + .5) * Cell, MapConstants::CeilingMeters(ZoneHeight::Standard) * 100.);
+    for (const bool bSquare : {true, false})
+    {
+        if (!bSquare)
+        {
+            Lamps.Reset();
+            Lamps.Emplace(false);
+            BuildChunk(*Owner, *Root, Chunk, Generator, Built);
+        }
+        const auto Part = bSquare ? EPart::SquareSoil : EPart::TrofferSoil;
+        const auto* SoilMesh = LoadMesh(Part);
+        UInstancedStaticMeshComponent* SoilPart = nullptr;
+        for (const auto& Component : Built.Models)
+            if (Component.IsValid() && Component->GetStaticMesh() == SoilMesh) SoilPart = Component.Get();
+        if (!TestNotNull(TEXT("The standard troffer builds its actual standalone soil mesh"), SoilPart)) return false;
+        int32 StartCull, EndCull;
+        SoilPart->GetCullDistances(StartCull, EndCull);
+        const TArray<double> Norths = bSquare ? TArray<double>{-60., 60.} : TArray<double>{30.};
+        TestEqual(TEXT("Every lens has one stain"), SoilPart->GetInstanceCount(), Norths.Num());
+        for (int32 Index = 0; Index < SoilPart->GetInstanceCount(); ++Index)
+        {
+            FTransform Transform;
+            TestTrue(TEXT("Soil sits on the ceiling plane over its lens and follows the source 12m cull"),
+                SoilPart->GetInstanceTransform(Index, Transform) && Norths.IsValidIndex(Index) &&
+                Transform.GetLocation().Equals(Middle + FVector(Norths[Index], 0., 0.), .01) && EndCull == TrofferSoilCullCm);
+        }
+    }
     return true;
 }
 

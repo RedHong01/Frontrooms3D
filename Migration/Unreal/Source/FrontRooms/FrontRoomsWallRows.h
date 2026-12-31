@@ -47,6 +47,8 @@ namespace FrontRoomsWallRows
         float RangeCm = 0.f;
         float BaseLumens = 0.f;
         TSharedPtr<const float> LogicalPower;
+        /** Two square lenses share this light. Its function draws them. */
+        bool bPair = false;
 
         float ReadDirectPower() const;
     };
@@ -63,6 +65,8 @@ namespace FrontRoomsWallRows
         float RangeCm = 0.f;
         float CosInner = 1.f;
         float CosOuter = 1.f;
+        /** Set where the lens box holds more than the lenses. */
+        float LensAreaM2 = 0.f;
     };
 
     class FState final
@@ -94,7 +98,13 @@ namespace FrontRoomsWallRows
         int32 NumBound = 0;
     };
 
+    /** The rows, as the materials that read them know them. */
+    inline const FName RowParameter(TEXT("FixtureWalls"));
+
 #if WITH_EDITOR
     bool Generate();
+
+    /** FFixtureRows, named walls: whether a lamp sees a point past the walls of its row. */
+    extern const TCHAR* const ShaderText;
 #endif
 }

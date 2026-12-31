@@ -5,6 +5,8 @@
 #include "../../../UnrealCore/FrontRoomsAirMoteMath.hpp"
 #include "Engine/VolumeTexture.h"
 #include "FrontRoomsAirAnalyticMaterial.h"
+#include "FrontRoomsProceduralAir.h"
+#include "FrontRoomsSquareLamps.h"
 #include "FrontRoomsWallRows.h"
 #include "../../../UnrealCore/FrontRoomsAirTransport.hpp"
 #include "../../../UnrealCore/FrontRoomsMapData.hpp"
@@ -85,38 +87,6 @@ namespace FrontRoomsAirAnalytic
             return FVector3f(Local.Y, World.Z * .01, Local.X);
         }
 
-        bool Upload(TStrongObjectPtr<UTexture2D>& Texture, int32 Width, int32 Height, TConstArrayView<FLinearColor> Data)
-        {
-            check(Data.Num() == Width * Height);
-            const int32 BytesPerPixel = sizeof(FLinearColor);
-            const int32 Bytes = Data.Num() * BytesPerPixel;
-            if (!Texture.IsValid() || Texture->GetSizeX() != Width || Texture->GetSizeY() != Height)
-            {
-                auto* Created = UTexture2D::CreateTransient(Width, Height, PF_A32B32G32R32F, NAME_None,
-                    TConstArrayView<uint8>(reinterpret_cast<const uint8*>(Data.GetData()), Bytes));
-                if (!Created) return false;
-                Created->SRGB = false;
-                Created->Filter = TF_Nearest;
-                Created->AddressX = TA_Clamp;
-                Created->AddressY = TA_Clamp;
-                Created->NeverStream = true;
-                Created->UpdateResource();
-                Texture.Reset(Created);
-                return true;
-            }
-            if (!Texture->GetResource()) return false;
-            auto* Copy = new uint8[Bytes];
-            FMemory::Memcpy(Copy, Data.GetData(), Bytes);
-            auto* Region = new FUpdateTextureRegion2D(0, 0, 0, 0, Width, Height);
-            Texture->UpdateTextureRegions(0, 1, Region, Width * BytesPerPixel, BytesPerPixel, Copy,
-                [](uint8* Buffer, const FUpdateTextureRegion2D* UploadedRegion)
-                {
-                    delete[] Buffer;
-                    delete UploadedRegion;
-                });
-            return true;
-        }
-
         void BuildCells(TConstArrayView<FLamp> Lamps, FIntPoint Anchor, float Floor, TArray<FLinearColor>& Out)
         {
             const FVector3f Offsets[] = {
@@ -154,6 +124,38 @@ namespace FrontRoomsAirAnalytic
             return HashCombineFast(HashCombineFast(HashCombineFast(HashCombineFast(Hash,
                 GetTypeHash(Color.R)), GetTypeHash(Color.G)), GetTypeHash(Color.B)), GetTypeHash(Color.A));
         }
+    }
+
+    bool Upload(TStrongObjectPtr<UTexture2D>& Texture, int32 Width, int32 Height, TConstArrayView<FLinearColor> Data)
+    {
+        check(Data.Num() == Width * Height);
+        const int32 BytesPerPixel = sizeof(FLinearColor);
+        const int32 Bytes = Data.Num() * BytesPerPixel;
+        if (!Texture.IsValid() || Texture->GetSizeX() != Width || Texture->GetSizeY() != Height)
+        {
+            auto* Created = UTexture2D::CreateTransient(Width, Height, PF_A32B32G32R32F, NAME_None,
+                TConstArrayView<uint8>(reinterpret_cast<const uint8*>(Data.GetData()), Bytes));
+            if (!Created) return false;
+            Created->SRGB = false;
+            Created->Filter = TF_Nearest;
+            Created->AddressX = TA_Clamp;
+            Created->AddressY = TA_Clamp;
+            Created->NeverStream = true;
+            Created->UpdateResource();
+            Texture.Reset(Created);
+            return true;
+        }
+        if (!Texture->GetResource()) return false;
+        auto* Copy = new uint8[Bytes];
+        FMemory::Memcpy(Copy, Data.GetData(), Bytes);
+        auto* Region = new FUpdateTextureRegion2D(0, 0, 0, 0, Width, Height);
+        Texture->UpdateTextureRegions(0, 1, Region, Width * BytesPerPixel, BytesPerPixel, Copy,
+            [](uint8* Buffer, const FUpdateTextureRegion2D* UploadedRegion)
+            {
+                delete[] Buffer;
+                delete UploadedRegion;
+            });
+        return true;
     }
 
     namespace
@@ -202,7 +204,7 @@ namespace FrontRoomsAirAnalytic
     }
 
     bool FView::Update(USceneComponent& Root, FVector Focus, const FrontRoomsWallRows::FState& Walls,
-        const TMap<FIntPoint, FVector2D>& Lenses, bool bMarch, bool bMotesOnly, const FTitleFrame* Title)
+        const TMap<FIntPoint, FrontRoomsProceduralAir::FLens>& Lenses, bool bMarch, bool bMotesOnly, const FTitleFrame* Title)
     {
         return UpdateView(Root, Focus, &Walls, Lenses, bMarch, bMotesOnly, Title);
     }
@@ -213,7 +215,7 @@ namespace FrontRoomsAirAnalytic
     }
 
     bool FView::UpdateView(USceneComponent& Root, FVector Focus, const FrontRoomsWallRows::FState* Walls,
-        const TMap<FIntPoint, FVector2D>& Lenses, bool bMarch, bool bMotesOnly, const FTitleFrame* Title)
+        const TMap<FIntPoint, FrontRoomsProceduralAir::FLens>& Lenses, bool bMarch, bool bMotesOnly, const FTitleFrame* Title)
     {
         using namespace FrontRoomsAirAnalyticMaterial;
         if (!FApp::CanEverRender() || !Root.GetWorld() || !Root.GetOwner()) return false;
@@ -308,9 +310,10 @@ namespace FrontRoomsAirAnalytic
         NumLamps = 0;
         NumBeyondPrimary = 0;
 
-        const auto WriteOptics = [&](int32 Index, FVector Position, FVector Facing, FVector2D LensCm,
+        const auto WriteOptics = [&](int32 Index, FVector Position, FVector Facing, const FrontRoomsProceduralAir::FLens& Source,
             const FLinearColor& Tint, float Lumens, float RangeCm, float CosInner, float CosOuter, bool bStream = false)
         {
+            const FVector2D LensCm = Source.HalfCm;
             auto& Lamp = Optics[Index];
             Lamp.Position = ToMap(Position, Transform);
             const FVector LocalFacing = Transform.InverseTransformVectorNoScale(Facing);
@@ -320,7 +323,7 @@ namespace FrontRoomsAirAnalytic
             Lamp.Range = RangeCm * .01f;
             const FVector2D Lens = LensCm * .01;
             Lamp.Lens = FVector2f(FMath::Clamp(Lens.X, 0., 1.6), FMath::Clamp(Lens.Y, 0., 1.6));
-            Lamp.AreaRadiusSquared = static_cast<float>(4. * Lamp.Lens.X * Lamp.Lens.Y / Pi);
+            Lamp.AreaRadiusSquared = Source.AreaM2 > 0.f ? Source.AreaM2 / Pi : static_cast<float>(4. * Lamp.Lens.X * Lamp.Lens.Y / Pi);
             Lamp.CosInner = CosInner;
             Lamp.CosOuter = CosOuter;
             const int32 Slot = Index * LampColumns;
@@ -334,13 +337,20 @@ namespace FrontRoomsAirAnalytic
             ++NumLamps;
             if (Index >= MaxLamps && LensCm.X > 0. && LensCm.Y > 0.) ++NumBeyondPrimary;
         };
+        // The haze sees a square pair's own cone, however far its spot is opened.
+        const auto Cones = [](const USpotLightComponent& Spot)
+        {
+            const bool bPair = FrontRoomsSquareLamps::DrawsPair(Spot);
+            return FVector2f(FMath::Cos(FMath::DegreesToRadians(bPair ? FrontRoomsSquareLamps::InnerDegrees : Spot.InnerConeAngle)),
+                FMath::Cos(FMath::DegreesToRadians(bPair ? FrontRoomsSquareLamps::OuterDegrees : Spot.OuterConeAngle)));
+        };
         for (int32 Index = 0; Index < MapCount; ++Index)
         {
             if (!Desktop.IsEmpty())
             {
                 const auto& Source = Desktop[Index];
                 if (Source.RangeCm > 0.f && Source.Lumens > .001f)
-                    WriteOptics(Index, Source.WorldPosition, Source.WorldHeading, Source.LensHalfCm,
+                    WriteOptics(Index, Source.WorldPosition, Source.WorldHeading, {Source.LensHalfCm, Source.LensAreaM2},
                         Source.Color, Source.Lumens, Source.RangeCm, Source.CosInner, Source.CosOuter);
                 continue;
             }
@@ -348,19 +358,18 @@ namespace FrontRoomsAirAnalytic
             const auto* Light = Cast<USpotLightComponent>(Source.Light);
             const float Power = Source.ReadDirectPower();
             if (!Light || Power <= .001f || Source.RangeCm <= 0.f) continue;
+            const FVector2f Cone = Cones(*Light);
             WriteOptics(Index, Light->GetComponentLocation(), Light->GetForwardVector(), Lenses.FindRef(Source.Cell),
-                Light->GetLightColor(), Power, Source.RangeCm,
-                FMath::Cos(FMath::DegreesToRadians(Light->InnerConeAngle)),
-                FMath::Cos(FMath::DegreesToRadians(Light->OuterConeAngle)));
+                Light->GetLightColor(), Power, Source.RangeCm, Cone.X, Cone.Y);
         }
         for (int32 Index = 0; Index < TitleSpots.Num(); ++Index)
         {
             const auto& Source = *TitleSpots[Index];
             const auto& Spot = *Source.Spot.Get();
-            WriteOptics(MapCount + Index, Spot.GetComponentLocation(), Spot.GetForwardVector(), Source.LensHalfCm,
+            const FVector2f Cone = Cones(Spot);
+            WriteOptics(MapCount + Index, Spot.GetComponentLocation(), Spot.GetForwardVector(), {Source.LensHalfCm, Source.LensAreaM2},
                 Spot.GetLightColor(), static_cast<float>(Source.UnityIntensity / UnityUnitPerLumen), Spot.AttenuationRadius,
-                FMath::Cos(FMath::DegreesToRadians(Spot.InnerConeAngle)),
-                FMath::Cos(FMath::DegreesToRadians(Spot.OuterConeAngle)), true);
+                Cone.X, Cone.Y, true);
         }
         NextLightKey = HashCombineFast(NextLightKey, NextCellKey);
         if (!LightKey || *LightKey != NextLightKey)

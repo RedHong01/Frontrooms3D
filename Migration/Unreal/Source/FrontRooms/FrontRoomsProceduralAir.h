@@ -36,6 +36,13 @@ namespace FrontRoomsProceduralAir
         int32 WorldMotes = 0;
     };
 
+    /** A lamp's lens as the haze sees it: half the box around it, east and north, and its own area where the box holds more than lens. */
+    struct FLens
+    {
+        FVector2D HalfCm = FVector2D::ZeroVector;
+        float AreaM2 = 0.f;
+    };
+
     EQuality GetQuality();
     void SetQuality(EQuality Quality, bool bSave = true);
 
@@ -48,7 +55,7 @@ namespace FrontRoomsProceduralAir
         EQuality Refresh(AActor& Owner, USceneComponent& Root, const FVector& FocusWorld, TConstArrayView<FCell> Cells);
         void Reset(AActor& Owner);
         void ApplyRoomTone(const FrontRoomsWallRows::FState& WallRows);
-        void RecordLens(FIntPoint Cell, FVector2D HalfExtentCm) { LensHalfExtents.Add(Cell, HalfExtentCm); }
+        void RecordLens(FIntPoint Cell, const FLens& Lens) { Lenses.Add(Cell, Lens); }
         void SetTitleAirFrame(TSharedPtr<const FrontRoomsAirAnalytic::FTitleFrame> Frame) { TitleAir = MoveTemp(Frame); }
         void SetShadowedFixtures(int32 Count) { Report.ShadowedFixtures = Count; }
         const FReport& GetReport() const { return Report; }
@@ -68,7 +75,7 @@ namespace FrontRoomsProceduralAir
         void ReleaseViewTransport();
 
         TMap<FIntPoint, FActiveCell> Active;
-        TMap<FIntPoint, FVector2D> LensHalfExtents;
+        TMap<FIntPoint, FLens> Lenses;
         TSharedPtr<FrontRoomsAirAnalytic::FView> ViewTransport;
         TSharedPtr<const FrontRoomsAirAnalytic::FTitleFrame> TitleAir;
         TWeakObjectPtr<USceneComponent> AnalyticRoot;

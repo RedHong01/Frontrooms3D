@@ -219,6 +219,14 @@ ModuleLamp AFrontRoomsProceduralWorld::PhoneLampModeAt(FIntPoint Cell) const
 {
     const GridCoord At = Grid(Cell);
     const FIntPoint ChunkCoord = Point(MapGenerator::ChunkOf(At));
+    const auto Predict = [&](int32 Tier, ModuleLamp Authored, const ChunkSnapshot* Data)
+    {
+        const ModuleLamp Mode = lamps::Roll(LoadedSeed, At, Tier, Authored, Rules.bSteadyLamps).mode;
+        if (Mode != ModuleLamp::Dead) return Mode;
+        MapGenerator Zones = bLoadedAuthoredModules && ModuleCatalog.IsValid()
+            ? MapGenerator(ModuleCatalog->Settings(LoadedSeed), ModuleCatalog->Modules) : MapGenerator(LoadedSeed);
+        return FrontRoomsProceduralLighting::BurningMode(Mode, Zones, Cell, Data);
+    };
     if (const auto* Chunk = Chunks.Find(ChunkCoord); Chunk && Chunk->Snapshot)
     {
         const auto& Data = *Chunk->Snapshot;
@@ -228,10 +236,10 @@ ModuleLamp AFrontRoomsProceduralWorld::PhoneLampModeAt(FIntPoint Cell) const
         if (const auto* Fixture = Chunk->Lighting.Fixtures.FindByPredicate(
             [Cell](const FrontRoomsProceduralLighting::FFixture& Light) { return Light.Cell == Cell; }))
             return Fixture->State.mode;
-        return lamps::Roll(LoadedSeed, At, Data.tier, Authored, Rules.bSteadyLamps).mode;
+        return Predict(Data.tier, Authored, &Data);
     }
     const int32* FirstTier = ChunkGenerationTiers.Find(ChunkCoord);
-    return lamps::Roll(LoadedSeed, At, FirstTier ? *FirstTier : GetLiveTier(), ModuleLamp::Auto, Rules.bSteadyLamps).mode;
+    return Predict(FirstTier ? *FirstTier : GetLiveTier(), ModuleLamp::Auto, nullptr);
 }
 
 void AFrontRoomsProceduralWorld::PhoneDockedLighting(const FFrontRoomsPhoneDockPose&)

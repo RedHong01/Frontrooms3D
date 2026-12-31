@@ -8,6 +8,7 @@
 
 #include "Algo/AnyOf.h"
 #include "FrontRoomsLampSpecialMaterials.h"
+#include "FrontRoomsSquareLensMaterial.h"
 #include "FrontRoomsAirAnalyticMaterial.h"
 #include "FrontRoomsDoorLeakMaterial.h"
 #include "FrontRoomsWindowFoilMaterials.h"
@@ -666,6 +667,14 @@ int32 UFrontRoomsMaterialFactoryCommandlet::Main(const FString& Params)
         return Root->TryGetArrayField(TEXT("materials"), Profiles) && Profiles &&
             FrontRoomsSurfaceBinding::GeneratePlacardLens(*Profiles) ? 0 : 3;
     }
+    if (FParse::Param(*Params, TEXT("SquareLampOnly")))
+    {
+        const TArray<TSharedPtr<FJsonValue>>* Profiles = nullptr;
+        return Root->TryGetArrayField(TEXT("materials"), Profiles) && Profiles &&
+            FrontRoomsLampSpecialMaterials::GenerateSquareSoil() && FrontRoomsSquareLensMaterial::PrepareMaps() &&
+            FrontRoomsSurfaceBinding::GenerateAndBind(*Profiles, TEXT("/Game/FrontRooms/UnityImported/Props/Troffer/Models/Troffer_L11"),
+                true, MakeShared<FJsonObject>()) == 0 ? 0 : 3;
+    }
     if (FParse::Param(*Params, TEXT("SP4LaylightOnly")))
     {
         const TArray<TSharedPtr<FJsonValue>>* Profiles=nullptr;
@@ -782,6 +791,9 @@ int32 UFrontRoomsMaterialFactoryCommandlet::Main(const FString& Params)
             const bool bLampSpecials = FrontRoomsLampSpecialMaterials::Generate();
             SurfaceReport->SetBoolField(TEXT("lampSpecialMaterials"), bLampSpecials);
             Report.Errors += static_cast<int32>(!bLampSpecials);
+            const bool bSquareLens = FrontRoomsSquareLensMaterial::PrepareMaps();
+            SurfaceReport->SetBoolField(TEXT("squareLampLensMaps"), bSquareLens);
+            Report.Errors += static_cast<int32>(!bSquareLens);
             Report.Errors += static_cast<int32>(!FrontRoomsPrintAssets::Generate());
             const bool bLostSheetPaper = FrontRoomsLostSheetPaperMaterial::Generate();
             SurfaceReport->SetBoolField(TEXT("lostSheetPaper"), bLostSheetPaper);

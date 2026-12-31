@@ -3,6 +3,7 @@
 #include "Blueprint/UserWidget.h"
 #include "FrontRoomsOpeningEntrance.h"
 #include "FrontRoomsCaptions.h"
+#include "FrontRoomsPairStrip.h"
 #include "FrontRoomsProceduralWorld.h"
 #include "FrontRoomsTitleVignetteArt.h"
 #include "FrontRoomsTitleWallFixtures.h"
@@ -150,6 +151,8 @@ private:
         TWeakObjectPtr<UStaticMeshComponent> Floor, Ceiling, Header;
         TWeakObjectPtr<UStaticMeshComponent> SideWalls[2], Baseboards[2];
         TArray<FSlotTroffer> Fixtures;
+        // The northern halves of square pairs, beside Fixtures. Empty under long lamps.
+        TArray<FSlotTroffer> NorthFixtures;
         FrontRoomsTitleVignetteArt::FInstance Art;
         FrontRoomsTitleWallFixtures::FSlot WallFixtures;
         frontrooms::migration::TitleFamily Family = frontrooms::migration::TitleFamily::Level0;
@@ -171,6 +174,7 @@ private:
     frontrooms::migration::TitleLightGate LightGate;
     FrontRoomsTitleAir::FState TitleAir;
     TWeakObjectPtr<UMaterialInstanceDynamic> AmbientTone;
+    FrontRoomsPairStrip::FTable PairStrip;
     TSharedPtr<FrontRoomsTitleVignetteArt::FCatalog> Vignettes;
     TSharedPtr<FrontRoomsTitleDoor::FCatalog> TitleDoors;
     void ReleaseWarmupCapture();

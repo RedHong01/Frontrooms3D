@@ -16,6 +16,7 @@ namespace frontrooms::migration
 {
     class MapGenerator;
     struct ChunkSnapshot;
+    struct ZoneInfo;
     struct StairFloorReservation;
     struct StartGroupLayout;
     namespace lamps { struct WarningLampHold; class SteadyDealer; }
@@ -25,7 +26,7 @@ namespace FrontRoomsWallRows { struct FDesktopFixture; }
 
 namespace FrontRoomsProceduralLighting
 {
-    enum class EModelKind : uint8 { Troffer, Pendant, Wrap };
+    enum class EModelKind : uint8 { Troffer, Pendant, Wrap, Square };
 
     struct FFixture
     {
@@ -62,6 +63,12 @@ namespace FrontRoomsProceduralLighting
         FLinearColor LensPeak = FLinearColor::Black;
         float LastLensFactor = -1.f;
         int32 LensInstance = INDEX_NONE;
+        // A square pair's northern lens. It repeats the southern one's drive.
+        TWeakObjectPtr<URectLightComponent> NorthArea;
+        TWeakObjectPtr<UStaticMeshComponent> NorthDust;
+        float LastNorthLensFactor = -1.f;
+        int32 NorthLensInstance = INDEX_NONE;
+        bool IsPair() const { return ModelKind == EModelKind::Square; }
         bool bHasDrivenLensMaterial = false;
         TWeakObjectPtr<UInstancedStaticMeshComponent> Lens;
         TWeakObjectPtr<UInstancedStaticMeshComponent> Glow;
@@ -105,6 +112,13 @@ namespace FrontRoomsProceduralLighting
 
     bool GetReduceFlashing();
     void SetReduceFlashing(bool bEnabled);
+
+    /** True where a zone's lamps are square pairs. */
+    bool HangsSquarePair(const frontrooms::migration::ZoneInfo& Zone, bool bBackOfHouse);
+
+    /** The mode a cell's lamp burns in. Two dark square lamps are the Relay's sign, so a pair's own Dead reads Dim. */
+    frontrooms::migration::ModuleLamp BurningMode(frontrooms::migration::ModuleLamp Rolled,
+        frontrooms::migration::MapGenerator& Generator, FIntPoint Cell, const frontrooms::migration::ChunkSnapshot* Chunk = nullptr);
 
     void BuildChunk(AActor& Owner, USceneComponent& Root, const frontrooms::migration::ChunkSnapshot& Chunk,
         frontrooms::migration::MapGenerator& Generator, FChunk& Output,

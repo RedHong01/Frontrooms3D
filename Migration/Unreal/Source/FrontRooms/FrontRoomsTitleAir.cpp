@@ -6,6 +6,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "FrontRoomsFixtureDust.h"
 #include "FrontRoomsProceduralAir.h"
+#include "FrontRoomsSquareLamps.h"
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/App.h"
@@ -35,12 +36,14 @@ namespace FrontRoomsTitleAir
     }
 
     void FState::AddLamp(AActor& Owner, ULocalLightComponent* Light, UPrimitiveComponent* Lens, bool bTroffer,
-        float UnityIntensity)
+        float UnityIntensity, UPrimitiveComponent* NorthLens)
     {
+        using namespace FrontRoomsSquareLamps;
         auto* Spot = Cast<USpotLightComponent>(Light);
         if (!Air->Gate.gate || !Spot || !Spot->IsRegistered() || !Spot->IsVisible() || UnityIntensity <= 0.f) return;
         const FVector Extent = Lens ? Lens->Bounds.BoxExtent : FVector::ZeroVector;
-        Air->Lamps.Add({Spot, FVector2D(Extent.Y, Extent.X), UnityIntensity});
+        if (NorthLens) Air->Lamps.Add({Spot, PairHalfCm, UnityIntensity, LensAreaM2});
+        else Air->Lamps.Add({Spot, FVector2D(Extent.Y, Extent.X), UnityIntensity});
         if (!bTroffer || !Lens || !Owner.GetWorld() || !FApp::CanEverRender()) return;
 
         auto* Parent = Spot->GetAttachParent();
@@ -51,17 +54,32 @@ namespace FrontRoomsTitleAir
         FShaft& Shaft = Existing ? *Existing : Shafts.Add(Key);
         Shaft.Seen = Owner.GetWorld()->GetRealTimeSeconds();
         const FVector LightPosition = Spot->GetComponentLocation();
-        const FVector LensCentre(Lens->Bounds.Origin.X, Lens->Bounds.Origin.Y, LightPosition.Z + 3.);
-        const FVector Local = Parent->GetComponentTransform().InverseTransformPosition(LensCentre);
-        if (!Shaft.Volume.IsValid())
-            Shaft.Volume = FrontRoomsFixtureDust::Create(Owner, *Parent, Local, Spot->GetLightColor(),
-                FVector2D(LightPosition.Y * .01, LightPosition.X * .01));
-        if (auto* Volume = Shaft.Volume.Get())
+        const UPrimitiveComponent* const Lit[] = {Lens, NorthLens};
+        const FVector2D LensHalf = NorthLens ? DustHalfMetres : FrontRoomsFixtureDust::LongLensHalfMetres;
+        for (int32 Side = 0; Side < UE_ARRAY_COUNT(Lit); ++Side)
         {
+            if (!Lit[Side]) continue;
+            const FVector LensCentre(Lit[Side]->Bounds.Origin.X, Lit[Side]->Bounds.Origin.Y, LightPosition.Z + 3.);
+            const FVector Local = Parent->GetComponentTransform().InverseTransformPosition(LensCentre);
+            auto& Volume = Shaft.Volumes[Side];
+            if (!Volume.IsValid())
+                Volume = FrontRoomsFixtureDust::Create(Owner, *Parent, Local, Spot->GetLightColor(),
+                    FVector2D(LightPosition.Y * .01, LightPosition.X * .01), LensHalf);
+            if (!Volume.IsValid()) continue;
             FrontRoomsFixtureDust::Drive(*Volume, UnityIntensity / DustLevelIntensity);
             Shaft.bLit = true;
             ++LitShafts;
         }
+    }
+
+    void FState::Remove(AActor& Owner, const FShaft& Shaft)
+    {
+        for (const auto& Volume : Shaft.Volumes)
+            if (auto* Part = Volume.Get())
+            {
+                Owner.RemoveInstanceComponent(Part);
+                Part->DestroyComponent();
+            }
     }
 
     void FState::FinishFrame(USceneComponent& Root, FVector Eye, bool bUseMapView)
@@ -71,20 +89,17 @@ namespace FrontRoomsTitleAir
         const double Now = World->GetRealTimeSeconds();
         for (auto It = Shafts.CreateIterator(); It; ++It)
         {
-            auto* Volume = It.Value().Volume.Get();
-            if (!Volume || !It.Key().IsValid() || Now - It.Value().Seen >= DustKeepSeconds)
+            auto& Shaft = It.Value();
+            if (!Shaft.Volumes[0].IsValid() || !It.Key().IsValid() || Now - Shaft.Seen >= DustKeepSeconds)
             {
-                if (Volume)
-                {
-                    Root.GetOwner()->RemoveInstanceComponent(Volume);
-                    Volume->DestroyComponent();
-                }
+                Remove(*Root.GetOwner(), Shaft);
                 It.RemoveCurrent();
             }
-            else if ((!Air->Gate.gate || Now > It.Value().Seen) && It.Value().bLit)
+            else if ((!Air->Gate.gate || Now > Shaft.Seen) && Shaft.bLit)
             {
-                FrontRoomsFixtureDust::Drive(*Volume, 0.f);
-                It.Value().bLit = false;
+                for (const auto& Volume : Shaft.Volumes)
+                    if (Volume.IsValid()) FrontRoomsFixtureDust::Drive(*Volume, 0.f);
+                Shaft.bLit = false;
             }
         }
 
@@ -103,12 +118,7 @@ namespace FrontRoomsTitleAir
     void FState::Reset(AActor& Owner)
     {
         if (View) View->Reset();
-        for (const auto& Entry : Shafts)
-            if (auto* Volume = Entry.Value.Volume.Get())
-            {
-                Owner.RemoveInstanceComponent(Volume);
-                Volume->DestroyComponent();
-            }
+        for (const auto& Entry : Shafts) Remove(Owner, Entry.Value);
         Shafts.Reset();
         Air.Reset();
         View.Reset();

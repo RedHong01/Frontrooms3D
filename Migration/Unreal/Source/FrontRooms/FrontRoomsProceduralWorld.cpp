@@ -41,6 +41,7 @@
 #include "FrontRoomsPhoneChargerShot.h"
 #include "FrontRoomsExitInteraction.h"
 #include "FrontRoomsRelayRuntime.h"
+#include "FrontRoomsSquareLamps.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/App.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -478,10 +479,11 @@ bool AFrontRoomsProceduralWorld::RefreshStream(FVector WorldLocation, int32 Chun
     const int32 CurrentFloor = GetOpeningFloor();
     const int32 CurrentSeed = GetOpeningFloorSeed();
     const bool bRunRooms = WantsRunRooms();
+    const bool bSquareLamps = FrontRoomsSquareLamps::Enabled();
     const bool bSameRules = bLoadedRunRooms == bRunRooms && LoadedSeed == CurrentSeed && LoadedFloor == CurrentFloor &&
         LoadedRevision == CurrentRevision && LoadedTier == CurrentTier &&
         bLoadedAuthoredModules == bUseAuthoredModules && bLoadedReceptionOpening == bUseReceptionOpening &&
-        bLoadedFoil == bUseFoiledWindows && bLoadedSashPry == bSashPry;
+        bLoadedFoil == bUseFoiledWindows && bLoadedSashPry == bSashPry && bLoadedSquareLamps == bSquareLamps;
     LastFocus = WorldLocation;
     const int32 Side = Radius * 2 + 1;
     if (bHasActiveChunk && bSameRules && LoadedRadius == Radius && ActiveChunk == Center && Chunks.Num() == Side * Side)
@@ -528,6 +530,8 @@ bool AFrontRoomsProceduralWorld::RefreshStream(FVector WorldLocation, int32 Chun
     bLoadedAuthoredModules = bUseAuthoredModules;
     bLoadedReceptionOpening = bUseReceptionOpening;
     bLoadedFoil = bUseFoiledWindows;
+    bLoadedSquareLamps = bSquareLamps;
+    FrontRoomsSquareLamps::ApplyRenderLimits(bSquareLamps);
     bLoadedSashPry = bSashPry;
     bLoadedRunRooms = bRunRooms;
     PrepareRunRooms(true);
@@ -1217,7 +1221,7 @@ void AFrontRoomsProceduralWorld::RefreshWallRows()
         }
         for (const auto& Fixture : Entry.Value.Lighting.Fixtures)
             if (USpotLightComponent* Light = Fixture.Light.Get())
-                Lamps.Add({Light, Fixture.Cell, Fixture.Range, Fixture.Lumens, Fixture.LogicalPower});
+                Lamps.Add({Light, Fixture.Cell, Fixture.Range, Fixture.Lumens, Fixture.LogicalPower, Fixture.IsPair()});
         if (bDesktopAir)
             FrontRoomsProceduralLighting::AppendDesktopAirFixtures(Entry.Value.Lighting, *SceneRoot, LastFocus, Desktop);
     }

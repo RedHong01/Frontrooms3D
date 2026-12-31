@@ -1,4 +1,5 @@
 #include "FrontRoomsTitleLensDrive.h"
+#include "FrontRoomsSquareLensMaterial.h"
 
 #include "Algo/AnyOf.h"
 #include "Components/PrimitiveComponent.h"
@@ -32,6 +33,7 @@ namespace FrontRoomsTitleLensDrive
 
         constexpr const TCHAR* Profiles[] = {
             TEXT("Troffer_L03_Lens"),
+            TEXT("Troffer_L11_Lens"),
             TEXT("ZL_PEND_Lens"),
             TEXT("ZL_WrapLens_R1"),
             TEXT("ZL_STRIP_Lens"),
@@ -107,8 +109,12 @@ namespace FrontRoomsTitleLensDrive
             {
                 if (auto* Product = Cast<UMaterialExpressionMultiply>(Property.Expression))
                 {
-                    const bool bTextureA = Cast<UMaterialExpressionTextureSample>(Product->A.Expression) != nullptr;
-                    const bool bTextureB = Cast<UMaterialExpressionTextureSample>(Product->B.Expression) != nullptr;
+                    const auto IsPattern = [](const UMaterialExpression* Input)
+                    {
+                        return Cast<UMaterialExpressionTextureSample>(Input) || FrontRoomsSquareLensMaterial::IsDepth(Input);
+                    };
+                    const bool bTextureA = IsPattern(Product->A.Expression);
+                    const bool bTextureB = IsPattern(Product->B.Expression);
                     if (bTextureA != bTextureB) return bTextureA ? Product->B : Product->A;
                 }
             }
@@ -242,7 +248,8 @@ namespace FrontRoomsTitleLensDrive
                 ColourInput(Emissive).Connect(0, Emission);
             }
             Emissive.UseConstant = false;
-            if (FCString::Strcmp(Profile, TEXT("Troffer_L03_Lens")) == 0) AddTrofferTint(*Asset);
+            if (FCString::Strcmp(Profile, TEXT("Troffer_L03_Lens")) == 0 ||
+                FCString::Strcmp(Profile, TEXT("Troffer_L11_Lens")) == 0) AddTrofferTint(*Asset);
             Asset->PostEditChange();
             FAssetRegistryModule::AssetCreated(Asset);
             return SaveLens(*Asset);

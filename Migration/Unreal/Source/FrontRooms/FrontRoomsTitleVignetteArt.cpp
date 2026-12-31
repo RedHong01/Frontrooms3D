@@ -5,8 +5,10 @@
 #include "FrontRoomsStationPaperArt.h"
 #include "FrontRoomsWaitingPrintArt.h"
 #include "FrontRoomsAlarmZoneCardArt.h"
+#include "FrontRoomsSquareLamps.h"
 #include "FrontRoomsSurfaceBinding.h"
 #include "FrontRoomsTitleLightMaterial.h"
+#include "FrontRoomsTitleSquareLamps.h"
 
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -184,6 +186,8 @@ namespace FrontRoomsTitleVignetteArt
             Light->SetIndirectLightingIntensity(0.f);
             Light->SetIntensity(0.f);
             FrontRoomsTitleLightMaterial::Bind(*Light, LightFunction);
+            if (auto* Spot = Cast<USpotLightComponent>(Light); Spot && Flag(Source, FrontRoomsTitleSquareLamps::PairField))
+                FrontRoomsSquareLamps::BindPair(*Spot);
             Light->RegisterComponent();
             Art.Lights.Add(Light);
             return Light;
@@ -235,6 +239,7 @@ namespace FrontRoomsTitleVignetteArt
                 Error = TEXT("Title vignette catalog has an invalid or repeated family.");
                 return nullptr;
             }
+            if (FrontRoomsSquareLamps::Enabled()) FrontRoomsTitleSquareLamps::Rehang(*Family, Catalog->Meshes, Catalog->Materials);
             Catalog->Families.Add(Kind, Family);
             Catalog->Available |= frontrooms::migration::TitleBit(static_cast<TitleFamily>(Kind));
         }
@@ -478,13 +483,18 @@ namespace FrontRoomsTitleVignetteArt
             }
         }
 
-        TSet<int32> NicheNodes;
+        TSet<int32> NicheNodes, LampNodes;
         for (const auto& Niche : List(Data, TEXT("niches"))) NicheNodes.Add(static_cast<int32>(Niche->AsNumber()));
         for (const auto& Entry : List(Data, TEXT("lamps")))
         {
             const auto Row = Entry->AsObject();
             const auto LightAt = [&Lights, &Row](const TCHAR* Key) { const int32 Id = Index(Row, Key); return Lights.IsValidIndex(Id) ? Lights[Id] : nullptr; };
-            const auto DrawAt = [&Draws, &Row](const TCHAR* Key) { const int32 Id = Index(Row, Key); return Draws.IsValidIndex(Id) ? Draws[Id] : nullptr; };
+            const auto DrawAt = [&Draws, &Row, &LampNodes](const TCHAR* Key) -> UPrimitiveComponent*
+            {
+                const int32 Id = Index(Row, Key);
+                LampNodes.Add(Id);
+                return Draws.IsValidIndex(Id) ? Draws[Id] : nullptr;
+            };
             for (auto* Effect : {DrawAt(TEXT("second")), DrawAt(TEXT("halo"))})
                 if (Effect)
                     if (auto* Parent = Effect->GetMaterial(0); Parent &&
@@ -501,11 +511,22 @@ namespace FrontRoomsTitleVignetteArt
             Lamp.Peak = Number(Row, TEXT("peak"), 1.8f);
             Lamp.LensColor = Color(Row, TEXT("color"));
             Lamp.bPoolNiche = NicheNodes.Contains(Index(Row, TEXT("light")));
+            Lamp.bSquarePair = Flag(Row, FrontRoomsTitleSquareLamps::PairField);
             Lamp.bRedTube = Result.SecondDrive == 2;
             if (Lamp.bRedTube) Lamp.RedTubeColor = Color(Data, TEXT("secondColor"));
             if (auto* Lens = Lamp.Lens.Get()) Lamp.LensDrive.Bind(*Lens);
             if (Result.SecondDrive != 0)
                 if (auto* Second = Lamp.Second.Get()) Lamp.SecondLensDrive.Bind(*Second);
+        }
+        // A lens of no lamp is switched off. Its own surface would show it lit. The dark pool's boxes are dead, the troffers keep a glimmer.
+        // Some housings share their lens's material, and the source leaves those alone.
+        for (int32 At = 0; At < Draws.Num(); ++At)
+        {
+            const auto* Part = LampNodes.Contains(At) ? nullptr : Cast<UStaticMeshComponent>(Draws[At]);
+            if (!Part || !Part->GetStaticMesh() || !Part->GetStaticMesh()->GetName().EndsWith(TEXT("_Lens"))) continue;
+            FrontRoomsTitleLensDrive::FBinding Off;
+            Off.Bind(*Draws[At]);
+            Off.Set(Result.LampColor, 0.f, 0.f, false, Family == TitleFamily::DarkPool ? 0.f : .02f);
         }
         for (const auto& Entry : List(Data, TEXT("lods")))
         {

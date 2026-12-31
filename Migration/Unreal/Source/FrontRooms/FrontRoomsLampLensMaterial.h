@@ -29,7 +29,7 @@ namespace FrontRoomsLampLens
     inline bool IsFixtureProfile(const FString& Name)
     {
         // The pool's metre-UV boxes use the original shared lens coating, distinct from the imported L03 optics.
-        return Name == TEXT("Troffer_Lens") || Name == TEXT("Troffer_L03_Lens") ||
+        return Name == TEXT("Troffer_Lens") || Name == TEXT("Troffer_L03_Lens") || Name == TEXT("Troffer_L11_Lens") ||
             Name == TEXT("ZL_PEND_Lens") || Name == TEXT("ZL_WrapLens_R1");
     }
 

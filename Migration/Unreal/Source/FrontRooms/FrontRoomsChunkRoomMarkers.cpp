@@ -64,6 +64,7 @@ namespace
         using T = FrontRoomsProceduralLighting::EModelKind;
         if (Kind == T::Pendant) return LampKind::Pendant;
         if (Kind == T::Wrap) return LampKind::Wrap;
+        if (Kind == T::Square) return LampKind::Square;
         return LampKind::Troffer;
     }
 
@@ -210,7 +211,8 @@ void FChunkRoomMarkers::Build(AActor& Owner, USceneComponent& MapRoot, const Chu
                 // A station can straddle chunks. Each copy plans the entire station with the same generator facts.
                 F.ceiling = MapConstants::CeilingMeters(Zone.height);
                 F.lamp = true;
-                F.lampKind = ZoneUsesPendant(Zone) ? LampKind::Pendant : LampKind::Troffer;
+                F.lampKind = ZoneUsesPendant(Zone) ? LampKind::Pendant :
+                    FrontRoomsProceduralLighting::HangsSquarePair(Zone, false) ? LampKind::Square : LampKind::Troffer;
             }
             else
             {

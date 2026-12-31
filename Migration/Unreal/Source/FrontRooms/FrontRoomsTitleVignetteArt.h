@@ -21,7 +21,7 @@ namespace FrontRoomsTitleVignetteArt
         TWeakObjectPtr<UPrimitiveComponent> Lens, Second, Halo;
         float Base = 0.f, FollowBase = 0.f, Peak = 0.f;
         FLinearColor LensColor = FLinearColor::White, RedTubeColor = FLinearColor::Black;
-        bool bPoolNiche = false, bRedTube = false;
+        bool bPoolNiche = false, bRedTube = false, bSquarePair = false;
         FrontRoomsTitleLensDrive::FBinding LensDrive, SecondLensDrive;
 
         void UpdateVisuals(float Level, bool bPortalSeen) const;

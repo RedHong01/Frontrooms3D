@@ -2,6 +2,7 @@
 
 #include "FrontRoomsPhotometry.h"
 #include "FrontRoomsProceduralWorld.h"
+#include "FrontRoomsSquareLamps.h"
 #include "FrontRoomsStationEnvironment.h"
 #include "FrontRoomsStationTv.h"
 #include "FrontRoomsSurfaceReadbackTest.h"
@@ -47,7 +48,8 @@ namespace
         TInlineComponentArray<USpotLightComponent*> Lights(&Runtime);
         float Total = 0.f;
         for (const auto* Light : Lights)
-            if (OverCell(*Light, Point) && Light->IsVisible()) Total += Light->Intensity;
+            if (OverCell(*Light, Point) && Light->IsVisible())
+                Total += Light->Intensity / FrontRoomsSquareLamps::CandelaShare(*Light);
         return Total;
     }
 

@@ -47,10 +47,15 @@ namespace FrontRoomsLampSpecialMaterials
                     FVector4f(.5f, .30f, .30f, .26f), .30f, .25f},
                 {TEXT("/Game/FrontRooms/UnityImported/Props/Troffer/Models/Troffer_L03/Troffer_L03_Soil.Troffer_L03_Soil"),
                     TEXT("LampOpt_L03_Soil"), TEXT("M_Troffer_L03_Soil"), FLinearColor::White,
+                    FVector4f(0.f, 0.f, 0.f, 0.f), 0.f, 0.f},
+                {TEXT("/Game/FrontRooms/UnityImported/Props/Troffer/Models/Troffer_L11/Troffer_L11_Soil.Troffer_L11_Soil"),
+                    TEXT("LampOpt_L11_Soil"), TEXT("M_Troffer_L11_Soil"), FLinearColor::White,
                     FVector4f(0.f, 0.f, 0.f, 0.f), 0.f, 0.f}
             };
             return Profiles[static_cast<uint8>(Part)];
         }
+
+        bool IsSoil(EPart Part) { return Part == EPart::TrofferSoil || Part == EPart::SquareSoil; }
     }
 
     UStaticMesh* LoadMesh(EPart Part)
@@ -90,7 +95,7 @@ namespace FrontRoomsLampSpecialMaterials
 
     float GlowWeight(EPart Part, FVector2D ImportedUv)
     {
-        if (Part == EPart::TrofferSoil) return 0.f;
+        if (IsSoil(Part)) return 0.f;
         const auto& Data = Profile(Part);
         const FVector2D Uv(ImportedUv.X, 1. - ImportedUv.Y); // FBX V is flipped on Unreal import.
         const FVector2D D((Uv.X - Data.Shape.X) / Data.Shape.Z, (Uv.Y - Data.Shape.Y) / Data.Shape.W);
@@ -140,10 +145,11 @@ namespace FrontRoomsLampSpecialMaterials
             const bool bNew = !Material;
             if (bNew) Material = NewObject<UMaterial>(Package, FName(Data.Asset), RF_Public | RF_Standalone | RF_Transactional);
             if (!Material) return nullptr;
-            const bool bSoil = Part == EPart::TrofferSoil;
+            const bool bSoil = IsSoil(Part);
 
-            auto* Soil = bSoil ? LoadObject<UTexture2D>(nullptr,
-                TEXT("/Game/FrontRooms/UnityImported/Textures/Props/Troffer/Textures/Troffer_L03_Soil_A.Troffer_L03_Soil_A"),
+            auto* Soil = bSoil ? LoadObject<UTexture2D>(nullptr, Part == EPart::SquareSoil
+                ? TEXT("/Game/FrontRooms/UnityImported/Textures/Props/Troffer/Textures/Troffer_L11_Soil_A.Troffer_L11_Soil_A")
+                : TEXT("/Game/FrontRooms/UnityImported/Textures/Props/Troffer/Textures/Troffer_L03_Soil_A.Troffer_L03_Soil_A"),
                 nullptr, LOAD_NoWarn) : nullptr;
             if (bSoil && !Soil)
             {
@@ -241,19 +247,27 @@ return SourceTint * Drive * InstanceDrive * (GainHot.x * profile * fade.x * fade
             Mesh->PostEditChangeProperty(Event);
             return Save(*Mesh);
         }
+
+        bool GeneratePart(EPart Part)
+        {
+            auto* Material = MakeMaterial(Part);
+            const bool bBound = Material && Bind(Part, *Material);
+            UE_LOG(LogTemp, Display, TEXT("Lamp slot %s: %s."), Profile(Part).Slot, bBound ? TEXT("bound") : TEXT("failed"));
+            return bBound;
+        }
     }
 
     bool Generate()
     {
         bool bOk = true;
-        for (EPart Part : {EPart::PendantGlow, EPart::WallBoxGlow, EPart::TrofferSoil})
-        {
-            auto* Material = MakeMaterial(Part);
-            const bool bBound = Material && Bind(Part, *Material);
-            UE_LOG(LogTemp, Display, TEXT("Lamp slot %s: %s."), Profile(Part).Slot, bBound ? TEXT("bound") : TEXT("failed"));
-            bOk &= bBound;
-        }
+        for (EPart Part : {EPart::PendantGlow, EPart::WallBoxGlow, EPart::TrofferSoil, EPart::SquareSoil})
+            bOk &= GeneratePart(Part);
         return bOk;
+    }
+
+    bool GenerateSquareSoil()
+    {
+        return GeneratePart(EPart::SquareSoil);
     }
 #endif
 }

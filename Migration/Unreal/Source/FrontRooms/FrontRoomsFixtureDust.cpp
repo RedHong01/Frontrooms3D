@@ -37,7 +37,7 @@ namespace FrontRoomsFixtureDust
     }
 
     UStaticMeshComponent* Create(AActor& Owner, USceneComponent& Parent, FVector LensLocal, FLinearColor Tint,
-        FVector2D SourceLensMetres)
+        FVector2D SourceLensMetres, FVector2D LensHalfMetres)
     {
         UMaterialInterface* Source = LoadObject<UMaterialInterface>(nullptr, MaterialPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
         UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
@@ -49,7 +49,7 @@ namespace FrontRoomsFixtureDust
         Volume->SetupAttachment(&Parent);
         Volume->SetMobility(EComponentMobility::Movable);
         Volume->SetRelativeLocation(LensLocal - FVector(0.0, 0.0, Length * 50.0));
-        Volume->SetRelativeScale3D(FVector(2.0 * (.56 + Tail), 2.0 * (.27 + Tail), Length));
+        Volume->SetRelativeScale3D(FVector(2.0 * (LensHalfMetres.X + Tail), 2.0 * (LensHalfMetres.Y + Tail), Length));
         Volume->SetStaticMesh(Cube);
         Volume->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
         Volume->SetCastShadow(false);
@@ -65,6 +65,7 @@ namespace FrontRoomsFixtureDust
         };
         Instance->SetVectorParameterValue(TEXT("DustTintSeed"),
             FLinearColor(Quantize(Tint.R, 31), Quantize(Tint.G, 63), Quantize(Tint.B, 31), static_cast<float>(Seed)));
+        Instance->SetVectorParameterValue(TEXT("DustLensHalf"), FVector(LensHalfMetres, 0.0));
         Volume->SetMaterial(0, Instance);
         Volume->RegisterComponent();
         return Volume;
@@ -98,8 +99,8 @@ float3 ray = delta / tSurface;
 float3 origin = eye - lens;
 
 const float lengthM = 1.7;
-const float2 lensHalf = float2(.56, .27);
-const float2 boxHalf = lensHalf + (2.2 * (.05 + .24 * lengthM));
+float2 lensHalf = DustLensHalf.xy;
+float2 boxHalf = lensHalf + (2.2 * (.05 + .24 * lengthM));
 float3 safeRay = lerp(ray, float3(1e-6, 1e-6, 1e-6), abs(ray) < 1e-6);
 float3 tA = (float3(-boxHalf, -lengthM) - origin) / safeRay;
 float3 tB = (float3(boxHalf, 0.0) - origin) / safeRay;
@@ -255,6 +256,10 @@ return DustTintSeed.rgb * (DustLevel * .1 * sum * stepM);
         Tint->ParameterName = TEXT("DustTintSeed");
         Tint->DefaultValue = FLinearColor(1.f, 1.f, 1.f, 0.f);
         Connect(*Custom, TEXT("DustTintSeed"), *Tint, 5);
+        auto* LensHalf = Add<UMaterialExpressionVectorParameter>(*Material, 450);
+        LensHalf->ParameterName = TEXT("DustLensHalf");
+        LensHalf->DefaultValue = FLinearColor(LongLensHalfMetres.X, LongLensHalfMetres.Y, 0.f);
+        Connect(*Custom, TEXT("DustLensHalf"), *LensHalf);
         auto* Level = Add<UMaterialExpressionScalarParameter>(*Material, 270);
         Level->ParameterName = TEXT("DustLevel");
         Connect(*Custom, TEXT("DustLevel"), *Level);

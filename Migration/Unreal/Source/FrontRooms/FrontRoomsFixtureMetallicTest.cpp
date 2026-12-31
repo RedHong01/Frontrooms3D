@@ -44,6 +44,12 @@ namespace
             TEXT("Troffer_Trim_S"), FVector(.22, -.30, 1.), false
         },
         {
+            TEXT("L11 square lamp housing"),
+            TEXT("/Game/FrontRooms/UnityImported/Props/Troffer/Models/Troffer_L11/Troffer_L11_Housing_L0.Troffer_L11_Housing_L0"),
+            TEXT("/Game/FrontRooms/UnityImported/Materials/M_Troffer_Trim.M_Troffer_Trim"),
+            TEXT("Troffer_Trim_S"), FVector(.22, -.30, 1.), false
+        },
+        {
             TEXT("Pool niche driven lens"),
             TEXT("/Game/FrontRooms/UnityImported/Props/Lamps/Niche/Models/ZL_NICHE/ZL_NICHE_Lens.ZL_NICHE_Lens"),
             TEXT("/Game/FrontRooms/UnityImported/TitleLenses/M_TitleLens_ZL_NICHE_Lens.M_TitleLens_ZL_NICHE_Lens"),

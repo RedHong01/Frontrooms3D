@@ -531,6 +531,7 @@ private:
     bool DecidedFoilTouches(frontrooms::migration::GridCoord Zone) const;
     void PlanRunWindowFoil(const FFrontRoomsDoorEdgeKey& Key);
     bool bLoadedFoil = false;
+    bool bLoadedSquareLamps = false;
     bool bLoadedSashPry = false;
     void PrepareFoil();
     void RecordFoilZones(const frontrooms::migration::ChunkSnapshot& Chunk);

@@ -61,6 +61,7 @@ UStaticMesh* FrontRoomsSurfaceBinding::PrepareMeshForDraw(UStaticMesh* Mesh)
 #include "FrontRoomsDoorLeakMaterial.h"
 #include "FrontRoomsDrySurfaceDetailShader.h"
 #include "FrontRoomsLampLensMaterial.h"
+#include "FrontRoomsSquareLensMaterial.h"
 #include "FrontRoomsPoolTileMaterial.h"
 #include "FrontRoomsLampSpecialMaterials.h"
 #include "AssetRegistry/ARFilter.h"
@@ -118,7 +119,8 @@ namespace
         { FName(TEXT("Prop_NylonIvory")), FName(TEXT("Prop_PlasticPutty")) },
         { FName(TEXT("Prop_ThermosetIvory")), FName(TEXT("Prop_PlasticBeige")) },
         { FName(TEXT("LampOpt_Trim")), FName(TEXT("Troffer_Trim")) },
-        { FName(TEXT("LampOpt_L03_Lens")), FName(TEXT("Troffer_L03_Lens")) }
+        { FName(TEXT("LampOpt_L03_Lens")), FName(TEXT("Troffer_L03_Lens")) },
+        { FName(TEXT("LampOpt_L11_Lens")), FName(TEXT("Troffer_L11_Lens")) }
     };
 
     struct FTextureInput
@@ -613,6 +615,7 @@ namespace
         if (Profile.DryDetail.IsFineOnly()) Serialized += TEXT("Prismatic diffuser relief version 1\n");
         if (Profile.bPrintedPaper) Serialized += TEXT("Printed paper projection and ink decode version 1\n");
         if (Profile.PrintFrames && Profile.CueFrames) Serialized += TEXT("Animated room ink version 1\n");
+        if (Profile.Name == FrontRoomsSquareLensMaterial::Profile) Serialized += TEXT("Square lamp inside at two depths version 1\n");
         FString InputJson;
         if (!FJsonSerializer::Serialize(Value, TJsonWriterFactory<>::Create(&InputJson)))
         {
@@ -1676,7 +1679,9 @@ return lerp(SourceColor * (1.0 - 0.35 * wear.r), ChipColor, wear.a);
             {
                 auto* MaskSample = Sample(Material, Profile.Emissive, 1470, nullptr, false, SurfaceUv);
                 auto* MaskColor = Profile.bPlacard
-                    ? SelectPlacardSheet(MaskSample, Profile.PlacardRoomMask, Profile.PlacardPhase0Mask, 1700) : MaskSample;
+                    ? SelectPlacardSheet(MaskSample, Profile.PlacardRoomMask, Profile.PlacardPhase0Mask, 1700)
+                    : Profile.Name == FrontRoomsSquareLensMaterial::Profile
+                    ? FrontRoomsSquareLensMaterial::AddDepth(Material, *MaskSample) : MaskSample;
                 Emission = Multiply(Material, MaskColor, Emission, -650, 1360);
             }
             Data->EmissiveColor.Connect(0, Emission);
@@ -2213,7 +2218,8 @@ int32 GenerateAndBind(const TArray<TSharedPtr<FJsonValue>>& Profiles, const FStr
         {FName(TEXT("Door_LeakCard")), LoadObject<UMaterialInterface>(nullptr, FrontRoomsDoorLeakMaterial::ObjectPath)},
         {FName(TEXT("ZL_PEND_Glow")), FrontRoomsLampSpecialMaterials::LoadMaterial(EPart::PendantGlow)},
         {FName(TEXT("ZL_WALLBOX_Glow")), FrontRoomsLampSpecialMaterials::LoadMaterial(EPart::WallBoxGlow)},
-        {FName(TEXT("LampOpt_L03_Soil")), FrontRoomsLampSpecialMaterials::LoadMaterial(EPart::TrofferSoil)}
+        {FName(TEXT("LampOpt_L03_Soil")), FrontRoomsLampSpecialMaterials::LoadMaterial(EPart::TrofferSoil)},
+        {FName(TEXT("LampOpt_L11_Soil")), FrontRoomsLampSpecialMaterials::LoadMaterial(EPart::SquareSoil)}
     };
     int32 Bound = 0;
     int32 NativeBound = 0;

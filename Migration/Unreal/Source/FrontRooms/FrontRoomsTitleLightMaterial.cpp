@@ -1,4 +1,5 @@
 #include "FrontRoomsTitleLightMaterial.h"
+#include "FrontRoomsSquareLamps.h"
 #include "FrontRoomsTracedLight.h"
 #include "FrontRoomsAmbientToneMaterial.h"
 #include "../../../UnrealCore/FrontRoomsTitleLightGate.hpp"
@@ -25,9 +26,6 @@ namespace
     constexpr TCHAR Pkg[] = TEXT("/Game/FrontRooms/UnityImported/Materials/M_TitleStreamGate");
     constexpr TCHAR Path[] = TEXT("/Game/FrontRooms/UnityImported/Materials/M_TitleStreamGate.M_TitleStreamGate");
 
-    const FName Area(TEXT("StreamArea"));
-    const FName NearDoors(TEXT("StreamNearDoors"));
-    const FName FarDoors(TEXT("StreamFarDoors"));
     const FName Lamp(TEXT("StreamLamp"));
 }
 
@@ -49,27 +47,27 @@ void FrontRoomsTitleLightMaterial::Update(ULightComponent& Light, const frontroo
     auto* Material = Cast<UMaterialInstanceDynamic>(Light.LightFunctionMaterial);
     if (!Material || Light.Intensity <= 0.f) return;
     const FVector Location = Light.GetComponentLocation() * .01;
+    SetGate(*Material, Gate);
+    Material->SetVectorParameterValue(Lamp, FLinearColor(Location.Y, Location.Z, Location.X, 0.f));
+}
+
+void FrontRoomsTitleLightMaterial::SetGate(UMaterialInstanceDynamic& Material, const frontrooms::migration::TitleLightGate& Gate)
+{
     uint8 DockRooms = 0;
     for (int32 Index = 0; Index < Gate.count; ++Index)
         if (Gate.rooms[Index].sideGapHalf > 0.f) DockRooms |= static_cast<uint8>(1u << Index);
 
     const auto Door = [&Gate](int32 Index) { return static_cast<float>(Gate.doors[Index]); };
-    Material->SetVectorParameterValue(Area, FLinearColor(Gate.center, Gate.lines[0], Gate.count, Gate.gate ? 1.f : 0.f));
-    Material->SetVectorParameterValue(NearDoors, FLinearColor(Door(0), Door(1), Door(2), Door(3)));
-    Material->SetVectorParameterValue(FarDoors, FLinearColor(Door(4), Door(5), Gate.outsideAtTerminal ? 1.f : 0.f, DockRooms));
-    Material->SetVectorParameterValue(Lamp, FLinearColor(Location.Y, Location.Z, Location.X, 0.f));
+    Material.SetVectorParameterValue(GateParameters[0], FLinearColor(Gate.center, Gate.lines[0], Gate.count, Gate.gate ? 1.f : 0.f));
+    Material.SetVectorParameterValue(GateParameters[1], FLinearColor(Door(0), Door(1), Door(2), Door(3)));
+    Material.SetVectorParameterValue(GateParameters[2], FLinearColor(Door(4), Door(5), Gate.outsideAtTerminal ? 1.f : 0.f, DockRooms));
 }
 
 #if WITH_EDITOR
-namespace
-{
-    // Unreal renders this function in the deferred per-light mask. Absolute world position keeps
-    // the geometry correct across the title origin rebase and opts it out of the 2D light atlas.
-    constexpr TCHAR Shader[] = TEXT(R"FR(
-if (StreamArea.w < 0.5) return 1.0;
-
+const TCHAR* const FrontRoomsTitleLightMaterial::GateShaderText = TEXT(R"FR(
 struct GateGeometry
 {
+    float closed;
     float center;
     float back;
     int count;
@@ -134,16 +132,36 @@ struct GateGeometry
 
         return vis > 0.0 ? vis * Between(inside, p, room, exitRoom) : 0.0;
     }
+
+    float Visibility(float3 light, float3 p)
+    {
+        int from = Room(light);
+        int to = Room(p);
+        if (closed < 0.5 || (from < 0 && to < 0)) return 1.0;
+        if (from >= 0 && to >= 0) return Between(light, p, from, to);
+        return from >= 0 ? Leave(light, p, from) : Leave(p, light, to);
+    }
 };
 
 GateGeometry gate;
+gate.closed = StreamArea.w;
 gate.center = StreamArea.x;
 gate.back = StreamArea.y;
 gate.count = (int)StreamArea.z;
 gate.nearDoors = StreamNearDoors;
 gate.farDoors = StreamFarDoors;
+)FR");
 
+namespace
+{
+    // Unreal renders this function in the deferred per-light mask. Absolute world position keeps
+    // the geometry correct across the title origin rebase and opts it out of the 2D light atlas.
+    constexpr TCHAR Shader[] = TEXT(R"FR(
 float3 p = LWCToFloat(WorldCm).yzx * 0.01;
+FSquarePair lenses;
+float pair = lenses.Light(StreamLamp - p, Parameters.ScreenPosition, LampPair);
+if (StreamArea.w < 0.5) return pair;
+
 #if PIXELSHADER
     // The light-function pass does not expose the receiving mesh normal. Reconstruct
     // its geometric normal from the depth surface and face it toward the lamp.
@@ -152,13 +170,7 @@ float3 p = LWCToFloat(WorldCm).yzx * 0.01;
     float inverseLength = rsqrt(max(dot(normal, normal), 1e-20));
     p += normal * (dot(normal, StreamLamp - p) >= 0.0 ? 0.05 : -0.05) * inverseLength;
 #endif
-
-float3 light = StreamLamp;
-int from = gate.Room(light);
-int to = gate.Room(p);
-if (from < 0 && to < 0) return 1.0;
-if (from >= 0 && to >= 0) return gate.Between(light, p, from, to);
-return from >= 0 ? gate.Leave(light, p, from) : gate.Leave(p, light, to);
+return pair * gate.Visibility(StreamLamp, p);
 )FR");
 
     template<class T>
@@ -204,13 +216,13 @@ bool FrontRoomsTitleLightMaterial::Generate()
     Node->Description = TEXT("Title stream aperture and wall visibility");
     Node->OutputType = CMOT_Float1;
     Node->Inputs.Reset();
-    Node->Code = Shader;
+    Node->Code = FString(FrontRoomsSquareLamps::ShaderText) + GateShaderText + Shader;
     Connect(*Node, TEXT("WorldCm"), *AddExpression<UMaterialExpressionWorldPosition>(*Asset, -400, -310));
     Connect(*Node, TEXT("CameraCm"), *AddExpression<UMaterialExpressionCameraPositionWS>(*Asset, -400, -160));
-    ConnectParameter(*Asset, *Node, Area, 0);
-    ConnectParameter(*Asset, *Node, NearDoors, 150);
-    ConnectParameter(*Asset, *Node, FarDoors, 300);
+    for (int32 Index = 0; Index < UE_ARRAY_COUNT(GateParameters); ++Index)
+        ConnectParameter(*Asset, *Node, GateParameters[Index], Index * 150);
     ConnectParameter(*Asset, *Node, Lamp, 450, 0);
+    ConnectParameter(*Asset, *Node, FrontRoomsSquareLamps::FunctionParameter, 600);
     Asset->GetEditorOnlyData()->EmissiveColor.Connect(0, Node);
     Asset->PostEditChange();
     if (bNew) FAssetRegistryModule::AssetCreated(Asset);

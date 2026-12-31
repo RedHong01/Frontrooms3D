@@ -33,7 +33,7 @@ constexpr float YawFor(bool stripAlongZ, std::int32_t seed, GridCoord room, std:
 
 
 enum class SpaceKind : std::uint8_t { Room, Hall, Station, Stair };
-enum class LampKind : std::uint8_t { Troffer, Pendant, Wrap };
+enum class LampKind : std::uint8_t { Troffer, Pendant, Wrap, Square };
 enum EdgeBit : std::uint8_t { East = 1, North = 2, West = 4, South = 8 };
 
 struct CellFacts {
@@ -101,6 +101,13 @@ namespace detail {
         return 0.f;
     }
 
+    // Next to one lamp of a square pair, tiles (2, 1) and (2, 3). The tile between them is kept out.
+    inline float SquareLensPenalty(int a, int b) {
+        if (a == 2 && (b == 0 || b == 2 || b == 4)) return .8f;
+        if ((a == 1 || a == 3) && (b == 1 || b == 3)) return .8f;
+        return a == 1 || a == 3 ? .4f : 0.f;
+    }
+
     struct NearestKeepouts {
         std::vector<Rect> structures, renovations;
         std::vector<Disc> piles;
@@ -115,6 +122,8 @@ namespace detail {
             } else {
                 const Rect lens = f.lampKind == LampKind::Wrap
                     ? Rect{x0 + 1.375f, z0 + 1.1825f, x0 + 1.625f, z0 + 2.4175f}
+                    : f.lampKind == LampKind::Square
+                    ? Rect{x0 + 1.188f, z0 + .588f, x0 + 1.812f, z0 + 2.412f}
                     : Rect{x0 + 1.188f, z0 + 1.188f, x0 + 1.812f, z0 + 2.412f};
                 if (!PlateClear(x, z, lens, lampClear)) return false;
             }
@@ -300,7 +309,7 @@ inline Choice Plan(SpaceKind kind, std::span<const CellFacts> facts, GridCoord c
                 const float z = z0 + Tile * (float(b) + .5f);
                 if (!TileFree(f, a, b, x, z, x0, z0, relax, near)) continue;
                 float score = Length((x - tx) * wx, (z - tz) * wz);
-                if (lens) score += LensPenalty(a, b);
+                if (lens) score += f.lampKind == LampKind::Square ? SquareLensPenalty(a, b) : LensPenalty(a, b);
                 const int sides = (a == 0 ? West : 0) | (a == TileCount - 1 ? East : 0) |
                                   (b == 0 ? South : 0) | (b == TileCount - 1 ? North : 0);
                 if ((sides & ~f.open) != 0) score += .3f;

@@ -15,7 +15,9 @@ namespace FrontRoomsTitleAir
     public:
         void SetAmbientTone(UPostProcessComponent& Presentation, UMaterialInstanceDynamic* Material);
         void BeginFrame(const frontrooms::migration::TitleLightGate& Gate);
-        void AddLamp(AActor& Owner, ULocalLightComponent* Light, UPrimitiveComponent* Lens, bool bTroffer, float UnityIntensity);
+        /** NorthLens is the second lens of a square pair, Lens the southern one. */
+        void AddLamp(AActor& Owner, ULocalLightComponent* Light, UPrimitiveComponent* Lens, bool bTroffer, float UnityIntensity,
+            UPrimitiveComponent* NorthLens = nullptr);
         void FinishFrame(USceneComponent& Root, FVector Eye, bool bUseMapView);
         void Reset(AActor& Owner);
         const TSharedPtr<FrontRoomsAirAnalytic::FTitleFrame>& Frame() const { return Air; }
@@ -26,10 +28,11 @@ namespace FrontRoomsTitleAir
     private:
         struct FShaft
         {
-            TWeakObjectPtr<UStaticMeshComponent> Volume;
+            TWeakObjectPtr<UStaticMeshComponent> Volumes[2];
             double Seen = 0.;
             bool bLit = false;
         };
+        static void Remove(AActor& Owner, const FShaft& Shaft);
 
         TSharedPtr<FrontRoomsAirAnalytic::FTitleFrame> Air;
         TSharedPtr<FrontRoomsAirAnalytic::FView> View;

@@ -1,13 +1,16 @@
 #include "FrontRoomsWallRows.h"
 #include "../../../UnrealCore/FrontRoomsDesktopAirRows.hpp"
 #include "FrontRoomsAmbientToneMaterial.h"
+#include "FrontRoomsPairStrip.h"
+#include "FrontRoomsPhotometry.h"
+#include "FrontRoomsSquareLamps.h"
 #include "FrontRoomsTracedLight.h"
 #include "FrontRoomsRunD9.h"
 #include "../../../UnrealCore/FrontRoomsMapRoomTone.hpp"
 
-#include "Components/LightComponent.h"
 #include "Components/PostProcessComponent.h"
 #include "Components/SceneComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "Engine/Texture2D.h"
 #include "GameFramework/Actor.h"
 #include "HAL/IConsoleManager.h"
@@ -55,7 +58,6 @@ namespace FrontRoomsWallRows
         constexpr double MetresPerCm = .01;
         constexpr double Tile = 3.;
         const FName LampParameter(TEXT("FixtureLamp"));
-        const FName RowParameter(TEXT("FixtureWalls"));
 
         struct FRow
         {
@@ -130,6 +132,7 @@ namespace FrontRoomsWallRows
                 Hash = HashCombineFast(Hash, GetTypeHash(Lamp.RangeCm));
                 Hash = HashCombineFast(Hash, GetTypeHash(Lamp.BaseLumens));
                 Hash = HashCombineFast(Hash, PointerHash(Lamp.Light));
+                Hash = HashCombineFast(Hash, GetTypeHash(Lamp.bPair));
                 if (Lamp.Light) Hash = HashCombineFast(Hash, GetTypeHash(Lamp.Light->GetComponentLocation()));
             }
             return Hash;
@@ -252,6 +255,25 @@ namespace FrontRoomsWallRows
 
         bool bRunVariant = false;
         FLinearColor RunWeights = FLinearColor::Transparent;
+        FrontRoomsPairStrip::FTable Strip;
+
+        // A lamp's place in the list is its wall row. The spot of a traced lamp is dark: its lenses light the strip themselves.
+        void DrawStrip(UTexture2D* Rows)
+        {
+            auto* Material = Blendable.Get();
+            if (!Material || !Rows) return;
+            Strip.Begin();
+            for (int32 Row = 0; Row < Lamps.Num(); ++Row)
+            {
+                const FProbeLamp& Lamp = Lamps[Row];
+                const auto* Spot = Cast<USpotLightComponent>(Lamp.Light.Get());
+                if (Spot && Spot->Intensity > 0.f)
+                    Strip.Add(*Spot, ReadLampPower(Spot, Lamp.LogicalPower) / FrontRoomsPhotometry::SpotSolidAngle(Spot->OuterConeAngle),
+                        FrontRoomsPairStrip::SlotOf(Lamp.Cell - GridAnchor), Row);
+            }
+            Material->SetTextureParameterValue(RowParameter, Rows);
+            Strip.End(*Material);
+        }
 
         void BindPresentation(const USceneComponent& Root)
         {
@@ -474,7 +496,11 @@ namespace FrontRoomsWallRows
         const uint32 NextFingerprint = GetFingerprint(Cells, Lamps, Transform);
         if (Fingerprint.IsSet() && *Fingerprint == NextFingerprint)
         {
-            if (RoomTone) RoomTone->Update(false);
+            if (RoomTone)
+            {
+                RoomTone->Update(false);
+                RoomTone->DrawStrip(Texture.Get());
+            }
             return;
         }
         TArray<FCell> Grid;
@@ -553,6 +579,7 @@ namespace FrontRoomsWallRows
                 const FVector Location = Light->GetComponentLocation() * MetresPerCm;
                 Material->SetVectorParameterValue(LampParameter, FLinearColor(Location.Y, Location.Z, Location.X, Index));
                 Material->SetTextureParameterValue(RowParameter, Next);
+                FrontRoomsSquareLamps::SetFunction(*Material, Lights[Index].bPair);
             }
             if (!Texture.IsValid())
                 UE_LOG(LogTemp, Display, TEXT("FrontRooms wall rows bound %d lamps across %d occupied cells."), Lights.Num(), Cells.Num());
@@ -596,6 +623,7 @@ namespace FrontRoomsWallRows
         }
         RoomTone->Update(true);
         RoomTone->BindPresentation(Root);
+        RoomTone->DrawStrip(Texture.Get());
         if (bFirstTone)
             UE_LOG(LogTemp, Display, TEXT("FrontRooms room tone computed from %d unquantized lamp rows for %d occupied cells."),
                 RoomTone->Lamps.Num(), RoomTone->Cells.Num());
@@ -612,30 +640,43 @@ namespace FrontRoomsWallRows
     }
 
 #if WITH_EDITOR
+    const TCHAR* const ShaderText = TEXT(R"FR(
+struct FFixtureRows
+{
+    float Visibility(Texture2D rows, float3 p, float3 lamp, int row)
+    {
+        float3 delta = p - lamp;
+        float rad = length(delta.xz);
+        if (rad < .0001) return 1.0;
+        float angle = atan2(delta.z, delta.x);
+        int bin = min(511, (int)(frac(angle / 6.28318530718) * 512.0));
+        float4 limits = rows.Load(int3(bin, row, 0));
+        float gain = 1.0 - smoothstep(limits.x - .02, limits.x + .06, rad);
+        if (rad > limits.y && limits.y < 9999.0)
+        {
+            float y = lamp.y + delta.y * (limits.y / rad);
+            gain *= smoothstep(limits.w - .015, limits.w + .015, y) *
+                (1.0 - smoothstep(limits.z - .015, limits.z + .015, y));
+        }
+        return gain;
+    }
+};
+FFixtureRows walls;
+)FR");
+
     namespace
     {
         constexpr TCHAR Shader[] = TEXT(R"FR(
 float3 p = LWCToFloat(WorldCm).yzx * .01;
+FSquarePair lenses;
+float pair = lenses.Light(FixtureLamp.xyz - p, Parameters.ScreenPosition, LampPair);
 // Only faces that look at the lamp can be lit, so its side is the outside. The view-relative position keeps the derivative exact.
 float3 local = LWCToFloat(LWCSubtract(LWCWorldCm, LWCCameraCm)).yzx * .01;
 float3 surface = cross(ddx(local), ddy(local));
 float norm2 = dot(surface, surface);
 if (norm2 > 1e-20)
     p += surface * (rsqrt(norm2) * (dot(surface, FixtureLamp.xyz - p) >= 0.0 ? .05 : -.05));
-float3 delta = p - FixtureLamp.xyz;
-float rad = length(delta.xz);
-if (rad < .0001) return 1.0;
-float angle = atan2(delta.z, delta.x);
-int bin = min(511, (int)(frac(angle / 6.28318530718) * 512.0));
-float4 limits = FixtureWalls.Load(int3(bin, (int)FixtureLamp.w, 0));
-float gain = 1.0 - smoothstep(limits.x - .02, limits.x + .06, rad);
-if (rad > limits.y && limits.y < 9999.0)
-{
-    float y = FixtureLamp.y + delta.y * (limits.y / rad);
-    gain *= smoothstep(limits.w - .015, limits.w + .015, y) *
-        (1.0 - smoothstep(limits.z - .015, limits.z + .015, y));
-}
-return gain;
+return pair * walls.Visibility(FixtureWalls, p, FixtureLamp.xyz, (int)FixtureLamp.w);
 )FR");
 
         template<typename T>
@@ -669,12 +710,16 @@ return gain;
         auto* ShaderNode = Add<UMaterialExpressionCustom>(*Material, -100, 0);
         ShaderNode->OutputType = CMOT_Float1;
         ShaderNode->Description = TEXT("FrontRooms fixture wall and aperture visibility");
-        ShaderNode->Code = Shader;
+        ShaderNode->Code = FString(FrontRoomsSquareLamps::ShaderText) + ShaderText + Shader;
         Wire(*ShaderNode, TEXT("WorldCm"), *Add<UMaterialExpressionWorldPosition>(*Material, -400, -230));
         Wire(*ShaderNode, TEXT("CameraCm"), *Add<UMaterialExpressionCameraPositionWS>(*Material, -400, -90));
         auto* Lamp = Add<UMaterialExpressionVectorParameter>(*Material, -400, 65);
         Lamp->ParameterName = LampParameter;
         Wire(*ShaderNode, LampParameter, *Lamp, 5);
+        auto* Pair = Add<UMaterialExpressionVectorParameter>(*Material, -400, 420);
+        Pair->ParameterName = FrontRoomsSquareLamps::FunctionParameter;
+        Pair->DefaultValue = FLinearColor::Transparent;
+        Wire(*ShaderNode, FrontRoomsSquareLamps::FunctionParameter, *Pair, 5);
         auto* Rows = Add<UMaterialExpressionTextureObjectParameter>(*Material, -400, 220);
         Rows->ParameterName = RowParameter;
         Rows->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));

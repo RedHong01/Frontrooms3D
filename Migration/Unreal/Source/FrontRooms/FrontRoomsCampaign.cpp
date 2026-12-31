@@ -15,6 +15,7 @@
 #include "FrontRoomsAmbientToneMaterial.h"
 #include "FrontRoomsEnvironmentAudio.h"
 #include "FrontRoomsLampSpecialMaterials.h"
+#include "FrontRoomsSquareLamps.h"
 #include "FrontRoomsTitleLightMaterial.h"
 
 #include "Camera/CameraComponent.h"
@@ -55,6 +56,9 @@ namespace
     constexpr float TitleLightScale = FrontRoomsPhotometry::CandelaPerUnityIntensity;
     constexpr float TitleTrofferPeak = 1.8f;
     const FLinearColor TitleTrofferColor(1.f, .96f, .88f);
+
+    /** The lamp's own light, without what a square pair's spot adds for its light function to take away. */
+    float LampIntensity(const ULightComponent& Light) { return Light.Intensity / FrontRoomsSquareLamps::CandelaShare(Light); }
 
     using FTitleSlots = std::array<frontrooms::migration::TitleRoom, TitleStream::RoomCount>;
 
@@ -203,11 +207,20 @@ bool AFrontRoomsTitleCamera::InitializeStream()
     if (bInitialized) return true;
     Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
     if (!Cube) return false;
-    TrofferHousingL0 = LoadObject<UStaticMesh>(nullptr,
-        TEXT("/Game/FrontRooms/UnityImported/Props/Troffer/Models/Troffer_L03/Troffer_L03_Housing_L0.Troffer_L03_Housing_L0"));
-    TrofferHousingL1 = LoadObject<UStaticMesh>(nullptr,
-        TEXT("/Game/FrontRooms/UnityImported/Props/Troffer/Models/Troffer_L03/Troffer_L03_Housing_L1.Troffer_L03_Housing_L1"), nullptr,
-        LOAD_NoWarn | LOAD_Quiet);
+    if (FrontRoomsSquareLamps::Enabled())
+    {
+        const auto Kit = FrontRoomsSquareLamps::LoadKit();
+        TrofferHousingL0 = Kit.HousingNear;
+        TrofferHousingL1 = Kit.HousingFar;
+    }
+    else
+    {
+        TrofferHousingL0 = LoadObject<UStaticMesh>(nullptr,
+            TEXT("/Game/FrontRooms/UnityImported/Props/Troffer/Models/Troffer_L03/Troffer_L03_Housing_L0.Troffer_L03_Housing_L0"));
+        TrofferHousingL1 = LoadObject<UStaticMesh>(nullptr,
+            TEXT("/Game/FrontRooms/UnityImported/Props/Troffer/Models/Troffer_L03/Troffer_L03_Housing_L1.Troffer_L03_Housing_L1"), nullptr,
+            LOAD_NoWarn | LOAD_Quiet);
+    }
     SelectProgramme();
     FString DoorCatalogError;
     TitleDoors = FrontRoomsTitleDoor::FCatalog::Load(DoorCatalogError);
@@ -293,17 +306,18 @@ bool AFrontRoomsTitleCamera::MakeRoom(FRoom& Room, int32 InitialSequence)
         if (!Room.bDoorBuilt) return false;
     }
 
-    auto* Lens = LoadObject<UStaticMesh>(nullptr,
+    const bool bSquare = FrontRoomsSquareLamps::Enabled();
+    auto* Lens = bSquare ? FrontRoomsSquareLamps::LoadKit().Lens : LoadObject<UStaticMesh>(nullptr,
         TEXT("/Game/FrontRooms/UnityImported/Props/Troffer/Models/Troffer_L03/Troffer_L03_Lens.Troffer_L03_Lens"));
-    auto* LensSurface = Surface(TEXT("Troffer_L03_Lens"));
+    auto* LensSurface = Surface(bSquare ? TEXT("Troffer_L11_Lens") : TEXT("Troffer_L03_Lens"));
     if (!Lens || !TrofferHousingL0 || !LensSurface) return false;
 
     using namespace FrontRoomsLampSpecialMaterials;
-    constexpr auto SoilPart = EPart::TrofferSoil;
+    const auto SoilPart = bSquare ? EPart::SquareSoil : EPart::TrofferSoil;
     auto* Soil = LoadMesh(SoilPart);
     auto* SoilMaterial = LoadMaterial(SoilPart);
     const int32 SoilSlot = Soil ? FindSlot(*Soil, SoilPart) : INDEX_NONE;
-    const double Hang = Lens->GetBoundingBox().Max.Z + .1;
+    const double Drop = Lens->GetBoundingBox().Max.Z + .1;
     auto* GateMaterial = FrontRoomsTitleLightMaterial::Load();
     Room.bHasLightGate = GateMaterial != nullptr;
     const auto Mount = [&](UStaticMesh& Mesh, const FVector& Location, UMaterialInterface* Material, int32 Slot)
@@ -318,19 +332,10 @@ bool AFrontRoomsTitleCamera::MakeRoom(FRoom& Room, int32 InitialSequence)
         if (Material) Piece->SetMaterial(Slot, Material);
         return Piece;
     };
-    // Unity snaps the original 256.5 m room centre in float metres. The
-    // quotient lies immediately below the grid boundary in that precision.
-    constexpr float GridEastMetres = .6f;
-    constexpr float CentreMetres = static_cast<float>(CenterEast / M);
-    const float CellEast = (FMath::FloorToFloat((CentreMetres + GridEastMetres * .5f) / GridEastMetres) + .5f) * GridEastMetres;
-    for (const int32 Column : {0, -6, 6})
-    for (const double Along : {170.0, 455.0, 740.0, 1025.0})
+    const auto Hang = [&](TArray<FSlotTroffer>& Set, const FVector& CeilingMount)
     {
-        const double East = static_cast<double>(CellEast + GridEastMetres * Column - CentreMetres) * M;
-        const double North = (FMath::FloorToDouble(Along / 120) + 0.5) * 120;
-        const FVector CeilingMount(North, East, Height);
-        const FVector Hung = CeilingMount - FVector::UpVector * Hang;
-        auto& Fixture = Room.Fixtures.AddDefaulted_GetRef();
+        const FVector Hung = CeilingMount - FVector::UpVector * Drop;
+        auto& Fixture = Set.AddDefaulted_GetRef();
         auto* Housing = Mount(*TrofferHousingL0, Hung, nullptr, INDEX_NONE);
         auto* Diffuser = Mount(*Lens, Hung, LensSurface, 0);
         Fixture.Housing = Housing;
@@ -344,6 +349,25 @@ bool AFrontRoomsTitleCamera::MakeRoom(FRoom& Room, int32 InitialSequence)
             Fixture.Soil = Stain;
             Stain->RegisterComponent();
         }
+    };
+    // Unity snaps the original 256.5 m room centre in float metres. The
+    // quotient lies immediately below the grid boundary in that precision.
+    constexpr float GridEastMetres = .6f;
+    constexpr float CentreMetres = static_cast<float>(CenterEast / M);
+    const float CellEast = (FMath::FloorToFloat((CentreMetres + GridEastMetres * .5f) / GridEastMetres) + .5f) * GridEastMetres;
+    for (const int32 Column : {0, -6, 6})
+    for (const double Along : {170.0, 455.0, 740.0, 1025.0})
+    {
+        const double East = static_cast<double>(CellEast + GridEastMetres * Column - CentreMetres) * M;
+        const double North = (FMath::FloorToDouble(Along / 120) + 0.5) * 120 + (bSquare ? FrontRoomsSquareLamps::FromTrofferCm : 0.);
+        const FVector CeilingMount(North, East, Height);
+        if (bSquare)
+        {
+            const FVector Offset(FrontRoomsSquareLamps::HalfOffsetCm, 0., 0.);
+            Hang(Room.Fixtures, CeilingMount - Offset);
+            Hang(Room.NorthFixtures, CeilingMount + Offset);
+        }
+        else Hang(Room.Fixtures, CeilingMount);
 
         auto* Light = AddPart<USpotLightComponent>(*this, *Root);
         Light->SetRelativeLocation(CeilingMount - FVector::UpVector * 5.0);
@@ -356,6 +380,7 @@ bool AFrontRoomsTitleCamera::MakeRoom(FRoom& Room, int32 InitialSequence)
         Light->SetIndirectLightingIntensity(0.f);
         Light->SetIntensityUnits(ELightUnits::Candelas);
         FrontRoomsTitleLightMaterial::Bind(*Light, GateMaterial);
+        if (bSquare) FrontRoomsSquareLamps::BindPair(*Light);
         Light->SetIntensity(0);
         Light->RegisterComponent();
         Room.Lights.Add(Light);
@@ -388,7 +413,8 @@ void AFrontRoomsTitleCamera::UpdateSlotTrofferDetail(FRoom& Room, bool bReleased
     const double DetailBias = GetWorld()->WorldType == EWorldType::PIE ? 1.0 : 2.0;
     constexpr double HousingL0 = 1600.0;
     constexpr double SoilDistance = FrontRoomsLampSpecialMaterials::TrofferSoilCullCm;
-    for (auto& Fixture : Room.Fixtures)
+    for (auto* Set : {&Room.Fixtures, &Room.NorthFixtures})
+    for (auto& Fixture : *Set)
     {
         if (auto* Housing = Fixture.Housing.Get())
         {
@@ -575,7 +601,7 @@ void AFrontRoomsTitleCamera::CaptureRetiringLights()
     bRetiringLights = true;
     const auto Capture = [this](ULocalLightComponent* Light)
     {
-        if (Light) RetiringLights.Add(TWeakObjectPtr<ULocalLightComponent>(Light), Light->Intensity);
+        if (Light) RetiringLights.Add(TWeakObjectPtr<ULocalLightComponent>(Light), LampIntensity(*Light));
     };
     for (const auto& Room : Rooms)
     {
@@ -750,7 +776,8 @@ void AFrontRoomsTitleCamera::UpdateRooms(float DeltaSeconds)
                 const float* Snapshot = RetiringLights.Find(TWeakObjectPtr<ULocalLightComponent>(&Light));
                 Intensity = Snapshot ? *Snapshot * Fade : 0.f;
             }
-            Light.SetIntensity(Intensity);
+            if (auto* Spot = Cast<USpotLightComponent>(&Light)) FrontRoomsSquareLamps::MatchCone(*Spot);
+            Light.SetIntensity(Intensity * FrontRoomsSquareLamps::CandelaShare(Light));
             return Intensity;
         };
         const auto Observe = [&](ULocalLightComponent& Light, int32 Channel, float Base, float Intensity)
@@ -783,6 +810,8 @@ void AFrontRoomsTitleCamera::UpdateRooms(float DeltaSeconds)
             const float Emitted = Emit(*Light, Output.directEnabled ? Output.directIntensity * TitleLightScale : 0.f);
             if (!Room.Art.bOwnLamps) Observe(*Light, Channel, Base, Emitted);
             Room.Fixtures[Channel].LensDrive.Set(SlotColor, Output.lensLevel, TitleTrofferPeak, true);
+            if (Room.NorthFixtures.IsValidIndex(Channel))
+                Room.NorthFixtures[Channel].LensDrive.Set(SlotColor, Output.lensLevel, TitleTrofferPeak, true);
         }
         for (int32 Channel = 0; Channel < Room.Art.Lamps.Num(); ++Channel)
         {
@@ -814,13 +843,19 @@ void AFrontRoomsTitleCamera::UpdateRooms(float DeltaSeconds)
     LightGate = TitleLightGate::Build(GateFrame, GateRooms);
     if (auto* Tone = AmbientTone.Get()) FrontRoomsAmbientToneMaterial::UpdateTitle(*Tone, LightGate);
     if (auto* World = Runtime.Get()) World->SetTitleRoomToneMask(LightGate);
+    PairStrip.Begin();
+    const auto Shape = [this](ULocalLightComponent* Light)
+    {
+        if (!Light) return;
+        FrontRoomsTitleLightMaterial::Update(*Light, LightGate);
+        if (const auto* Spot = Cast<USpotLightComponent>(Light)) PairStrip.Add(*Spot, LampIntensity(*Spot), PairStrip.Num());
+    };
     for (FRoom& Room : Rooms)
     {
-        for (auto& Entry : Room.Lights)
-            if (auto* Light = Entry.Get()) FrontRoomsTitleLightMaterial::Update(*Light, LightGate);
-        for (auto& Entry : Room.Art.Lights)
-            if (auto* Light = Entry.Get()) FrontRoomsTitleLightMaterial::Update(*Light, LightGate);
+        for (auto& Entry : Room.Lights) Shape(Entry.Get());
+        for (auto& Entry : Room.Art.Lights) Shape(Entry.Get());
     }
+    if (auto* Tone = AmbientTone.Get()) PairStrip.End(*Tone);
     TitleAir.BeginFrame(LightGate);
     for (int32 Index = 0; LightGate.gate && Index < LightGate.count; ++Index)
     {
@@ -832,13 +867,15 @@ void AFrontRoomsTitleCamera::UpdateRooms(float DeltaSeconds)
             if (auto* Light = Room.Lights[Channel].Get())
             {
                 auto* Lens = Room.Fixtures.IsValidIndex(Channel) ? Room.Fixtures[Channel].Lens.Get() : nullptr;
-                TitleAir.AddLamp(*this, Light, Lens, Lens != nullptr, Light->Intensity / TitleLightScale);
+                auto* NorthLens = Room.NorthFixtures.IsValidIndex(Channel) ? Room.NorthFixtures[Channel].Lens.Get() : nullptr;
+                TitleAir.AddLamp(*this, Light, Lens, Lens != nullptr, LampIntensity(*Light) / TitleLightScale, NorthLens);
             }
         for (const auto& Entry : Room.Art.Lights)
             if (auto* Light = Entry.Get())
             {
                 const auto* Lamp = Room.Art.Lamps.FindByPredicate([Light](const auto& Item) { return Item.Direct.Get() == Light; });
-                TitleAir.AddLamp(*this, Light, Lamp ? Lamp->Lens.Get() : nullptr, false, Light->Intensity / TitleLightScale);
+                TitleAir.AddLamp(*this, Light, Lamp ? Lamp->Lens.Get() : nullptr, false, LampIntensity(*Light) / TitleLightScale,
+                    Lamp && Lamp->bSquarePair ? Lamp->Second.Get() : nullptr);
             }
     }
     auto* MapWorld = Runtime.Get();

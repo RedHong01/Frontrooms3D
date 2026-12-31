@@ -163,7 +163,7 @@ namespace FrontRoomsProceduralAir
     {
         AnalyticRoot = &Root;
         AnalyticFocus = FocusWorld;
-        LensHalfExtents.Reset();
+        Lenses.Reset();
         const bool bRequestChanged = Report.Requested != GetQuality();
         Report.Requested = GetQuality();
         bHasRefreshed = true;
@@ -289,7 +289,7 @@ namespace FrontRoomsProceduralAir
         {
             if (!Root || !FApp::CanEverRender()) return false;
             if (!ViewTransport) ViewTransport = MakeShared<FrontRoomsAirAnalytic::FView>();
-            return ViewTransport->Update(*Root, AnalyticFocus, WallRows, LensHalfExtents, bMarch, bMotesOnly, TitleAir.Get());
+            return ViewTransport->Update(*Root, AnalyticFocus, WallRows, Lenses, bMarch, bMotesOnly, TitleAir.Get());
         };
         Report.WorldMotes = 0;
         if (Report.Requested == EQuality::Off)
@@ -350,7 +350,7 @@ namespace FrontRoomsProceduralAir
     {
         ReleaseViewTransport();
         AnalyticRoot.Reset();
-        LensHalfExtents.Reset();
+        Lenses.Reset();
         ClearVolumes(Owner);
         RemoveVolumetricFog(Owner);
         Report = {};

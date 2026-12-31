@@ -8,7 +8,7 @@ class UStaticMesh;
 
 namespace FrontRoomsLampSpecialMaterials
 {
-    enum class EPart : uint8 { PendantGlow, WallBoxGlow, TrofferSoil };
+    enum class EPart : uint8 { PendantGlow, WallBoxGlow, TrofferSoil, SquareSoil };
 
     UStaticMesh* LoadMesh(EPart Part);
     UMaterialInterface* LoadMaterial(EPart Part);
@@ -23,5 +23,6 @@ namespace FrontRoomsLampSpecialMaterials
 
 #if WITH_EDITOR
     bool Generate();
+    bool GenerateSquareSoil();
 #endif
 }

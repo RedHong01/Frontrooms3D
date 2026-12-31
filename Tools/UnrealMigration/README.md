@@ -258,7 +258,10 @@ project and use `-WallRowsOnly` to rebuild just the light function. The
 same solver exposes unquantized rows for the room-tone calculation.
 
 The material factory's `-TitleLightOnly` mode generates the title gate
-and the title and map ambient materials. Use `-TitleLampLensesOnly` for
+and the title and map ambient materials. `-RunD9Only` generates the Run's
+ambient material, which the complete factory run leaves out. All three
+ambient materials also light the strip of wall below the ceiling that a
+painted square lamp's spot cannot reach. Use `-TitleLampLensesOnly` for
 the driven copies of the authored lens materials in
 `FrontRooms/UnityImported/TitleLenses`. These copies retain their source
 textures and are regenerated independently of the gameplay fixture
@@ -284,6 +287,12 @@ Add `-FrontRoomsMotes=0` to suppress those motes in any tier. Use
 `-LampSpecialOnly` in the material factory to build the pendant and WallBox
 glow and the troffer ceiling soil. Run `FrontRooms.Air.LampSpecialMaterials`
 after the bake to check the actual mesh bindings, fixture drive and soil cull distance.
+Use `-SquareLampOnly` for the square lamp (`Troffer_L11`): its lens, which
+draws the lamp's inside from the `LensDepth` and `LensGain` textures, and its
+ceiling soil. Import the kit's model and all seven textures first, and pass the
+factory manifest that holds its lens material. `FrontRooms.Lamps` checks the
+kit, the cells, the painted light and the title rooms. The console variable
+`FrontRooms.Lamps.Square 0` hangs the long lamp again.
 Use `FrontRooms.Materials.WorldProjectionRender` for the station floor's metre
 coordinates and `FrontRooms.Title.DoorRenderedSections` for the actual wood
 material in the raster draw. The material factory binds the generated

@@ -1,0 +1,54 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Troffer_L11_LensDepth
+  m_Shader: {fileID: 4800000, guid: 4ff8a476882440a0b9913e9de21931b4, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties:
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _EmissionMap:
+        m_Texture: {fileID: 2800000, guid: 7e718813ca9b499a97aedcdd2e012e3c, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LensDepthMap:
+        m_Texture: {fileID: 2800000, guid: d6e3e6289ae54394b963453a1d9426ab, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LensGainMap:
+        m_Texture: {fileID: 2800000, guid: 3a2a673b56034bd2a7ea402a3f9901b6, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _FR_LampDip: 1
+    - _LensDepthOn: 1
+    - _LensSelfTest: 0
+    m_Colors:
+    - _EmissionColor: {r: 1.8, g: 1.7181818, b: 1.4727273, a: 1}
+    - _LensCurve0: {r: 0.0266288, g: 0.0266288, b: 0.120679, a: 0.1377934}
+    - _LensCurve1: {r: 0.162207, g: 0.2011354, b: 0.2474817, a: 0.3162281}
+    - _LensCurve2: {r: 0.4272568, g: 0.6000641, b: 0.8925138, a: 1.0773377}
+    - _LensFarMM: {r: 16, g: 32, b: 0, a: 0}
+    - _LensGainTable: {r: 61, g: 2.25, b: 4, a: 0}
+    - _LensLayerMM: {r: 61.25, g: 91.45, b: 2.5, a: 0.7447461}
+    - _LensPlateMM: {r: 510, g: 524, b: 600, a: 0}
+    - _LensRegionUV: {r: 0.0004883, g: 0.0004883, b: 0.7724609, a: 0.9990234}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1
