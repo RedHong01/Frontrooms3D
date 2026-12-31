@@ -146,7 +146,7 @@ namespace
             Variants.Reset();
             AutoLevels.Reset();
             AutoCount = TimingFrames = PoseIndex = Variant = 0;
-            bScene = bPrepared = false;
+            bScene = bPrepared = bInterface = false;
             Idle = false;
             ReadyAt = 0.;
             FString Text;

@@ -35,10 +35,11 @@ namespace
     FVector ToWorld(Flat At, double Z) { return {At.z * Cm, At.x * Cm, Z}; }
     FVector ToWorld(Flat Way) { return {Way.z, Way.x, 0.}; }
 
+    // The chairs of a furnished office, which its dressing marks. In a pile of furniture a chair lies as it was heaped and never rolls.
     bool IsCaster(const UStaticMeshComponent& Part)
     {
         const UStaticMesh* Mesh = Part.GetStaticMesh();
-        if (!Mesh) return false;
+        if (!Mesh || !Part.ComponentHasTag(TEXT("FrontRooms.OfficeFurniture"))) return false;
         TCHAR Name[NAME_SIZE];
         Mesh->GetFName().GetPlainNameString(Name);
         return FCString::Strncmp(Name, TEXT("Kit_TaskChair"), 13) == 0;

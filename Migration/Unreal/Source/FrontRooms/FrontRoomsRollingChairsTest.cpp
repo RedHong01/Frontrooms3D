@@ -51,7 +51,12 @@ bool FFrontRoomsRollingChairsTest::RunTest(const FString& Parameters)
         Part->RegisterComponent();
         return Part;
     };
-    const auto PutChair = [&](FVector At) { return Put(Mesh, At, FVector::OneVector, UCollisionProfile::BlockAllDynamic_ProfileName); };
+    const auto PutChair = [&](FVector At)
+    {
+        auto* Chair = Put(Mesh, At, FVector::OneVector, UCollisionProfile::BlockAllDynamic_ProfileName);
+        Chair->ComponentTags.Add(TEXT("FrontRooms.OfficeFurniture"));
+        return Chair;
+    };
     Put(Cube, FVector(0., 0., -50.), FVector(40., 40., 1.), UCollisionProfile::BlockAll_ProfileName);
     constexpr double WallFace = 300.;
     Put(Cube, FVector(WallFace + 10., 0., 125.), FVector(.2, 20., 2.5), UCollisionProfile::BlockAll_ProfileName);
@@ -80,6 +85,11 @@ bool FFrontRoomsRollingChairsTest::RunTest(const FString& Parameters)
         }
     };
 
+    // In a pile of furniture, which has not the office's mark, one lies upside down beside the walker's way.
+    auto* Heaped = Put(Mesh, FVector(-150., -150., 110.), FVector::OneVector, UCollisionProfile::BlockAllDynamic_ProfileName);
+    Heaped->SetRelativeRotation(FRotator(12., 40., 180.));
+    const FTransform Lying = Heaped->GetComponentTransform();
+
     // Walked into at 1.4 m/s: it is pushed along, told once, and rolls on for a hand's breadth or two when they stop.
     const FVector Start(0., 4., 0.);
     auto* Pushed = PutChair(Start);
@@ -99,6 +109,12 @@ bool FFrontRoomsRollingChairsTest::RunTest(const FString& Parameters)
         Rest.GetLocation().X - Carried, FMath::Max(0.f, -Least), Rest.Rotator().Yaw));
     TestTrue(TEXT("It rolls on and comes to rest"), Proof.bSettled && Rest.GetLocation().X > Carried && Rest.GetLocation().X - Carried < 100.);
     TestTrue(TEXT("on the floor it stood on"), FMath::IsNearlyEqual(Rest.GetLocation().Z, Start.Z, .01) && FMath::IsNearlyZero(Rest.Rotator().Roll, .01));
+    Walker->SetActorLocation(FVector(-250., -150., 88.), false, nullptr, ETeleportType::TeleportPhysics);
+    Walk(FVector(140., 0., 0.), .5f, nullptr, Least);
+    TestTrue(TEXT("A chair in a pile stays as it lies, however near anybody comes"),
+        Heaped->GetComponentTransform().Equals(Lying, 0.) && !Rule->ReadForTest(*Heaped).bRolls);
+    Heaped->DestroyComponent();
+    Walker->SetActorLocation(FVector(24., 0., 88.), false, nullptr, ETeleportType::TeleportPhysics);
 
     // Its room goes and comes back: a chair put up in the same place is where the first was left.
     Pushed->DestroyComponent();
