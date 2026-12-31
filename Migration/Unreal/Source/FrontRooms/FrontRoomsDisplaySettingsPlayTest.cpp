@@ -4,6 +4,8 @@
 #include "FrontRoomsGraphicsLevels.h"
 #include "FrontRoomsHdrSettings.h"
 #include "FrontRoomsSettingsTestDriver.h"
+#include "Algo/MaxElement.h"
+#include "Components/LocalLightComponent.h"
 
 #include "DynamicRHI.h"
 #include "GameFramework/GameUserSettings.h"
@@ -690,8 +692,25 @@ namespace FrontRoomsDisplayPlayTest
         bool Run(const FGame& Game) override
         {
             using namespace FrontRoomsHdrSettings;
+            if (!bUnderLamp)
+            {
+                // Among the nearest lamps the strongest one is no dim one, and does not flicker right now.
+                auto Lamps = BurningLamps<ULocalLightComponent>(Game);
+                if (!Test.TestFalse(TEXT("A lamp of the maze burns"), Lamps.IsEmpty())) return true;
+                Lamps.SetNum(FMath::Min(Lamps.Num(), 12));
+                Lamp = *Algo::MaxElementBy(Lamps, [](const ULocalLightComponent* Light) { return Light->Intensity; });
+                Strength = Lamp->Intensity;
+                StandUnder(Game, Lamp->GetComponentLocation());
+                // The screen of this computer may be in HDR itself, so the test starts without it.
+                Keep.Switch(false);
+                bUnderLamp = true;
+                Wait();
+                return false;
+            }
             if (Changes.IsEmpty())
             {
+                if (!Settled(60) || (Lamp.IsValid() && Lamp->Intensity < .9f * Strength)) return false;
+                Wait();
                 // Everything stands still but the grain.
                 Game.Player->SetPause(true);
                 Changes = {
@@ -706,7 +725,7 @@ namespace FrontRoomsDisplayPlayTest
                     {TEXT("HDR wished for on an SDR screen"), [] { SetOn(true); }},
                     {TEXT("HDR on, peak 400"), [this] { Keep.Switch(true); SetPeak(400); SetOn(true); SendPQ(true); }, true},
                     {TEXT("HDR on, peak 1500"), [] { SetPeak(1500); }, true},
-                    {TEXT("HDR on, paper white 100"), [] { SetPaperWhite(100); }, true},
+                    {TEXT("HDR on, paper white 200"), [] { SetPaperWhite(200); }, true},
                     {TEXT("HDR on, paper white 400"), [] { SetPaperWhite(400); }, true, 1.5f},
                     {TEXT("HDR switched off in Windows"), [this] { SendPQ(false); Keep.Switch(false); SetPeak(AutoPeak); }},
                     {TEXT("HDR switched on in Windows again"), [this] { Keep.Switch(true); SetPeak(AutoPeak); SendPQ(true); }, true},
@@ -766,6 +785,9 @@ namespace FrontRoomsDisplayPlayTest
 
         FKeepHdr Keep;
         const TSharedRef<FPaperView, ESPMode::ThreadSafe> Paper = FSceneViewExtensions::NewExtension<FPaperView>();
+        TWeakObjectPtr<ULocalLightComponent> Lamp;
+        float Strength = 0.f;
+        bool bUnderLamp = false;
         IConsoleVariable* const Middle = IConsoleManager::Get().FindConsoleVariable(TEXT("r.HDR.Display.MidLuminance"));
         const float MiddleBefore = Middle->GetFloat();
         FDelegateHandle Drawn;

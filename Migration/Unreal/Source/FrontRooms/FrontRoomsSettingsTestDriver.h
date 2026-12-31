@@ -4,6 +4,7 @@
 
 #include "FrontRoomsCampaign.h"
 #include "FrontRoomsDesktopSettingsRows.h"
+#include "FrontRoomsProceduralWorld.h"
 
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -17,6 +18,7 @@
 #include "Layout/Children.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/ConfigCacheIni.h"
+#include "UObject/UObjectIterator.h"
 #include "Widgets/SWindow.h"
 
 /** What the settings tests share: the running campaign, its open sheet, and what the settings file holds on the disk. */
@@ -153,6 +155,33 @@ namespace FrontRoomsSettingsTest
         int32 Frames = 0;
         bool bWalked = false;
     };
+
+    /**
+     * The lamps of the maze that burn now, the nearest first. A run starts in one of the rooms of the title, and those differ from
+     * run to run. The lamps of a stair light nothing but the stair, so they do not count.
+     */
+    template<typename FLight>
+    TArray<FLight*> BurningLamps(const FGame& Game)
+    {
+        const FVector Eye = Game.Player->GetPawn()->GetActorLocation();
+        TArray<FLight*> Lamps;
+        for (TObjectIterator<FLight> It; It; ++It)
+            if (It->GetWorld() == Game.World && It->SceneProxy && It->Intensity > 0.f && It->LightingChannels.bChannel0 &&
+                It->GetForwardVector().Z < -.99 && Cast<AFrontRoomsProceduralWorld>(It->GetOwner())) Lamps.Add(*It);
+        Lamps.Sort([Eye](const FLight& A, const FLight& B)
+        {
+            return FVector::DistSquared(A.GetComponentLocation(), Eye) < FVector::DistSquared(B.GetComponentLocation(), Eye);
+        });
+        return Lamps;
+    }
+
+    /** Puts the player on the floor beside a lamp, looking up at it. */
+    inline void StandUnder(const FGame& Game, const FVector& Lamp)
+    {
+        APawn* const Pawn = Game.Player->GetPawn();
+        Pawn->SetActorLocation(FVector(Lamp.X + 60., Lamp.Y, Pawn->GetActorLocation().Z), false, nullptr, ETeleportType::TeleportPhysics);
+        Game.Player->SetControlRotation((Lamp - Pawn->GetPawnViewLocation()).Rotation());
+    }
 
     inline void PressInSheet(FKey Key)
     {
