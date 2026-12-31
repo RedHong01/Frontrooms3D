@@ -45,7 +45,8 @@ struct FChunkRoomMarkers
         frontrooms::migration::MapGenerator& Generator, const frontrooms::migration::StartGroupLayout* Layout,
         const frontrooms::migration::StairFloorReservation* Stairs,
         TConstArrayView<TObjectPtr<UStaticMeshComponent>> Props,
-        TConstArrayView<FrontRoomsProceduralLighting::FFixture> Fixtures);
+        TConstArrayView<FrontRoomsProceduralLighting::FFixture> Fixtures,
+        std::vector<frontrooms::migration::roomMarkers::Rect> Renovated = {});
     int32 KeepOff(frontrooms::migration::roomMarkers::Disc Disc);
     void Destroy(AActor& Owner);
 
@@ -60,7 +61,7 @@ private:
 
     TArray<TWeakObjectPtr<USceneComponent>> Parts;
     TArray<FEntry> Entries;
-    std::vector<frontrooms::migration::roomMarkers::Rect> Keepouts;
+    std::vector<frontrooms::migration::roomMarkers::Rect> Keepouts, Renovations;
     std::vector<frontrooms::migration::roomMarkers::Disc> Piles;
     frontrooms::migration::GridCoord Origin;
     FVector Offset = FVector::ZeroVector;

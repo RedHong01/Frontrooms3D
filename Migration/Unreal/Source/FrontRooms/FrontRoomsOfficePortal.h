@@ -52,6 +52,7 @@ namespace FrontRoomsOfficePortal
             int32 Add(FVector Position, FVector Normal, FVector2f UV);
             void Triangle(int32 A, int32 B, int32 C);
             void Quad(FVector A, FVector B, FVector C, FVector D, FVector Normal);
+            TArray<FBatch> Islands() const;
         };
 
         static void Sweep(FBatch& Batch, TConstArrayView<FVector> Path, FVector Axis, FVector Outward,

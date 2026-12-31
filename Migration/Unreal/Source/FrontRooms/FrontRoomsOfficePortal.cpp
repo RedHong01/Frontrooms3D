@@ -351,6 +351,7 @@ namespace FrontRoomsOfficePortal
     TArray<UDynamicMeshComponent*> FBuilder::CreateComponents(AActor& Owner, USceneComponent& ChunkRoot,
         FVector RelativeOffset, UMaterialInterface* OfficeWall) const
     {
+        TRACE_CPUPROFILER_EVENT_SCOPE(FrontRoomsOfficePortal_CreateComponents);
         constexpr const TCHAR* Names[] = {
             TEXT("Office_Wall"), TEXT("Wall_Primer"), TEXT("Prop_PlasticWhite"), TEXT("Trans_AluminiumSatin"),
             TEXT("Prop_Aluminium"), TEXT("Wall_Compound")
@@ -368,41 +369,83 @@ namespace FrontRoomsOfficePortal
             Material = FrontRoomsSurfaceBinding::PrepareForDraw(Material);
             if (!Material) continue;
 
-            UE::Geometry::FDynamicMesh3 Mesh;
-            Mesh.EnableAttributes();
-            auto* Normals = Mesh.Attributes()->PrimaryNormals();
-            auto* UV = Mesh.Attributes()->PrimaryUV();
-            for (const auto& V : Geometry.Vertices)
+            // The headers and posts are pieces of wall: they cast shadows and light their surroundings. The thin metal does neither.
+            const bool bWall = I <= static_cast<int32>(ESurface::Primer);
+            for (const FBatch& Piece : bWall ? Geometry.Islands() : TArray<FBatch>{Geometry})
             {
-                Mesh.AppendVertex(V.Position * 100.);
-                Normals->AppendElement(FVector3f(V.Normal));
-                UV->AppendElement({V.UV.X, 1.f - V.UV.Y});
+                UE::Geometry::FDynamicMesh3 Mesh;
+                Mesh.EnableAttributes();
+                auto* Normals = Mesh.Attributes()->PrimaryNormals();
+                auto* UV = Mesh.Attributes()->PrimaryUV();
+                for (const auto& V : Piece.Vertices)
+                {
+                    Mesh.AppendVertex(V.Position * 100.);
+                    Normals->AppendElement(FVector3f(V.Normal));
+                    UV->AppendElement({V.UV.X, 1.f - V.UV.Y});
+                }
+                for (const auto& Indices : Piece.Triangles)
+                {
+                    const UE::Geometry::FIndex3i T(Indices.X, Indices.Y, Indices.Z);
+                    const int32 Index = Mesh.AppendTriangle(T);
+                    if (Index < 0) continue;
+                    Normals->SetTriangle(Index, T);
+                    UV->SetTriangle(Index, T);
+                }
+                auto* Component = NewObject<UDynamicMeshComponent>(&Owner);
+                Owner.AddInstanceComponent(Component);
+                Component->ComponentTags.Add(TEXT("FrontRooms.OfficePortal"));
+                Component->SetupAttachment(&ChunkRoot);
+                Component->SetRelativeLocation(RelativeOffset);
+                Component->SetMaterial(0, Material);
+                Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                Component->SetGenerateOverlapEvents(false);
+                Component->SetCanEverAffectNavigation(false);
+                Component->SetCastShadow(bWall);
+                Component->SetMeshDrawPath(EDynamicMeshDrawPath::StaticDraw);
+                Component->SetVisibleInRayTracing(bWall);
+                Component->SetTangentsType(EDynamicMeshComponentTangentsMode::AutoCalculated);
+                Component->GetDynamicMesh()->SetMesh(MoveTemp(Mesh));
+                Component->RegisterComponent();
+                Result.Add(Component);
             }
-            for (const auto& Indices : Geometry.Triangles)
-            {
-                const UE::Geometry::FIndex3i T(Indices.X, Indices.Y, Indices.Z);
-                const int32 Index = Mesh.AppendTriangle(T);
-                if (Index < 0) continue;
-                Normals->SetTriangle(Index, T);
-                UV->SetTriangle(Index, T);
-            }
-            auto* Component = NewObject<UDynamicMeshComponent>(&Owner);
-            Owner.AddInstanceComponent(Component);
-            Component->ComponentTags.Add(TEXT("FrontRooms.OfficePortal"));
-            Component->SetupAttachment(&ChunkRoot);
-            Component->SetRelativeLocation(RelativeOffset);
-            Component->SetMaterial(0, Material);
-            Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-            Component->SetGenerateOverlapEvents(false);
-            Component->SetCanEverAffectNavigation(false);
-            Component->SetCastShadow(I <= static_cast<int32>(ESurface::Primer));
-            Component->SetTangentsType(EDynamicMeshComponentTangentsMode::AutoCalculated);
-            Component->GetDynamicMesh()->SetMesh(MoveTemp(Mesh));
-            Component->RegisterComponent();
-            Result.Add(Component);
         }
         return Result;
     }
+
+    /** The parts of a batch that do not touch. A run-time mesh gets its surface cards from its bounds, so far-apart parts must not share one. */
+    TArray<FBuilder::FBatch> FBuilder::FBatch::Islands() const
+    {
+        struct FIsland { FBox Bounds; TArray<FIntVector> Triangles; };
+        TArray<FIsland> Found;
+        for (const FIntVector& T : Triangles)
+        {
+            FIsland Island{FBox({Vertices[T.X].Position, Vertices[T.Y].Position, Vertices[T.Z].Position}).ExpandBy(.01), {}};
+            for (int32 I = Found.Num() - 1; I >= 0; --I)
+            {
+                if (!Found[I].Bounds.Intersect(Island.Bounds)) continue;
+                Island.Bounds += Found[I].Bounds;
+                Swap(Island.Triangles, Found[I].Triangles);
+                Island.Triangles.Append(Found[I].Triangles);
+                Found.RemoveAt(I);
+            }
+            Island.Triangles.Add(T);
+            Found.Add(MoveTemp(Island));
+        }
+        if (Found.Num() == 1) return {*this};
+        TArray<FBatch> Result;
+        for (const FIsland& Island : Found)
+        {
+            FBatch& Part = Result.AddDefaulted_GetRef();
+            TArray<int32> Moved;
+            Moved.Init(INDEX_NONE, Vertices.Num());
+            for (const FIntVector& T : Island.Triangles) Moved[T.X] = Moved[T.Y] = Moved[T.Z] = 0;
+            for (int32 I = 0; I < Moved.Num(); ++I)
+                if (Moved[I] == 0) Moved[I] = Part.Vertices.Add(Vertices[I]);
+            for (const FIntVector& T : Island.Triangles) Part.Triangles.Emplace(Moved[T.X], Moved[T.Y], Moved[T.Z]);
+        }
+        return Result;
+    }
+
     TArray<UBoxComponent*> FBuilder::CreateFreePostCollision(AActor& Owner, USceneComponent& ChunkRoot,
         FVector RelativeOffset) const
     {

@@ -19,7 +19,7 @@ struct FFrontRoomsWallDevices
     void Build(AActor& Owner, USceneComponent& Parent, FVector Offset, FIntPoint Coordinate, int32 Seed,
         const frontrooms::migration::ChunkSnapshot& Data, frontrooms::migration::MapGenerator& Generator,
         frontrooms::migration::CellRect Start, const FFrontRoomsModuleCatalog& Catalog,
-        TConstArrayView<FFrontRoomsOfficeFixtureEvent> Office, UMaterialInterface* Lobby, UMaterialInterface* OfficeWall,
+        const std::vector<frontrooms::wallfixture::KeepOut>& KeepOut, TConstArrayView<FFrontRoomsOfficeFixtureEvent> Office, UMaterialInterface* Lobby, UMaterialInterface* OfficeWall,
         TFunctionRef<bool(const frontrooms::wallfixture::Fixture&)> HiddenByNeighbour);
     void Reset(AActor& Owner);
 };

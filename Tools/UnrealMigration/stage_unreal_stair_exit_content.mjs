@@ -11,13 +11,11 @@ if (!unityRoot || !unrealRoot || !/^[0-9a-f]{40}$/.test(sourceCommit ?? "")) {
 const resources = path.resolve(unityRoot, "Assets/Resources");
 const output = path.resolve(unrealRoot, "Content/FrontRooms/RuntimeData/StairExitPlate");
 const languages = ["en", "de", "es", "fr", "ja", "ko", "pt-BR", "ru", "zh-Hans", "zh-Hant"];
-const layoutName = "exit_door_to_glyphs.json";
-const filenames = [
-  "rt_exit_door_albedo.png",
-  "rt_exit_door_height.png",
-  "rt_exit_door_mask.png",
-  "exit_door_to_glyphs.png",
-  layoutName,
+// Each plate's art, and its texts with the field of the template that holds a floor.
+const plates = [
+  { art: "rt_exit_door", widthM: 0.2794, heightM: 0.127, sheetWidthPx: 1120, sheetHeightPx: 508, texts: { exit_door_to: "{to}" } },
+  { art: "rt_id", widthM: 0.3048, heightM: 0.3556, sheetWidthPx: 1220, sheetHeightPx: 1424, texts: { id_floor: "{floor}", id_terminus: "{to}" } },
+  { art: "stair_letter_A", widthM: 0.1524, heightM: 0.1524, sheetWidthPx: 612, sheetHeightPx: 612, texts: {} },
 ];
 const files = new Map();
 const localeInputs = {};
@@ -28,26 +26,32 @@ for (const language of languages) {
     ? path.join(resources, "Print/Stair")
     : path.join(resources, "WorldText", language, "Print/Stair");
   const inputs = {};
-  let template;
-  for (const name of filenames) {
+  const templates = {};
+  const take = (name) => {
     const contents = fs.readFileSync(path.join(source, name));
-    if (name === layoutName) {
-      ({ template } = JSON.parse(contents));
-    }
     inputs[name] = sha256(contents);
     files.set(path.join(output, language, name), contents);
+    return contents;
+  };
+  for (const { art, texts } of plates) {
+    for (const map of ["albedo", "height", "mask"]) take(`${art}_${map}.png`);
+    for (const [text, field] of Object.entries(texts)) {
+      take(`${text}_glyphs.png`);
+      const { template } = JSON.parse(take(`${text}_glyphs.json`));
+      if (typeof template !== "string" || !template.includes(field)) {
+        throw new Error(`Missing the original floor slot in the ${language} layout of ${text}.`);
+      }
+      templates[text] = template;
+    }
   }
-  if (typeof template !== "string" || !template.includes("{to}")) {
-    throw new Error(`Missing the original floor slot in the ${language} EXIT layout.`);
-  }
-  localeInputs[language] = { template, inputs };
+  localeInputs[language] = { templates, inputs };
 }
 
 const manifest = {
   schema: "frontrooms.unity.stair-exit-plate-source/1",
   sourceCommit,
   fallbackLanguage: "en",
-  plate: { widthM: 0.2794, heightM: 0.127, sheetWidthPx: 1120, sheetHeightPx: 508 },
+  plates: plates.map(({ texts, ...plate }) => ({ ...plate, texts: Object.keys(texts) })),
   formats: {
     desktopFilter: 2,
     reducedFilter: 4,
@@ -70,4 +74,4 @@ for (const [filename, contents] of files) {
     fs.rmSync(temporary, { force: true });
   }
 }
-console.log(`Staged ${languages.length} localized EXIT inputs for ${sourceCommit}.`);
+console.log(`Staged ${plates.length} stair plates in ${languages.length} languages for ${sourceCommit}.`);

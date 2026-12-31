@@ -54,6 +54,8 @@ namespace FrontRoomsStationRoomTrim
             Part->SetGenerateOverlapEvents(false);
             Part->SetCanEverAffectNavigation(false);
             Part->SetCastShadow(bCastsShadows);
+            Part->SetMeshDrawPath(EDynamicMeshDrawPath::StaticDraw);
+            Part->SetVisibleInRayTracing(bCastsShadows);  // the flat strips have no light of their own to give
             Part->SetVisibility(bVisible);
             Part->SetTangentsType(EDynamicMeshComponentTangentsMode::AutoCalculated);
             Part->GetDynamicMesh()->SetMesh(MoveTemp(Mesh));

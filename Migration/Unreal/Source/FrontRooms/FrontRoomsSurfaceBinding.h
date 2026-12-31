@@ -20,6 +20,8 @@ namespace FrontRoomsSurfaceBinding
     bool GeneratePlacardLens(const TArray<TSharedPtr<FJsonValue>>& Profiles);
     bool GenerateReceptionDamage(const TArray<TSharedPtr<FJsonValue>>& Profiles, TArray<UMaterialInterface*>& Out);
     bool GeneratePrinted(const TArray<TSharedPtr<FJsonValue>>& Profiles);
+    /** Bakes only the named profiles. Out holds every material written or already up to date. */
+    bool GenerateNamed(const TArray<TSharedPtr<FJsonValue>>& Profiles, const TArray<FString>& Names, TArray<UMaterialInterface*>& Out);
     bool GenerateRunEmissives(const TArray<TSharedPtr<FJsonValue>>& Profiles);
     bool GenerateFarShore(const TArray<TSharedPtr<FJsonValue>>& Profiles);
     bool GenerateRunLightLeavesLivingHead(const TArray<TSharedPtr<FJsonValue>>& Profiles);

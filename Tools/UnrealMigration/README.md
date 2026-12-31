@@ -69,6 +69,35 @@ native UE materials and binds mesh slots using the exported profile names and
 texture settings. Treat deferred source records and unmapped slots as open
 coverage items when reading a batch report.
 
+### Maps that differ from Unity
+
+`Migration/Unreal/SourceArt` holds larger copies of the few maps that are too
+coarse at arm's length, under the path of the Unity file they stand in for.
+`gen_unreal_maps.py` writes them and checks them against the Unity maps. The
+inventory lists such a file as `replacement` and the import takes it instead.
+Names, repeats, average colour and average gloss are those of the Unity map.
+A map there without a Unity counterpart is listed as `unrealOnly`;
+`Metal_Handled_D` gives bare metals their scratches and smears.
+
+`export_unreal_material_factory.mjs` also chooses how a texture is stored: BC7
+where Unity uses its high-quality format, RGBA8 for four small relief maps.
+Mask maps stay BC1, because the sampler type of every material that reads them
+is part of the saved material.
+
+After a change of these maps or formats alone, export the lists again and run
+the two short stages (add the project and the usual unattended switches):
+
+```powershell
+node .\Tools\UnrealMigration\export_asset_bridge.mjs
+node .\Tools\UnrealMigration\export_unreal_import_settings.mjs
+node .\Tools\UnrealMigration\export_unreal_material_profiles.mjs
+node .\Tools\UnrealMigration\export_unreal_material_factory.mjs
+UnrealEditor-Cmd.exe ... -run=ImportAssets -dest=/Game/FrontRooms/UnityImported/Textures -importsettings=<exports>/unreal_source_art_import_settings.json
+UnrealEditor-Cmd.exe ... -run=FrontRoomsMaterialFactory -TexturesOnly
+```
+
+`-run=FrontRoomsMaterialFactory -Profiles=A,B` bakes only the named surfaces.
+
 Use the Unity version in `ProjectSettings/ProjectVersion.txt` for scene capture.
 The batch-mode exporter opens the Unity entry scene, runs the requested seed
 until the initial map settles, and records the hierarchy, transforms, mesh

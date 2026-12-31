@@ -9,6 +9,7 @@
 class AActor;
 class AFrontRoomsStreamedDoor;
 class UBoxComponent;
+class UMaterialInterface;
 class USceneComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
@@ -19,6 +20,8 @@ struct FFrontRoomsWalkableStairScene
     void Destroy(AActor& Owner);
     void SealUpperExit(AActor& Owner);
     FVector Rebase();
+    /** After the change of floor, the far door wall's corridor side takes that floor's paper, ceiling height and lamps. */
+    void JoinNextFloor(float CeilingMetres, UMaterialInterface* Paper);
     void HoldFarDoor();
     void OpenFarDoor();
     void CloseFarDoor();
@@ -35,6 +38,7 @@ private:
     TWeakObjectPtr<AFrontRoomsStreamedDoor> FarDoor;
     TWeakObjectPtr<UStaticMeshComponent> UpperSealedLeaf;
     TWeakObjectPtr<UStaticMeshComponent> UpperExitPlate;
+    TArray<TWeakObjectPtr<UStaticMeshComponent>> CorridorSide;
     FFrontRoomsExitEnvironment PortArt;
     FFrontRoomsWalkableStairLighting Lighting;
     FFrontRoomsStairReceptacle Receptacle;

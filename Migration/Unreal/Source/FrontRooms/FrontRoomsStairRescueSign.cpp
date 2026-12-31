@@ -35,19 +35,27 @@ namespace
         Mesh.EnableAttributes();
         auto& Normals = *Mesh.Attributes()->PrimaryNormals();
         auto& UV = *Mesh.Attributes()->PrimaryUV();
-        for (const FVector2f Texel : {FVector2f(0.f, 0.f), FVector2f(1.f, 0.f),
-                                      FVector2f(1.f, 1.f), FVector2f(0.f, 1.f)})
+        const auto Sheet = [&](double X, double Share)
         {
-            Mesh.AppendVertex(FVector3d(0., (1. - 2. * Texel.X) * HalfWidth, (1. - 2. * Texel.Y) * HalfHeight));
-            Normals.AppendElement(FVector3f(1.f, 0.f, 0.f));
-            UV.AppendElement(Texel);
-        }
-        for (const FIndex3i Triangle : {FIndex3i(0, 2, 1), FIndex3i(0, 3, 2)})
-        {
-            const int32 Index = Mesh.AppendTriangle(Triangle);
-            Normals.SetTriangle(Index, Triangle);
-            UV.SetTriangle(Index, Triangle);
-        }
+            const int32 First = Mesh.VertexCount();
+            for (const FVector2f Texel : {FVector2f(0.f, 0.f), FVector2f(1.f, 0.f),
+                                          FVector2f(1.f, 1.f), FVector2f(0.f, 1.f)})
+            {
+                Mesh.AppendVertex(FVector3d(X, (1. - 2. * Texel.X) * HalfWidth * Share, (1. - 2. * Texel.Y) * HalfHeight * Share));
+                Normals.AppendElement(FVector3f(1.f, 0.f, 0.f));
+                UV.AppendElement(Texel);
+            }
+            for (const FIndex3i Triangle : {FIndex3i(First, First + 2, First + 1), FIndex3i(First, First + 3, First + 2)})
+            {
+                const int32 Index = Mesh.AppendTriangle(Triangle);
+                Normals.SetTriangle(Index, Triangle);
+                UV.SetTriangle(Index, Triangle);
+            }
+        };
+        Sheet(0., 1.);
+        // Lumen lays its cards round a mesh's bounds and misses a sheet that is their far side: the print was black in
+        // bounced light. A scrap of it inside the case gives the sheet its depth.
+        Sheet(-1., .02);
         return Mesh;
     }
 }
@@ -89,6 +97,7 @@ void FrontRoomsStairRescueSign::Mount(AActor& Owner, USceneComponent& Root, USta
         Face->SetRelativeLocation(MountPoint + FVector(Depth - .12, 0., 0.));
         Face->SetMesh(MakeFace());
         Face->SetMaterial(0, Print);
+        Face->SetMeshDrawPath(EDynamicMeshDrawPath::StaticDraw);
         Face->SetCastShadow(false);
         Face->RegisterComponent();
         Faces.Add(Face);

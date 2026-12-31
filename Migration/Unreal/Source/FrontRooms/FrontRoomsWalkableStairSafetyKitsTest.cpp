@@ -113,9 +113,11 @@ bool FFrontRoomsWalkableStairSafetyKitsTest::RunTest(const FString& Parameters)
             { return Face->GetRelativeLocation().Equals(Position, .01); });
         if (!TestNotNull(TEXT("The rescue print is mounted above the original landing ID position"), Match ? *Match : nullptr)) continue;
         const auto* Face = *Match;
+        const FBox Print = Face->Bounds.GetBox();
         TestTrue(TEXT("Sign uses original text, size and non-colliding face"),
             Face->GetMaterial(0) == ExpectedPrint && Face->GetCollisionEnabled() == ECollisionEnabled::NoCollision &&
-            !Face->CastShadow && Face->Bounds.GetBox().GetSize().Equals(FVector(0., 46.99, 16.51), .01));
+            !Face->CastShadow && FMath::IsNearlyEqual(Print.Max.X, Face->GetComponentLocation().X, .01) &&
+            FVector(0., Print.GetSize().Y, Print.GetSize().Z).Equals(FVector(0., 46.99, 16.51), .01));
     }
 
     const FVector Delta = Stair.Rebase();

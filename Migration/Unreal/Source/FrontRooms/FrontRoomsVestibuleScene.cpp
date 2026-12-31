@@ -1,6 +1,9 @@
 #include "FrontRoomsVestibuleScene.h"
+#include "FrontRoomsRoomMarkerArt.h"
+#include "FrontRoomsStairDoorHardware.h"
 #include "FrontRoomsStairExitPlateVisual.h"
 #include "FrontRoomsStairRescueSign.h"
+#include "FrontRoomsStairShellMesh.h"
 
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -9,7 +12,7 @@
 #include "Engine/World.h"
 #include "FrontRoomsStreamedDoor.h"
 #include "GameFramework/Actor.h"
-#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 #include "../../../UnrealCore/FrontRoomsWalkableStair.hpp"
 
 namespace
@@ -34,15 +37,6 @@ namespace
     {
         const FString Path = FString::Printf(TEXT("/Game/FrontRooms/UnityImported/Materials/M_%s.M_%s"), Name, Name);
         return LoadObject<UMaterialInterface>(nullptr, *Path, nullptr, LOAD_NoWarn);
-    }
-
-    UMaterialInterface* Painted(AActor& Owner, FLinearColor Color)
-    {
-        auto* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
-        if (!Base) return nullptr;
-        auto* Instance = UMaterialInstanceDynamic::Create(Base, &Owner);
-        Instance->SetVectorParameterValue(TEXT("Color"), Color);
-        return Instance;
     }
 
     template <typename T>
@@ -99,11 +93,31 @@ namespace
             for (double Sign : {-1., 1.})
             {
                 Box({Axis, Sign * (Span - Sides * .5), Height * .5}, {Depth, Sides, Height}, Wall, true);
-                Box({TrimAxis, Sign * (HalfWidth + TrimFace * .5), Header * .5},
+                if (Trim) Box({TrimAxis, Sign * (HalfWidth + TrimFace * .5), Header * .5},
                     {Depth + TrimProud, TrimFace, Header}, Trim, false);
             }
             Box({Axis, 0, (Header + Height) * .5}, {Depth, 2 * (HalfWidth + TrimFace), Height - Header}, Wall, true);
-            Box({TrimAxis, 0, Head + TrimFace * .5}, {Depth + TrimProud, OpeningWidth, TrimFace}, Trim, false);
+            if (Trim) Box({TrimAxis, 0, Head + TrimFace * .5}, {Depth + TrimProud, OpeningWidth, TrimFace}, Trim, false);
+        }
+
+        /** Unity's band to 1.1 m and the dark cut-in line along its top, round all four walls up to the steel door frames. */
+        void PaintBand()
+        {
+            constexpr double SteelFace = 5.08;
+            const auto Strip = [&](UMaterialInterface* Surface, double Proud, double Low, double High)
+            {
+                const double Z = (Low + High) * .5, Tall = High - Low, Face = Inner - Proud * .5;
+                const auto Paint = [&](FVector Location, FVector Size) { Box(Location, Size, Surface, false)->SetCastShadow(false); };
+                for (double Side : {-1., 1.})
+                {
+                    Paint({0., Side * Face, Z}, {2. * Inner, Proud, Tall});
+                    const double Gap = (Side < 0. ? SouthWidth : NorthWidth) * .5 + SteelFace;
+                    for (double Hand : {-1., 1.})
+                        Paint({Side * Face, Hand * (Gap + Inner) * .5, Z}, {Proud, Inner - Gap, Tall});
+                }
+            };
+            Strip(SourceSurface(TEXT("Stair_Band")), .15, 0., 110.);
+            Strip(SourceSurface(TEXT("Stair_CutIn")), .2, 109.4, 110.6);
         }
     };
 }
@@ -119,26 +133,50 @@ bool FFrontRoomsVestibuleScene::Build(AActor& Owner, USceneComponent& Parent, US
     Origin->RegisterComponent();
     Root = Origin;
 
+    // C22's west hinge is on the south wall centre line. Its leaf is mirrored as a whole, with what hangs on it.
+    const FTransform SouthHinge(FRotator(0., 90., 0.), FVector(-NorthLeaf, -SouthWidth * .5, 0.));
+    auto* SouthPivot = Add<USceneComponent>(Owner, *Origin, Parts);
+    SouthPivot->SetRelativeTransform(SouthHinge);
+    SouthPivot->RegisterComponent();
+    const auto HangSteel = [&]
+    {
+        auto* Steel = Add<UStaticMeshComponent>(Owner, *SouthPivot, Parts);
+        Steel->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
+        Steel->SetCanEverAffectNavigation(false);
+        Steel->SetLightingChannels(false, true, false);
+        Steel->RegisterComponent();
+        return Steel;
+    };
+    auto* SouthFrame = HangSteel();
+    auto* Leaf = HangSteel();
+    const bool bSteelDoors = DressFrontRoomsWalkableStairDoor(*SouthFrame, *Leaf, EFrontRoomsWalkableStairDoor::UpperSealed, &PortArt);
+
     FShellBuilder AddPart{Owner, *Origin, Cube, Parts};
-    UMaterialInterface* Wall = Painted(Owner, {.62f, .61f, .57f});
-    UMaterialInterface* Trim = SourceSurface(TEXT("Cove_Base"));
-    AddPart.Box({0, 0, -FloorSlab * .5}, {2 * Half, 2 * Half, FloorSlab}, Painted(Owner, {.40f, .39f, .37f}), true);
+    UMaterialInterface* Wall = SourceSurface(TEXT("Stair_Block"));
+    UMaterialInterface* Trim = bSteelDoors ? nullptr : SourceSurface(TEXT("Cove_Base"));
+    AddPart.Box({0, 0, -FloorSlab * .5}, {2 * Half, 2 * Half, FloorSlab}, SourceSurface(TEXT("Stair_Fill")), true);
     AddPart.Box({0, 0, Ceiling + CeilingSlab * .5}, {2 * Outer, 2 * Outer, CeilingSlab},
-        Painted(Owner, {.72f, .71f, .68f}), true);
+        SourceSurface(TEXT("Stair_Slab")), true);
     for (double Sign : {-1., 1.})
         AddPart.Box({0, Sign * NorthLeaf, Ceiling * .5}, {2 * Outer, VestibuleWallCm, Ceiling}, Wall, true);
     const double FrameAxis = Outer - (VestibuleWallCm + TrimProud) * .5;
     AddPart.Opening(-NorthLeaf, Inner, SouthWidth, Ceiling, VestibuleWallCm, -FrameAxis, Wall, Trim);
     AddPart.Opening(NorthLeaf, Inner, NorthWidth, Ceiling, VestibuleWallCm, FrameAxis, Wall, Trim);
+    AddPart.PaintBand();
     const FVector RescueWallBases[]{{-Inner, 88., 0.}};
     FrontRoomsStairRescueSign::Mount(Owner, *Origin, Cube, RescueWallBases, Parts);
+    FrontRoomsStairExitPlateVisual::MountLandingSigns(Owner, *Origin,
+        frontrooms::migration::stair_plates::Shell::Vestibule, DepartingFloor, Parts);
 
-    auto* Leaf = AddPart.Box({-NorthLeaf, 0, (Head - 2) * .5}, {5, SouthWidth - 2, Head - 2},
+    if (bSteelDoors)
+    {
+        FrontRoomsStairDoorHardware::MountHinges(Owner, *Leaf, false, Parts);
+        FrontRoomsStairDoorHardware::MountCloser(Owner, *Leaf, *Leaf, false, FrontRoomsStairDoorHardware::ShellShoeCm, Parts);
+    }
+    else Leaf = AddPart.Box({-NorthLeaf, 0, (Head - 2) * .5}, {5, SouthWidth - 2, Head - 2},
         SourceSurface(TEXT("Door_Veneer")), false);
-    Leaf->SetVisibility(false);
+    Leaf->SetVisibility(false, true);
     SouthLeaf = Leaf;
-    // C22's west hinge is on the south wall centre line. The native leaf is a scaled mesh.
-    const FTransform SouthHinge(FRotator(0., 90., 0.), FVector(-NorthLeaf, -SouthWidth * .5, 0.));
     const FTransform ExitPlatePose(FRotator(0., -90., 0.), FVector(50., -2.5, 152.4));
     if (auto* Plate = FrontRoomsStairExitPlateVisual::Mount(Owner, *Origin, ExitPlatePose * SouthHinge,
         DepartingFloor, false))
@@ -166,12 +204,16 @@ bool FFrontRoomsVestibuleScene::Build(AActor& Owner, USceneComponent& Parent, US
     Gate->InitializeDoor({}, SourceSurface(TEXT("Door_Veneer")), {});
     Gate->SetOpeningLock(true, true);
     Gate->UseVestibuleNorthAudio();
+    if (bSteelDoors && Gate->UseVestibuleNorthAppearance(PortArt))
+        FrontRoomsStairDoorHardware::MountHinges(*Gate, *Gate->GetLeafHinge(), true, Parts);
     TInlineComponentArray<UStaticMeshComponent*> GateMeshes(Gate);
     for (auto* Mesh : GateMeshes) Mesh->SetLightingChannels(false, true, false);
     Gate->AttachAuthoredStairDoorPlates(false);
     Gate->AttachToComponent(Origin, FAttachmentTransformRules::KeepWorldTransform);
     Door = Gate;
     Receptacle.Build(Owner, *Origin, {0., Inner, FFrontRoomsStairReceptacle::CentreHeightCm}, Ceiling, true, Parts);
+    // Unity turns the marker by the map's seed. Either way round it reads the same from the floor.
+    FrontRoomsRoomMarkerArt::Spawn(Owner, *Origin, {70., 0., Ceiling}, 0.f, true, Parts);
     return true;
 }
 
@@ -186,12 +228,19 @@ void FFrontRoomsVestibuleScene::JoinNextFloor(AActor& Owner, UStaticMesh& Cube, 
             FMath::Max(CeilingMetres * 100.0, Ceiling + CeilingSlab), Depth,
             Outer + (Depth + TrimProud) * .5, Paper, SourceSurface(TEXT("Cove_Base")));
     }
+    // From here on the corridor's lamps light the door's other face.
+    if (auto* Gate = Door.Get())
+    {
+        TInlineComponentArray<UMeshComponent*> Meshes(Gate);
+        for (auto* Mesh : Meshes) Mesh->SetLightingChannels(true, true, false);
+    }
 }
 
 void FFrontRoomsVestibuleScene::Destroy(AActor& Owner)
 {
     Receptacle.SetDocking(false);
     Receptacle = {};
+    DestroyFrontRoomsExitEnvironment(Owner, PortArt);
     if (auto* Gate = Door.Get()) Gate->Destroy();
     Door.Reset();
     for (int32 Index = Parts.Num() - 1; Index >= 0; --Index)
@@ -212,7 +261,7 @@ void FFrontRoomsVestibuleScene::Destroy(AActor& Owner)
 
 void FFrontRoomsVestibuleScene::SealSouth()
 {
-    if (auto* Leaf = SouthLeaf.Get()) Leaf->SetVisibility(true);
+    if (auto* Leaf = SouthLeaf.Get()) Leaf->SetVisibility(true, true);
     FrontRoomsStairExitPlateVisual::SetShown(SouthExitPlate.Get(), true);
     if (auto* Collision = SouthCollision.Get()) Collision->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 }

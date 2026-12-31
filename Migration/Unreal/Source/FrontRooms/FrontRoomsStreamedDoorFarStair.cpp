@@ -4,10 +4,21 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
+#include "FrontRoomsExitEnvironment.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
 
 using namespace frontrooms::migration;
+
+bool AFrontRoomsStreamedDoor::UseVestibuleNorthAppearance(FFrontRoomsExitEnvironment& Art)
+{
+    LeafMesh->AttachToComponent(Hinge, FAttachmentTransformRules::KeepRelativeTransform);
+    LeafMesh->SetRelativeTransform(FTransform::Identity);
+    FrameMesh->SetRelativeTransform(FTransform::Identity);
+    if (!DressFrontRoomsWalkableStairDoor(*FrameMesh, *LeafMesh, EFrontRoomsWalkableStairDoor::VestibuleNorth, &Art)) return false;
+    HideOrdinaryHardware();
+    return true;
+}
 
 void AFrontRoomsStreamedDoor::HoldWalkableStairFarDoor()
 {

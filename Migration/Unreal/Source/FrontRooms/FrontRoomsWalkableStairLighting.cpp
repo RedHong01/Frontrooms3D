@@ -124,6 +124,7 @@ namespace
         Part->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
         Part->SetCanEverAffectNavigation(false);
         Part->SetCastShadow(true);
+        Part->SetMeshDrawPath(EDynamicMeshDrawPath::StaticDraw);  // the only path with Lumen cards
         Part->SetLightingChannels(false, true, false);
         Part->RegisterComponent();
     }
@@ -202,6 +203,10 @@ bool FFrontRoomsWalkableStairLighting::MountWrap(AActor& Owner, USceneComponent&
         Spot->SetInnerConeAngle(60);
         Spot->SetLightColor(SpotColor, false);
         Spot->SetCastShadows(true);
+        // The cone is 170 degrees wide, and far off its axis a shadow map lets light in just behind a step. The last ten
+        // centimetres are looked up on screen instead. A smaller shadow bias would darken the walls. Traced lamps ignore this.
+        Spot->ContactShadowLength = 10.f;
+        Spot->ContactShadowLengthInWS = true;
         Spot->SetLightingChannels(false, true, false);
         Spot->RegisterComponent();
         Spots.Add(Spot);

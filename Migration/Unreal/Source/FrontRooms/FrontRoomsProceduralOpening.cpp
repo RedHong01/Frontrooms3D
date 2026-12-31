@@ -23,6 +23,7 @@
 #include "FrontRoomsReception.h"
 #include "FrontRoomsRelayRuntime.h"
 #include "FrontRoomsPlayerPhone.h"
+#include "FrontRoomsSurfaceBinding.h"
 
 namespace
 {
@@ -656,6 +657,11 @@ void AFrontRoomsProceduralWorld::ChangeFloorFromStair(APawn& Player)
     State.Transition = {};
     State.Reservation = {State.Incoming->Exit.area, State.Incoming->Exit.NextDoor(), {}, false};
     State.Incoming->Transition.OnFloorStarted();
+    MapGenerator NextMap(ModuleCatalog->Settings(State.NextFloor.seed), ModuleCatalog->Modules);
+    const auto Zone = NextMap.ZoneOf(State.Incoming->Exit.NextDoor());
+    // The map's own shared paper: its print moves and gives the way cue with the walls beside it.
+    State.Incoming->Scene.JoinNextFloor(MapConstants::CeilingMeters(Zone.height), ResolveWallpaper(FrontRoomsSurfaceBinding::PrepareForDraw(
+        Zone.theme == ZoneTheme::Office ? OfficeWallSurface.Get() : WallSurface.Get())));
     BeginNextFloor(Player, State.NextFloor.seed, State.NextFloor.tries, Offset);
 }
 
@@ -893,7 +899,8 @@ void AFrontRoomsProceduralWorld::ChangeFloorFromVestibule(APawn& Player)
     Incoming.Transition.OnFloorStarted();
     MapGenerator NextMap(ModuleCatalog->Settings(Next.seed), ModuleCatalog->Modules);
     const auto Zone = NextMap.ZoneOf(Exit.NextDoor());
-    UMaterialInterface* Paper = Zone.theme == ZoneTheme::Office ? OfficeWallSurface.Get() : WallSurface.Get();
+    UMaterialInterface* Paper = ResolveWallpaper(FrontRoomsSurfaceBinding::PrepareForDraw(
+        Zone.theme == ZoneTheme::Office ? OfficeWallSurface.Get() : WallSurface.Get()));
     Incoming.Scene.JoinNextFloor(*this, *ShellCube, MapConstants::CeilingMeters(Zone.height), Paper);
     BeginNextFloor(Player, Next.seed, Next.tries, FVector::ZeroVector);
 }

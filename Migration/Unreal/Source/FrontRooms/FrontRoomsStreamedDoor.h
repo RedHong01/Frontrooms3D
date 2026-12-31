@@ -149,6 +149,9 @@ public:
     FFrontRoomsDoorCued OnDoorCue;
     bool UseExitAppearance(FFrontRoomsExitEnvironment& Art);
     bool UseFarStairAppearance(FFrontRoomsExitEnvironment& Art);
+    /** The one-cell vestibule's north door in steel. Only the looks change: it keeps its lock, clock and collision. */
+    bool UseVestibuleNorthAppearance(FFrontRoomsExitEnvironment& Art);
+    USceneComponent* GetLeafHinge() const { return Hinge; }
     void AttachAuthoredStairDoorPlates(bool bWalkableStair);
     void AttachAuthoredExitDestinationPlate(int32 DepartingFloor, FVector WorldInsideNormal);
     void HoldWalkableStairFarDoor();

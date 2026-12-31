@@ -49,11 +49,19 @@ namespace frontrooms::migration::stair_exit_plate
         std::u16string text, face;
         std::vector<Glyph> glyphs;
     };
+    // One text of a plate, with the glyph sheet it is set from.
+    struct Text
+    {
+        const Slot* slot;
+        std::span<const Byte> atlas;
+    };
     struct Art
     {
         int width, height;
         std::span<const Rgba> albedo;
-        std::span<const Byte> heightMap, engraving, atlas;
+        std::span<const Byte> heightMap, engraving;
+        float pixelsPerMm = 0; // of a plate with no text of its own; the last text's otherwise
+        std::vector<Text> texts;
     };
     struct Maps
     {
@@ -142,29 +150,42 @@ namespace frontrooms::migration::stair_exit_plate
         }
     }
 
-    // The Unity dresser uses StairK=max(0,floor-1); ExitDoor inserts Token(k+1).
-    inline std::u16string Destination(int departingFloor, std::u16string textTemplate)
+    // Unity's stair number: the floor it leaves is Token(k) with k=max(0,floor-1), the floor it reaches Token(k+1).
+    // {floor} is the landing the plate hangs on.
+    inline std::u16string Fill(int departingFloor, bool lowerLanding, std::u16string textTemplate)
     {
-        const auto floor = std::to_string(std::max(1, departingFloor));
-        std::u16string token{u'B'};
-        token.append(floor.begin(), floor.end());
-        std::size_t position = 0;
-        while ((position = textTemplate.find(u"{to}", position)) != std::u16string::npos)
+        const auto token = [](int k)
         {
-            textTemplate.replace(position, 4, token);
-            position += token.size();
-        }
+            const auto digits = std::to_string(k);
+            std::u16string name;
+            if (k > 0) name.push_back(u'B');
+            name.append(digits.begin(), digits.end());
+            return name;
+        };
+        const auto put = [&](std::u16string_view field, const std::u16string& value)
+        {
+            std::size_t position = 0;
+            while ((position = textTemplate.find(field, position)) != std::u16string::npos)
+            {
+                textTemplate.replace(position, field.size(), value);
+                position += value.size();
+            }
+        };
+        const int k = std::max(1, departingFloor) - 1;
+        put(u"{to}", token(k + 1));
+        put(u"{from}", token(k));
+        put(u"{floor}", token(lowerLanding ? k + 1 : k));
         return textTemplate;
     }
 
     // Unity atlas coordinates are bottom-up. Run glyph pointers borrow from the slot.
-    inline std::optional<Run> Layout(const Slot& slot, int departingFloor)
+    inline std::optional<Run> Layout(const Slot& slot, int departingFloor, bool lowerLanding = false)
     {
         if (slot.phases < 1 || slot.atlasWidth < 1 || slot.atlasHeight < 1 ||
             !(slot.pixelsPerMmX > 0.f) || !(slot.pixelsPerMmY > 0.f)) return std::nullopt;
 
         Run run;
-        run.text = Destination(departingFloor, slot.textTemplate);
+        run.text = Fill(departingFloor, lowerLanding, slot.textTemplate);
         if (run.text.empty()) return std::nullopt;
         std::vector<float> pens(run.text.size()), candidate(run.text.size());
         float selectedMin = 0.f, selectedMax = 0.f;
@@ -203,36 +224,44 @@ namespace frontrooms::migration::stair_exit_plate
     }
 
     // Unity desktop box filter f=2, reduced f=4. Returns bottom-up authored RGBA bytes.
-    inline std::optional<Maps> Bake(const Slot& slot, const Art& art, int departingFloor, int boxFilter)
+    inline std::optional<Maps> Bake(const Art& art, int departingFloor, bool lowerLanding, int boxFilter)
     {
         if (art.width < 1 || art.height < 1 || (boxFilter != 2 && boxFilter != 4) ||
             art.width % boxFilter || art.height % boxFilter) return std::nullopt;
         const auto count = static_cast<std::size_t>(art.width) * art.height;
-        const auto run = Layout(slot, departingFloor);
-        if (!run || art.albedo.size() != count || art.heightMap.size() != count ||
-            art.engraving.size() != count || art.atlas.size() != static_cast<std::size_t>(slot.atlasWidth) * slot.atlasHeight)
-            return std::nullopt;
+        if (art.albedo.size() != count || art.heightMap.size() != count || art.engraving.size() != count ||
+            (art.texts.empty() && !(art.pixelsPerMm > 0.f))) return std::nullopt;
 
         const auto at = [&](int x, int y) { return static_cast<std::size_t>(y) * art.width + x; };
         std::vector<float> coverage(count);
-        for (const Glyph glyph : run->glyphs)
+        for (const Text& text : art.texts)
         {
-            const Sprite& s = *glyph.sprite;
-            for (int y = 0; y < s.height; ++y)
+            const Slot& slot = *text.slot;
+            const auto run = Layout(slot, departingFloor, lowerLanding);
+            if (!run || text.atlas.size() != static_cast<std::size_t>(slot.atlasWidth) * slot.atlasHeight)
+                return std::nullopt;
+            for (const Glyph glyph : run->glyphs)
             {
-                const int targetY = glyph.y + y;
-                if (targetY < 0 || targetY >= art.height) continue;
-                for (int x = 0; x < s.width; ++x)
+                const Sprite& s = *glyph.sprite;
+                for (int y = 0; y < s.height; ++y)
                 {
-                    const int targetX = glyph.x + x;
-                    if (targetX < 0 || targetX >= art.width) continue;
-                    const Byte opacity = art.atlas[static_cast<std::size_t>(s.y + y) * slot.atlasWidth + s.x + x];
-                    if (!opacity) continue;
-                    float& v = coverage[at(targetX, targetY)];
-                    v = std::min(1.f, v + opacity / 255.f);
+                    const int targetY = glyph.y + y;
+                    if (targetY < 0 || targetY >= art.height) continue;
+                    for (int x = 0; x < s.width; ++x)
+                    {
+                        const int targetX = glyph.x + x;
+                        if (targetX < 0 || targetX >= art.width) continue;
+                        const Byte opacity = text.atlas[static_cast<std::size_t>(s.y + y) * slot.atlasWidth + s.x + x];
+                        if (!opacity) continue;
+                        float& v = coverage[at(targetX, targetY)];
+                        v = std::min(1.f, v + opacity / 255.f);
+                    }
                 }
             }
         }
+        // Unity takes the ink and the scale of the last text.
+        const Rgba ink = art.texts.empty() ? Rgba{} : art.texts.back().slot->ink;
+        const float pixelsPerMm = art.texts.empty() ? art.pixelsPerMm : art.texts.back().slot->pixelsPerMmX;
 
         constexpr float Sigma = .75f;
         constexpr int Radius = 3;
@@ -271,7 +300,7 @@ namespace frontrooms::migration::stair_exit_plate
         std::array<Rgba, 256> maskLut;
         for (int i = 0; i < static_cast<int>(maskLut.size()); ++i) maskLut[i] = detail::Mask(static_cast<Byte>(i));
 
-        const float mmPerPixel = 1.f / std::max(.1f, slot.pixelsPerMmX);
+        const float mmPerPixel = 1.f / std::max(.1f, pixelsPerMm);
         const float scale = 3.2f / 255.f / (2.f * mmPerPixel);
         Maps maps{art.width / boxFilter, art.height / boxFilter, {}, {}, {}};
         const int filtered = boxFilter * boxFilter;
@@ -290,7 +319,7 @@ namespace frontrooms::migration::stair_exit_plate
                         const float opacity = coverage[index];
                         Rgba albedo = art.albedo[index];
                         for (int c = 0; c < 3; ++c)
-                            albedo[c] = detail::Round(albedo[c] + (static_cast<int>(slot.ink[c]) - albedo[c]) * opacity);
+                            albedo[c] = detail::Round(albedo[c] + (static_cast<int>(ink[c]) - albedo[c]) * opacity);
                         detail::Add(a, albedo);
                         const int dx = height[at(std::min(px + 1, art.width - 1), py)] - height[at(std::max(px - 1, 0), py)];
                         const int dy = height[at(px, std::min(py + 1, art.height - 1))] - height[at(px, std::max(py - 1, 0))];

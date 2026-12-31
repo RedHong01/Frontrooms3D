@@ -27,6 +27,8 @@
 #include "FrontRoomsModuleDressing.h"
 #include "FrontRoomsOfficeDressingRuntime.h"
 #include "FrontRoomsOfficePortal.h"
+#include "FrontRoomsRenovation.h"
+#include "FrontRoomsShellRelief.h"
 #include "Components/DynamicMeshComponent.h"
 #include "Components/BoxComponent.h"
 #include "FrontRoomsOfficeTerminal.h"
@@ -507,6 +509,7 @@ bool AFrontRoomsProceduralWorld::RefreshStream(FVector WorldLocation, int32 Chun
         StationWallSurface = FindSurface(TEXT("Station_Wall"));
         StationFloorSurface = FindSurface(TEXT("Station_Floor"));
         StationCeilingSurface = FindSurface(TEXT("Station_Ceiling"));
+        if (bUseAuthoredModules) FrontRoomsRenovation::LoadArt();
         bResolvedShellSurfaces = true;
     }
 
@@ -608,8 +611,8 @@ bool AFrontRoomsProceduralWorld::BuildChunk(FIntPoint Coord, MapGenerator& Gener
     ApplyRunChunk(Generator, Data);
 
     const GridCoord Origin{Coord.X * Cells, Coord.Y * Cells};
-    FSurfaceBatches Floors, Ceilings, Walls, WestWalls, SouthWalls, CasedArchBacking;
-    TArray<FTransform> CasedArchCollision;
+    FSurfaceBatches Floors, Ceilings, Walls, WestWalls, SouthWalls, CasedArchBacking, WallCorners;
+    TArray<FTransform> CasedArchCollision, CrossingCollision, CrossingCeilings;
     TArray<FTransform> ColumnCoves, OfficeBulkheads;
     const bool bFirstFloor = Opening && LoadedFloor == 1;
     const FloorStationPlan* LowerStation = Opening && Opening->FloorStation ? &*Opening->FloorStation : nullptr;
@@ -699,6 +702,28 @@ bool AFrontRoomsProceduralWorld::BuildChunk(FIntPoint Coord, MapGenerator& Gener
     FrontRoomsOfficeWallBase::FBuilder WallBase(Origin, FParse::Param(FCommandLine::Get(), TEXT("transitionReduced")));
     FrontRoomsOfficePortal::FBuilder Portal(Origin);
     const auto CeilingMetres = [&](GridCoord Cell) { return float(Ceiling(HeightAt(Cell)) * .01); };
+    const auto ArchOpening = [&](GridCoord A, bool bNorth)
+    {
+        const GridCoord B{A.x + (bNorth ? 0 : 1), A.y + (bNorth ? 1 : 0)};
+        double Width = 0., Centre = 0.;
+        MapCarveArch Span;
+        if ((Carve && Carve->TryArch(A, B, Span)) || RunRoomArch(A, B, Span))
+        {
+            Width = Span.width * CentimetersPerMeter;
+            Centre = Span.center * CentimetersPerMeter;
+        }
+        else ArchSpan(LoadedSeed, A, bNorth, Width, Centre);
+        return FrontRoomsRenovation::FSpan{float((Centre - Width * .5) * .01), float((Centre + Width * .5) * .01)};
+    };
+    FrontRoomsRenovation::FBuilder Renovation({Data, Generator, Topology, CeilingMetres, ArchOpening, IsReserved},
+        FParse::Param(FCommandLine::Get(), TEXT("transitionReduced")));
+    const auto PaperAt = [&](GridCoord Cell)
+    {
+        return IsTitleCell(Cell) || IsReservedStrip(Cell) || InStairArea(Cell) ? int32(INDEX_NONE) : int32(SkinAt(Cell));
+    };
+    const auto CeilingCm = [&](GridCoord Cell) { return Ceiling(HeightAt(Cell)); };
+    const FrontRoomsWallCorners::FTopology CornerTopology{EdgeAt, PaperAt, CeilingCm, SpecialAt, int32(EShellSkin::Office)};
+    FrontRoomsShellRelief::FBuilder Relief;
     const auto AddEdge = [&](FSurfaceBatches& Batches, GridCoord A, bool bNorth, const FVector& At, EdgeKind Kind,
                              FrontRoomsWallRows::FCell* RowCell = nullptr)
     {
@@ -755,11 +780,16 @@ bool AFrontRoomsProceduralWorld::BuildChunk(FIntPoint Coord, MapGenerator& Gener
         else
             BuildThemedEdge(Batches, LoadedSeed, A, bNorth, At, Kind, Height, SkinA, SkinB, bEntry,
                 bHasArch ? &Span : nullptr, 0., DoorHead);
+        if (Kind == EdgeKind::Arch && !bCasedArch && !bRenovated && OpeningSpan.to > 0.f)
+            Relief.AddArch(At, bNorth, OpeningSpan.from * 100., OpeningSpan.to * 100., OpeningSpan.top * 100., int32(SkinA), int32(SkinB));
         if (bLoadedAuthoredModules && bCanonical && Kind != EdgeKind::Open)
         {
             if (bTransition)
+            {
                 WallBase.AddEdge(A, bNorth, Kind, (OpeningSpan.from + OpeningSpan.to) * .5f,
                     OpeningSpan.to - OpeningSpan.from, bRenovated, Topology);
+                Renovation.AddWall({A, bNorth, Kind, {OpeningSpan.from, OpeningSpan.to}, OpeningSpan.top, OpeningSpan.bottom, float(Height * .01)});
+            }
             frontrooms::wallfixture::AppendFaces(Chunk.WallDevices.Faces,Data,Generator,A,bNorth,Kind,OpeningSpan,
                 FixtureStart,bTransitionKit,[&](GridCoord Cell) { return Stairs && Stairs->IsExit(Cell); });
         }
@@ -842,8 +872,12 @@ bool AFrontRoomsProceduralWorld::BuildChunk(FIntPoint Coord, MapGenerator& Gener
         if (InStairArea(Cell) || IsTitleCell(Cell)) Data.lamp[Index] = ModuleLamp::Off;
         else
         {
-            Box(Floors.ForSkin(Skin), CellPoint(X + 0.5, Y + 0.5, -FloorThickness * 0.5), FVector(CellSize, CellSize, FloorThickness));
-            Box(Ceilings.ForSkin(Skin), CellPoint(X + 0.5, Y + 0.5, Height + CeilingThickness * 0.5), FVector(CellSize, CellSize, CeilingThickness));
+            const bool bCrossing = bOfficeBase && Renovation.AddCell(Cell, float(Height * .01));
+            Box(bCrossing ? CrossingCollision : Floors.ForSkin(Skin),
+                CellPoint(X + 0.5, Y + 0.5, -FloorThickness * 0.5), FVector(CellSize, CellSize, FloorThickness));
+            Box(bCrossing ? CrossingCollision : Ceilings.ForSkin(Skin),
+                CellPoint(X + 0.5, Y + 0.5, Height + CeilingThickness * 0.5), FVector(CellSize, CellSize, CeilingThickness));
+            if (bCrossing) CrossingCeilings.Add(CrossingCollision.Last());
         }
         AddEdge(Walls, Cell, false, CellPoint(X + 1, Y), Data.east[Index], RowCell);
         AddEdge(Walls, Cell, true, CellPoint(X, Y + 1), Data.north[Index], RowCell);
@@ -854,11 +888,19 @@ bool AFrontRoomsProceduralWorld::BuildChunk(FIntPoint Coord, MapGenerator& Gener
         const bool bSolidColumn = Data.pillar[Vertex] && !IsReserved(Cell) &&
             !StructureTouchesReserved(Cell.x, Cell.y, Cell.x, Cell.y);
         if (bOfficeBase) Portal.AddCorner(Cell, Topology, CeilingMetres, WallBase, bSolidColumn);
+        if (!bSolidColumn)
+        {
+            const auto Posts = FrontRoomsWallCorners::Close(Cell, CornerTopology);
+            for (const auto& Post : Posts)
+                Box(WallCorners.ForSkin(EShellSkin(Post.Paper)), CellPoint(X, Y) + Post.Centre, Post.Size);
+            Relief.AddCorner(CellPoint(X, Y), Posts);
+        }
         if (bSolidColumn)
         {
             const uint8 Style = Data.pillarStyle[Vertex];
             const double Width = (Style & ChunkSnapshot::ColumnLarge) ? LargeColumn : SmallColumn;
             Box(Walls.ForSkin(Skin), CellPoint(X, Y, Height * 0.5), FVector(Width, Width, Height));
+            Relief.AddColumn(CellPoint(X, Y), Width, Height, int32(Skin));
             if (bLoadedAuthoredModules)
                 Box(ColumnCoves, CellPoint(X,Y,5.), FVector(Width+1.2,Width+1.2,10.));
             if (Generator.ZoneOf(Cell).theme == ZoneTheme::Office)
@@ -895,25 +937,50 @@ bool AFrontRoomsProceduralWorld::BuildChunk(FIntPoint Coord, MapGenerator& Gener
             Add(Batches.Station, Station ? Station : Lobby, Perimeter, true, bCollides) &&
             Add(Batches.Run, RunSurface ? RunSurface : Lobby, Perimeter, false, bCollides);
     };
-    const auto AddCasedArch = [&]
+    const auto AddCollision = [&](const TArray<FTransform>& Instances, const TCHAR* Tag)
     {
-        if (CasedArchCollision.IsEmpty()) return true;
-        if (!AddBatches(CasedArchBacking, WallSurface, OfficeWallSurface, StationWallSurface, TEXT("Run_Wall"), nullptr, false))
-            return false;
-        auto* Part = AddShellPart(Offset, CasedArchCollision, nullptr);
+        if (Instances.IsEmpty()) return true;
+        auto* Part = AddShellPart(Offset, Instances, nullptr);
         if (!Part) return false;
-        Part->ComponentTags.Add(TEXT("FrontRooms.OfficeArch.Collision"));
+        Part->ComponentTags.Add(Tag);
         Part->SetCastShadow(false);
         Part->SetHiddenInGame(true);
         Chunk.Components.Add(Part);
         return true;
+    };
+    const auto AddCasedArch = [&]
+    {
+        return CasedArchCollision.IsEmpty() ||
+            (AddBatches(CasedArchBacking, WallSurface, OfficeWallSurface, StationWallSurface, TEXT("Run_Wall"), nullptr, false) &&
+                AddCollision(CasedArchCollision, TEXT("FrontRooms.OfficeArch.Collision")));
+    };
+    const auto AddWallCorners = [&]
+    {
+        const int32 First = Chunk.Components.Num();
+        if (!AddBatches(WallCorners, WallSurface, OfficeWallSurface, StationWallSurface, TEXT("Run_Wall"), nullptr, false)) return false;
+        for (int32 Index = First; Index < Chunk.Components.Num(); ++Index)
+            Chunk.Components[Index]->ComponentTags.Add(TEXT("FrontRooms.WallCorner"));
+        return true;
+    };
+    // The floor and ceiling of a renovated crossing are drawn in pieces and collide as whole boxes.
+    const auto AddCrossings = [&]
+    {
+        using FrontRoomsRenovation::ESlab;
+        for (const ESlab Slab : {ESlab::Carpet, ESlab::Bare, ESlab::Ceiling, ESlab::NewCeiling})
+        {
+            const TArray<FTransform>& Pieces = Renovation.Slabs(Slab);
+            UMaterialInterface* Surface = Slab == ESlab::Carpet ? FloorSurface.Get() : Slab == ESlab::Ceiling ? CeilingSurface.Get() :
+                Pieces.IsEmpty() ? nullptr : FrontRoomsRenovation::SlabSurface(Slab);
+            if (!Add(Pieces, Surface, nullptr, false, false)) return false;
+        }
+        return AddCollision(CrossingCollision, TEXT("FrontRooms.Renovation.Collision"));
     };
     if (!AddBatches(Floors, FloorSurface, OfficeFloorSurface, StationFloorSurface, TEXT("Run_Floor")) ||
         !AddBatches(Ceilings, CeilingSurface, OfficeCeilingSurface, StationCeilingSurface, TEXT("Run_Ceiling")) ||
         !AddBatches(Walls, WallSurface, OfficeWallSurface, StationWallSurface, TEXT("Run_Wall")) ||
         !AddBatches(WestWalls, WallSurface, OfficeWallSurface, StationWallSurface, TEXT("Run_Wall"), &Chunk.WestPerimeter) ||
         !AddBatches(SouthWalls, WallSurface, OfficeWallSurface, StationWallSurface, TEXT("Run_Wall"), &Chunk.SouthPerimeter) ||
-        !AddCasedArch())
+        !AddCasedArch() || !AddWallCorners() || !AddCrossings())
     {
         for (UInstancedStaticMeshComponent* Component : Chunk.Components)
         {
@@ -943,6 +1010,10 @@ bool AFrontRoomsProceduralWorld::BuildChunk(FIntPoint Coord, MapGenerator& Gener
             Chunk.OfficeTransitionParts.Add(Part);
         for (auto* Post : Portal.CreateFreePostCollision(*this, *SceneRoot, Offset))
             Chunk.OfficeTransitionParts.Add(Post);
+        for (auto* Part : Renovation.CreateComponents(*this, *SceneRoot, Offset,
+            ResolveWallpaper(FrontRoomsSurfaceBinding::PrepareForDraw(WallSurface)),
+            ResolveWallpaper(FrontRoomsSurfaceBinding::PrepareForDraw(FloorSurface))))
+            Chunk.OfficeTransitionParts.Add(Part);
     }
     AddColumnDetail(ColumnCoves,ColumnCoveSurface,TEXT("FrontRooms.ColumnCove"));
     AddColumnDetail(OfficeBulkheads,bLoadedAuthoredModules ? OfficeWallSurface.Get() : WallSurface.Get(),TEXT("FrontRooms.ColumnBulkhead"));
@@ -968,7 +1039,29 @@ bool AFrontRoomsProceduralWorld::BuildChunk(FIntPoint Coord, MapGenerator& Gener
                 Fixture.StartGain = Opening->StartLampGain(Fixture.StartGroup);
             }
         }
-        Chunk.RoomMarkers.Build(*this, *SceneRoot, Data, Generator, Layout, Stairs, Chunk.ModuleProps, Chunk.Lighting.Fixtures);
+        Chunk.RoomMarkers.Build(*this, *SceneRoot, Data, Generator, Layout, Stairs, Chunk.ModuleProps, Chunk.Lighting.Fixtures,
+            Renovation.CeilingRows);
+        if (Relief)
+        {
+            const TArray<FBox> Lamps = FrontRoomsShellRelief::LampFrames(Chunk.Lighting.Models, Offset);
+            FrontRoomsShellRelief::LowerCards(Chunk.Lighting.Models);
+            UMaterialInterface* const Papers[] = {WallSurface, OfficeWallSurface, StationWallSurface, FindSurface(TEXT("Run_Wall"))};
+            UMaterialInterface* const Grids[] = {CeilingSurface, OfficeCeilingSurface, StationCeilingSurface, FindSurface(TEXT("Run_Ceiling"))};
+            auto& Parts = Chunk.OfficeTransitionParts;
+            for (int32 Skin = 0; Skin < UE_ARRAY_COUNT(Papers); ++Skin)
+            {
+                const int32 First = Parts.Num();
+                // The grid of a renovated crossing hangs on round its missing tiles.
+                TArray<FTransform> CeilingBoxes = Ceilings.ForSkin(EShellSkin(Skin));
+                if (EShellSkin(Skin) == EShellSkin::Lobby) CeilingBoxes.Append(CrossingCeilings);
+                FrontRoomsShellRelief::CreateCeiling(*this, *SceneRoot, Offset, CeilingBoxes, Lamps,
+                    ResolveWallpaper(FrontRoomsSurfaceBinding::PrepareForDraw(Grids[Skin])), Parts);
+                Relief.CreateEdges(*this, *SceneRoot, Offset, Skin, [&](bool bRound)
+                    { return ResolveWallpaper(FrontRoomsSurfaceBinding::PrepareForDraw(Papers[Skin]), bRound); }, Parts);
+                if (EShellSkin(Skin) != EShellSkin::Station) continue;
+                for (int32 Index = First; Index < Parts.Num(); ++Index) Parts[Index]->SetLightingChannels(true, false, true);
+            }
+        }
         StairFloorReservation FurnishReservation = Stairs ? *Stairs : StairFloorReservation{};
         if (bFirstFloor)
         {
@@ -1037,7 +1130,7 @@ bool AFrontRoomsProceduralWorld::BuildChunk(FIntPoint Coord, MapGenerator& Gener
                     WorldRoom.y + Marker.z / MapConstants::CellSizeMeters));
             }
         }
-        Chunk.WallDevices.Build(*this,*SceneRoot,Offset,Coord,LoadedSeed,Data,Generator,FixtureStart,*ModuleCatalog,FixtureEvents,
+        Chunk.WallDevices.Build(*this,*SceneRoot,Offset,Coord,LoadedSeed,Data,Generator,FixtureStart,*ModuleCatalog,Renovation.ToolSpace,FixtureEvents,
             ResolveWallpaper(FrontRoomsSurfaceBinding::PrepareForDraw(WallSurface), true),OfficeWallSurface,[&](const frontrooms::wallfixture::Fixture& Candidate)
             {
                 const auto& Faces = Chunk.WallDevices.Faces;

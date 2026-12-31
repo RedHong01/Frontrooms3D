@@ -33,7 +33,8 @@ bool DressFrontRoomsExitDoor(AActor& Door, UStaticMeshComponent& FrameMesh, USta
 enum class EFrontRoomsWalkableStairDoor : uint8
 {
     UpperSealed,
-    Far
+    Far,
+    VestibuleNorth
 };
 
 /** Frame and leaf use the shell's fixed and moving hinge poses. ExtraArt owns the removable wired lite or levers. */

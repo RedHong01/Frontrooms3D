@@ -1273,7 +1273,7 @@ bool AFrontRoomsProceduralWorld::FinishLostReplan(ReplanProposal& Proposal, Grid
     {
         const auto NewExit = Proposal.exit->stair.exit;
         const FTransform Threshold = FTransform(FVector(NewExit.y * CellCm, (NewExit.x + .5f) * CellCm, 0)) * GetActorTransform();
-        if (!ReplacementStair.Build(*this, *SceneRoot, *ShellCube, Threshold, MapConstants::CeilingMeters(ZoneHeight::Standard)) ||
+        if (!ReplacementStair.Build(*this, *SceneRoot, *ShellCube, Threshold, MapConstants::CeilingMeters(ZoneHeight::Standard), State.Floor) ||
             !BuildFrontRoomsExitEnvironment(*this, *SceneRoot, {}, Threshold, Proposal.exit->corridor, ReplacementExit))
         {
             DiscardDraft();
@@ -1363,7 +1363,9 @@ ModuleLamp AFrontRoomsProceduralWorld::RetiredLampFor(GridCoord Cell, int32 Chun
 
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Components/SceneComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
+#include "FrontRoomsStairExitPlateVisual.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
 
@@ -1460,6 +1462,12 @@ bool FFrontRoomsLostReplanLiveTest::RunTest(const FString& Parameters)
             Runtime->Opening->StairExit && Runtime->Opening->StairExit->exit == Destination && OldExit != Destination);
         TestTrue(TEXT("The gameplay EXIT edge points to the new actual room"),
             Runtime->GetExitDoorEdge() != OldDoor && Runtime->ExitInteraction->IsExitDoor(Runtime->GetExitDoorEdge()));
+        int32 Signs = 0;
+        const TInlineComponentArray<UStaticMeshComponent*> Parts(Runtime);
+        for (const auto* Part : Parts)
+            Signs += Part->ComponentHasTag(FrontRoomsStairExitPlateVisual::LandingTag) &&
+                FrontRoomsStairExitPlateVisual::FloorOf(*Part).Get(0) == Runtime->GetOpeningFloor();
+        TestEqual(TEXT("Both landings of the moved stair name the floor that the player is on"), Signs, 2);
     }
     if (bMoveStation)
         TestTrue(TEXT("The new authored station has a real key target and a new plan"),

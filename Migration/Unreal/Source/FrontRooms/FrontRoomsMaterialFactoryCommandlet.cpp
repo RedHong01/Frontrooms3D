@@ -128,6 +128,9 @@ namespace FrontRoomsMaterialFactoryPrivate
         if (Value.Equals(TEXT("TC_Normalmap"), ESearchCase::IgnoreCase) || Value.Equals(TEXT("Normalmap"), ESearchCase::IgnoreCase)) return TC_Normalmap;
         if (Value.Equals(TEXT("TC_Masks"), ESearchCase::IgnoreCase) || Value.Equals(TEXT("Masks"), ESearchCase::IgnoreCase)) return TC_Masks;
         if (Value.Equals(TEXT("TC_Default"), ESearchCase::IgnoreCase) || Value.Equals(TEXT("Default"), ESearchCase::IgnoreCase)) return TC_Default;
+        if (Value.Equals(TEXT("TC_BC7"), ESearchCase::IgnoreCase)) return TC_BC7;
+        if (Value.Equals(TEXT("TC_HDR_Compressed"), ESearchCase::IgnoreCase)) return TC_HDR_Compressed;
+        if (Value.Equals(TEXT("TC_VectorDisplacementmap"), ESearchCase::IgnoreCase)) return TC_VectorDisplacementmap;  // plain RGBA8
         bValid = false;
         return TC_Default;
     }
@@ -661,6 +664,21 @@ int32 UFrontRoomsMaterialFactoryCommandlet::Main(const FString& Params)
         return 2;
     }
 #if WITH_EDITOR
+    if (FString Names; FParse::Value(*Params, TEXT("Profiles="), Names, false))
+    {
+        TArray<FString> Wanted;
+        Names.ParseIntoArray(Wanted, TEXT(","));
+        const TArray<TSharedPtr<FJsonValue>>* Profiles = nullptr;
+        TArray<UMaterialInterface*> Materials;
+        if (!Root->TryGetArrayField(TEXT("materials"), Profiles) || !Profiles ||
+            !FrontRoomsSurfaceBinding::GenerateNamed(*Profiles, Wanted, Materials)) return 3;
+        // The detail fades are copies of their source and follow it.
+        Materials.RemoveAll([](const UMaterialInterface* Material)
+        {
+            return !FPackageName::DoesPackageExist(FrontRoomsOfficeKitLod::FadeMaterialPath(*Material).GetLongPackageName());
+        });
+        return Materials.IsEmpty() || FrontRoomsOfficeKitLod::BakeMaterialInterfaces(Materials) ? 0 : 3;
+    }
     if (FParse::Param(*Params, TEXT("PlacardLensOnly")))
     {
         const TArray<TSharedPtr<FJsonValue>>* Profiles = nullptr;

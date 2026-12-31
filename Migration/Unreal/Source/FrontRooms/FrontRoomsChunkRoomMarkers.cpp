@@ -175,9 +175,10 @@ TOptional<FFrontRoomsPhoneSpace> DescribeFrontRoomsPhoneSpace(const frontrooms::
 
 void FChunkRoomMarkers::Build(AActor& Owner, USceneComponent& MapRoot, const ChunkSnapshot& Chunk, MapGenerator& Generator,
     const StartGroupLayout* Layout, const StairFloorReservation* Stairs, TConstArrayView<TObjectPtr<UStaticMeshComponent>> Props,
-    TConstArrayView<FrontRoomsProceduralLighting::FFixture> Fixtures)
+    TConstArrayView<FrontRoomsProceduralLighting::FFixture> Fixtures, std::vector<roomMarkers::Rect> Renovated)
 {
     Destroy(Owner);
+    Renovations = MoveTemp(Renovated);
     Origin = MapGenerator::Cell(Chunk.coord, 0, 0);
     Offset = FVector(Origin.y * Tile * 100., Origin.x * Tile * 100., 0.);
     Seed = Generator.Seed();
@@ -240,7 +241,7 @@ void FChunkRoomMarkers::Build(AActor& Owner, USceneComponent& MapRoot, const Chu
         }
 
         const std::span<const roomMarkers::Rect> Obstacles = bStation ? std::span<const roomMarkers::Rect>{} : Keepouts;
-        const Choice Selected = Plan(Space->Kind, Facts, Origin, Seed, Grid(Space->Id), {}, {}, Obstacles);
+        const Choice Selected = Plan(Space->Kind, Facts, Origin, Seed, Grid(Space->Id), Renovations, {}, Obstacles);
         if (!Selected.found || MapGenerator::ChunkOf(Selected.cell) != Chunk.coord) continue;
         const FVector MarkerLocal = Offset + FVector(Selected.local.z, Selected.local.x, Selected.local.y) * 100.;
         const int32 FirstPart = Parts.Num();
@@ -265,7 +266,7 @@ int32 FChunkRoomMarkers::KeepOff(roomMarkers::Disc Disc)
         const std::span<const roomMarkers::Rect> Obstacles = Entry.Kind == SpaceKind::Station ?
             std::span<const roomMarkers::Rect>{} : Keepouts;
         const auto Next = RelocateForPile(Entry.Kind, Entry.Facts, Origin, Seed, Grid(Placement.Room),
-            Entry.Choice, {}, Piles, Obstacles);
+            Entry.Choice, Renovations, Piles, Obstacles);
         if (!Next) continue;
 
         Entry.Choice = *Next;
@@ -296,5 +297,6 @@ void FChunkRoomMarkers::Destroy(AActor& Owner)
     Entries.Reset();
     Placements.Reset();
     Keepouts.clear();
+    Renovations.clear();
     Piles.clear();
 }

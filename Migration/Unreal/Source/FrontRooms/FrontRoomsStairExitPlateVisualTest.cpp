@@ -22,6 +22,7 @@
 namespace
 {
     namespace Source = frontrooms::migration::stair_exit_plate;
+    using EPlate = FrontRoomsStairExitPlateData::EPlate;
 
     UStaticMeshComponent* PlateOf(const AActor& Actor)
     {
@@ -30,6 +31,25 @@ namespace
             { return Part->ComponentHasTag(FrontRoomsStairExitPlateVisual::Tag); });
         return Found ? *Found : nullptr;
     }
+
+    // The sign that faces this way at this height above the shell's upper landing.
+    UStaticMeshComponent* SignAt(const AActor& Actor, const FVector& Centre, double Facing)
+    {
+        const TInlineComponentArray<UStaticMeshComponent*> Parts(&Actor);
+        const auto Found = Parts.FindByPredicate([&](const UStaticMeshComponent* Part)
+        {
+            return Part->ComponentHasTag(FrontRoomsStairExitPlateVisual::LandingTag) &&
+                Part->GetComponentLocation().Equals(Centre, .002) && Part->GetForwardVector().X * Facing > .999;
+        });
+        return Found ? *Found : nullptr;
+    }
+
+    struct FPlanned
+    {
+        UStaticMeshComponent* Part;
+        EPlate Plate;
+        int32 Floor;
+    };
 
     struct FFixture
     {
@@ -42,6 +62,7 @@ namespace
         UStaticMeshComponent* StreamedPlate = nullptr;
         UStaticMeshComponent* UpperPlate = nullptr;
         UStaticMeshComponent* VestibulePlate = nullptr;
+        TArray<FPlanned> Signs;
         ~FFixture()
         {
             if (!World) return;
@@ -89,29 +110,30 @@ namespace
 
         bool Update() override
         {
-            const UStaticMeshComponent* Planned[]{Fixture->StreamedPlate, Fixture->UpperPlate, Fixture->VestibulePlate};
-            for (const UStaticMeshComponent* Plate : Planned)
-                if (!Plate->IsVisible())
+            TArray<FPlanned> Planned{{Fixture->StreamedPlate, EPlate::ExitDoor, 1}, {Fixture->UpperPlate, EPlate::ExitDoor, 13},
+                {Fixture->VestibulePlate, EPlate::ExitDoor, 2}};
+            Planned.Append(Fixture->Signs);
+            for (const FPlanned& Plate : Planned)
+                if (!Plate.Part->IsVisible())
                 {
                     if (FPlatformTime::Seconds() < Limit) return false;
-                    Test.AddError(TEXT("Stair EXIT plates did not receive the original asynchronous map set."));
+                    Test.AddError(TEXT("Stair plates did not receive the original asynchronous map set."));
                     return true;
                 }
 
-            FString Error;
             const FString Language = FrontRoomsPhoneText::Language();
-            const auto Inputs = FrontRoomsStairExitPlateData::FSource::Load(
-                FrontRoomsStairExitPlateData::DefaultRoot(), Language, Error);
-            if (!Test.TestTrue(FString::Printf(TEXT("Original EXIT artwork available for %s: %s"), *Language, *Error),
-                Inputs.IsSet())) return true;
-            constexpr int32 Floors[]{1, 13, 2};
             const FName Parameters[]{TEXT("PlateAlbedo"), TEXT("PlateNormal"), TEXT("PlateMask")};
-            for (int32 Index = 0; Index < UE_ARRAY_COUNT(Floors); ++Index)
+            for (const FPlanned& Plate : Planned)
             {
-                const auto* MID = Cast<UMaterialInstanceDynamic>(Planned[Index]->GetMaterial(0));
-                if (!Test.TestNotNull(TEXT("Live stair EXIT uses the actual generated MID"), MID)) continue;
-                const auto Expected = Source::Bake(Inputs->Slot, Inputs->View(), Floors[Index], 2);
-                if (!Test.TestTrue(TEXT("A native EXIT glyph bake exists at the actual departing floor"), Expected.has_value()))
+                FString Error;
+                const auto Inputs = FrontRoomsStairExitPlateData::FSource::Load(
+                    FrontRoomsStairExitPlateData::DefaultRoot(), Language, Plate.Plate, Error);
+                if (!Test.TestTrue(FString::Printf(TEXT("Original plate artwork available for %s: %s"), *Language, *Error),
+                    Inputs.IsSet())) return true;
+                const auto* MID = Cast<UMaterialInstanceDynamic>(Plate.Part->GetMaterial(0));
+                if (!Test.TestNotNull(TEXT("A live stair plate uses the actual generated MID"), MID)) continue;
+                const auto Expected = Source::Bake(Inputs->View(), Plate.Floor, Plate.Plate == EPlate::IdSignFar, 2);
+                if (!Test.TestTrue(TEXT("A native glyph bake exists at the actual departing floor"), Expected.has_value()))
                     continue;
                 const std::vector<Source::Rgba>* Maps[]{&Expected->albedo, &Expected->normal, &Expected->mask};
                 for (int32 Channel = 0; Channel < UE_ARRAY_COUNT(Parameters); ++Channel)
@@ -119,14 +141,14 @@ namespace
                     UTexture* Texture = nullptr;
                     const bool bAssigned = MID->GetTextureParameterValue(FMaterialParameterInfo(Parameters[Channel]), Texture);
                     auto* Native = Cast<UTexture2D>(Texture);
-                    Test.TestTrue(FString::Printf(TEXT("Destination B%d is actually bound in %s (including native orientation)"),
-                        Floors[Index], *Parameters[Channel].ToString()), bAssigned && Native &&
+                    Test.TestTrue(FString::Printf(TEXT("Plate %d of the stair to B%d is actually bound in %s (including native orientation)"),
+                        static_cast<int32>(Plate.Plate), Plate.Floor, *Parameters[Channel].ToString()), bAssigned && Native &&
                         TextureMatches(*Native, *Maps[Channel], Expected->width, Expected->height, Channel));
                 }
                 Test.TestTrue(TEXT("The prepared visual is visible inside and adds no collision, navigation, or shadow"),
-                    !Planned[Index]->bHiddenInGame && Planned[Index]->GetCollisionEnabled() == ECollisionEnabled::NoCollision &&
-                    !Planned[Index]->CanEverAffectNavigation() && !Planned[Index]->CastShadow &&
-                    !Planned[Index]->LightingChannels.bChannel0 && Planned[Index]->LightingChannels.bChannel1);
+                    !Plate.Part->bHiddenInGame && Plate.Part->GetCollisionEnabled() == ECollisionEnabled::NoCollision &&
+                    !Plate.Part->CanEverAffectNavigation() && !Plate.Part->CastShadow &&
+                    !Plate.Part->LightingChannels.bChannel0 && Plate.Part->LightingChannels.bChannel1);
             }
             return true;
         }
@@ -196,6 +218,17 @@ bool FFrontRoomsStairExitPlateVisualTest::RunTest(const FString&)
         State->VestibulePlate->GetComponentLocation().Equals(VestibulePose.GetLocation() + FVector(16.5, -6., 152.4), .002));
     TestTrue(TEXT("Both static leaf plates start hidden while the real EXIT door can swing"),
         State->UpperPlate->bHiddenInGame && State->VestibulePlate->bHiddenInGame);
+
+    // The stair's own signs: beside the door of each landing, five feet up, with the floor of that landing.
+    const FVector Upper = UpperPose.GetLocation(), Lobby = VestibulePose.GetLocation() + FVector(150., 0., 0.);
+    State->Signs = {
+        {SignAt(*State->UpperOwner, Upper + FVector(17., 88., 152.4), 1.), EPlate::IdSign, 13},
+        {SignAt(*State->UpperOwner, Upper + FVector(17., -88., 152.4 - 350.), 1.), EPlate::IdSignFar, 13},
+        {SignAt(*State->VestibuleOwner, Lobby + FVector(-133., 88., 152.4), 1.), EPlate::IdSign, 2},
+        {SignAt(*State->VestibuleOwner, Lobby + FVector(133., 88., 152.4), -1.), EPlate::IdSignFar, 2},
+    };
+    for (const FPlanned& Sign : State->Signs)
+        if (!TestNotNull(TEXT("A landing sign hangs on the block beside its door and faces the landing"), Sign.Part)) return false;
 
     State->Upper.SealUpperExit(*State->UpperOwner);
     TestTrue(TEXT("Sealing the entry collision does not show the replacement leaf before rebase"), State->UpperPlate->bHiddenInGame);

@@ -13,7 +13,29 @@ namespace FrontRoomsStairExitPlateData
     namespace Ink = frontrooms::migration::stair_exit_plate;
     namespace
     {
-        constexpr int32 PlateSheetWidth = 1120, PlateSheetHeight = 508;
+        // One text of a plate: its files, and the field of its template that holds a floor.
+        struct FTextFile
+        {
+            const TCHAR* Name;
+            const char16_t* Field;
+            int32 Phases, TallestAtlas;
+        };
+        struct FSheet
+        {
+            const TCHAR* Art;
+            int32 Width, Height;
+            TArray<FTextFile, TInlineAllocator<2>> Texts;
+        };
+
+        FSheet SheetOf(EPlate Plate)
+        {
+            if (Plate == EPlate::LetterA) return {TEXT("stair_letter_A"), 612, 612, {}};
+            if (Plate == EPlate::ExitDoor)
+                return {TEXT("rt_exit_door"), 1120, 508, {{TEXT("exit_door_to"), u"{to}", 4, 256}}};
+            return {TEXT("rt_id"), 1220, 1424,
+                {{TEXT("id_floor"), u"{floor}", 1, 4096}, {TEXT("id_terminus"), u"{to}", 4, 1024}}};
+        }
+
         constexpr const TCHAR* Languages[]{TEXT("en"), TEXT("de"), TEXT("es"), TEXT("fr"), TEXT("ja"),
             TEXT("ko"), TEXT("pt-BR"), TEXT("ru"), TEXT("zh-Hans"), TEXT("zh-Hant")};
 
@@ -121,26 +143,26 @@ namespace FrontRoomsStairExitPlateData
                 Raw.TryGetNumberField(TEXT("bottom"), Result.bottom);
         }
 
-        bool ReadSlot(const FJsonObject& Raw, Ink::Slot& Slot)
+        bool ReadSlot(const FJsonObject& Raw, const TCHAR* Art, const FTextFile& File, Ink::Slot& Slot)
         {
             FString Plate, Key, Colour;
-            if (!Raw.TryGetStringField(TEXT("plate"), Plate) || Plate != TEXT("rt_exit_door") ||
-                !Raw.TryGetStringField(TEXT("slot"), Key) || Key != TEXT("exit_door_to") ||
+            if (!Raw.TryGetStringField(TEXT("plate"), Plate) || Plate != Art ||
+                !Raw.TryGetStringField(TEXT("slot"), Key) || Key != File.Name ||
                 !Raw.TryGetStringField(TEXT("colour"), Colour) || Colour.Len() != 7 || Colour[0] != TCHAR('#'))
                 return false;
             for (int32 Index = 1; Index < Colour.Len(); ++Index)
                 if (!FChar::IsHexDigit(Colour[Index])) return false;
             const auto InkColor = FColor::FromHex(Colour);
             Slot.ink = {InkColor.R, InkColor.G, InkColor.B, InkColor.A};
-            return Text(Raw, TEXT("template"), Slot.textTemplate) && Slot.textTemplate.find(u"{to}") != std::u16string::npos &&
+            return Text(Raw, TEXT("template"), Slot.textTemplate) && Slot.textTemplate.find(File.Field) != std::u16string::npos &&
                 Number(Raw, TEXT("centre_x_mm"), Slot.centreXMm) &&
                 Number(Raw, TEXT("baseline_mm_from_bottom"), Slot.baselineMm) &&
                 Number(Raw, TEXT("measure_mm"), Slot.measureMm) &&
                 Number(Raw, TEXT("px_per_mm_x"), Slot.pixelsPerMmX) &&
                 Number(Raw, TEXT("px_per_mm_y"), Slot.pixelsPerMmY) &&
-                Raw.TryGetNumberField(TEXT("phases"), Slot.phases) && Slot.phases == 4 &&
+                Raw.TryGetNumberField(TEXT("phases"), Slot.phases) && Slot.phases == File.Phases &&
                 Raw.TryGetNumberField(TEXT("atlas_w"), Slot.atlasWidth) && Slot.atlasWidth == 2048 &&
-                Raw.TryGetNumberField(TEXT("atlas_h"), Slot.atlasHeight) && Slot.atlasHeight > 0 && Slot.atlasHeight <= 256 &&
+                Raw.TryGetNumberField(TEXT("atlas_h"), Slot.atlasHeight) && Slot.atlasHeight > 0 && Slot.atlasHeight <= File.TallestAtlas &&
                 ReadArray(Raw, TEXT("faces"), Slot.faces, ReadFace) &&
                 ReadArray(Raw, TEXT("sprites"), Slot.sprites, ReadSprite);
         }
@@ -154,12 +176,12 @@ namespace FrontRoomsStairExitPlateData
                     Result[Y * InWidth + X] = Read(Source[(InHeight - Y - 1) * InWidth + X]);
         }
 
-        bool ReadAlbedo(const FString& Path, TArray<Ink::Rgba>& Pixels)
+        bool ReadAlbedo(const FString& Path, int32 InWidth, int32 InHeight, TArray<Ink::Rgba>& Pixels)
         {
             FImage Image;
             if (!FImageUtils::LoadImage(*Path, Image) || Image.Format != ERawImageFormat::BGRA8 ||
-                Image.SizeX != PlateSheetWidth || Image.SizeY != PlateSheetHeight || Image.NumSlices != 1) return false;
-            CopyBottomUp(PlateSheetWidth, PlateSheetHeight, Image.AsBGRA8(), Pixels,
+                Image.SizeX != InWidth || Image.SizeY != InHeight || Image.NumSlices != 1) return false;
+            CopyBottomUp(InWidth, InHeight, Image.AsBGRA8(), Pixels,
                 [](const FColor& Pixel) -> Ink::Rgba { return {Pixel.R, Pixel.G, Pixel.B, Pixel.A}; });
             return true;
         }
@@ -181,14 +203,16 @@ namespace FrontRoomsStairExitPlateData
 
     Ink::Art FSource::View() const
     {
-        return {PlateSheetWidth, PlateSheetHeight,
+        Ink::Art Art{SheetWidth, SheetHeight,
             {Albedo.GetData(), static_cast<std::size_t>(Albedo.Num())},
             {Height.GetData(), static_cast<std::size_t>(Height.Num())},
-            {Engraving.GetData(), static_cast<std::size_t>(Engraving.Num())},
-            {Atlas.GetData(), static_cast<std::size_t>(Atlas.Num())}};
+            {Engraving.GetData(), static_cast<std::size_t>(Engraving.Num())}, PixelsPerMm, {}};
+        for (const FText& Text : Texts)
+            Art.texts.push_back({&Text.Slot, {Text.Atlas.GetData(), static_cast<std::size_t>(Text.Atlas.Num())}});
+        return Art;
     }
 
-    TOptional<FSource> FSource::Load(const FString& Root, const FString& Requested, FString& Error)
+    TOptional<FSource> FSource::Load(const FString& Root, const FString& Requested, EPlate Plate, FString& Error)
     {
         const auto Manifest = ReadObject(FPaths::Combine(Root, TEXT("manifest.json")));
         FString Schema, Commit;
@@ -201,16 +225,26 @@ namespace FrontRoomsStairExitPlateData
             return {};
         }
 
-        FSource Out;
+        const FSheet Sheet = SheetOf(Plate);
         const FString Language = RecognizedLanguage(Requested);
-        const auto Layout = ReadObject(SourceFile(Root, Language, TEXT("exit_door_to_glyphs.json")));
-        if (!Layout || !ReadSlot(*Layout, Out.Slot) ||
-            !ReadAlbedo(SourceFile(Root, Language, TEXT("rt_exit_door_albedo.png")), Out.Albedo) ||
-            !ReadGrey(SourceFile(Root, Language, TEXT("rt_exit_door_height.png")), PlateSheetWidth, PlateSheetHeight, Out.Height) ||
-            !ReadGrey(SourceFile(Root, Language, TEXT("rt_exit_door_mask.png")), PlateSheetWidth, PlateSheetHeight, Out.Engraving) ||
-            !ReadGrey(SourceFile(Root, Language, TEXT("exit_door_to_glyphs.png")), Out.Slot.atlasWidth, Out.Slot.atlasHeight, Out.Atlas))
+        const auto File = [&](const TCHAR* Name, const TCHAR* Kind) { return SourceFile(Root, Language, *(FString(Name) + Kind)); };
+        FSource Out;
+        Out.SheetWidth = Sheet.Width;
+        Out.SheetHeight = Sheet.Height;
+        Out.PixelsPerMm = Sheet.Width / (frontrooms::migration::stair_plates::Dimensions(Plate).width * 1000.f);
+        bool bRead = ReadAlbedo(File(Sheet.Art, TEXT("_albedo.png")), Sheet.Width, Sheet.Height, Out.Albedo) &&
+            ReadGrey(File(Sheet.Art, TEXT("_height.png")), Sheet.Width, Sheet.Height, Out.Height) &&
+            ReadGrey(File(Sheet.Art, TEXT("_mask.png")), Sheet.Width, Sheet.Height, Out.Engraving);
+        for (const FTextFile& Text : Sheet.Texts)
         {
-            Error = FString::Printf(TEXT("Invalid source layout or native PNG for stair EXIT language %s."), *Language);
+            FText& Read = Out.Texts.AddDefaulted_GetRef();
+            const auto Layout = ReadObject(File(Text.Name, TEXT("_glyphs.json")));
+            bRead = bRead && Layout && ReadSlot(*Layout, Sheet.Art, Text, Read.Slot) &&
+                ReadGrey(File(Text.Name, TEXT("_glyphs.png")), Read.Slot.atlasWidth, Read.Slot.atlasHeight, Read.Atlas);
+        }
+        if (!bRead)
+        {
+            Error = FString::Printf(TEXT("Invalid source layout or native PNG for stair plate %s, language %s."), Sheet.Art, *Language);
             return {};
         }
         Error.Reset();

@@ -1,0 +1,212 @@
+#!/usr/bin/env python3
+"""Larger copies of the surface maps that are too coarse at arm's length, for the Unreal build only.
+
+Unity keeps its own sizes. The files land under Migration/Unreal/SourceArt with the path the Unity map has under the
+repository root, and export_asset_bridge.mjs imports such a file instead of the Unity one. Asset and material names, the
+repeat in metres, the average colour and the average gloss stay as they are, so the light balance does not move.
+
+Run (numpy + Pillow, no downloads, the same result every time):
+  python Tools/UnrealMigration/gen_unreal_maps.py [--lookdev Tools/lookdev] [--out Migration/Unreal/SourceArt]
+
+  Run_SoffitPaint_{A,N,S}  2048^2 over 2.4 m (853 px a metre, from 427): the painted concrete soffit of the corridors. The
+                           Unity map, sampled twice as finely, plus what needed the room: the stipple a roller leaves and
+                           the pinholes of cast concrete. Formulas: soffit() of the corridor's texture script.
+  DoorVeneer_S             2048 x 4096 over 1.25 x 2.75 m, the size of the colour map: Unity's script draws the gloss at
+                           this size and halves it. A pore is then a dull dash one texel wide, as in the colour map.
+
+  Metal_Handled_D          1024^2 over 0.5 m, a map Unity does not have: brass, chrome and stainless steel are one flat value
+                           there. Hairline scratches, finger grease and a little tarnish, in the code of Unity's detail maps
+                           (RG slopes 0.5 + slope x 4, B gloss, A tone). Every channel averages to its middle, so a metal keeps
+                           its colour and gloss; FrontRoomsSurfaceBinding.cpp adds it to bare metal without maps of its own.
+
+DoorVeneer_N stays as it is. The owner asked for a flat lacquer, so that map holds nothing steeper than one degree (five of
+its 256 steps): a larger copy would repeat the same five steps. AccessFloor stays too: its flecks are 15 mm wide, so 853 px a
+metre already hold all of it.
+"""
+import argparse
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+HERE = Path(__file__).resolve().parent
+TEXTURES = Path("Assets/Resources/Surfaces/Textures")
+
+
+def definitions(script, end=None):
+    """The functions of a look-development script, without the part that writes files."""
+    source = script.read_text(encoding="utf-8")
+    if end:
+        source = source[:source.index(end)]
+    argv, sys.argv = sys.argv, [str(script), str(HERE), str(HERE)]
+    try:
+        names = {"__name__": script.stem, "__file__": str(script)}
+        exec(compile(source, str(script), "exec"), names)
+    finally:
+        sys.argv = argv
+    return names
+
+
+def codes(values):
+    return (np.clip(values, 0, 1) * 255 + .5).astype(np.uint8)
+
+
+def finer(a):
+    """A periodic map at twice the size with nothing added (zero padding in frequency)."""
+    n = a.shape[0]
+    f = np.fft.fftshift(np.fft.fft2(a))
+    pad = np.zeros((2 * n, 2 * n), complex)
+    pad[n // 2:n // 2 + n, n // 2:n // 2 + n] = f
+    # The old Nyquist row and column stood for both signs.
+    pad[n // 2, :] *= .5
+    pad[:, n // 2] *= .5
+    pad[n // 2 + n, :] = np.conj(np.roll(pad[n // 2, ::-1], 1))
+    pad[:, n // 2 + n] = np.conj(np.roll(pad[::-1, n // 2], 1))
+    return np.real(np.fft.ifft2(np.fft.ifftshift(pad))).astype(np.float32) * 4
+
+
+def soffit(common, unity, out):
+    spectral, band, blur, normals = (common[k] for k in ("spectral", "band", "blur", "normal_from_height"))
+    small, n, tile = 1024, 2048, 2.4
+    mottle, fine = finer(spectral(small, small, 2.2, 401)), finer(band(small, small, 200, 600, 402))
+
+    rows, columns = np.mgrid[0:n, 0:n].astype(np.float32)
+    # finer() keeps the old samples on the even texels, half a new texel off the old centres.
+    u, v = (columns / 2 + .5) / small * tile, (1 - (rows / 2 + .5) / small) * tile
+    form_u, form_v = np.minimum(u % 1.2, 1.2 - u % 1.2), np.minimum(v % 2.4, 2.4 - v % 2.4)
+    seam = np.exp(-(np.minimum(form_u, form_v) / .004) ** 2)
+    tie_u, tie_v = np.minimum(u % .6, .6 - u % .6), np.minimum((v + .3) % .6, .6 - (v + .3) % .6)
+    tie = np.exp(-((tie_u ** 2 + tie_v ** 2) / .012 ** 2))
+
+    # A roller leaves a stipple 2.5 to 5 mm wide; it gathers where the coat is thick, so its strength drifts.
+    stipple = band(n, n, 480, 960, 403) - .5
+    stipple = stipple / stipple.std() * (.55 + .9 * spectral(n, n, 2.0, 404))
+    # Air holes of the pour, 1.5 to 4 mm, painted over: a few on every hand's breadth, in clouds.
+    holes = band(n, n, 260, 520, 405) - .5
+    holes = np.clip((holes / holes.std() - 2.95 + 1.3 * (spectral(n, n, 1.8, 406) - .5)) / .4, 0, 1)
+
+    colour = .93 + .07 * (mottle - .5) - .05 * seam - .25 * tie + .008 * stipple - .22 * holes
+    gloss = .22 + .05 * fine - .1 * tie + .008 * stipple - .1 * holes
+    cavity = 1 - .5 * tie - .2 * seam - .6 * holes
+    # Heights are in the Unity script's units: one step a small texel, so slopes over the finer grid need twice the strength.
+    height = -.6 * tie + .3 * seam + .15 * fine + .2 * mottle
+    relief = normals(blur(height, 1.6) + .011 * stipple - .11 * blur(holes, .7), 2.4)
+
+    old = {k: np.asarray(Image.open(unity / f"Run_SoffitPaint_{k}.png").convert("RGBA")).astype(np.float32) / 255 for k in "ANS"}
+    linear, encoded = common["srgb_to_lin"], common["lin_to_srgb"]
+    light = linear(np.clip(colour, 0, 1))
+    colour = encoded(light * (linear(old["A"][..., 0]).mean() / light.mean()))
+    gloss += old["S"][..., 0].mean() - np.clip(gloss, 0, 1).mean()
+    Image.fromarray(np.repeat(codes(colour)[..., None], 3, -1)).save(out / "Run_SoffitPaint_A.png", optimize=True)
+    # Flat lies on code 128, as in the door's map: on the edge between two codes a flat coat would mottle.
+    Image.fromarray(codes(relief * .5 + .5 + .5 / 255)).save(out / "Run_SoffitPaint_N.png", optimize=True)
+    mask = np.stack([gloss, cavity, np.zeros_like(gloss), np.ones_like(gloss)], -1)
+    Image.fromarray(codes(mask)).save(out / "Run_SoffitPaint_S.png", optimize=True)
+
+
+def door(script, unity, out):
+    names = definitions(script, "\nfor n in ONLY:")
+    options = dict(names["OPTIONS"][names["FINAL_OPTION"]], **names["FINAL_FACE"], **names["FINAL_LACQUER"])
+    options["micro"] = 0  # only the colour uses the scanned grain
+    halve = names["half"]
+    names["half"] = lambda a: a
+    _, _, gloss, cavity, _ = names["face"]("final", options, names["FINAL_LIFT"])
+    old = np.asarray(Image.open(unity / "DoorVeneer_S.png").convert("RGB"))
+    for channel, values in enumerate((gloss, cavity)):
+        gap = np.abs(codes(halve(np.clip(values, 0, 1))).astype(int) - old[..., channel])
+        if gap.max() > 1:
+            raise SystemExit(f"The door's gloss map no longer matches the Unity one (channel {channel}, {gap.max()} steps off).")
+    mask = np.stack([gloss, cavity, np.zeros_like(gloss)], -1)
+    Image.fromarray(codes(mask)).save(out / "DoorVeneer_S.png", optimize=True)
+
+
+def metal(common, out):
+    spectral, blur = common["spectral"], common["blur"]
+    n, tile = 2048, .5  # drawn at 0.24 mm a texel, stored at half that
+    dice = np.random.default_rng(407)
+    grooves = Image.new("L", (n, n), 0)
+    pen = ImageDraw.Draw(grooves)
+
+    def stroke(x, y, heading, length, bend, weight, width=1):
+        """One scratch in metres. It wraps, so the sheet tiles."""
+        steps = max(2, int(length / .003))
+        turns = heading + bend * np.linspace(-.5, .5, steps)
+        points = np.stack([x + np.cumsum(np.cos(turns)) * length / steps, y + np.cumsum(np.sin(turns)) * length / steps], 1) / tile * n
+        low, high = np.floor(points.min(0) / n).astype(int), np.floor(points.max(0) / n).astype(int)
+        for i in range(low[0], high[0] + 1):
+            for j in range(low[1], high[1] + 1):
+                pen.line([tuple(q) for q in points - np.array([i, j]) * n], fill=int(255 * weight), width=width)
+
+    # Cloths leave bundles of faint near-parallel hairlines, keys and rings single deeper ones.
+    for _ in range(70):
+        x, y, heading = dice.uniform(0, tile), dice.uniform(0, tile), dice.uniform(0, np.pi)
+        for _ in range(dice.integers(6, 18)):
+            stroke(x + dice.normal(0, .006), y + dice.normal(0, .006), heading + dice.normal(0, .06), dice.uniform(.012, .05),
+                   dice.normal(0, .25), dice.uniform(.12, .32))
+    for _ in range(330):
+        stroke(dice.uniform(0, tile), dice.uniform(0, tile), dice.uniform(0, np.pi), min(.07, dice.lognormal(-4.6, .7)),
+               dice.normal(0, .35), dice.uniform(.35, 1.), 1 + int(dice.random() < .15))
+    grooves = blur(np.asarray(grooves).astype(np.float32) / 255, .8)
+    steep = 1.1
+    across, down = (np.roll(grooves, -1, 1) - np.roll(grooves, 1, 1)) * .5, (np.roll(grooves, -1, 0) - np.roll(grooves, 1, 0)) * .5
+    # A groove is a dip; v runs up against the rows.
+    slope = np.stack([-across * steep, down * steep], -1)
+
+    # A few fingertips in twos and threes, each a soft oval with a clean heart where the skin pressed the grease away.
+    rows, columns = np.mgrid[0:n, 0:n].astype(np.float32) / n * tile
+    grease = np.zeros((n, n), np.float32)
+    for _ in range(8):
+        x, y, heading = dice.uniform(0, tile), dice.uniform(0, tile), dice.uniform(0, np.pi)
+        for finger in range(dice.integers(1, 4)):
+            cx, cy = x + finger * .019 * np.cos(heading), y + finger * .019 * np.sin(heading) + dice.normal(0, .004)
+            dx = (columns - cx + tile / 2) % tile - tile / 2
+            dy = (rows - cy + tile / 2) % tile - tile / 2
+            tip = heading + np.pi / 2 + dice.normal(0, .2)
+            a, b = dx * np.cos(tip) + dy * np.sin(tip), -dx * np.sin(tip) + dy * np.cos(tip)
+            r = np.sqrt((a / .0115) ** 2 + (b / .0075) ** 2)
+            print_ = np.clip((1.3 - r) / .7, 0, 1) ** 1.5 * (.5 + .5 * np.clip(r, 0, 1)) * dice.uniform(.3, 1)
+            grease = np.maximum(grease, print_)
+    grain = spectral(n, n, 1.1, 408) - .5
+    grease *= np.clip(1 + 4.5 * grain, .1, 1.6)
+    # The cloth only spreads the rest: short smears along each wipe.
+    smear = np.zeros((n, n), np.float32)
+    for index, angle in enumerate((.35, 1.5, 2.6)):
+        fy, fx = np.fft.fftfreq(n)[:, None] * n, np.fft.fftfreq(n)[None, :] * n
+        along, side = fx * np.cos(angle) + fy * np.sin(angle), -fx * np.sin(angle) + fy * np.cos(angle)
+        noise = np.fft.fft2(np.random.default_rng(411 + index).standard_normal((n, n)))
+        streak = np.real(np.fft.ifft2(noise * np.exp(-(along / 9.) ** 2 - (side / 70.) ** 2) * (np.hypot(along, side) > 3)))
+        smear += streak / streak.std() * np.clip(spectral(n, n, 2., 414 + index) * 2.4 - 1.1, 0, 1)
+    film, tarnish = spectral(n, n, 2.1, 409, 3.) - .5, spectral(n, n, 1.7, 410, 2.) - .5
+
+    half = lambda a: a.reshape(n // 2, 2, n // 2, 2, *a.shape[2:]).mean((1, 3))
+    gloss = half(-.34 * grooves - .10 * grease - .018 * smear + .13 * film)
+    tone = half(-.09 * grooves - .025 * grease + .14 * tarnish)
+    slope = half(slope)
+    sheet = np.concatenate([.5 + 4 * (slope - slope.mean((0, 1))), (.5 + (gloss - gloss.mean()) / .8)[..., None],
+                            (.5 + (tone - tone.mean()) / .4)[..., None]], -1)
+    Image.fromarray(codes(sheet + .5 / 255)).save(out / "Metal_Handled_D.png", optimize=True)
+
+
+def main():
+    root = HERE.parents[1]
+    options = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    options.add_argument("--lookdev", type=Path, default=root / "Tools/lookdev", help="folder of the Unity texture scripts")
+    options.add_argument("--out", type=Path, default=root / "Migration/Unreal/SourceArt")
+    options.add_argument("--only", nargs="*", choices=("soffit", "door", "metal"))
+    options = options.parse_args()
+    unity, out = root / TEXTURES, options.out / TEXTURES
+    out.mkdir(parents=True, exist_ok=True)
+    common = definitions(options.lookdev / "gen_common.py")
+    makers = {"soffit": lambda: soffit(common, unity, out), "door": lambda: door(options.lookdev / "gen_door_wood.py", unity, out),
+              "metal": lambda: metal(common, out)}
+    for name in options.only or makers:
+        makers[name]()
+    for file in sorted(out.glob("*.png")):
+        means = [np.round(np.asarray(Image.open(p)).reshape(-1, len(Image.open(p).getbands())).mean(0), 2)
+                 for p in (file, unity / file.name) if p.exists()]
+        print(f"{file.name}: {Image.open(file).size}, mean {means[0]}" + (f", Unity {means[1]}" if len(means) > 1 else ""))
+
+
+if __name__ == "__main__":
+    main()

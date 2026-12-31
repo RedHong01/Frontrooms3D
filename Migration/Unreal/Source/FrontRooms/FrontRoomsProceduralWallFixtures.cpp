@@ -10,16 +10,17 @@ namespace visuals = FrontRoomsWallFixtureVisuals;
 void FFrontRoomsWallDevices::Build(AActor& Owner, USceneComponent& Parent, FVector Offset, FIntPoint Coordinate, int32 Seed,
     const frontrooms::migration::ChunkSnapshot& Data, frontrooms::migration::MapGenerator& Generator,
     frontrooms::migration::CellRect Start, const FFrontRoomsModuleCatalog& Catalog,
-    TConstArrayView<FFrontRoomsOfficeFixtureEvent> Office, UMaterialInterface* Lobby, UMaterialInterface* OfficeWall,
+    const std::vector<wf::KeepOut>& KeepOut, TConstArrayView<FFrontRoomsOfficeFixtureEvent> Office, UMaterialInterface* Lobby, UMaterialInterface* OfficeWall,
     TFunctionRef<bool(const wf::Fixture&)> HiddenByNeighbour)
 {
-    const auto Rules = wf::ReadChunkRules(Data, Generator, [&](const std::string& Name) -> std::optional<wf::KitExtent>
+    auto Rules = wf::ReadChunkRules(Data, Generator, [&](const std::string& Name) -> std::optional<wf::KitExtent>
     {
         const auto* Kit = Catalog.PropKits.Find(UTF8_TO_TCHAR(Name.c_str()));
         if (!Kit || !Kit->Footprint.bIsValid) return {};
         return wf::KitExtent{float(Kit->Footprint.Min.X),float(Kit->Footprint.Min.Y),
             float(Kit->Footprint.Max.X),float(Kit->Footprint.Max.Y),Kit->Height};
     });
+    Rules.keepOut.insert(Rules.keepOut.end(), KeepOut.begin(), KeepOut.end());
     Fixtures = wf::Plan(Seed, Faces, Data, Start, Rules.themes, Rules.dressed, Rules.keepOut);
     const int32 PlannedCount = int32(Fixtures.size());
     auto* Anchor = NewObject<USceneComponent>(&Owner, NAME_None, RF_Transient);

@@ -326,6 +326,8 @@ namespace FrontRoomsOfficeWallBase
         Component->SetGenerateOverlapEvents(false);
         Component->SetCanEverAffectNavigation(false);
         Component->SetCastShadow(false);
+        Component->SetMeshDrawPath(EDynamicMeshDrawPath::StaticDraw);
+        Component->SetVisibleInRayTracing(false);  // a strip this thin has no light of its own to give: rays go on to the wall
         Component->SetTangentsType(EDynamicMeshComponentTangentsMode::AutoCalculated);
         Component->GetDynamicMesh()->SetMesh(MoveTemp(Mesh));
         Component->RegisterComponent();

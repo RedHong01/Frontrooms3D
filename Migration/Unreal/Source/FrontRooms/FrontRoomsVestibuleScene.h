@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "FrontRoomsExitEnvironment.h"
 #include "FrontRoomsWalkableStairLighting.h"
 #include "FrontRoomsStairReceptacle.h"
 
@@ -29,6 +30,7 @@ private:
     TWeakObjectPtr<UStaticMeshComponent> SouthLeaf;
     TWeakObjectPtr<UStaticMeshComponent> SouthExitPlate;
     TWeakObjectPtr<UBoxComponent> SouthCollision;
+    FFrontRoomsExitEnvironment PortArt;
     FFrontRoomsWalkableStairLighting Lighting;
     FFrontRoomsStairReceptacle Receptacle;
     TArray<TWeakObjectPtr<USceneComponent>> Parts;

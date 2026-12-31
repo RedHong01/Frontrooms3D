@@ -100,6 +100,24 @@ struct FRDrySurface
         surface.Color *= 1.0 + (paint.a - 0.5) * (0.4 * fade);
     }
 
+    // Unreal only (gen_unreal_maps.py, Metal_Handled_D). Its mips average to the plain metal, so nothing has to fade.
+    // From is the way from the thing's pivot in metres and own its axes. Measured along those, the marks keep their size on a
+    // stretched cube, whose mesh UVs are no metres, and stay where they are on a turning door.
+    void HandledMetal(Texture2D marks, SamplerState filter, float3 from, float3 normal, float3x3 own, float3x3 tangentToWorld,
+        float footprint, float span, float amplitude, inout FRDryMaterial surface)
+    {
+        own = float3x3(normalize(own[0]), normalize(own[1]), normalize(own[2]));
+        float3 facing = abs(mul(own, normal));
+        bool lid = facing.z >= max(facing.x, facing.y);
+        float3 right = !lid && facing.x >= facing.y ? own[1] : own[0], rise = lid ? own[1] : own[2];
+        float4 mark = PackedAt(marks, filter, float2(dot(from, right), dot(from, rise)) / span, footprint, span / 1024.0, 0.0);
+        float2 slope = (mark.rg - 0.5) * (0.25 * amplitude);
+        float3 tilt = mul(tangentToWorld, right * slope.x + rise * slope.y);
+        surface.TangentNormal = normalize(surface.TangentNormal - float3(tilt.xy, 0.0));
+        surface.Smoothness += (mark.b - 0.5) * (0.8 * amplitude);
+        surface.Color *= 1.0 + (mark.a - 0.5) * (0.4 * amplitude);
+    }
+
 )FRDRY")
     TEXT(R"FRDRY(
     void Gypsum(Texture2D marks, SamplerState filter, float3 p, float3 n, float2 metres, float footprint,
@@ -666,6 +684,49 @@ struct FRDryPropSurface
         surface.Smoothness -= 0.1 * kick;
     }
 
+    // Soft noise over a face, 0 to 1 around 0.5.
+    float Cloud(float2 at, uint seed)
+    {
+        FRDrySurface common;
+        float2 cell = floor(at), f = at - cell;
+        f = f * f * (3.0 - 2.0 * f);
+        uint2 k = (uint2)(int2)cell;
+        float4 corner = float4(common.Hash(uint3(k, seed), 5u) & 65535u, common.Hash(uint3(k + uint2(1u, 0u), seed), 5u) & 65535u,
+            common.Hash(uint3(k + uint2(0u, 1u), seed), 5u) & 65535u, common.Hash(uint3(k + 1u, seed), 5u) & 65535u) / 65535.0;
+        return lerp(lerp(corner.x, corner.y, f.x), lerp(corner.z, corner.w, f.x), f.y);
+    }
+
+    // Threads of two shades, across and along. The finest cells are 4.3 mm wide.
+    float Yarn(float2 metres, uint seed)
+    {
+        return Cloud(metres * float2(65.0, 230.0), seed) + Cloud(metres * float2(230.0, 80.0), seed + 1u) - 1.0;
+    }
+
+    // Every panel is its own dye lot, kicked and vacuumed darker along the bottom.
+    FRDryMaterial Fabric(float3 world, float3 originMetres, float2 metres, float footprint, float4 a, float4 b, FRDryMaterial surface)
+    {
+        FRDrySurface common;
+        uint3 origin = (uint3)(int3)floor(originMetres * 4.0 + 8192.0);
+        float4 lot = common.Bytes(origin, 71u);
+        float tone = a.z * (lot.x * 2.0 - 1.0);
+        float hue = a.w * (lot.y * 2.0 - 1.0);
+        surface.Color *= float3(1.0 + tone - hue, 1.0 + tone, 1.0 + tone + hue);
+        surface.Color *= 1.0 - b.x * (1.0 - smoothstep(0.04, max(b.y, 0.05), world.y));
+
+        // Unreal only. Two steps away the weave has averaged out, and a cloth stretched over a board still shows
+        // its heathered yarn and the soft pulls of the stretching. Both keep the mean.
+        uint cut = common.Hash(origin, 72u);
+        // From farther away several yarns run together in a pixel: larger cells, paler by as much.
+        float level = max(log2(footprint * 460.0), 0.0), coarse = exp2(floor(level));
+        float yarn = lerp(Yarn(metres / coarse, cut) / coarse, Yarn(metres / (2.0 * coarse), cut) / (2.0 * coarse), frac(level));
+        float cloud = (Cloud(metres * float2(19.0, 41.0), cut + 2u) - 0.5) * saturate(2.0 - 82.0 * footprint);
+        surface.Color *= 1.0 + 0.2 * yarn + 0.07 * cloud;
+        float2 pull = float2(Cloud(metres * float2(5.3, 1.7), cut + 3u), Cloud(metres * float2(1.1, 6.1), cut + 4u)) - 0.5;
+        surface.TangentNormal = normalize(surface.TangentNormal + float3(pull * float2(0.03, 0.05), 0.0));
+        surface.Color = max(surface.Color, 0.0);
+        return surface;
+    }
+
     FRDryMaterial Apply(Texture2D marks, SamplerState filter, float2 metres, float footprint, float3 world,
         float3 normal, float3 originMetres, float kind, float4 a, float4 b, FRDryMaterial surface)
     {
@@ -680,4 +741,61 @@ struct FRDryPropSurface
     }
 };
 )FRDRYP");
+
+    // FRDetailCove: the 10 cm strip drawn as 4 in vinyl with a toe, butted lengths and the marks of shoes and the vacuum.
+    // The top edge and the marks belong to that strip only. Door casings share its rubber and stand taller.
+    inline constexpr TCHAR CoveShader[] = TEXT(R"FRDRYV(
+struct FRDryCoveBase
+{
+    FRDryMaterial Apply(Texture2D marks, SamplerState filter, float3 world, float3 normal, float2 metres, float footprint,
+        float4 a, float4 b, FRDryMaterial surface)
+    {
+        FRDrySurface common;
+        float front = 1.0 - saturate(abs(normal.y) * 2.0);
+        float topFace = saturate((normal.y - 0.5) * 2.0);
+        float rise = world.y;
+        uint wall = common.WallId(world, normal);
+        float4 wallRandom = common.Bytes(uint3(wall, 0u, 0u), 91u);
+
+        // The bottom 12.7 mm turns out onto the floor by up to 60 degrees. The top 2.5 mm rounds back to the wall.
+        const float toe = 0.0127;
+        float top = max(a.w, 0.02);
+        float strip = step(rise, top + 0.002);
+        float low = saturate(1.0 - rise / toe);
+        float high = saturate((rise - (top - 0.0025)) / 0.0025) * saturate(0.0025 / footprint) * strip;
+        float turn = (1.05 * low * low + 1.2 * high) * front;
+        float c = cos(turn), s = sin(turn);
+        float3 n = surface.TangentNormal;
+        surface.TangentNormal = float3(n.x, n.y * c + n.z * s, -n.y * s + n.z * c);
+        float contact = (1.0 - smoothstep(0.0, 0.0025 + footprint, rise)) * front;
+        surface.Color *= 1.0 - 0.5 * contact;
+        surface.Cavity *= 1.0 - 0.4 * contact;
+
+        // 4 ft lengths butted: a hairline, one end a hair proud.
+        float along = metres.x + wallRandom.x * 1.2;
+        float index = floor(along / 1.2);
+        float local = along - index * 1.2;
+        float4 joint = common.Bytes(uint3(wall, common.WrapIndex(index, 160.0), 1u), 92u);
+        surface.Color *= 1.0 - 0.6 * common.Line(min(local, 1.2 - local), 0.0004 + 0.0008 * joint.x, footprint) * front;
+        surface.Color *= 1.0 + (joint.y - 0.5) * 0.04 * (1.0 - smoothstep(0.0, 0.05, local)) * front;
+
+        // The satin wanders with the adhesive under it and the strip waves a little.
+        surface.Smoothness += b.z * (common.Noise(along * 3.7 + wallRandom.y * 11.0, wall + 3u) - 0.5) * 2.0 * front;
+        surface.TangentNormal.x += tan(radians(b.w)) * (common.Noise(along * 5.3 + wallRandom.z * 7.0, wall + 4u) - 0.5) * 2.0 * front;
+
+        // Black rubber is darker and glossier, abrasion lighter and dull. Dust lies on the top.
+        float4 wear = common.PackedAt(marks, filter, float2(metres.x / 4.8, rise / 0.6), footprint, 4.8 / 2048.0, 0.0);
+        float black = saturate(wear.r * b.x) * front * strip;
+        float grey = saturate(wear.g * b.x) * front * strip;
+        surface.Color = lerp(surface.Color, float3(0.022, 0.020, 0.018), black * 0.8);
+        surface.Smoothness += 0.08 * black;
+        surface.Color = lerp(surface.Color, surface.Color * 1.9 + 0.03, grey * 0.7);
+        surface.Smoothness -= 0.15 * grey;
+        surface.Color = lerp(surface.Color, float3(0.30, 0.29, 0.27), b.y * topFace);
+        surface.Smoothness -= 0.2 * topFace;
+        surface.Color = max(surface.Color, 0.0);
+        return surface;
+    }
+};
+)FRDRYV");
 }

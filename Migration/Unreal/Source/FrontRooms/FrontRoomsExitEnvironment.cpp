@@ -1,8 +1,12 @@
 #include "FrontRoomsExitEnvironment.h"
 #include "FrontRoomsDeskFob.h"
 #include "FrontRoomsExitSignComponent.h"
+#include "FrontRoomsStairDoorHardware.h"
+#include "FrontRoomsStairExitPlateVisual.h"
+#include "FrontRoomsStairShellMesh.h"
 
 #include "Components/BoxComponent.h"
+#include "Components/DynamicMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -168,6 +172,10 @@ bool DressFrontRoomsExitDoor(AActor& Door, UStaticMeshComponent& FrameMesh, USta
     LeafMesh.SetStaticMesh(Leaf);
     LeafMesh.AttachToComponent(&MovingLeafRoot, FAttachmentTransformRules::KeepRelativeTransform);
     LeafMesh.SetRelativeTransform(PushFaceBasis);
+    // It stands between the two and swings into the stair: the maze's lamps light one face of it, the stair's the other.
+    const auto BothSides = [](UPrimitiveComponent& Part) { Part.SetLightingChannels(true, true, false); };
+    BothSides(FrameMesh);
+    BothSides(LeafMesh);
 
     // FrontRoomsStairwellDresser.HangExitLite fits the F13 into the imported leaf's cut-out.
     // It uses the ordinary wired pane with different steel finishes on the two faces.
@@ -183,6 +191,7 @@ bool DressFrontRoomsExitDoor(AActor& Door, UStaticMeshComponent& FrameMesh, USta
         SetExitMaterialSlot(*Wired, TEXT("Glass_Wired"), ExitMaterial(TEXT("Glass_Wired")));
         SetExitMaterialSlot(*Wired, TEXT("Door_Enamel"), ExitMaterial(TEXT("Stair_DoorSteelInside")));
         SetExitMaterialSlot(*Wired, TEXT("Painted_Metal"), ExitMaterial(TEXT("Stair_DoorSteel")));
+        BothSides(*Wired);
     }
 
     const FName CrossbarTag(TEXT("FrontRoomsExitCrossbar"));
@@ -191,6 +200,19 @@ bool DressFrontRoomsExitDoor(AActor& Door, UStaticMeshComponent& FrameMesh, USta
         const FTransform BarPose(Yaw(90.0), FVector(89.0, 2.5, 100.0));
         UStaticMeshComponent* Crossbar = MountMesh(Door, MovingLeafRoot, *Bar, BarPose, State, true);
         Crossbar->ComponentTags.Add(CrossbarTag);
+        BothSides(*Crossbar);
+
+        // The maze's face: a ten inch stainless kick plate at its foot and the stair's letter at eye height.
+        FFrontRoomsStairMesh Kick;
+        Kick.Box({.0258, .139, .5}, {.0016, .254, .93});
+        BothSides(*Kick.Mount(Door, MovingLeafRoot, FindFrontRoomsStairSurface(TEXT("Stair_Kick")),
+            TEXT("FrontRooms.Stair.KickPlate"), EFrontRoomsStairMeshUse::ThinTrim, State.Components));
+        FrontRoomsStairExitPlateVisual::MountStairLetter(Door, MovingLeafRoot, State.Components);
+
+        // The leaf is pulled from the stair: its butts and closer are on that face, the shoe on the frame's deep side.
+        FrontRoomsStairDoorHardware::MountHinges(Door, MovingLeafRoot, true, State.Components);
+        FrontRoomsStairDoorHardware::MountCloser(Door, MovingLeafRoot, *Door.GetRootComponent(), true,
+            FrontRoomsStairDoorHardware::ExitShoeCm, State.Components);
     }
     return true;
 }
@@ -210,8 +232,9 @@ bool DressFrontRoomsWalkableStairDoor(UStaticMeshComponent& FrameMesh, UStaticMe
     AActor* const Owner = LeafMesh.GetOwner();
     if (ExtraArt && (!Owner || (bUpper ? !Lite : (!Rose || !Lever)))) return false;
 
-    // FrontRoomsStairShell's seal is mirrored about the swing face, while the far door keeps its authored hand.
-    const FVector Hand(1.0, bUpper ? -1.0 : 1.0, 1.0);
+    // FrontRoomsStairShell's seal and the vestibule's doors are mirrored about the swing face. The far door keeps its authored hand.
+    const bool bPushed = Kind == EFrontRoomsWalkableStairDoor::VestibuleNorth;
+    const FVector Hand(1.0, bUpper || bPushed ? -1.0 : 1.0, 1.0);
     FrameMesh.EmptyOverrideMaterials();
     FrameMesh.SetStaticMesh(Frame);
     FrameMesh.SetRelativeScale3D(Hand);
@@ -221,7 +244,9 @@ bool DressFrontRoomsWalkableStairDoor(UStaticMeshComponent& FrameMesh, UStaticMe
     if (!ExtraArt) return true;
 
     const FName DetailTag(TEXT("FrontRoomsWalkableStairDoorDetail"));
-    const bool bAlreadyDressed = LeafMesh.GetAttachChildren().ContainsByPredicate([&](const USceneComponent* Part)
+    // The vestibule's lever is not mirrored with its leaf: it hangs on the hinge beside it.
+    USceneComponent& LeverSide = bPushed && LeafMesh.GetAttachParent() ? *LeafMesh.GetAttachParent() : LeafMesh;
+    const bool bAlreadyDressed = LeverSide.GetAttachChildren().ContainsByPredicate([&](const USceneComponent* Part)
         { return Part && Part->ComponentHasTag(DetailTag); });
     if (bAlreadyDressed) return true;
 
@@ -231,6 +256,7 @@ bool DressFrontRoomsWalkableStairDoor(UStaticMeshComponent& FrameMesh, UStaticMe
         const FTransform LitePose(FQuat::Identity, FVector::ZeroVector, FVector(1.0, 25.0 / 22.0, 1.0));
         UStaticMeshComponent* Wired = MountMesh(*Owner, LeafMesh, *Lite, LitePose, *ExtraArt, true);
         Wired->ComponentTags.Add(DetailTag);
+        Wired->SetLightingChannels(false, true, false);
         UMaterialInterface* const Glass = ExitMaterial(TEXT("Glass_WiredDark"));
         UMaterialInterface* const Inside = ExitMaterial(TEXT("Stair_DoorSteelInside"));
         SetExitMaterialSlot(*Wired, TEXT("Glass_Wired"), Glass);
@@ -240,16 +266,18 @@ bool DressFrontRoomsWalkableStairDoor(UStaticMeshComponent& FrameMesh, UStaticMe
     else
     {
         // Far door lever trim is on both faces, at the source 0.968m height and 0.92m latch offset.
+        // The vestibule's north door has it on the stair face only.
         const FQuat OuterFlip(FVector::ForwardVector, UE_PI);
         for (const int32 Side : {1, -1})
         {
+            if (bPushed && Side < 0) break;
             const FQuat Turn = Side > 0 ? Yaw(90.0) : Yaw(-90.0) * OuterFlip;
             const FTransform RosePose(Turn, FVector(92.0, Side * 2.5, 96.8));
-            UStaticMeshComponent* LeverRose = MountMesh(*Owner, LeafMesh, *Rose, RosePose, *ExtraArt, true);
+            UStaticMeshComponent* LeverRose = MountMesh(*Owner, LeverSide, *Rose, RosePose, *ExtraArt, true);
             LeverRose->ComponentTags.Add(DetailTag);
             const FTransform LeverOnRose(FQuat::Identity, FVector(1.0, 0.0, 0.0));
             UStaticMeshComponent* LeverPart = MountMesh(*Owner, *LeverRose, *Lever, LeverOnRose, *ExtraArt, true);
-            if (Side > 0) ExtraArt->StairPullLever = LeverPart;
+            if (Side > 0 && !bPushed) ExtraArt->StairPullLever = LeverPart;
         }
     }
     return true;

@@ -12,7 +12,6 @@
 #include "MeshDescription.h"
 #include "PhysicsEngine/BodySetup.h"
 #include "StaticMeshAttributes.h"
-#include "../../../UnrealCore/FrontRoomsStairPlateGeometry.hpp"
 
 namespace FrontRoomsStairDoorPlates
 {
@@ -98,8 +97,21 @@ namespace FrontRoomsStairDoorPlates
 
         UStaticMesh* PlateMesh(Source::Plate Kind, UMaterialInterface& DefaultMaterial)
         {
-            static TWeakObjectPtr<UStaticMesh> Shared[2];
-            auto& Cache = Shared[Kind == Source::Plate::FarDoor ? 0 : 1];
+            // The two door plates that name a floor or the way out are cut alike, and so are the signs of both landings.
+            static TWeakObjectPtr<UStaticMesh> Shared[4];
+            const auto Cut = [&]
+            {
+                switch (Kind)
+                {
+                case Source::Plate::ExitDoor:
+                case Source::Plate::FarDoor: return 0;
+                case Source::Plate::NotAnExit: return 1;
+                case Source::Plate::IdSign:
+                case Source::Plate::IdSignFar: return 2;
+                default: return 3;
+                }
+            }();
+            auto& Cache = Shared[Cut];
             if (auto* Mesh = Cache.Get()) return Mesh;
 
             FMeshDescription Description;
@@ -174,10 +186,9 @@ namespace FrontRoomsStairDoorPlates
         }
     }
 
-    UStaticMesh* ExitPlateSlab(UMaterialInterface& DefaultMaterial)
+    UStaticMesh* PlateSlab(Source::Plate Kind, UMaterialInterface& DefaultMaterial)
     {
-        // The two authored doors both carry the same 11 by 5 inch slab.
-        return PlateMesh(Source::Plate::FarDoor, DefaultMaterial);
+        return PlateMesh(Kind, DefaultMaterial);
     }
 
     bool Mount(AActor& Door, USceneComponent& Hinge, bool bWalkableStair)

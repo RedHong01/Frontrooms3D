@@ -7,6 +7,8 @@ import crypto from "node:crypto";
 const root = path.resolve(process.argv[2] ?? path.join(import.meta.dirname, "../.."));
 const outputDirectory = path.resolve(process.argv[3] ?? path.join(root, "Migration/exports"));
 const ueRoot = "/Game/FrontRooms/UnityImported";
+// Larger maps for the Unreal build only, under the path of the Unity file they stand in for (gen_unreal_maps.py).
+const sourceArt = "Migration/Unreal/SourceArt";
 const textureTypes = [".png", ".jpg", ".jpeg", ".tga", ".exr"];
 const roots = ["Assets/Resources", "Assets/Structures", "Assets/StreamingAssets"];
 const kindByExtension = {
@@ -81,8 +83,10 @@ for (const relativeRoot of roots) {
       }
       destinations.set(key, source);
     }
+    const replacement = `${sourceArt}/${source}`;
     files.push({
       source,
+      ...(fs.existsSync(path.join(root, replacement)) ? { replacement } : {}),
       destination: `Content/FrontRooms/UnitySource/${source.slice("Assets/".length)}`,
       kind,
       bytes: fs.statSync(absolute).size,
@@ -92,6 +96,25 @@ for (const relativeRoot of roots) {
       ...(kind === "mesh" && !target ? { deferred: "skeletal mesh import and animation validation" } : {}),
     });
   }
+}
+// Maps that Unity does not have. They import next to the others, under the same rule.
+for (const absolute of walk(path.join(root, sourceArt))) {
+  const stands = path.relative(path.join(root, sourceArt), absolute).split(path.sep).join("/");
+  const extension = path.extname(stands);
+  if (kindByExtension[extension.toLowerCase()] !== "texture" || files.some((file) => file.source === stands)) continue;
+  const target = importTarget(stands, "texture", extension);
+  const key = target.package.toLowerCase();
+  if (destinations.has(key)) throw new Error(`Unreal destination collision: ${destinations.get(key)} and ${stands} -> ${key}`);
+  destinations.set(key, stands);
+  files.push({
+    source: `${sourceArt}/${stands}`,
+    unrealOnly: true,
+    kind: "texture",
+    bytes: fs.statSync(absolute).size,
+    sha256: crypto.createHash("sha256").update(fs.readFileSync(absolute)).digest("hex"),
+    unrealFolder: target.folder,
+    unrealAsset: target.package,
+  });
 }
 files.sort((a, b) => a.source.localeCompare(b.source, "en"));
 const counts = {};

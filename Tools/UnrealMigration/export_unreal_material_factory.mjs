@@ -59,7 +59,8 @@ const sourceChannelOf = (source) => {
 };
 const unitySrgb = (source) => {
   const importer = path.join(root, source + ".meta");
-  if (!fs.existsSync(importer)) return null;
+  // A detail map of our own holds slopes and gloss, not colour.
+  if (!fs.existsSync(importer)) return /_D\.png$/.test(source) ? false : null;
   const value = fs.readFileSync(importer, "utf8").match(/^\s*sRGBTexture:\s*([01])\s*$/m)?.[1];
   return value === undefined ? null : value === "1";
 };
@@ -75,6 +76,33 @@ const ueSettingsFor = (channel, source) => {
     ...(channel === "M" ? { compressionNoAlpha: false } : {}),
     textureGroup: "TEXTUREGROUP_World",
   };
+};
+// How a map is stored, which changes no material. BC1 shows blocks and colour steps on smooth paint, paper and enamel, so the
+// colour maps that Unity keeps in its high quality format become BC7. Masks stay TC_Masks: that sampler type is compiled into
+// every material that reads them, and BC1 costs them two steps in 255.
+const surfaceArt = /^Assets\/Resources\/(Surfaces|Props|Rendering\/LiteInterior)\//;
+// Art with one copy per language is compared with its pinned format by the print bakes.
+const translated = new Set(importedTextures
+  .map(({ source }) => source.match(/^Assets\/Resources\/WorldText\/[^/]+\/(.+)$/)?.[1])
+  .filter(Boolean).map((tail) => "Assets/Resources/" + tail));
+// Two unrelated slopes per texel: any block format turns up to a third of this relief into noise, and the maps are small.
+const packedRelief = /\/(Rooms_BlockPores_D|Office_PaintStipple_D|Office_Suede_D|PoolTile_Face_F|Metal_Handled_D)\.png$/;
+const unityHighQuality = (source) => {
+  const importer = path.join(root, source + ".meta");
+  if (!fs.existsSync(importer)) return false;
+  const platforms = new Map(fs.readFileSync(importer, "utf8").split(/^  - serializedVersion: \d+$/m).slice(1).map((block) => {
+    const value = (key) => block.match(new RegExp(`^    ${key}: (.*)$`, "m"))?.[1];
+    return [value("buildTarget"), { overridden: value("overridden") === "1", format: Number(value("textureFormat")), compression: value("textureCompression") }];
+  }));
+  const desktop = platforms.get("Standalone")?.overridden ? platforms.get("Standalone") : platforms.get("DefaultTexturePlatform");
+  // 24 to 27 are BC6H, BC7, BC4 and BC5. Without a fixed format, 2 is high quality and 0 is uncompressed.
+  return desktop ? (desktop.format > 0 ? desktop.format >= 24 && desktop.format <= 27 : ["0", "2"].includes(desktop.compression)) : false;
+};
+const importSettingsFor = (channel, source) => {
+  const settings = ueSettingsFor(channel, source);
+  if (settings?.compressionSettings !== "TC_Default" || translated.has(source)) return settings;
+  if (packedRelief.test(source)) return { ...settings, compressionSettings: "TC_VectorDisplacementmap" };
+  return surfaceArt.test(source) && unityHighQuality(source) ? { ...settings, compressionSettings: "TC_BC7" } : settings;
 };
 const propertyFallback = (property) => {
   if (property === "_FR_DamageMap" || property === "_LampFieldMap") return "M";
@@ -109,7 +137,7 @@ const resolveTexture = (property, ref) => {
       source: relative,
       channel: assetChannel,
       ueAsset: entry.ueAsset,
-      ueTextureSettings: ueSettingsFor(assetChannel, relative),
+      ueTextureSettings: importSettingsFor(assetChannel, relative),
     });
   }
   return entry;
@@ -162,7 +190,7 @@ for (const entry of sourceTextures) {
       source: entry.source,
       channel: entry.channel,
       ueAsset: entry.ueAsset,
-      ueTextureSettings: ueSettingsFor(entry.channel, entry.source),
+      ueTextureSettings: importSettingsFor(entry.channel, entry.source),
     });
   }
 }

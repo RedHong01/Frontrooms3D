@@ -268,17 +268,25 @@ bool FFrontRoomsOfficeCasedArchTest::RunTest(const FString&)
         const auto& EntryObject = *Entry->AsObject();
         const FName Name(TEXT("M_") + EntryObject.GetStringField(TEXT("name")));
         const FArchSourceGeometry Source(*EntryObject.GetObjectField(TEXT("mesh")));
-        auto* Part = FindSurface(Parts, Name);
-        if (!TestNotNull(*FString::Printf(TEXT("The normal streamer registers %s"), *Name.ToString()), Part)) continue;
-        if (Name == TEXT("M_Trans_AluminiumSatin")) Threshold = Part;
-        TestTrue(TEXT("The frame is rendered at the root-relative source offset"), Part->GetRelativeLocation().Equals(Offset));
-        const FDynamicMesh3& Mesh = *Part->GetMesh();
-        bool bFound = false;
-        for (const int32 Id : Mesh.TriangleIndicesItr())
+        // Portals that do not touch are separate parts, and the building site shares some of their surfaces.
+        const auto Candidates = Parts.FilterByPredicate([&](const UDynamicMeshComponent* Part)
         {
-            const int32 Vertex = Mesh.GetTriangle(Id).A - Source.Triangles[0];
-            if (Vertex < 0 || !Source.VertexMatches(Mesh, Vertex, 0)) continue;
-            if ((bFound = Source.Matches(Mesh, Vertex, Id))) break;
+            return Part->ComponentHasTag(TEXT("FrontRooms.OfficePortal")) && Part->GetMaterial(0) && Part->GetMaterial(0)->GetFName() == Name;
+        });
+        if (!TestTrue(*FString::Printf(TEXT("The normal streamer registers %s"), *Name.ToString()), !Candidates.IsEmpty())) continue;
+        if (Name == TEXT("M_Trans_AluminiumSatin")) Threshold = Candidates[0];
+        bool bFound = false;
+        for (const auto* Part : Candidates)
+        {
+            TestTrue(TEXT("The frame is rendered at the root-relative source offset"), Part->GetRelativeLocation().Equals(Offset));
+            const FDynamicMesh3& Mesh = *Part->GetMesh();
+            for (const int32 Id : Mesh.TriangleIndicesItr())
+            {
+                const int32 Vertex = Mesh.GetTriangle(Id).A - Source.Triangles[0];
+                if (Vertex < 0 || !Source.VertexMatches(Mesh, Vertex, 0)) continue;
+                if ((bFound = Source.Matches(Mesh, Vertex, Id))) break;
+            }
+            if (bFound) break;
         }
         TestTrue(*FString::Printf(TEXT("Actual streamed arch contains the complete original %s frame geometry"), *Name.ToString()), bFound);
     }
