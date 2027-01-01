@@ -240,7 +240,7 @@ Recorded-plan maps use the same commandlet with `-VariantA` and
 before saving. Use `-RouteMaterialsOnly` with DX12 and
 `-AllowCommandletRendering` to bake the route finishes, water, caustics,
 dressing kits, valance materials and classic EXIT palette. The generated
-maps, materials and acceptance logs are ignored by Git. With
+maps and materials are versioned, the acceptance logs are ignored by Git. With
 `-PoolRouteMap=/Game/FrontRooms/PoolRoute/Scene4_Live`, add
 `-ValidatePoolWaterGeometry` and `-ValidatePoolValances` when running
 `FrontRooms.Structures.PoolRouteCollision` to check both variants in
