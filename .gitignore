@@ -103,6 +103,9 @@ Migration/Unreal/Saved/
 Migration/Unreal/DerivedDataCache/
 Migration/Unreal/Plugins/*/Binaries/
 Migration/Unreal/Plugins/*/Intermediate/
+# The two native libraries of the port (breaking glass, wall rows) are built from these.
+!/Migration/UnrealGlass/FrontRoomsGlassNative.csproj
+!/Migration/UnrealWallRows/FrontRoomsWallRowsNative.csproj
 Migration/UnrealGlass/bin/
 Migration/UnrealGlass/obj/
 # The authored Windows launcher icon and the recorded pipelines are build inputs. Other Build products stay ignored.

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Library</OutputType>
+    <PublishAot>true</PublishAot>
+    <NativeLib>Shared</NativeLib>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RuntimeFrameworkVersion>10.0.15</RuntimeFrameworkVersion>
+    <WarningsAsErrors>NU1903;NU1904</WarningsAsErrors>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <KnownILCompilerPack Update="Microsoft.DotNet.ILCompiler" ILCompilerPackVersion="$(RuntimeFrameworkVersion)" />
+    <Compile Include="../../Assets/Scripts/Rendering/Glass/FrontRoomsGlassFracture.cs" Link="Unity/FrontRoomsGlassFracture.cs" />
+    <Compile Include="../../Assets/Scripts/Rendering/Glass/FrontRoomsGlassFractureCore.cs" Link="Unity/FrontRoomsGlassFractureCore.cs" />
+    <Compile Include="../../Assets/Scripts/Rendering/Glass/FrontRoomsGlassFractureJob.cs" Link="Unity/FrontRoomsGlassFractureJob.cs" />
+    <Compile Include="../../Assets/Scripts/Rendering/Glass/FrontRoomsGlassFractureMeshes.cs" Link="Unity/FrontRoomsGlassFractureMeshes.cs" />
+    <Compile Include="../../Assets/Scripts/Rendering/Glass/FrontRoomsGlassFracturePattern.cs" Link="Unity/FrontRoomsGlassFracturePattern.cs" />
+    <Compile Include="../../Assets/Scripts/Rendering/Glass/FrontRoomsGlassFractureValidation.cs" Link="Unity/FrontRoomsGlassFractureValidation.cs" />
+    <Compile Include="../../Assets/Scripts/Rendering/Glass/FrontRoomsGlassProfileData.cs" Link="Unity/FrontRoomsGlassProfileData.cs" />
+  </ItemGroup>
+</Project>
