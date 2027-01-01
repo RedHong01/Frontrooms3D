@@ -127,6 +127,31 @@ def cut(body, axis, at, plane, holes):
     return body.fill([(u1, v0), (u1, v1), (u0, v1), (u0, v0)], holes, plane)
 
 
+def wedge(line, x0, x1, e0, e1, lv):
+    """A skin with one section from x0 to x1, each end with a round edge of its own; line is in (y, z), against the clock as seen from the right.
+    Its faces can be opened (cut, open_up) before it is made."""
+    steps, body, rows = (3, 1)[min(lv, 1)], Body(), []
+    for x, edge, way, order in ((x1, e1, -1., 1), (x0, e0, 1., -1)):
+        turns = [math.pi / 2. * k / steps for k in range(steps + 1)][::order]
+        rows += [[Vector((x + way * edge * (1. - math.cos(a)), y, z)) for y, z in line(edge * (1. - math.sin(a)))] for a in turns]
+    body.rings(rows)
+    for x, edge, way in ((x1, e1, 1), (x0, e0, -1)): body.fill(lambda d, e=edge, m=way: [(m * y, z) for y, z in line(e + d)][::m], [], s.right(x) if way > 0 else s.left(x))
+    return body
+
+
+def open_up(body, plane, holes):
+    """Like cut, for a face that leans: the largest face in the plane goes, and comes back with openings and the frame its edges need."""
+    body.mesh.normal_update()
+    zero = plane(0., 0.)
+    across, up = plane(1., 0.) - zero, plane(0., 1.) - zero
+    ahead = across.cross(up).normalized()
+    wall = max((f for f in body.mesh.faces if f.normal.dot(ahead) > .9999 and abs((f.calc_center_median() - zero).dot(ahead)) < 1e-4), key=lambda f: f.calc_area())
+    flat = [((v.co - zero).dot(across), (v.co - zero).dot(up)) for v in wall.verts]
+    bmesh.ops.delete(body.mesh, geom=[wall], context="FACES_ONLY")
+    u0, u1, v0, v1 = min(p[0] for p in flat), max(p[0] for p in flat), min(p[1] for p in flat), max(p[1] for p in flat)
+    return body.fill(lambda d: [(u1 - d, v0 + d), (u1 - d, v1 - d), (u0 + d, v1 - d), (u0 + d, v0 + d)], holes, plane)
+
+
 def caster(kit, x, y, top, lods="0", lv=0, radius=.0265, turn=20.):
     """A twin-wheel furniture caster under a stem: hood, two wheels, the axle between them."""
     c, r = math.cos(math.radians(turn)), math.sin(math.radians(turn))

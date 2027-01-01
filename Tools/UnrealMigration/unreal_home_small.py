@@ -539,7 +539,7 @@ def smoking(kit):
 
 def build_SmokingStand(kit):
     smoking(kit)
-    for lv, lods in LEVELS: turned(kit, "bowl collar", "Prop_SteelBlack", [(.1262, .5862), (.1276, .5925), (.1279, .5990)], Matrix.Identity(4), (40, 16)[lv], lods, wear=False, caps=(False, False))
+    turned(kit, "bowl collar", "Prop_SteelBlack", [(.1262, .5862), (.1276, .5925), (.1279, .5990)], Matrix.Identity(4), 40, LEVELS[0][1], wear=False, caps=(False, False))
 
 
 def magazines(kit):

@@ -53,7 +53,8 @@ def points(file):
 
 
 rows = json.loads((DATA / "furniture-pile-catalog.json").read_text(encoding="utf-8"))["pieces"]
-with open(DATA / "furniture-pile-shapes.bin", "wb") as file:
+fresh = DATA / "furniture-pile-shapes.tmp"      # takes its place in one go: a game that starts meanwhile would otherwise read half a file and have no piles
+with open(fresh, "wb") as file:
     file.write(struct.pack("<4sII", b"FRPS", 2, len(rows)))
     for row in rows:
         own = OURS / (row["kit"] + ".fbx")
@@ -62,3 +63,4 @@ with open(DATA / "furniture-pile-shapes.bin", "wb") as file:
         packed["at"], packed["out"][:, :3] = np.round(at * 1000), np.round(out * 100)
         file.write(struct.pack("<I", len(name)) + name + struct.pack("<I", len(at)) + packed.tobytes())
         print(f"[shape] {row['kit']}: {len(at)} points")
+os.replace(fresh, DATA / "furniture-pile-shapes.bin")

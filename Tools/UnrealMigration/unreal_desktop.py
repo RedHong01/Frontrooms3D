@@ -133,7 +133,7 @@ def paper_stack(form):
             h.bundle((.010, -.004), -4., .019, land=True, loose=1.4)
             h.bundle((-.036, .016), -8., .011, loose=1.3)           # only what nothing lies on may curl
             h.folder((-.002, -.008), 4., .0045, 1)
-            h.slab((.140, .216), (-.066, .002), -13., .0002, lift=curl(.016))
+            h.slab((.140, .216), (-.066, .002), -13., .0002, lift=curl(.0148))
         elif form == "B":
             # Continuous paper, folded as it came out of the printer, with the last page thrown back.
             z = 0.
