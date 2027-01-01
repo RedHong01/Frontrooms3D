@@ -422,17 +422,17 @@ public sealed partial class FrontRoomsMapWorld
         var mx = OfficeMonitorX();
         // Setup A (computer_ui 20_design section 2.2): the PC case on the desk's monitor anchor, the CRT on its top (screen centre
         // 1.128 m); the case and the CRT stand OfficeCaseZ behind the desk's centre so the keyboard clears the case's front.
-        FrontRoomsKitLibrary.Spawn(OfficeTerminalDeskKit, root, new Vector3(0f, 0f, deskZ), 0f, null, true, OfficeTerminalDeskKit, false);
+        FrontRoomsKitLibrary.Spawn(OfficeTerminalDeskKit, root, new Vector3(0f, 0f, deskZ), 0f, null, true, OfficeTerminalDeskKit, false, true);
         var onCase = FrontRoomsKitLibrary.Has(OfficeTerminalPcKit);
         var monitorY = top;
         if (onCase)
         {
-            FrontRoomsKitLibrary.Spawn(OfficeTerminalPcKit, root, new Vector3(mx, top, deskZ + OfficeCaseZ), 0f, null, true, OfficeTerminalPcKit, false);
+            FrontRoomsKitLibrary.Spawn(OfficeTerminalPcKit, root, new Vector3(mx, top, deskZ + OfficeCaseZ), 0f, null, true, OfficeTerminalPcKit, false, true);
             monitorY += pcTop;
         }
         var monitor = FrontRoomsKitLibrary.Spawn(OfficeTerminalMonitorKit, root, new Vector3(mx, monitorY, deskZ + OfficeCaseZ + .01f), 0f, null, true, "Office terminal", false);
-        FrontRoomsKitLibrary.Spawn(OfficeTerminalKeyboardKit, root, new Vector3(mx, top, deskZ + OfficeKeyboardZ), 0f, null, false, OfficeTerminalKeyboardKit, false);
-        FrontRoomsKitLibrary.Spawn(OfficeTerminalMouseKit, root, new Vector3(mx + OfficeMouseX, top, deskZ + OfficeKeyboardZ), 0f, null, false, OfficeTerminalMouseKit, false);
+        FrontRoomsKitLibrary.Spawn(OfficeTerminalKeyboardKit, root, new Vector3(mx, top, deskZ + OfficeKeyboardZ), 0f, null, false, OfficeTerminalKeyboardKit, false, true);
+        FrontRoomsKitLibrary.Spawn(OfficeTerminalMouseKit, root, new Vector3(mx + OfficeMouseX, top, deskZ + OfficeKeyboardZ), 0f, null, false, OfficeTerminalMouseKit, false, true);
         // The terminal is a play object (its screen surface, picture pool and READ target come up in Awake / Start).
         if (!Application.isPlaying || monitor == null || FrontRoomsScreenVideo.AttachDesk(monitor) == null) return;
         var seed = Cache.Generator.Seed;

@@ -584,7 +584,7 @@ public static partial class FrontRoomsTransitionKit
                 }
                 foreach (var p in props)
                 {
-                    var prop = FrontRoomsKitLibrary.Spawn(p.asset, kitRoot.transform, p.position, p.rotation, null, false, "Renovation prop " + p.asset, false);
+                    var prop = FrontRoomsKitLibrary.Spawn(p.asset, kitRoot.transform, p.position, p.rotation, null, false, "Renovation prop " + p.asset, false, true);
                     if (prop == null) continue;
                     StatProps++;
                     if (phone)

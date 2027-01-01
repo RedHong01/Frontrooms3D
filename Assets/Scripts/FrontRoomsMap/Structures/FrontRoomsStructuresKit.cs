@@ -1899,7 +1899,7 @@ public sealed class FrontRoomsStructuresKit
     public GameObject Kit(string asset, Vector3 floor, float yaw, Vector3 standInSize, Material standIn = null, bool colliders = true)
     {
         GameObject go = null;
-        try { go = FrontRoomsKitLibrary.Spawn(asset, PartRoot, floor, yaw, null, colliders, null, false); }
+        try { go = FrontRoomsKitLibrary.Spawn(asset, PartRoot, floor, yaw, null, colliders, null, false, true); }
         catch (Exception e) { FrontRoomsPoolMaterials.LogOnce("kit " + asset, "kit " + asset + " failed: " + e.Message); }
         if (go != null) return go;
         FrontRoomsPoolMaterials.LogOnce("kit missing " + asset, "kit " + asset + " is missing: a stand-in box is used.");

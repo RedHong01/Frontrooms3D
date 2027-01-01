@@ -32,13 +32,13 @@ public static class FrontRoomsModuleEditing
     [InitializeOnLoadMethod]
     static void WatchKits() => EditorApplication.projectChanged += () => kits = null;
 
-    /// <summary>Kit assets to choose from (Resources/Props/Models), without stray copies ("Kit_X 2") or the axis probe.</summary>
+    /// <summary>Kit assets to choose from (Resources/Props/Models), without stray copies ("Kit_X 2"), the axis probe or the further forms of a kit ("Kit_X__B": the place picks one).</summary>
     public static string[] Kits()
     {
         if (kits == null)
             kits = AssetDatabase.FindAssets("t:GameObject", new[] { "Assets/Resources/" + FrontRoomsKitLibrary.ModelFolder.TrimEnd('/') })
                 .Select(g => System.IO.Path.GetFileNameWithoutExtension(AssetDatabase.GUIDToAssetPath(g)))
-                .Where(n => !n.Contains(" ") && !n.StartsWith("Kit_AxisProbe"))
+                .Where(n => !n.Contains(" ") && !n.StartsWith("Kit_AxisProbe") && !FrontRoomsKitLibrary.IsForm(n))
                 .Distinct().OrderBy(n => n, StringComparer.Ordinal).ToArray();
         return kits;
     }

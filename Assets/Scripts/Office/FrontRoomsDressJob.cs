@@ -261,7 +261,7 @@ internal sealed class FrontRoomsDressBuild
         return nodes.Count - 1;
     }
 
-    /// <summary>A kit instance: FrontRoomsKitLibrary.Spawn(asset, parent, position, rotation, null, colliders, label, inspectable).</summary>
+    /// <summary>A kit instance: FrontRoomsKitLibrary.Spawn(asset, parent, position, rotation, null, colliders, label, inspectable), in the form its place has.</summary>
     public void Kit(int parent, string asset, Vector3 localPosition, Quaternion localRotation, bool colliders = true, string label = null, bool inspectable = true)
     {
         nodes.Add(new Node { kind = Kind.Kit, parent = parent, name = asset, label = label, position = localPosition, rotation = localRotation, colliders = colliders, notInspectable = !inspectable });
@@ -304,7 +304,7 @@ internal sealed class FrontRoomsDressBuild
                     t.localRotation = n.rotation;
                     break;
                 case Kind.Kit:
-                    var go = FrontRoomsKitLibrary.Spawn(n.name, parent, n.position, n.rotation, null, n.colliders, n.label, !n.notInspectable);
+                    var go = FrontRoomsKitLibrary.Spawn(n.name, parent, n.position, n.rotation, null, n.colliders, n.label, !n.notInspectable, true);
                     n.then?.Invoke(go);
                     t = go != null ? go.transform : null;
                     break;

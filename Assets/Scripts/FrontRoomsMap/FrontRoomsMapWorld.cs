@@ -6060,7 +6060,7 @@ public sealed partial class FrontRoomsMapWorld : MonoBehaviour
     internal GameObject PlaceProp(RoomModuleData module, int index, Transform root, float ox, float oz)
     {
         var p = module.props[index];
-        var spawned = FrontRoomsKitLibrary.Spawn(p.kit, root, new Vector3(ox + p.x, p.y, oz + p.z), p.yaw, null, !p.noCollider, p.kit);
+        var spawned = FrontRoomsKitLibrary.Spawn(p.kit, root, new Vector3(ox + p.x, p.y, oz + p.z), p.yaw, null, !p.noCollider, p.kit, anyForm: true);
         if (spawned == null) return null;
         // A module's receptacle docks the player phone (FrontRoomsMapWorld.Phone.cs).
         PhoneDockProp(p.kit, spawned);
