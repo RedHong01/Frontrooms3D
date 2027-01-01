@@ -94,4 +94,3 @@ NEEDS STAIR KEY	계단 열쇠 필요
 3.2 MPX	3.2 MPX
 SOFTEST	가장 부드럽게
 SHARPEST	가장 선명하게
-Adds an arrow to your room on the phone's map, showing which way you face. An assist; off by default.	전화기 지도의 현재 방에 바라보는 방향 화살표를 표시합니다. 보조 기능이며 기본값은 꺼짐입니다.

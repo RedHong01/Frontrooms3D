@@ -94,4 +94,3 @@ NEEDS STAIR KEY	階段の鍵が必要
 3.2 MPX	3.2 MPX
 SOFTEST	最もソフト
 SHARPEST	最もシャープ
-Adds an arrow to your room on the phone's map, showing which way you face. An assist; off by default.	携帯の地図で現在の部屋に、向いている方向の矢印を表示します。アシスト機能で、初期設定はオフです。

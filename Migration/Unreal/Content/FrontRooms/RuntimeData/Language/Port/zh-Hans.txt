@@ -94,4 +94,3 @@ NEEDS STAIR KEY	需要楼梯钥匙
 3.2 MPX	3.2 MPX
 SOFTEST	最柔和
 SHARPEST	最锐利
-Adds an arrow to your room on the phone's map, showing which way you face. An assist; off by default.	在手机地图上你所在的房间里加一个箭头，显示你面朝的方向。这是辅助选项，默认关闭。

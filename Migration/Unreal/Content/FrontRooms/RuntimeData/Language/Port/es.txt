@@ -94,4 +94,3 @@ NEEDS STAIR KEY	NECESITA LLAVE DE ESCALERA
 3.2 MPX	3.2 MPX
 SOFTEST	MÁS SUAVE
 SHARPEST	MÁS NÍTIDO
-Adds an arrow to your room on the phone's map, showing which way you face. An assist; off by default.	Añade en el mapa del teléfono una flecha en tu sala que muestra hacia dónde miras. Una asistencia; desactivada por defecto.

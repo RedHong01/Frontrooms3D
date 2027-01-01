@@ -94,4 +94,3 @@ NEEDS STAIR KEY	CLÉ DE L'ESCALIER REQUISE
 3.2 MPX	3.2 MPX
 SOFTEST	LE PLUS DOUX
 SHARPEST	LE PLUS NET
-Adds an arrow to your room on the phone's map, showing which way you face. An assist; off by default.	Ajoute sur la carte du téléphone une flèche dans votre pièce, qui montre où vous regardez. Une assistance, désactivée par défaut.
