@@ -280,7 +280,7 @@ public static class FrontRoomsWallFixtureRenderer
     sealed class Sidecar
     {
         public FrontRoomsKitLibrary.Anchor[] anchors;
-        public float[] lodDistances;
+        public float[] lodDistances, phoneLodDistances;
         public OutletMeta outlet;
         public float[] boundsMin, boundsMax;
     }
@@ -326,6 +326,7 @@ public static class FrontRoomsWallFixtureRenderer
         else if (side?.boundsMin != null && side.boundsMax != null && side.boundsMin.Length >= 2 && side.boundsMax.Length >= 2) km.plateH = side.boundsMax[1] - side.boundsMin[1];
         var d = DefaultDistances(k);
         var cap = k == F.FixtureKit.None ? MaxReach : k == F.FixtureKit.FloorBox || k == F.FixtureKit.FloorBox2 || k == F.FixtureKit.HandyBox ? BoxCull : PlateCull;
+        if (side?.phoneLodDistances != null && side.phoneLodDistances.Length >= 3 && FrontRoomsTrofferKit.PhoneTier) side.lodDistances = side.phoneLodDistances;
         // A sidecar value <= 0 means "no such level" (Kit_ConduitStrap writes -1 for its cull): keep the default there.
         if (side?.lodDistances != null && side.lodDistances.Length >= 3)
         {

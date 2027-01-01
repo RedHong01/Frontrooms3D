@@ -41,12 +41,13 @@
   0.07200000435113907,
   0.05920000001788139
  ],
- "triangles": 400,
+ "triangles": 2068,
  "slots": [
-  "RunB_SprinklerRed"
+  "RunB_SprinklerRed",
+  "Prop_SteelBlack"
  ],
- "trianglesLod1": 200,
- "trianglesLod2": 168,
+ "trianglesLod1": 304,
+ "trianglesLod2": 64,
  "frontAxis": "+Z",
  "footprintCentre": [
   -1.488999999128282,
@@ -58,5 +59,6 @@
  ],
  "placement": "Ceiling",
  "service": 0.0,
- "minCeiling": 0.122
+ "minCeiling": 0.122,
+ "source": "Tools/UnrealMigration on the branch unreal-mapping"
 }

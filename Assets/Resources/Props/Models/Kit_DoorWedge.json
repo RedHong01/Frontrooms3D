@@ -11,8 +11,8 @@
  ],
  "noCollider": true,
  "lodDistances": [
-  3.0,
   8.0,
+  8.5,
   20.0
  ],
  "lodBudget": [
@@ -33,11 +33,11 @@
   0.03999999910593033,
   0.07500000298023224
  ],
- "triangles": 20,
+ "triangles": 156,
  "slots": [
-  "Prop_WoodOak"
+  "Prop_WoodOak_Worn"
  ],
- "trianglesLod1": 12,
+ "trianglesLod1": 36,
  "trianglesLod2": 12,
  "frontAxis": "+Z",
  "footprintCentre": [
@@ -50,5 +50,6 @@
  ],
  "placement": "Floor",
  "service": 0.0,
- "minCeiling": 0.0
+ "minCeiling": 0.0,
+ "source": "Tools/UnrealMigration on the branch unreal-mapping"
 }

@@ -58,8 +58,8 @@
   "counter"
  ],
  "lodDistances": [
-  4.0,
-  10.0,
+  3.0,
+  46.0,
   60.0
  ],
  "budget": [
@@ -82,17 +82,19 @@
   1.0700000524520874,
   0.3199999928474426
  ],
- "triangles": 688,
+ "triangles": 3182,
  "slots": [
   "Prop_Vinyl",
   "Prop_LaminateGrey",
   "Prop_WoodOak",
   "Prop_PVCEdge",
   "Prop_SteelBlack",
-  "Prop_LaminateBeige"
+  "Prop_LaminateBeige",
+  "Station_StainlessGuard_Kick",
+  "Station_StainlessGuard"
  ],
- "trianglesLod1": 646,
- "trianglesLod2": 618,
+ "trianglesLod1": 578,
+ "trianglesLod2": 144,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,
@@ -104,5 +106,6 @@
  ],
  "placement": "Floor",
  "service": 0.0,
- "minCeiling": 1.12
+ "minCeiling": 1.12,
+ "source": "Tools/UnrealMigration on the branch unreal-mapping"
 }

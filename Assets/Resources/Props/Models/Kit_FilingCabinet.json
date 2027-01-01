@@ -97,14 +97,14 @@
   1.3199999332427979,
   0.3301999866962433
  ],
- "triangles": 1040,
+ "triangles": 4542,
  "slots": [
-  "Prop_SteelPutty",
-  "Prop_SteelBlack",
+  "Prop_SteelPutty_Worn",
+  "Prop_SteelBlack_Worn",
   "Prop_Aluminium",
   "Prop_Label"
  ],
- "trianglesLod1": 446,
+ "trianglesLod1": 2272,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,
@@ -116,5 +116,10 @@
  ],
  "placement": "Wall",
  "service": 0.5,
- "minCeiling": 1.37
+ "minCeiling": 1.37,
+ "lodDistances": [
+  41.78,
+  42.2
+ ],
+ "source": "Tools/UnrealMigration on the branch unreal-mapping"
 }

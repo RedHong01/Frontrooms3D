@@ -7,6 +7,16 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Prop_Canvas
+    second: {fileID: 2100000, guid: cc52b8be7d0aa4f2d894c8fa5a4d6a51, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Prop_Paper
+    second: {fileID: 2100000, guid: d5492854634a14941a0eb9424740ef96, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Prop_PlasticBlack
     second: {fileID: 2100000, guid: d42344237967d4c6d90e16ca66229968, type: 2}
   - first:
@@ -17,13 +27,28 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Prop_WoodOak
+    second: {fileID: 2100000, guid: 6224d7562944647a18aba49dfcec485a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: RunB_BucketYellow
     second: {fileID: 2100000, guid: 27ca94e4c3f134d81945b7ccf5d9591d, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: RunB_CabinetWhite
+    second: {fileID: 2100000, guid: bf1bff49d3b0442cba48da6b8d0165ee, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: RunB_CartPlastic
     second: {fileID: 2100000, guid: 75050544960174d0aa795c9cb11245a0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: RunB_GalvSteel
+    second: {fileID: 2100000, guid: 298b0b77c741f443eb9d2c5e9972862b, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

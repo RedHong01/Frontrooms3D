@@ -37,7 +37,17 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Prop_PlasticBeige_Worn
+    second: {fileID: 2100000, guid: 6febf26fac99840acacd3da9b2a0b33e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Prop_PlasticBlack
+    second: {fileID: 2100000, guid: d42344237967d4c6d90e16ca66229968, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Prop_PlasticBlack_Worn
     second: {fileID: 2100000, guid: d42344237967d4c6d90e16ca66229968, type: 2}
   - first:
       type: UnityEngine:Material
@@ -47,13 +57,48 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Prop_PlasticGrey_Worn
+    second: {fileID: 2100000, guid: 501b0be8d0ab54186ab860087c8f2cb2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Prop_PlasticPutty_Worn
+    second: {fileID: 2100000, guid: 5cee8cfbaf3374c308ea0176ff7bad8b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Prop_PlasticRed
+    second: {fileID: 2100000, guid: 4affccf26491c430797a738c43a0c692, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Prop_PlasticWhite
+    second: {fileID: 2100000, guid: 437b35377e00e4b54815dd874f4b9650, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Prop_PlasticWhite_Worn
     second: {fileID: 2100000, guid: 437b35377e00e4b54815dd874f4b9650, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: Prop_Rubber
     second: {fileID: 2100000, guid: 51a4ea8fc76a3498aa98ba762daed67a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Prop_StainlessSatin
+    second: {fileID: 2100000, guid: 741ec7add8cc42bd89b4ce391eff06eb, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Prop_SteelAlmond_Worn
+    second: {fileID: 2100000, guid: 537bdcbf21a7f48da9494e261080a71e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Prop_SteelBlack_Worn
+    second: {fileID: 2100000, guid: 5068572ebe87e452e8f3cff8c8405cdf, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule

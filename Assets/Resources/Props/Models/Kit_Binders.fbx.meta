@@ -17,6 +17,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Prop_FabricTeal_Worn
+    second: {fileID: 2100000, guid: 49130b7659ac94473a8ae53864a87901, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Prop_Label
     second: {fileID: 2100000, guid: 166d9b57661da4baba679a4e78a06aa4, type: 2}
   - first:
@@ -38,6 +43,11 @@ ModelImporter:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: Prop_PlasticWhite
+    second: {fileID: 2100000, guid: 437b35377e00e4b54815dd874f4b9650, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Prop_PlasticWhite_Worn
     second: {fileID: 2100000, guid: 437b35377e00e4b54815dd874f4b9650, type: 2}
   - first:
       type: UnityEngine:Material

@@ -17,7 +17,17 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Prop_FabricCharcoal_Worn
+    second: {fileID: 2100000, guid: 02190ac4cc4b24021b1d1a87d23132fe, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Prop_PlasticBlack
+    second: {fileID: 2100000, guid: d42344237967d4c6d90e16ca66229968, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Prop_PlasticBlack_Worn
     second: {fileID: 2100000, guid: d42344237967d4c6d90e16ca66229968, type: 2}
   materials:
     materialImportMode: 2

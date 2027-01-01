@@ -44,8 +44,8 @@
   "station"
  ],
  "lodDistances": [
-  6.0,
-  14.0,
+  41.0,
+  46.0,
   60.0
  ],
  "budget": [
@@ -68,15 +68,19 @@
   0.5,
   0.26009997725486755
  ],
- "triangles": 7210,
+ "triangles": 9335,
  "slots": [
-  "Prop_PlasticBeige",
+  "Prop_PlasticBeige_Worn",
   "Prop_Rubber",
   "Prop_ScreenCRT",
-  "Prop_Label"
+  "Prop_GlassCRT",
+  "Prop_PlasticBlack_Worn",
+  "Prop_Aluminium",
+  "Prop_Chrome",
+  "Prop_CopierPanel"
  ],
- "trianglesLod1": 2986,
- "trianglesLod2": 3134,
+ "trianglesLod1": 4952,
+ "trianglesLod2": 1118,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,
@@ -88,5 +92,6 @@
  ],
  "placement": "Floor",
  "service": 0.0,
- "minCeiling": 0.55
+ "minCeiling": 0.55,
+ "source": "Tools/UnrealMigration on the branch unreal-mapping"
 }

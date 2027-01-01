@@ -12,6 +12,16 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Prop_ChromeSatin
+    second: {fileID: 2100000, guid: dfcd7f8cbaae462e90c33c032de06637, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Prop_PinePallet_Worn
+    second: {fileID: 2100000, guid: dd5b9f9596bc7418c990e364eec193b5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Prop_PlasticBlack
     second: {fileID: 2100000, guid: d42344237967d4c6d90e16ca66229968, type: 2}
   - first:
@@ -27,12 +37,22 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Prop_SteelBlack_Worn
+    second: {fileID: 2100000, guid: 5068572ebe87e452e8f3cff8c8405cdf, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Prop_WoodDark
     second: {fileID: 2100000, guid: ddf9d80da565843a792038ea5ba0074a, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: Prop_WoodWalnut
+    second: {fileID: 2100000, guid: acf9b8fc6896f4f62a63ad911daba900, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Prop_WoodWalnut_Worn
     second: {fileID: 2100000, guid: acf9b8fc6896f4f62a63ad911daba900, type: 2}
   materials:
     materialImportMode: 2

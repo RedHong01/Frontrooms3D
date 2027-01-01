@@ -121,8 +121,8 @@
   "lit": "steady, emissive only, no realtime light; stays lit after the take; never dips in W1"
  },
  "lodDistances": [
-  3.0,
-  12.5,
+  39.4,
+  39.6,
   40.0
  ],
  "budget": [
@@ -145,15 +145,17 @@
   1.75,
   0.1096000000834465
  ],
- "triangles": 6446,
+ "triangles": 5830,
  "slots": [
-  "Prop_SteelBeige",
+  "Prop_SteelBeige_Worn",
   "Prop_Chrome",
   "Prop_AnnunciatorLabel",
-  "Prop_JewelGreen"
+  "Prop_JewelGreen",
+  "Prop_Rubber",
+  "Prop_CopierPanel"
  ],
- "trianglesLod1": 3878,
- "trianglesLod2": 1210,
+ "trianglesLod1": 1422,
+ "trianglesLod2": 614,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,
@@ -165,5 +167,6 @@
  ],
  "placement": "Wall",
  "service": 0.0,
- "minCeiling": 1.8
+ "minCeiling": 1.8,
+ "source": "Tools/UnrealMigration on the branch unreal-mapping"
 }

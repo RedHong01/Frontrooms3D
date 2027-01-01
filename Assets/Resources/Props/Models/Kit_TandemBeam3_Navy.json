@@ -108,8 +108,8 @@
   "waiting"
  ],
  "lodDistances": [
-  6.0,
-  15.0,
+  46.0,
+  46.5,
   60.0
  ],
  "budget": [
@@ -132,14 +132,16 @@
   0.8400477170944214,
   0.30000001192092896
  ],
- "triangles": 10099,
+ "triangles": 28326,
  "slots": [
-  "Prop_SteelBlack",
-  "Prop_PlasticBlack",
-  "Prop_VinylNavy"
+  "Prop_SteelBlack_Worn",
+  "Prop_PlasticBlack_Worn",
+  "Prop_VinylNavy",
+  "Prop_Chrome",
+  "Prop_PlasticGrey_Worn"
  ],
- "trianglesLod1": 2268,
- "trianglesLod2": 264,
+ "trianglesLod1": 5370,
+ "trianglesLod2": 552,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,
@@ -151,5 +153,6 @@
  ],
  "placement": "Floor",
  "service": 0.0,
- "minCeiling": 0.89
+ "minCeiling": 0.89,
+ "source": "Tools/UnrealMigration on the branch unreal-mapping"
 }

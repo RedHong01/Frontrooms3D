@@ -51,8 +51,8 @@
   "seat"
  ],
  "lodDistances": [
-  6.0,
-  12.0,
+  29.55,
+  29.7,
   30.0
  ],
  "pile": {
@@ -78,14 +78,16 @@
   0.9329400062561035,
   0.29766014218330383
  ],
- "triangles": 5168,
+ "triangles": 17202,
  "slots": [
-  "Prop_PlasticBlack",
+  "Prop_PlasticBlack_Worn",
   "Prop_Chrome",
-  "Prop_FabricNavy"
+  "Prop_FabricNavy_Worn",
+  "Prop_SteelBlack_Worn",
+  "Prop_PlasticWhite_Worn"
  ],
- "trianglesLod1": 4302,
- "trianglesLod2": 4212,
+ "trianglesLod1": 4928,
+ "trianglesLod2": 706,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0027338266372680664,
@@ -97,5 +99,6 @@
  ],
  "placement": "Floor",
  "service": 0.0,
- "minCeiling": 0.983
+ "minCeiling": 0.983,
+ "source": "Tools/UnrealMigration on the branch unreal-mapping"
 }

@@ -31,8 +31,6 @@
   "palette": "domestic70s",
   "topper": false
  },
- "license": "CC0 1.0 - Poly Haven, Green Chair 01 by Kirill Sannikov",
- "source": "https://polyhaven.com/a/GreenChair_01",
  "boundsMin": [
   -0.33654722571372986,
   0.0,
@@ -43,12 +41,14 @@
   1.0585118532180786,
   0.33219367265701294
  ],
- "triangles": 4213,
+ "triangles": 27541,
  "slots": [
-  "Prop_VelvetPink",
-  "Prop_WoodWalnut"
+  "Prop_VelvetPink_Worn",
+  "Prop_WoodWalnut_Worn",
+  "Prop_Brass",
+  "Prop_FabricChair_Worn"
  ],
- "trianglesLod1": 1894,
+ "trianglesLod1": 3304,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,
@@ -60,5 +60,10 @@
  ],
  "placement": "Floor",
  "service": 0.0,
- "minCeiling": 1.109
+ "minCeiling": 1.109,
+ "lodDistances": [
+  33.56,
+  33.9
+ ],
+ "source": "Tools/UnrealMigration on the branch unreal-mapping"
 }

@@ -37,12 +37,13 @@
   0.29425132274627686,
   0.1402388960123062
  ],
- "triangles": 360,
+ "triangles": 3594,
  "slots": [
   "Prop_Vinyl",
-  "Prop_Paper",
   "Prop_Label",
-  "Prop_FabricTeal"
+  "Prop_FabricTeal_Worn",
+  "Prop_PlasticWhite_Worn",
+  "Prop_Chrome"
  ],
  "frontAxis": "+Z",
  "footprintCentre": [
@@ -55,5 +56,6 @@
  ],
  "placement": "DeskTop",
  "service": 0.0,
- "minCeiling": 0.344
+ "minCeiling": 0.344,
+ "source": "Tools/UnrealMigration on the branch unreal-mapping"
 }

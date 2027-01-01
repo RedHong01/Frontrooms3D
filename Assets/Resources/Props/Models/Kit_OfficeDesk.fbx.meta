@@ -32,6 +32,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Prop_LaminateBeige_Worn
+    second: {fileID: 2100000, guid: fbab706709bb14a62836e2cf7011fbec, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Prop_PlasticBeige
     second: {fileID: 2100000, guid: 6febf26fac99840acacd3da9b2a0b33e, type: 2}
   - first:
@@ -47,12 +52,32 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Prop_PlasticWhite_Worn
+    second: {fileID: 2100000, guid: 437b35377e00e4b54815dd874f4b9650, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Prop_SteelBlack_Worn
+    second: {fileID: 2100000, guid: 5068572ebe87e452e8f3cff8c8405cdf, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Prop_SteelBrown
     second: {fileID: 2100000, guid: eace1701f52da40a2939c7cab5582021, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Prop_SteelBrown_Worn
+    second: {fileID: 2100000, guid: eace1701f52da40a2939c7cab5582021, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Prop_SteelPutty
+    second: {fileID: 2100000, guid: 9defd86372b5f47f08e93bb121049adc, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Prop_SteelPutty_Worn
     second: {fileID: 2100000, guid: 9defd86372b5f47f08e93bb121049adc, type: 2}
   - first:
       type: UnityEngine:Material

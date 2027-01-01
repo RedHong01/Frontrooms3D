@@ -461,10 +461,24 @@ public static class FrontRoomsRunDress
                 for (var k = 0; k < n; k++)
                 {
                     var p = f.start + f.along * (start + .6f + 1.2f * k);
-                    Kit("Kit_BumperRail_1200", root, new Vector3(p.x, l.railY, p.z), rot, false, "run b bumper rail");
+                    Kit(RailTile(k, n, Vector3.Dot(rot * Vector3.right, f.along) > 0f), root, new Vector3(p.x, l.railY, p.z), rot, false, "run b bumper rail");
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// The bumper rail's tile at place <paramref name="k"/> of <paramref name="n"/> in a run. Where the run ends, its vinyl comes back to the wall
+    /// in a moulded cap: Kit_BumperRail_1200_A has it at the tile's own +x, _B at -x, _AB at both. <paramref name="alongOwnX"/>: the places count
+    /// up along the tile's own +x. The phone tier keeps the plain tile.
+    /// </summary>
+    public static string RailTile(int k, int n, bool alongOwnX)
+    {
+        bool first = k == 0, last = k == n - 1;
+        var plus = alongOwnX ? last : first;
+        var minus = alongOwnX ? first : last;
+        var tile = plus && minus ? "Kit_BumperRail_1200_AB" : plus ? "Kit_BumperRail_1200_A" : minus ? "Kit_BumperRail_1200_B" : "Kit_BumperRail_1200";
+        return !FrontRoomsTrofferKit.PhoneTier && FrontRoomsKitLibrary.Has(tile, true) ? tile : "Kit_BumperRail_1200";
     }
 
     // ------------------------------------------------------------------ overhead services

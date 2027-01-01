@@ -15,7 +15,7 @@
  },
  "inspect_note": "EXAMINE-readable (30L S15); strings 01 \u00a76; art \u5e73\u9762\u89c6\u89c9's atlas",
  "lodDistances": [
-  3.0,
+  8.0,
   8.0,
   30.0
  ],
@@ -39,13 +39,13 @@
   0.014800000004470348,
   0.289000004529953
  ],
- "triangles": 736,
+ "triangles": 1058,
  "slots": [
   "Prop_Hardboard",
   "Prop_StationPaper",
   "Prop_Chrome"
  ],
- "trianglesLod1": 456,
+ "trianglesLod1": 258,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,
@@ -57,5 +57,6 @@
  ],
  "placement": "DeskTop",
  "service": 0.0,
- "minCeiling": 0.065
+ "minCeiling": 0.065,
+ "source": "Tools/UnrealMigration on the branch unreal-mapping"
 }

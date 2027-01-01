@@ -7,6 +7,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Prop_Brass
+    second: {fileID: 2100000, guid: 1764413bc8c5242e387dc40348603646, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Prop_FabricTeal
     second: {fileID: 2100000, guid: 49130b7659ac94473a8ae53864a87901, type: 2}
   - first:
@@ -23,6 +28,11 @@ ModelImporter:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: Prop_WoodOak
+    second: {fileID: 2100000, guid: 6224d7562944647a18aba49dfcec485a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Prop_WoodOak_Worn
     second: {fileID: 2100000, guid: 6224d7562944647a18aba49dfcec485a, type: 2}
   materials:
     materialImportMode: 2

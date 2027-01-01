@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Prop_PlasticBlack
+    second: {fileID: 2100000, guid: d42344237967d4c6d90e16ca66229968, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Prop_SteelBrown
     second: {fileID: 2100000, guid: eace1701f52da40a2939c7cab5582021, type: 2}
   materials:

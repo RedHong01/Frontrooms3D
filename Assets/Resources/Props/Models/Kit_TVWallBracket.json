@@ -19,8 +19,8 @@
  "setMountPitchDeg": 20.0,
  "noCollider": true,
  "lodDistances": [
-  4.69,
-  8.0,
+  16.0,
+  16.5,
   40.0
  ],
  "budget": [
@@ -43,13 +43,13 @@
   2.7189431190490723,
   0.5772665739059448
  ],
- "triangles": 3448,
+ "triangles": 4186,
  "slots": [
-  "Prop_SteelBlack",
+  "Prop_SteelBlack_Worn",
   "Prop_Chrome"
  ],
- "trianglesLod1": 1104,
- "trianglesLod2": 864,
+ "trianglesLod1": 2326,
+ "trianglesLod2": 1526,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,
@@ -61,5 +61,6 @@
  ],
  "placement": "Wall",
  "service": 0.0,
- "minCeiling": 2.769
+ "minCeiling": 2.769,
+ "source": "Tools/UnrealMigration on the branch unreal-mapping"
 }

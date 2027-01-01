@@ -27,9 +27,9 @@
   1.5199999809265137,
   0.03200000151991844
  ],
- "triangles": 108,
+ "triangles": 676,
  "slots": [
-  "Prop_SteelPutty"
+  "Prop_SteelPutty_Worn"
  ],
  "frontAxis": "+Z",
  "footprintCentre": [
@@ -42,5 +42,6 @@
  ],
  "placement": "Floor",
  "service": 0.0,
- "minCeiling": 1.57
+ "minCeiling": 1.57,
+ "source": "Tools/UnrealMigration on the branch unreal-mapping"
 }

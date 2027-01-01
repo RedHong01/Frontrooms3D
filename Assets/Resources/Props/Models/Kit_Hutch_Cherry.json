@@ -91,13 +91,16 @@
   1.899999976158142,
   0.2630000114440918
  ],
- "triangles": 1744,
+ "triangles": 20932,
  "slots": [
-  "Prop_WoodCherry",
+  "Prop_WoodCherry_Worn",
   "Prop_Brass",
-  "Prop_Glass"
+  "Prop_Glass",
+  "Prop_SteelBlack_Worn",
+  "Prop_PinePallet_Worn",
+  "Prop_ChromeSatin"
  ],
- "trianglesLod1": 696,
+ "trianglesLod1": 5390,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,
@@ -109,5 +112,10 @@
  ],
  "placement": "Floor",
  "service": 0.0,
- "minCeiling": 1.95
+ "minCeiling": 1.95,
+ "lodDistances": [
+  46.0,
+  60.8
+ ],
+ "source": "Tools/UnrealMigration on the branch unreal-mapping"
 }

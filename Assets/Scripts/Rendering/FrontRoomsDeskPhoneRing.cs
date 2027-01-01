@@ -5,11 +5,14 @@ using UnityEngine.Rendering;
 
 /// <summary>
 /// A desk phone ringing (the 12-17 round; 一楼遭遇's floor-1 set piece places and triggers it, answering is theirs). On a
-/// Kit_DeskPhone or Kit_DeskPhone_Corded (the 1990 multi-line key telephone of Tools/Blender/frontrooms_kit/assets/desk_phone.py):
+/// Kit_DeskPhone or Kit_DeskPhone_Corded (the 1990 multi-line key telephone: the Unreal build's model of it,
+/// Tools/UnrealMigration/unreal_machines_phone.py on the branch unreal-mapping, and on the phone tier the one of
+/// Tools/Blender/frontrooms_kit/assets/desk_phone.py):
 ///   - the handset rattles in its cradle during each ring burst, as a real handset buzzes on its bell's 20 Hz striker: a fine
 ///     tremor (about 0.7 mm up, 0.5 degrees of roll, never into the cradle) with a few small hops, in and out over 60 ms;
-///   - the top line key's lamp flashes for the incoming call (a 1990 key system's 60 ipm incoming flash: 0.5 s lit, 0.5 s dark) for
-///     the whole call, bursts and silences alike: one small red LED (Prop_LEDRed), far under any flash limit (about 3 x 2 mm);
+///   - the set's lamp, the lens beside its window, flashes for the incoming call (a 1990 key system's 60 ipm incoming flash: 0.5 s
+///     lit, 0.5 s dark) for the whole call, bursts and silences alike: one small red LED (Prop_LEDRed), far under any flash limit
+///     (11 x 3 mm);
 ///   - the US ringing cadence (Bell System: 2 s ringing, 4 s silent), first burst at once. <see cref="RingBurst"/> and
 ///     <see cref="AnyRingBurst"/> fire at each burst's start, for the sound layer's bell (nothing plays here; AUDIO_CONTRACT);
 ///   - the far read (TR14, 教程设计's 12-17 review, P0: "the far phone visibly ringing at 24 m"; the LED is about 0.1 px there):
@@ -38,13 +41,23 @@ public sealed class FrontRoomsDeskPhoneRing : MonoBehaviour
     /// <summary>US ringing cadence and the incoming-call flash.</summary>
     public const float RingOnSeconds = 2f, RingOffSeconds = 4f, FlashPeriodSeconds = 1f;
     const float Ease = .06f, TremorUp = .0007f, TremorSide = .00025f, TremorRollDeg = .5f, HopUp = .0016f;
-    // the kit's "handset" anchor (Kit_DeskPhone.json) and the top line key's lamp (desk_phone.py: line key r = 0 at deck
-    // u 0.0635, v 0.0215, its cap 4.5 mm over the faceplate; the deck tilted 7.125 degrees, Z0 0.03825; Blender x mirrors to -x)
+    // the kit's "handset" anchor (Kit_DeskPhone.json)
     static readonly Vector3 HandsetAnchor = new Vector3(.068f, .0766f, .0159f);
+#if UNITY_IOS || UNITY_ANDROID || UNITY_WEBGL
+    // The phone tier keeps the former model (Assets/PhoneKits, Tools/Blender/frontrooms_kit/assets/desk_phone.py), whose lamp is the top line
+    // key's: line key r = 0 at deck u 0.0635, v 0.0215, its cap 4.5 mm over the faceplate; the deck tilted 7.125 degrees, Z0 0.03825; Blender
+    // x mirrors to -x.
     // (u 0.0635 + 4 mm toward the keypad, v 0.0215, w 6.5 mm): Blender (u, v cos t - w sin t, Z0 + v sin t + w cos t) -> Unity (-x, z, -y)
     static readonly Vector3 LampCentre = new Vector3(-.0595f, .0474f, -.0205f);
     static readonly Vector2 LampSize = new Vector2(.0032f, .0022f);
     const float DeckTiltDeg = 7.125f;
+#else
+    // The lens beside the window (unreal_machines_phone.py): deck u -0.0190, v 0.0950, its top 1.4 mm over the deck; the deck 0.04638 high in
+    // the middle, tilted atan(0.0275 / 0.2100). 0.3 mm over the lens, by the same turn.
+    static readonly Vector3 LampCentre = new Vector3(.0190f, .0604f, -.0940f);
+    static readonly Vector2 LampSize = new Vector2(.0110f, .0028f);
+    const float DeckTiltDeg = 7.461f;
+#endif
 
     /// <summary>The far read's glow card: its width as a share of the camera's height, at any distance (18 px of 1080).</summary>
     public const float FarGlowScreen = 1f / 60f;
@@ -84,7 +97,7 @@ public sealed class FrontRoomsDeskPhoneRing : MonoBehaviour
     public Transform Handset => handset;
     /// <summary>Bursts since the call began (kept once it ends, until the next call: the answer's log reads it).</summary>
     public int Bursts { get; private set; }
-    /// <summary>The line key's lamp is lit now (the flash's lit half; with REDUCE FLASHING the pulse's upper half).</summary>
+    /// <summary>The set's lamp is lit now (the flash's lit half; with REDUCE FLASHING the pulse's upper half).</summary>
     public bool LampLit { get; private set; }
     /// <summary>The lamp's level now, 0-1: the far read's glow and light follow it (0 while the phone is quiet).</summary>
     public float LampLevel { get; private set; }
@@ -255,6 +268,13 @@ public sealed class FrontRoomsDeskPhoneRing : MonoBehaviour
             if (kv.Value > bestCount) { bestCount = kv.Value; best = kv.Key; }
         }
         if (best < 0) return null;
+        // What lies wholly within the handset's own bounds (the joint round it, the plug in its end) belongs to it.
+        foreach (var root in new List<int>(count.Keys))
+        {
+            var lo = min[root] - min[best] + Vector3.one * .0005f;
+            var hi = max[best] - max[root] + Vector3.one * .0005f;
+            if (root != best && Mathf.Min(lo.x, Mathf.Min(lo.y, lo.z)) >= 0f && Mathf.Min(hi.x, Mathf.Min(hi.y, hi.z)) >= 0f) parent[root] = best;
+        }
         var centre = (min[best] + max[best]) * .5f;
         var mBase = new Mesh { name = src.name + " (no handset)" };
         var mHand = new Mesh { name = src.name + " (handset)" };
@@ -311,12 +331,12 @@ public sealed class FrontRoomsDeskPhoneRing : MonoBehaviour
         if (a != b) p[a] = b;
     }
 
-    // The line key's lamp: a small quad on the top line key's cap, tilted with the deck, in the kit's own red LED material.
+    // The set's lamp: a small quad on its lens, tilted with the deck, in the kit's own red LED material.
     void MakeLamp()
     {
         var mat = FrontRoomsSurfaces.TryGet("Prop_LEDRed");
         if (mat == null) return;
-        lamp = new GameObject("line key lamp");
+        lamp = new GameObject("ringing lamp");
         lamp.transform.SetParent(transform, false);
         lamp.transform.localPosition = LampCentre;
         // the quad faces +Z; the deck's normal leans toward the user (+Z) by the tilt

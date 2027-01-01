@@ -39,16 +39,16 @@
   0.6209999918937683,
   0.1899999976158142
  ],
- "triangles": 1492,
+ "triangles": 18522,
  "slots": [
   "Prop_Brass",
   "Prop_CeramicGlaze",
   "Prop_LampShade",
-  "Prop_PlasticBlack"
+  "Prop_PlasticBlack_Worn"
  ],
- "trianglesLod1": 626,
+ "trianglesLod1": 2212,
  "lodDistances": [
-  15.17,
+  19.67,
   19.87
  ],
  "frontAxis": "+Z",
@@ -62,5 +62,6 @@
  ],
  "placement": "Floor",
  "service": 0.0,
- "minCeiling": 0.671
+ "minCeiling": 0.671,
+ "source": "Tools/UnrealMigration on the branch unreal-mapping"
 }

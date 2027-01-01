@@ -52,11 +52,12 @@
   0.40299999713897705,
   0.2514188289642334
  ],
- "triangles": 766,
+ "triangles": 4002,
  "slots": [
-  "Prop_FabricNavy"
+  "Prop_FabricNavy_Worn",
+  "Prop_PlasticBlack_Worn"
  ],
- "trianglesLod1": 298,
+ "trianglesLod1": 891,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,
@@ -68,5 +69,10 @@
  ],
  "placement": "Floor",
  "service": 0.0,
- "minCeiling": 0.453
+ "minCeiling": 0.453,
+ "lodDistances": [
+  10.69,
+  10.8
+ ],
+ "source": "Tools/UnrealMigration on the branch unreal-mapping"
 }

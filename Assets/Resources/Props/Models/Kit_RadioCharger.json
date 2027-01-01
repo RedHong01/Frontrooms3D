@@ -9,7 +9,7 @@
  ],
  "noCollider": true,
  "lodDistances": [
-  3.0,
+  6.0,
   8.0,
   30.0
  ],
@@ -33,13 +33,14 @@
   0.04999999701976776,
   0.05249999836087227
  ],
- "triangles": 872,
+ "triangles": 2846,
  "slots": [
-  "Prop_PlasticBlack",
-  "Prop_PlasticGrey",
-  "Prop_Chrome"
+  "Prop_PlasticBlack_Worn",
+  "Prop_Chrome",
+  "Prop_Rubber",
+  "Prop_CopierPanel"
  ],
- "trianglesLod1": 508,
+ "trianglesLod1": 1560,
  "frontAxis": "+Z",
  "footprintCentre": [
   0.030000003054738045,
@@ -51,5 +52,6 @@
  ],
  "placement": "DeskTop",
  "service": 0.0,
- "minCeiling": 0.1
+ "minCeiling": 0.1,
+ "source": "Tools/UnrealMigration on the branch unreal-mapping"
 }

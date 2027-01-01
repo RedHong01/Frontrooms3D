@@ -9,7 +9,7 @@
  ],
  "noCollider": true,
  "lodDistances": [
-  3.0,
+  7.0,
   8.0,
   20.0
  ],
@@ -33,11 +33,11 @@
   0.029999999329447746,
   0.05999999865889549
  ],
- "triangles": 576,
+ "triangles": 3790,
  "slots": [
   "Prop_Glass"
  ],
- "trianglesLod1": 540,
+ "trianglesLod1": 778,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,
@@ -49,5 +49,6 @@
  ],
  "placement": "DeskTop",
  "service": 0.0,
- "minCeiling": 0.08
+ "minCeiling": 0.08,
+ "source": "Tools/UnrealMigration on the branch unreal-mapping"
 }

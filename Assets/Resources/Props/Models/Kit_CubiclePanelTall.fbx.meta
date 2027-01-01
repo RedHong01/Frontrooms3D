@@ -12,12 +12,27 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Prop_FabricCubicle_Worn
+    second: {fileID: 2100000, guid: fb9eaca5543024113a4a74fb2cbece59, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Prop_PlasticBlack
     second: {fileID: 2100000, guid: d42344237967d4c6d90e16ca66229968, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Prop_PlasticBlack_Worn
+    second: {fileID: 2100000, guid: d42344237967d4c6d90e16ca66229968, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Prop_SteelPutty
+    second: {fileID: 2100000, guid: 9defd86372b5f47f08e93bb121049adc, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Prop_SteelPutty_Worn
     second: {fileID: 2100000, guid: 9defd86372b5f47f08e93bb121049adc, type: 2}
   materials:
     materialImportMode: 2

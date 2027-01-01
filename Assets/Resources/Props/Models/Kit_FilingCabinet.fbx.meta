@@ -32,7 +32,17 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Prop_SteelBlack_Worn
+    second: {fileID: 2100000, guid: 5068572ebe87e452e8f3cff8c8405cdf, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Prop_SteelPutty
+    second: {fileID: 2100000, guid: 9defd86372b5f47f08e93bb121049adc, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Prop_SteelPutty_Worn
     second: {fileID: 2100000, guid: 9defd86372b5f47f08e93bb121049adc, type: 2}
   materials:
     materialImportMode: 2

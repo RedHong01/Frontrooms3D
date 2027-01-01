@@ -7,8 +7,18 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Prop_Chrome
+    second: {fileID: 2100000, guid: dfe95bc2fc6ec41df8fe411fc1cc19c5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Prop_Paper
     second: {fileID: 2100000, guid: d5492854634a14941a0eb9424740ef96, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Prop_PlasticWhite_Worn
+    second: {fileID: 2100000, guid: 437b35377e00e4b54815dd874f4b9650, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule

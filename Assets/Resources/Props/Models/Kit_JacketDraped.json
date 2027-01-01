@@ -10,8 +10,8 @@
  "drape": "cloth-baked over Kit_TaskChair (Blender cloth, 70 frames, pinned at the shoulder line)",
  "noCollider": true,
  "lodDistances": [
-  15.3,
-  20.0,
+  12.0,
+  23.0,
   50.0
  ],
  "budget": [
@@ -34,13 +34,14 @@
   0.9828623533248901,
   -0.15278556942939758
  ],
- "triangles": 5952,
+ "triangles": 13066,
  "slots": [
   "Prop_FabricUniform",
-  "Prop_FabricNavy"
+  "Prop_FabricNavy_Worn",
+  "Prop_PlasticBlack_Worn"
  ],
- "trianglesLod1": 1860,
- "trianglesLod2": 1860,
+ "trianglesLod1": 5952,
+ "trianglesLod2": 2379,
  "frontAxis": "+Z",
  "footprintCentre": [
   0.04816606640815735,
@@ -52,5 +53,6 @@
  ],
  "placement": "Floor",
  "service": 0.0,
- "minCeiling": 1.033
+ "minCeiling": 1.033,
+ "source": "Tools/UnrealMigration on the branch unreal-mapping"
 }

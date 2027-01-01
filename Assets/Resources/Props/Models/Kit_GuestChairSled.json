@@ -52,8 +52,8 @@
   "office"
  ],
  "lodDistances": [
-  5.0,
-  12.0,
+  46.0,
+  46.5,
   50.0
  ],
  "budget": [
@@ -76,14 +76,15 @@
   0.839142918586731,
   0.2699728012084961
  ],
- "triangles": 5176,
+ "triangles": 13422,
  "slots": [
   "Prop_Chrome",
-  "Prop_PlasticBlack",
-  "Prop_VinylTeal"
+  "Prop_PlasticBlack_Worn",
+  "Prop_VinylTeal",
+  "Prop_PlasticWhite_Worn"
  ],
- "trianglesLod1": 1192,
- "trianglesLod2": 360,
+ "trianglesLod1": 2102,
+ "trianglesLod2": 384,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,
@@ -95,5 +96,6 @@
  ],
  "placement": "Floor",
  "service": 0.0,
- "minCeiling": 0.889
+ "minCeiling": 0.889,
+ "source": "Tools/UnrealMigration on the branch unreal-mapping"
 }

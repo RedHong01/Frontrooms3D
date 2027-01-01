@@ -43,8 +43,8 @@
  ],
  "noCollider": true,
  "lodDistances": [
-  1.5,
-  4.0,
+  5.0,
+  5.5,
   12.0
  ],
  "lodRatios": [
@@ -90,9 +90,9 @@
   }
  },
  "trianglesByLod": [
-  3416,
-  1125,
-  42
+  1773,
+  397,
+  63
  ],
  "boundsMin": [
   -0.0348999984562397,
@@ -104,15 +104,15 @@
   0.05714999884366989,
   0.006599999964237213
  ],
- "triangles": 3416,
+ "triangles": 1773,
  "slots": [
   "Prop_ThermosetIvory",
   "Prop_NylonIvory",
   "Prop_PlasticBlack",
   "Prop_Brass"
  ],
- "trianglesLod1": 1125,
- "trianglesLod2": 42,
+ "trianglesLod1": 397,
+ "trianglesLod2": 63,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,
@@ -124,5 +124,11 @@
  ],
  "placement": "Floor",
  "service": 0.0,
- "minCeiling": 0.107
+ "minCeiling": 0.107,
+ "phoneLodDistances": [
+  1.5,
+  4.0,
+  12.0
+ ],
+ "source": "Tools/UnrealMigration on the branch unreal-mapping"
 }

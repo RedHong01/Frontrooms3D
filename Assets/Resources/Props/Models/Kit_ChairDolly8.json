@@ -43,14 +43,14 @@
   0.9211227297782898,
   0.25999999046325684
  ],
- "triangles": 11784,
+ "triangles": 15600,
  "slots": [
-  "Prop_SteelBlack",
+  "Prop_SteelBlack_Worn",
   "Prop_Rubber",
   "RunB_ChairGrey"
  ],
- "trianglesLod1": 6352,
- "trianglesLod2": 4680,
+ "trianglesLod1": 4688,
+ "trianglesLod2": 612,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,
@@ -62,5 +62,6 @@
  ],
  "placement": "Floor",
  "service": 0.0,
- "minCeiling": 0.971
+ "minCeiling": 0.971,
+ "source": "Tools/UnrealMigration on the branch unreal-mapping"
 }

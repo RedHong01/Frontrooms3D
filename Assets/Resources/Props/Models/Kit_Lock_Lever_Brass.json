@@ -56,8 +56,8 @@
   "note": "+angle = grip end down (-Y); retracts the bored latch 0.013; spring back. Negate on mirrored (_p) placements."
  },
  "lodDistances": [
-  1.5,
-  7.0,
+  6.0,
+  10.0,
   15.0
  ],
  "lodRatios": [
@@ -80,12 +80,12 @@
   0.012000000104308128,
   0.05400000140070915
  ],
- "triangles": 3974,
+ "triangles": 1946,
  "slots": [
   "Prop_Brass"
  ],
- "trianglesLod1": 1508,
- "trianglesLod2": 270,
+ "trianglesLod1": 632,
+ "trianglesLod2": 190,
  "lodBuild": {
   "method": "limited dissolve (interact_lod_dissolve.py, D1.6 fix 1)",
   "targets": [
@@ -113,5 +113,11 @@
  ],
  "placement": "Floor",
  "service": 0.0,
- "minCeiling": 0.062
+ "minCeiling": 0.062,
+ "phoneLodDistances": [
+  1.5,
+  7.0,
+  15.0
+ ],
+ "source": "Tools/UnrealMigration on the branch unreal-mapping"
 }

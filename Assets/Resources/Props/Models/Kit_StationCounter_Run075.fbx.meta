@@ -34,6 +34,16 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Prop_WoodOak
     second: {fileID: 2100000, guid: 6224d7562944647a18aba49dfcec485a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Station_StainlessGuard
+    second: {fileID: 2100000, guid: bbf40a85bc6e4010a5a742a769953ec1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Station_StainlessGuard_Kick
+    second: {fileID: 2100000, guid: bbf40a85bc6e4010a5a742a769953ec1, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

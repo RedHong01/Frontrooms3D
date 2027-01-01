@@ -7,7 +7,17 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Prop_FabricChair_Worn
+    second: {fileID: 2100000, guid: 67f46b92f5f654d4fadc7150128e0d49, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Prop_VelvetPink
+    second: {fileID: 2100000, guid: d773bb4965a4946f39253f031507d5cc, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Prop_VelvetPink_Worn
     second: {fileID: 2100000, guid: d773bb4965a4946f39253f031507d5cc, type: 2}
   - first:
       type: UnityEngine:Material
@@ -18,6 +28,11 @@ ModelImporter:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: Prop_WoodWalnut
+    second: {fileID: 2100000, guid: acf9b8fc6896f4f62a63ad911daba900, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Prop_WoodWalnut_Worn
     second: {fileID: 2100000, guid: acf9b8fc6896f4f62a63ad911daba900, type: 2}
   materials:
     materialImportMode: 2

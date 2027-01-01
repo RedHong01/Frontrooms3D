@@ -12,12 +12,27 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Prop_ChromeSatin
+    second: {fileID: 2100000, guid: dfcd7f8cbaae462e90c33c032de06637, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Prop_Label
     second: {fileID: 2100000, guid: 166d9b57661da4baba679a4e78a06aa4, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Prop_SteelBlack_Worn
+    second: {fileID: 2100000, guid: 5068572ebe87e452e8f3cff8c8405cdf, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Prop_WoodOak
+    second: {fileID: 2100000, guid: 6224d7562944647a18aba49dfcec485a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Prop_WoodOak_Worn
     second: {fileID: 2100000, guid: 6224d7562944647a18aba49dfcec485a, type: 2}
   materials:
     materialImportMode: 2

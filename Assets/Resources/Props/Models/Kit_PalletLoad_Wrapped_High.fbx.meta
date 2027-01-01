@@ -22,6 +22,16 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Prop_PinePallet_Worn
+    second: {fileID: 2100000, guid: dd5b9f9596bc7418c990e364eec193b5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Prop_SteelBlack_Worn
+    second: {fileID: 2100000, guid: 5068572ebe87e452e8f3cff8c8405cdf, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Prop_TapeBeige
     second: {fileID: 2100000, guid: 2394fce7f7e1d499fbe3a697f50bf70c, type: 2}
   materials:

@@ -1135,7 +1135,8 @@ public sealed class FrontRoomsStructuresRun : FrontRoomsStructuresDistrict
         var t = d / len;
         var rot = Quaternion.LookRotation(new Vector3(facing, 0f, 0f), new Vector3(0f, t.z, -t.y));
         var start = (len - n * 1.2f) * .5f;
-        for (var k = 0; k < n; k++) KitAt("Kit_BumperRail_1200", a + t * (start + .6f + 1.2f * k), rot, Vector3.one);
+        var alongOwnX = Vector3.Dot(rot * Vector3.right, t) > 0f;
+        for (var k = 0; k < n; k++) KitAt(FrontRoomsRunDress.RailTile(k, n, alongOwnX), a + t * (start + .6f + 1.2f * k), rot, Vector3.one);
     }
 
     // ---------------------------------------------------------------- S5-12: the goal landing's hose cabinet and time clock

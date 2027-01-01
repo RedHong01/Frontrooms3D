@@ -24,8 +24,8 @@
   "key_control": 5
  },
  "lodDistances": [
-  3.0,
-  8.0,
+  23.0,
+  39.6,
   40.0
  ],
  "budget": [
@@ -48,15 +48,16 @@
   1.7000000476837158,
   0.09399999678134918
  ],
- "triangles": 2882,
+ "triangles": 2342,
  "slots": [
-  "Prop_SteelPutty",
+  "Prop_SteelPutty_Worn",
   "Prop_Chrome",
-  "Prop_PlasticBlack",
-  "Prop_StationPaper"
+  "Prop_PlasticBlack_Worn",
+  "Prop_StationPaper",
+  "Prop_SteelBlack_Worn"
  ],
- "trianglesLod1": 1714,
- "trianglesLod2": 750,
+ "trianglesLod1": 906,
+ "trianglesLod2": 436,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,
@@ -68,5 +69,11 @@
  ],
  "placement": "Wall",
  "service": 0.0,
- "minCeiling": 1.75
+ "minCeiling": 1.75,
+ "phoneLodDistances": [
+  3.0,
+  8.0,
+  40.0
+ ],
+ "source": "Tools/UnrealMigration on the branch unreal-mapping"
 }

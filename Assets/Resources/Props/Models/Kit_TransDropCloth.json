@@ -30,11 +30,11 @@
   0.11468328535556793,
   0.44314244389533997
  ],
- "triangles": 1480,
+ "triangles": 14776,
  "slots": [
   "Prop_Canvas"
  ],
- "trianglesLod1": 740,
+ "trianglesLod1": 2638,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,
@@ -46,5 +46,10 @@
  ],
  "placement": "Floor",
  "service": 0.0,
- "minCeiling": 0.165
+ "minCeiling": 0.165,
+ "lodDistances": [
+  19.7,
+  19.9
+ ],
+ "source": "Tools/UnrealMigration on the branch unreal-mapping"
 }

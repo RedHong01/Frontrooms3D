@@ -23,8 +23,8 @@
   "cabinet"
  ],
  "lodDistances": [
-  4.0,
-  12.0,
+  44.33,
+  44.55,
   45.0
  ],
  "lodBudget": [
@@ -46,16 +46,16 @@
   1.3339999914169312,
   0.23399999737739563
  ],
- "triangles": 1448,
+ "triangles": 3882,
  "slots": [
-  "Prop_SteelPutty",
-  "Prop_SteelBlack",
+  "Prop_SteelPutty_Worn",
+  "Prop_SteelBlack_Worn",
   "Trans_AluminiumSatin",
   "Prop_Chrome",
-  "Prop_PaperAtlas"
+  "Prop_PlasticWhite_Worn"
  ],
- "trianglesLod1": 1080,
- "trianglesLod2": 1072,
+ "trianglesLod1": 1854,
+ "trianglesLod2": 390,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,
@@ -66,5 +66,6 @@
   0.457
  ],
  "placement": "Floor",
- "minCeiling": 1.384
+ "minCeiling": 1.384,
+ "source": "Tools/UnrealMigration on the branch unreal-mapping"
 }

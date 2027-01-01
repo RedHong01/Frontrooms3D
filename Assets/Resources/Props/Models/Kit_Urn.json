@@ -39,12 +39,13 @@
   0.3799999952316284,
   0.137815922498703
  ],
- "triangles": 644,
+ "triangles": 6908,
  "slots": [
   "Prop_Ceramic",
-  "Prop_Rubber"
+  "Prop_Rubber",
+  "Prop_AshSand"
  ],
- "trianglesLod1": 270,
+ "trianglesLod1": 1244,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,
@@ -56,5 +57,10 @@
  ],
  "placement": "Floor",
  "service": 0.0,
- "minCeiling": 0.43
+ "minCeiling": 0.43,
+ "lodDistances": [
+  8.02,
+  8.1
+ ],
+ "source": "Tools/UnrealMigration on the branch unreal-mapping"
 }

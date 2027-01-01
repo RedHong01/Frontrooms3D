@@ -43,8 +43,8 @@
  ],
  "noCollider": true,
  "lodDistances": [
-  1.5,
-  4.0,
+  7.0,
+  7.5,
   12.0
  ],
  "lodRatios": [
@@ -73,9 +73,9 @@
   "slotNote": "base slots; a VARIANT's real materials are in 'slots' (_Brown: plate and device share one Prop_Ceramic submesh; _IG: device Prop_PlasticOrange). Map by material name, not by index."
  },
  "trianglesByLod": [
-  2956,
-  954,
-  42
+  1714,
+  374,
+  62
  ],
  "boundsMin": [
   -0.044449999928474426,
@@ -87,15 +87,15 @@
   0.06669999659061432,
   0.007499999832361937
  ],
- "triangles": 2956,
+ "triangles": 1714,
  "slots": [
   "Prop_ThermosetIvory",
   "Prop_NylonIvory",
   "Prop_PlasticBlack",
   "Prop_Brass"
  ],
- "trianglesLod1": 954,
- "trianglesLod2": 42,
+ "trianglesLod1": 374,
+ "trianglesLod2": 62,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,
@@ -107,5 +107,11 @@
  ],
  "placement": "Floor",
  "service": 0.0,
- "minCeiling": 0.117
+ "minCeiling": 0.117,
+ "phoneLodDistances": [
+  1.5,
+  4.0,
+  12.0
+ ],
+ "source": "Tools/UnrealMigration on the branch unreal-mapping"
 }

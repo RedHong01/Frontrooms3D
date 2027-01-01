@@ -10,8 +10,8 @@
  ],
  "noCollider": true,
  "lodDistances": [
-  3.0,
-  9.0,
+  23.0,
+  23.5,
   0.0
  ],
  "lodBudget": [
@@ -31,13 +31,13 @@
   0.07500000298023224,
   0.05000000074505806
  ],
- "triangles": 188,
+ "triangles": 244,
  "slots": [
   "RunB_BumperVinyl",
   "Prop_Aluminium"
  ],
- "trianglesLod1": 100,
- "trianglesLod2": 24,
+ "trianglesLod1": 164,
+ "trianglesLod2": 36,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,
@@ -49,5 +49,11 @@
  ],
  "placement": "Wall",
  "service": 0.0,
- "minCeiling": 0.125
+ "minCeiling": 0.125,
+ "phoneLodDistances": [
+  3.0,
+  9.0,
+  0.0
+ ],
+ "source": "Tools/UnrealMigration on the branch unreal-mapping"
 }

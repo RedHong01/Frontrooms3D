@@ -15,7 +15,7 @@
  },
  "inspect_note": "EXAMINE only (no text entry); strings 01 \u00a76; art \u5e73\u9762\u89c6\u89c9's atlas; the last ruled line is blank",
  "lodDistances": [
-  9.2,
+  9.0,
   12.0,
   0.0
  ],
@@ -39,15 +39,16 @@
   0.02438717521727085,
   0.15000000596046448
  ],
- "triangles": 1466,
+ "triangles": 2516,
  "slots": [
   "Prop_Vinyl",
   "Prop_StationPaper",
-  "Prop_PlasticBlack",
-  "Prop_Chrome"
+  "Prop_PlasticBlack_Worn",
+  "Prop_Chrome",
+  "Prop_PlasticWhite_Worn"
  ],
- "trianglesLod1": 640,
- "trianglesLod2": 588,
+ "trianglesLod1": 752,
+ "trianglesLod2": 462,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.03350000083446503,
@@ -59,5 +60,6 @@
  ],
  "placement": "DeskTop",
  "service": 0.0,
- "minCeiling": 0.074
+ "minCeiling": 0.074,
+ "source": "Tools/UnrealMigration on the branch unreal-mapping"
 }

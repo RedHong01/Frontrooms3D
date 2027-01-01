@@ -35,12 +35,13 @@
   0.1599999964237213,
   0.049500007182359695
  ],
- "triangles": 538,
+ "triangles": 4809,
  "slots": [
-  "Prop_PlasticBlack",
-  "Prop_PlasticWhite",
+  "Prop_PlasticBlack_Worn",
+  "Prop_PlasticWhite_Worn",
   "Prop_PlasticRed",
-  "Prop_Glass"
+  "Prop_Glass",
+  "Prop_Rubber"
  ],
  "frontAxis": "+Z",
  "footprintCentre": [
@@ -53,5 +54,6 @@
  ],
  "placement": "Wall",
  "service": 0.0,
- "minCeiling": 0.21
+ "minCeiling": 0.21,
+ "source": "Tools/UnrealMigration on the branch unreal-mapping"
 }

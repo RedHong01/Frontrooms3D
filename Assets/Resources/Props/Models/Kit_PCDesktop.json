@@ -81,15 +81,18 @@
   0.14090000092983246,
   0.21649999916553497
  ],
- "triangles": 740,
+ "triangles": 5704,
  "slots": [
-  "Prop_PlasticBlack",
-  "Prop_SteelPutty",
-  "Prop_PlasticBeige"
+  "Prop_PlasticBlack_Worn",
+  "Prop_SteelPutty_Worn",
+  "Prop_PlasticBeige_Worn",
+  "Prop_PlasticGrey_Worn",
+  "Prop_Chrome",
+  "Prop_PlasticWhite_Worn"
  ],
- "trianglesLod1": 270,
+ "trianglesLod1": 756,
  "lodDistances": [
-  9.21,
+  31.93,
   32.25
  ],
  "frontAxis": "+Z",
@@ -103,5 +106,6 @@
  ],
  "placement": "DeskTop",
  "service": 0.0,
- "minCeiling": 0.191
+ "minCeiling": 0.191,
+ "source": "Tools/UnrealMigration on the branch unreal-mapping"
 }

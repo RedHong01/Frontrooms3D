@@ -7,12 +7,32 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Prop_Chrome
+    second: {fileID: 2100000, guid: dfe95bc2fc6ec41df8fe411fc1cc19c5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Prop_FabricBeige
     second: {fileID: 2100000, guid: d3de8354da79d46fd9314a8200616a2a, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Prop_FabricBeige_Worn
+    second: {fileID: 2100000, guid: d3de8354da79d46fd9314a8200616a2a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Prop_FabricChair_Worn
+    second: {fileID: 2100000, guid: 67f46b92f5f654d4fadc7150128e0d49, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Prop_WoodDark
+    second: {fileID: 2100000, guid: ddf9d80da565843a792038ea5ba0074a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Prop_WoodDark_Worn
     second: {fileID: 2100000, guid: ddf9d80da565843a792038ea5ba0074a, type: 2}
   materials:
     materialImportMode: 2

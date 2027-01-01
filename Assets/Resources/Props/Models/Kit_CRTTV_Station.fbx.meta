@@ -7,6 +7,26 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Prop_Aluminium
+    second: {fileID: 2100000, guid: 372be76307c67427da6556d4e199948f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Prop_Chrome
+    second: {fileID: 2100000, guid: dfe95bc2fc6ec41df8fe411fc1cc19c5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Prop_CopierPanel
+    second: {fileID: 2100000, guid: 57874e727afa549d9bb14bba1fcf796c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Prop_GlassCRT
+    second: {fileID: 2100000, guid: 23cd3796ddbec4b36a29312e2f44bf92, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Prop_Label
     second: {fileID: 2100000, guid: 166d9b57661da4baba679a4e78a06aa4, type: 2}
   - first:
@@ -14,6 +34,16 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Prop_PlasticBeige
     second: {fileID: 2100000, guid: 6febf26fac99840acacd3da9b2a0b33e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Prop_PlasticBeige_Worn
+    second: {fileID: 2100000, guid: 6febf26fac99840acacd3da9b2a0b33e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Prop_PlasticBlack_Worn
+    second: {fileID: 2100000, guid: d42344237967d4c6d90e16ca66229968, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule

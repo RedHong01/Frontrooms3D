@@ -10,6 +10,7 @@ using UnityEngine;
 /// Submesh materials are named after kit slots ("Prop_WoodCherry"); the
 /// importer remaps them to Resources/Surfaces/&lt;slot&gt;.mat, and Spawn
 /// repeats that remap at runtime as a safety net.
+/// A model may lie here in several forms, Kit_X beside Kit_X__B, Kit_X__C: see FormAt.
 /// </summary>
 public static class FrontRoomsKitLibrary
 {
@@ -57,6 +58,10 @@ public static class FrontRoomsKitLibrary
         public float service;             // clear depth needed in front (wall units)
         public float minCeiling;          // ceiling height the piece needs
         public float[] lodDistances;      // authored switch distances; 0 means never cull
+        public float[] phoneLodDistances; // the phone tier's, where the model goes to phones but changes sooner there
+        public string source;             // where the model comes from, if not from Tools/Blender
+        /// <summary>A model of the Unreal build (branch unreal-mapping, Tools/UnrealMigration).</summary>
+        public bool Shared => source != null && source.Contains("unreal-mapping");
         /// <summary>Door vision (research/door_vision/30_design.md 1.5): a DA leaf's vision lite, the visible glass (z0, z1, y0, y1) in the door root; null = no lite.</summary>
         public float[] liteRect;
         public bool HasLite => liteRect != null && liteRect.Length >= 4 && liteRect[1] > liteRect[0];
@@ -148,6 +153,7 @@ public static class FrontRoomsKitLibrary
         PreparedKits.Clear();
         Missing.Clear();
         ProjectMaterials.Clear();
+        Forms.Clear();
         allNames = null;
     }
 
@@ -162,20 +168,33 @@ public static class FrontRoomsKitLibrary
     {
         foreach (var name in AllNames())
         {
-            GetInfo(name);
-            var model = Model(name);
-            if (model != null) Prepare(name, model);
+            Warm(name);
+            var set = FormsOf(name);
+            for (var i = 1; set != null && i < set.names.Count; i++) Warm(set.names[i]);
         }
     }
 
-    /// <summary>Every kit asset name in Resources/Props/Models, sorted (stable for seeding).</summary>
+    static void Warm(string name)
+    {
+        GetInfo(name);
+        var model = Model(name);
+        if (model != null) Prepare(name, model);
+    }
+
+    /// <summary>Every kit asset name in Resources/Props/Models, sorted (stable for seeding). A model's further forms are not in it.</summary>
     public static IReadOnlyList<string> AllNames()
     {
         if (allNames != null) return allNames;
         allNames = new List<string>();
+        Forms.Clear();
         foreach (var model in Resources.LoadAll<GameObject>(ModelFolder.TrimEnd('/')))
-            if (model != null && !model.name.StartsWith("Kit_AxisProbe") && !IsSyncCopy(model.name) && !allNames.Contains(model.name)) allNames.Add(model.name);
+            if (model != null && !model.name.StartsWith("Kit_AxisProbe") && !IsSyncCopy(model.name) && !allNames.Contains(model.name))
+            {
+                if (IsForm(model.name)) AddForm(model.name);
+                else allNames.Add(model.name);
+            }
         allNames.Sort(StringComparer.Ordinal);
+        foreach (var set in Forms.Values) set.names.Sort(StringComparer.Ordinal);
         return allNames;
     }
 
@@ -188,6 +207,91 @@ public static class FrontRoomsKitLibrary
         for (var k = i + 1; k < name.Length; k++)
             if (!char.IsDigit(name[k])) return false;
         return true;
+    }
+
+    // ------------------------------------------------------------------ forms
+    /// <summary>What a further form's name adds to the model's: Kit_X__B.</summary>
+    const string FormMark = "__";
+
+    /// <summary>Kit_X__B, Kit_X__C: a further form of Kit_X, never a kit of its own. Keeps it out of piles and seeded orders.</summary>
+    public static bool IsForm(string name) => name != null && name.Length > 3 && name.IndexOf(FormMark, name.Length - 3, StringComparison.Ordinal) == name.Length - 3;
+
+    sealed class FormSet
+    {
+        public readonly List<string> names = new List<string>();   // the model itself first
+        public uint seed;
+    }
+
+    // Filled by AllNames: whatever lies beside a model counts, there is no list to keep.
+    static readonly Dictionary<string, FormSet> Forms = new Dictionary<string, FormSet>();
+
+    static void AddForm(string name)
+    {
+        var model = name.Substring(0, name.Length - 3);
+        if (!Forms.TryGetValue(model, out var set))
+        {
+            Forms[model] = set = new FormSet { seed = FormSeed(model) };
+            set.names.Add(model);
+        }
+        if (!set.names.Contains(name)) set.names.Add(name);
+    }
+
+    /// <summary>A model and its further forms, null for the many that have one form.</summary>
+    static FormSet FormsOf(string assetName)
+    {
+        AllNames();
+        return assetName != null && Forms.TryGetValue(assetName, out var set) ? set : null;
+    }
+
+    /// <summary>
+    /// Things of which one meets many (cabinets, chairs, desks) come in a few forms: the same thing, used in another way, with the model's size,
+    /// colliders, anchors and distances. Which form stands somewhere follows from the place alone, so it is the same at every visit, no random
+    /// number is drawn and nothing the map or a dresser decides by chance moves. The place is the map's own, wherever the map lies
+    /// (FrontRoomsMapWorld.Rebase); outside a map it is the world's.
+    /// </summary>
+    public static string FormAt(string assetName, Transform parent, Vector3 localPosition)
+    {
+        var set = FormsOf(assetName);
+        if (set == null) return assetName;
+        var place = localPosition;
+        for (var t = parent; t != null && !t.TryGetComponent<FrontRoomsMapWorld>(out _); t = t.parent)
+            place = t.localPosition + t.localRotation * Vector3.Scale(t.localScale, place);
+        return set.names[FormIndex(set.seed, set.names.Count, place)];
+    }
+
+    /// <summary>
+    /// The Unreal build's rule (FrontRoomsPropForms.cpp on the branch unreal-mapping), number for number: with the same forms beside a model, the same
+    /// place of the same map shows the same one in both.
+    /// </summary>
+    public static int FormIndex(uint seed, int forms, Vector3 place)
+    {
+        // Ten-centimetre cells. Things stand on round numbers, so the cells do not end there. Unreal's x, y, z are Unity's z, x, y.
+        var roll = ~seed;
+        for (var axis = 2; axis < 5; axis++) roll = Crc(roll, (uint)(int)Math.Floor((double)place[axis % 3] * 10.0 + .37));
+        roll = ~roll;
+        roll ^= roll >> 16;
+        roll *= 0x7feb352du;
+        roll ^= roll >> 15;
+        return (int)(roll % (uint)forms);
+    }
+
+    /// <summary>A model's own number in that rule.</summary>
+    public static uint FormSeed(string model)
+    {
+        var crc = ~0u;
+        foreach (var c in model) crc = Crc(crc, c);
+        return ~crc;
+    }
+
+    /// <summary>CRC-32 over the four bytes of a number, the lowest first.</summary>
+    static uint Crc(uint crc, uint value)
+    {
+        for (var i = 0; i < 4; i++, value >>= 8)
+        {
+            crc ^= value & 0xff;
+            for (var bit = 0; bit < 8; bit++) crc = (crc & 1) != 0 ? crc >> 1 ^ 0xedb88320u : crc >> 1;
+        }
+        return crc;
     }
 
     public static GameObject Model(string assetName)
@@ -227,15 +331,19 @@ public static class FrontRoomsKitLibrary
     /// position and yaw (degrees, 0 = front faces the parent's +Z).
     /// Scale may be non-uniform (the furniture pile uses it sparingly).
     /// </summary>
-    public static GameObject Spawn(string assetName, Transform parent, Vector3 localPosition, float yaw, Vector3? scale = null, bool colliders = true, string label = null, bool inspectable = true)
+    public static GameObject Spawn(string assetName, Transform parent, Vector3 localPosition, float yaw, Vector3? scale = null, bool colliders = true, string label = null, bool inspectable = true, bool anyForm = false)
     {
-        return Spawn(assetName, parent, localPosition, Quaternion.Euler(0f, yaw, 0f), scale, colliders, label, inspectable);
+        return Spawn(assetName, parent, localPosition, Quaternion.Euler(0f, yaw, 0f), scale, colliders, label, inspectable, anyForm);
     }
 
     /// <param name="inspectable">False keeps the EXAMINE component off (pile pieces: Info.IsPilePiece is per kit, not per instance).</param>
-    public static GameObject Spawn(string assetName, Transform parent, Vector3 localPosition, Quaternion localRotation, Vector3? scale = null, bool colliders = true, string label = null, bool inspectable = true)
+    /// <param name="anyForm">True where a map or a room is furnished: the place picks one of the model's forms (<see cref="FormAt"/>). False, for
+    /// everything that means this very model: tools, tests, close-ups and whatever reads or merges its mesh. The name, the sidecar and what Spawn
+    /// attaches are the model's own either way.</param>
+    public static GameObject Spawn(string assetName, Transform parent, Vector3 localPosition, Quaternion localRotation, Vector3? scale = null, bool colliders = true, string label = null, bool inspectable = true, bool anyForm = false)
     {
-        var model = Model(assetName);
+        var form = anyForm ? FormAt(assetName, parent, localPosition) : assetName;
+        var model = Model(form);
         if (model == null) return null;
         var instance = UnityEngine.Object.Instantiate(model, parent, false);
         instance.name = label ?? assetName;
@@ -246,8 +354,8 @@ public static class FrontRoomsKitLibrary
         var s = scale ?? Vector3.one;
         var current = t.localScale;
         if (current.x != s.x || current.y != s.y || current.z != s.z) t.localScale = s;
-        ApplyMaterials(assetName, model, instance);
-        if (colliders) AddColliders(assetName, model, instance);
+        ApplyMaterials(form, model, instance);
+        if (colliders) AddColliders(form, model, instance);
         // EXIT signs carry their own lamp driver (research/exit_sign/10_spec.md §8.6), so a
         // map-module or facade spawn gets a working sign with no map edit.
         var info = GetInfo(assetName);
@@ -347,6 +455,20 @@ public static class FrontRoomsKitLibrary
         return prep;
     }
 
+    static readonly string[] WearMarks = { "_Worn", "_Kick" };
+
+    /// <summary>
+    /// The plain finish of a slot. On the models shared with the Unreal build a slot may be called "Prop_PlasticPutty_Worn": that finish on a model
+    /// that knows its edges, where the Unreal build draws wear. Here it is the plain finish, until Resources/Surfaces has a material of the whole
+    /// name. The importer goes by the same rule.
+    /// </summary>
+    public static string PlainSlot(string slot)
+    {
+        foreach (var mark in WearMarks)
+            if (slot != null && slot.EndsWith(mark, StringComparison.Ordinal)) return slot.Substring(0, slot.Length - mark.Length);
+        return slot;
+    }
+
     /// <summary>The project slot materials for one renderer, cached by asset and renderer name.</summary>
     static Material[] MaterialSet(string assetName, MeshRenderer renderer)
     {
@@ -358,7 +480,11 @@ public static class FrontRoomsKitLibrary
             var slot = imported[i] != null ? imported[i].name.Replace(" (Instance)", string.Empty) : null;
             Material project = null;
             if (slot != null && !ProjectMaterials.TryGetValue(slot, out project))
-                ProjectMaterials[slot] = project = FrontRoomsSurfaces.TryGet(slot);
+            {
+                project = FrontRoomsSurfaces.TryGet(slot);
+                if (project == null) project = FrontRoomsSurfaces.TryGet(PlainSlot(slot));
+                ProjectMaterials[slot] = project;
+            }
             set[i] = project != null ? project : imported[i];
         }
         MaterialSets[assetName + "/" + renderer.name] = set;

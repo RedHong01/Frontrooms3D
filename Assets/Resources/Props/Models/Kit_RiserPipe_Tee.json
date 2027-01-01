@@ -20,8 +20,8 @@
  ],
  "noCollider": true,
  "lodDistances": [
-  4.0,
-  12.0,
+  23.0,
+  23.5,
   40.0
  ],
  "lodBudget": [
@@ -42,13 +42,13 @@
   0.18199999630451202,
   0.15699999034404755
  ],
- "triangles": 1944,
+ "triangles": 6420,
  "slots": [
   "RunB_SprinklerRed",
   "Prop_SteelBlack"
  ],
- "trianglesLod1": 384,
- "trianglesLod2": 160,
+ "trianglesLod1": 1248,
+ "trianglesLod2": 336,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,
@@ -60,5 +60,6 @@
  ],
  "placement": "Floor",
  "service": 0.0,
- "minCeiling": 0.0
+ "minCeiling": 0.0,
+ "source": "Tools/UnrealMigration on the branch unreal-mapping"
 }

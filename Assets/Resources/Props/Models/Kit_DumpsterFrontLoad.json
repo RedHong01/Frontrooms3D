@@ -23,8 +23,8 @@
   "p19"
  ],
  "lodDistances": [
-  6.0,
-  18.0,
+  46.0,
+  46.5,
   60.0
  ],
  "lodBudget": [
@@ -45,14 +45,14 @@
   1.7916947603225708,
   0.8600000143051147
  ],
- "triangles": 3364,
+ "triangles": 5558,
  "slots": [
   "Prop_DumpsterGreen",
   "Prop_SteelBlack",
   "Prop_PlasticBlack"
  ],
- "trianglesLod1": 1500,
- "trianglesLod2": 88,
+ "trianglesLod1": 1660,
+ "trianglesLod2": 90,
  "frontAxis": "+Z",
  "footprintCentre": [
   -0.0,
@@ -64,5 +64,6 @@
  ],
  "placement": "Floor",
  "service": 0.0,
- "minCeiling": 1.85
+ "minCeiling": 1.85,
+ "source": "Tools/UnrealMigration on the branch unreal-mapping"
 }
