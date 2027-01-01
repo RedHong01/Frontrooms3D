@@ -270,10 +270,14 @@ public:
             if (!Test.TestTrue(TEXT("The production close-up owns the card before any document or mark"),
                 Floor && !Card && CountMarks(*Floor) == 0)) return true;
             ClosingAt = Now + .52;
+            ReadSeconds = 0.;
             Stage = EStage::Close;
             return false;
         case EStage::Close:
-            if (Now < ClosingAt) return false;
+            // The close-up ignores E for its first moments, counted in its own time. On a busy computer half a second
+            // by the clock is only a few fixed steps, so both must have passed.
+            ReadSeconds += FApp::GetDeltaTime();
+            if (Now < ClosingAt || ReadSeconds < .52) return false;
             if (!Test.TestTrue(TEXT("The production close-up suspends ordinary phone use and keeps the card unfiled"),
                 Floor && Shot->IsReading() && !Phone->IsLiveForPhone() && !Card && CountMarks(*Floor) == 0)) return true;
             if (Evidence == EChargerEvidence::Card && Audit.IsEnabled())
@@ -631,6 +635,7 @@ private:
     EStage Stage = EStage::Handoff;
     double NextTitlePress = 0.;
     double ClosingAt = 0.;
+    double ReadSeconds = 0.;
     int32 StableReadFrames = 0;
     double UsedAt = 0.;
     FrontRoomsPlayStart::FPhoneInHand PhoneInHand;
