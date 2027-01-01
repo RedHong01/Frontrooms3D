@@ -20,8 +20,15 @@ HERE = Path(__file__).resolve().parent
 MODELS = Path("Assets/Resources/Props/Models")
 STEP = .0045        # metres along a round between two edges: under a pixel and a half from an arm's length
 FINEST = 72
-# Models that are built anew for this build, by the name of the Unity script whose place they take.
-ANEW = {"station_counter": "build", "station_counter_075": "build_short", "station_counter_end": "build_end"}
+# Models that are built anew for this build, by the name of the Unity script whose place they take: model, module here, builder.
+ANEW = {
+    "station_counter": (("Kit_StationCounter_Run120", "unreal_station_counter", "build"),),
+    "station_counter_075": (("Kit_StationCounter_Run075", "unreal_station_counter", "build_short"),),
+    "station_counter_end": (("Kit_StationCounter_End", "unreal_station_counter", "build_end"),),
+    "run_janitor_cart": (("Kit_JanitorCart", "unreal_janitor_cart", "build"),),
+    "run_bumper_rail": (("Kit_BumperRail_1200", "unreal_bumper_rail", "build"), ("Kit_BumperRail_1200_A", "unreal_bumper_rail", "build_a"),
+                        ("Kit_BumperRail_1200_B", "unreal_bumper_rail", "build_b"), ("Kit_BumperRail_1200_AB", "unreal_bumper_rail", "build_ab")),
+}
 
 
 def around(radius, asked):
@@ -107,32 +114,34 @@ def main(argv):
     out = options.out / MODELS
     out.mkdir(parents=True, exist_ok=True)
 
-    def built(module, build=None, orders=()):
-        kit = kitlib.Kit(module.NAME)
-        (build or module.build)(kit)
-        kit.finish(getattr(module, "SMOOTH_ANGLE", 35.0))
+    def built(name, build, angle, orders=()):
+        kit = kitlib.Kit(name)
+        build(kit)
+        kit.finish(angle)
         if orders:
             number(kit, orders)
         return kit
 
-    for name in options.names:
-        module = importlib.import_module(name)
-        plain = built(module)
+    for script in options.names:
+        module = importlib.import_module(script)
+        angle = getattr(module, "SMOOTH_ANGLE", 35.0)
+        plain = built(module.NAME, module.build, angle)
         before = plain.meta["triangles"]
         if options.preview:
             plain.preview(str(options.preview / (module.NAME + "_unity")), samples=32)
-        undo = refine(kitlib)
         # As many levels as Unity has, because the runtime finds them by name. The first below this one is Unity's nearest.
         levels = json.loads((root / MODELS / (module.NAME + ".json")).read_text(encoding="utf-8"))
-        anew = importlib.import_module("unreal_station_counter")
-        kit = built(module, getattr(anew, ANEW[name]), anew.SLOTS[module.NAME]) if name in ANEW else built(module)
-        undo()
-        fine = kit.meta["triangles"]
-        kit.make_lods(tuple(share * before / fine for share, key in ((1, "trianglesLod1"), (.4, "trianglesLod2")) if levels.get(key)))
-        kit.export(str(out / (module.NAME + ".fbx")), str(out / (module.NAME + ".json")))
-        if options.preview:
-            kit.preview(str(options.preview / module.NAME), samples=32)
-        print(f"[props] {module.NAME}: {fine} triangles, Unity {before}, levels {kit.meta.get('trianglesLod1')}, {kit.meta.get('trianglesLod2')}, slots {kit.meta['slots']}")
+        for name, source, builder in ANEW.get(script, ((module.NAME, None, None),)):
+            anew = importlib.import_module(source) if source else None
+            undo = refine(kitlib) if getattr(anew, "REFINE", True) else lambda: None
+            kit = built(name, getattr(anew, builder), getattr(anew, "SMOOTH_ANGLE", angle), anew.SLOTS[name]) if anew else built(name, module.build, angle)
+            undo()
+            fine = kit.meta["triangles"]
+            kit.make_lods(tuple(share * before / fine for share, key in ((1, "trianglesLod1"), (.4, "trianglesLod2")) if levels.get(key)))
+            kit.export(str(out / (name + ".fbx")), str(out / (name + ".json")))
+            if options.preview:
+                kit.preview(str(options.preview / name), samples=32)
+            print(f"[props] {name}: {fine} triangles, Unity {before}, levels {kit.meta.get('trianglesLod1')}, {kit.meta.get('trianglesLod2')}, slots {kit.meta['slots']}")
 
 
 if __name__ == "__main__":

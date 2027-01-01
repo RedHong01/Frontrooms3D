@@ -192,6 +192,7 @@ namespace
     };
 
     constexpr TCHAR StationRail[] = TEXT("Station_CrashRail");
+    constexpr TCHAR RunRail[] = TEXT("RunB_BumperVinyl");
 
     struct FLeafWearSettings
     {
@@ -683,8 +684,10 @@ namespace
         if (Profile.PoolTile.bEnabled) Serialized += TEXT("Authored pool ceramic DishDeep and moulded trim version 1\n");
         if (Profile.LeafWear.bEnabled) Serialized += TEXT("Authored door leaf wear version 1\n");
         if (Profile.Damage.bEnabled) Serialized += TEXT("Authored door damage onset version 1\n");
-        if (Profile.Name == FrontRoomsCounterUse::Laminate) Serialized += FString(FrontRoomsWallEdgeShader::Noise) + FrontRoomsCounterUse::Code(false);
-        if (Profile.Name == StationRail) Serialized += FString(FrontRoomsWallEdgeShader::Noise) + FrontRoomsWallEdgeShader::Rail;
+        if (const auto Used = FrontRoomsCounterUse::FinishOf(Profile.Name); Used != FrontRoomsCounterUse::EFinish::None)
+            Serialized += FString(FrontRoomsWallEdgeShader::Noise) + FrontRoomsCounterUse::Code(Used);
+        if (Profile.Name == StationRail || Profile.Name == RunRail) Serialized += FString(FrontRoomsWallEdgeShader::Noise) + FrontRoomsWallEdgeShader::Rail;
+        if (Profile.Name == RunRail) Serialized += TEXT("Lengths by the place in the world version 1\n");
         Profile.DoorUse = Profile.bPackedCavity ? FrontRoomsDoorUse::FinishOf(Profile.Name) : FrontRoomsDoorUse::EFinish::None;
         if (Profile.DoorUse != FrontRoomsDoorUse::EFinish::None)
             Serialized += FString(FrontRoomsWallEdgeShader::Noise) + FrontRoomsDoorUse::Code() + FrontRoomsDoorUse::Grain;
@@ -2172,7 +2175,7 @@ return lerp(SourceColor * (1.0 - 0.35 * wear.r), ChipColor, wear.a);
             CavityOutput = 3;
             Material.bTangentSpaceNormal = false;
         }
-        if (Profile.Name == FrontRoomsCounterUse::Laminate || Profile.bKickPlate)
+        if (const auto Finish = FrontRoomsCounterUse::FinishOf(Profile.Name); Finish != FrontRoomsCounterUse::EFinish::None)
         {
             auto* Used = Node<UMaterialExpressionCustom>(Material, 420, -260);
             Used->Description = TEXT("FrontRooms counter in use");
@@ -2199,12 +2202,12 @@ return lerp(SourceColor * (1.0 - 0.35 * wear.r), ChipColor, wear.a);
             ConnectCustom(*Used, TEXT("PointCm"), World);
             ConnectCustom(*Used, TEXT("CameraCm"), Node<UMaterialExpressionCameraPositionWS>(Material, 160, 230));
             ConnectCustom(*Used, TEXT("Where"), Node<UMaterialExpressionObjectPositionWS>(Material, 160, 500));
-            Used->Code = FString(FrontRoomsWallEdgeShader::Noise) + FrontRoomsCounterUse::Code(Profile.bKickPlate);
+            Used->Code = FString(FrontRoomsWallEdgeShader::Noise) + FrontRoomsCounterUse::Code(Finish);
             Used->RebuildOutputs();
             FinalColor = FinalSmoothness = Used;
             SmoothnessOutput = 1;
         }
-        if (Profile.Name == StationRail && SurfaceUv)
+        if ((Profile.Name == StationRail && SurfaceUv) || Profile.Name == RunRail)
         {
             auto* Rail = Node<UMaterialExpressionCustom>(Material, 420, -260);
             Rail->Description = TEXT("FrontRooms rail in use");
@@ -2214,11 +2217,33 @@ return lerp(SourceColor * (1.0 - 0.35 * wear.r), ChipColor, wear.a);
             Pin.OutputType = CMOT_Float1;
             ConnectCustom(*Rail, TEXT("Color"), FinalColor);
             ConnectCustom(*Rail, TEXT("Smoothness"), FinalSmoothness, SmoothnessOutput);
-            ConnectCustom(*Rail, TEXT("Metres"), SurfaceUv, 1);
-            ConnectCustom(*Rail, TEXT("Height"), SurfaceUv, 5);
-            ConnectCustom(*Rail, TEXT("FaceNormal"), SurfaceUv, 4);
             auto* World = Node<UMaterialExpressionWorldPosition>(Material, 160, 140);
             World->WorldPositionShaderOffset = WPT_ExcludeAllShaderOffsets;
+            if (Profile.Name == RunRail)
+            {
+                // Its tiles are alike, so the lengths it was fitted in and their marks come from the wall and not from the tile.
+                auto* Normal_ = Node<UMaterialExpressionVertexNormalWS>(Material, -140, 140);
+                const auto Measure = [&](const TCHAR* Input, const TCHAR* Code, ECustomMaterialOutputType Type, int32 Y)
+                {
+                    auto* Value = Node<UMaterialExpressionCustom>(Material, 160, Y);
+                    Value->Description = TEXT("FrontRooms place along a wall");
+                    Value->OutputType = Type;
+                    ConnectCustom(*Value, TEXT("World"), World);
+                    ConnectCustom(*Value, TEXT("Normal"), Normal_);
+                    Value->Code = Code;
+                    Value->RebuildOutputs();
+                    ConnectCustom(*Rail, Input, Value);
+                };
+                Measure(TEXT("Metres"), TEXT("float3 p = LWCToFloat(World) * 0.01; return float2(abs(Normal.x) > abs(Normal.y) ? p.y : p.x, p.z);"), CMOT_Float2, 320);
+                Measure(TEXT("Height"), TEXT("return LWCToFloat(World).z * 0.01;"), CMOT_Float1, 410);
+                ConnectCustom(*Rail, TEXT("FaceNormal"), Normal_);
+            }
+            else
+            {
+                ConnectCustom(*Rail, TEXT("Metres"), SurfaceUv, 1);
+                ConnectCustom(*Rail, TEXT("Height"), SurfaceUv, 5);
+                ConnectCustom(*Rail, TEXT("FaceNormal"), SurfaceUv, 4);
+            }
             ConnectCustom(*Rail, TEXT("PointCm"), World);
             ConnectCustom(*Rail, TEXT("CameraCm"), Node<UMaterialExpressionCameraPositionWS>(Material, 160, 230));
             Rail->Code = FString(FrontRoomsWallEdgeShader::Noise) + FrontRoomsWallEdgeShader::Rail;
@@ -2364,7 +2389,7 @@ return lerp(SourceColor * (1.0 - 0.35 * wear.r), ChipColor, wear.a);
         Profile.bCeilingTiles = Name.EndsWith(TEXT("Ceiling_Snap"));
         Profile.Identity += TEXT("#") + Name.RightChop(Profile.Name.Len() + 1);
         Profile.Name = Name;
-        const FString Text = Profile.Fingerprint + (Profile.bKickPlate ? FString(FrontRoomsWallEdgeShader::Noise) + FrontRoomsCounterUse::Code(true) :
+        const FString Text = Profile.Fingerprint + (Profile.bKickPlate ? FString(FrontRoomsWallEdgeShader::Noise) + FrontRoomsCounterUse::Code(FrontRoomsCounterUse::EFinish::Plate) :
             Profile.bWallBaseStrip ? FString(FrontRoomsWallEdgeShader::Noise) + FrontRoomsWallEdgeShader::Strip :
             Profile.bWallEdge ? FString(FrontRoomsWallEdgeShader::Noise) + FrontRoomsWallEdgeShader::PaperTurn + FrontRoomsWallEdgeShader::Wear + TEXT("Wear of the part") :
             FString(TEXT("Snap")) + (Profile.bCeilingTiles ? TileTone : TEXT("")));

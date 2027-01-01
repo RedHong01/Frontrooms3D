@@ -3,15 +3,24 @@
 #include "CoreMinimal.h"
 
 /**
- * The station's counter after thirty years: grey laminate that had no picture at all and looked like a painted box, and the steel
- * plate along its foot. Nothing has to be set on a part. Every length of the counter takes its own marks from where it stands.
- * Both follow FrontRoomsWallEdgeShader::Noise and Place.
+ * Things after thirty years that had no picture at all and looked like painted boxes: the grey laminate of the station's counter, the
+ * steel plate along its foot, and the plastic of the janitor's cart and bucket. Nothing has to be set on a part. Each takes its own
+ * marks from where it stands. All follow FrontRoomsWallEdgeShader::Noise and Place.
  */
 namespace FrontRoomsCounterUse
 {
     inline constexpr const TCHAR* Laminate = TEXT("Prop_LaminateGrey");
     /** Behind the name of a steel: that steel on a plate at the foot of a thing. */
     inline constexpr const TCHAR* PlateSuffix = TEXT("_Kick");
+
+    enum class EFinish : uint8 { None, Laminate, Plate, Plastic };
+
+    inline EFinish FinishOf(const FString& Surface)
+    {
+        if (Surface == Laminate) return EFinish::Laminate;
+        if (Surface.EndsWith(PlateSuffix)) return EFinish::Plate;
+        return Surface == TEXT("RunB_CartPlastic") || Surface == TEXT("RunB_BucketYellow") ? EFinish::Plastic : EFinish::None;
+    }
 
     /** Where a point lies on its part: metres along the face and up, a number of the part's own, and the size of a pixel there. */
     inline constexpr TCHAR Place[] = TEXT(R"FRCOUNTER(
@@ -87,8 +96,39 @@ UseSmoothness = saturate(smoothness);
 return max(color, 0.0);
 )FRCOUNTER");
 
-    inline FString Code(bool bPlate)
+    inline constexpr TCHAR PlasticShader[] = TEXT(R"FRCOUNTER(
+// Moulded plastic that is pushed about and hosed down: a cart and the bucket on it.
+const float2 face = n.z > 0.7 ? P.xy : float2(along, height);
+float3 color = Color * (0.92 + 0.16 * edge.Knot(int2(seed, 3), 5u));
+float smoothness = Smoothness;
+// The cleaners have bleached it in clouds.
+float cloud = edge.Rough(face * 2.6 + height, seed + 1u);
+color *= 1.0 + 0.16 * (cloud - 0.5);
+smoothness += 0.12 * (cloud - 0.5);
+// Scratches, most of them level, some that came down.
+float near = saturate(0.0035 / px);
+float level_ = smoothstep(0.78, 0.89, edge.Soft(float2(face.x * 8.0, face.y * 270.0 + 11.0 * face.x), seed + 2u)) * smoothstep(0.50, 0.68, edge.Soft(face * float2(6.0, 12.0), seed + 3u));
+float fall = smoothstep(0.80, 0.90, edge.Soft(float2(face.x * 240.0 - 30.0 * face.y, face.y * 10.0), seed + 4u)) * smoothstep(0.54, 0.70, edge.Soft(face * float2(11.0, 6.0), seed + 5u));
+color = lerp(color, color * 1.30 + 0.015, 0.45 * near * level_);
+// Water runs and long scratches belong to the bucket. On the sign that hangs above it they would look like the grain of wood.
+const float above = smoothstep(0.50, 0.56, height);
+color *= 1.0 - 0.40 * near * fall * (1.0 - 0.85 * above);
+// Black rubber where the deck meets door frames, and dirt that splashed up and never came off the lower parts.
+float deck = smoothstep(0.125, 0.140, height) * (1.0 - smoothstep(0.186, 0.200, height)) * (1.0 - smoothstep(0.6, 0.8, n.z));
+float rub = smoothstep(0.66, 0.84, edge.Soft(float2(face.x * 5.0, height * 160.0), seed + 6u)) * smoothstep(0.42, 0.62, edge.Soft(float2(face.x * 7.0, 3.5), seed + 7u)) * deck;
+color = lerp(color, color * 0.22, 0.65 * rub);
+float splash = (1.0 - smoothstep(0.20, 0.40, height)) * smoothstep(0.36, 0.76, edge.Rough(face * float2(13.0, 17.0), seed + 8u));
+// Grey water ran down in threads.
+float thread = smoothstep(0.66, 0.90, edge.Soft(float2(face.x * 62.0 + 1.5 * edge.Soft(face * 21.0, seed + 9u), height * 2.2), seed + 10u)) * smoothstep(0.40, 0.70, edge.Soft(float2(face.x * 9.0, height * 5.0), seed + 11u)) * step(n.z, 0.7) * (1.0 - above);
+float dirt = saturate(0.75 * splash + 0.50 * thread);
+color = lerp(color, float3(0.085, 0.074, 0.058), 0.50 * dirt);
+smoothness -= 0.16 * dirt;
+UseSmoothness = saturate(smoothness);
+return max(color, 0.0);
+)FRCOUNTER");
+
+    inline FString Code(EFinish Finish)
     {
-        return FString(Place) + (bPlate ? PlateShader : LaminateShader);
+        return FString(Place) + (Finish == EFinish::Plate ? PlateShader : Finish == EFinish::Plastic ? PlasticShader : LaminateShader);
     }
 }

@@ -160,6 +160,8 @@ namespace FrontRoomsRunDressing
         auto* Skin = MeshFor(Owner,Layout,false,bSplit ? D9::Receiver::Low : D9::Receiver::None);
         auto* Soffit = bSplit ? MeshFor(Owner,Layout,false,D9::Receiver::High) : nullptr;
         auto* Bumper = Kit(TEXT("Kit_BumperRail_1200"));
+        // Where a run of rail ends, its last tile comes back to the wall in a moulded cap: A at the tile's own +x, B at -x, AB at both.
+        UStaticMesh* Capped[] = {Bumper, Kit(TEXT("Kit_BumperRail_1200_A")), Kit(TEXT("Kit_BumperRail_1200_B")), Kit(TEXT("Kit_BumperRail_1200_AB"))};
         auto* Cabinet = Kit(TEXT("Kit_ExtinguisherCabinet"));
         auto* FrameKit = Kit(TEXT("Kit_DoorFrame_Steel_DA_Wall"));
         auto* Leaf = Kit(TEXT("Kit_DoorLeaf_SteelRun_DA"));
@@ -197,7 +199,20 @@ namespace FrontRoomsRunDressing
                 Frame.axis.y*Forward.x+Frame.axis.x*Forward.y, 0.);
             return Visual(Owner, Parent, Asset, At, Direction.Rotation(), bShadow, Parts);
         };
-        for (const auto& Rail : Layout.rails) OnRoom(*Bumper, Rail.position, Rail.forward);
+        for (const auto& Rail : Layout.rails)
+        {
+            const auto Ends = [&](float Side)
+            {
+                const float X = Rail.position.x + Side*1.2f*Rail.forward.y, Z = Rail.position.z - Side*1.2f*Rail.forward.x;
+                return std::none_of(Layout.rails.begin(),Layout.rails.end(),[&](const auto& Next)
+                {
+                    return Next.forward.x == Rail.forward.x && Next.forward.y == Rail.forward.y &&
+                        FMath::Abs(Next.position.x-X) < .05f && FMath::Abs(Next.position.z-Z) < .05f;
+                });
+            };
+            auto* Tile = Capped[(Ends(1.f) ? 1 : 0) + (Ends(-1.f) ? 2 : 0)];
+            OnRoom(Tile ? *Tile : *Bumper, Rail.position, Rail.forward);
+        }
         for (float Z = 10.2f; ; Z += 21.f)
         {
             OnRoom(*Cabinet, {-1.42f,.795f,Z}, {1,0}, true);
