@@ -42,8 +42,10 @@ Codex version of this file. The full reports, with every source, are in
 
 1. **One consistent kit.** Every office and pile piece is modelled by our own
    Blender scripts (`Tools/Blender/frontrooms_kit`) and textured with CC0
-   scans. One model was downloaded: Poly Haven *Green Chair 01*, re-slotted onto
-   the kit's velvet and walnut as `Kit_BergereChair` (Still A's pink chair).
+   scans. Still A's pink chair, `Kit_BergereChair`, was first a downloaded one:
+   Poly Haven *Green Chair 01*, re-slotted onto the kit's velvet and walnut.
+   Phones still draw that one (`Assets/PhoneKits`); elsewhere it is a model of
+   our own now (see "Models shared with the Unreal build").
 2. **Downloads.** Red approved 37 CC0 items. 35 were fetched (256 MB, MD5
    checked) into `Tools/lookdev/cc0_src`, which is git-ignored, and logged in
    `cc0_src/SOURCES.txt`. The two cgbookcase sets are hotlink-protected, so they
@@ -72,7 +74,49 @@ Codex version of this file. The full reports, with every source, are in
 | Look-dev (office room, pile hall, line-up, per-asset close-ups) | `Assets/Editor/Rendering/FrontRoomsKitLookdev.cs` → `Verification/kit_lookdev` |
 | Office zone grade | `FrontRoomsPostStack.EnsureZoneVolume(parent, "Office", bounds)` + `Resources/Rendering/FrontRoomsPost_Office.asset` |
 | Prop materials (scanned) | `Resources/Surfaces/Prop_*.mat`, made by `FrontRoomsRenderSetup` |
-| Asset sources | `Tools/Blender/frontrooms_kit/assets/*.py` (one module per asset), `ingest_cc0.py` for the downloaded chair |
+| Asset sources | `Tools/Blender/frontrooms_kit/assets/*.py` (one module per asset), `ingest_cc0.py` for the downloaded chair that phones keep |
+| The phone tier's former models | `Assets/PhoneKits` |
+| Checks of the shared models | `Assets/Editor/Rendering/FrontRoomsSharedKitTests.cs` |
+
+### Models shared with the Unreal build
+
+The kits whose sidecar names `unreal-mapping` as its `source` are the Unreal
+build's: 127 of the models above, three end tiles of the bumper rail and 20
+further forms.
+`Tools/UnrealMigration` on the branch `unreal-mapping` (`gen_unreal_props.py`
+and its `unreal_*.py` modules, on this project's `kitlib`) builds them from
+the real objects, and both branches hold the same FBX files. **Do not run
+their old module in `Tools/Blender/frontrooms_kit`: it would put the former
+model back.** Change them on that branch and copy the FBX over. The sidecar
+stays this project's; only `slots`, the triangle counts and `lodDistances`
+follow the model.
+
+32 pictures in `Resources/Surfaces/Textures` come from there too: the
+plastics, the black, brown and putty steel, `PaintedMetal_N`,
+`DoorVeneer_S`, `Run_SoffitPaint`, `Prop_PaperAtlas` and `Prop_CopierPanel`.
+The boards, the flip chart and the name cards in the atlas carry strokes, no
+words (`research/narrative/95_world_text_localization.md`).
+`gen_structures_g3a2.py` would write the old paper atlas back under the new
+models and `gen_props.py` the old copier sheet; `import_cc0_textures.py`,
+`gen_surfaces.py` and `gen_door_wood.py` do the same to the others.
+
+- **Finishes.** A slot `Prop_X_Worn` takes the plain `Prop_X`. The shader
+  that draws wear, labels, key legends and carton print is only in the
+  Unreal build. The models that need it (cartons, paper stacks, keyboards,
+  notice boards, open files) are not here yet.
+- **Further forms.** `Kit_X__B`, `__C` and `__D` stand in for `Kit_X`. The
+  place in the map picks one, by the same hash as in Unreal
+  (`FrontRoomsKitLibrary.FormAt`; no random number is drawn). Only the map
+  and the dressing ask for it (`anyForm: true`); everything else that names
+  `Kit_X` gets `Kit_X`.
+- **Levels.** A level ends where nobody sees the change to the next one: under
+  6 pixels or 1 % of the model's box on 1280 x 720, at LOD bias 1 and 2.
+  Where it shows all the way, the nearest level stays until the cull.
+- **Phones.** Where the new model is clearly heavier, an import for iOS,
+  Android or WebGL draws the former one from `Assets/PhoneKits`, so the
+  phone tier weighs what it did. Delete a model there and phones get the
+  new one. `Prop_CopierPanel_Former` is the former copier's own print sheet.
+  `phoneLodDistances` in a sidecar are the distances that phones keep.
 
 The unit sizes and the map contract (`Dress` and `Build` signatures,
 keepClear, budgets) are in `LEVEL_MODULE_SPEC.md`, which the level-design chat
