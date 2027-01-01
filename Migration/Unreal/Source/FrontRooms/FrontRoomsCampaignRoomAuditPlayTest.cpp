@@ -381,7 +381,7 @@ namespace
     }
 
     bool AimAtStairKey(AFrontRoomsProceduralWorld& Map, AFrontRoomsProceduralPreviewCharacter& Pawn,
-        APlayerController& Player)
+        APlayerController& Player, FAutomationTestBase& Test)
     {
         const auto* ExitEnvironment = Map.GetExitEnvironment();
         const auto* Station = Map.GetOpeningStation();
@@ -394,7 +394,7 @@ namespace
         {
             FVector Feet = Key + Direction * 75.;
             Feet.Z = Map.GetActorLocation().Z;
-            if (Aim(Pawn, Player, Feet, Key, nullptr, Target, nullptr, AFrontRoomsStreamedDoor::Reach)) return true;
+            if (Aim(Pawn, Player, Feet, Key, nullptr, Target, &Test, AFrontRoomsStreamedDoor::Reach)) return true;
         }
         return false;
     }
@@ -560,7 +560,7 @@ namespace
                     return false;
                 }
                 if (!Test.TestTrue(TEXT("The locked authored EXIT has its source key and a clear reachable first-person pose"),
-                    Gate->HasFloorKeyRule() && AimAtStairKey(Map, Pawn, Player))) return true;
+                    Gate->HasFloorKeyRule() && AimAtStairKey(Map, Pawn, Player, Test))) return true;
                 Phase = EPhase::TakeKey;
                 return false;
             case EPhase::TakeKey:
@@ -1147,6 +1147,10 @@ namespace
                 }
                 return false;
             }
+            if (Target == TEXT("BusinessHours"))
+                return BusinessHoursShot.Update(*Map, *Pawn, *Player, *Viewport, Audit);
+            // The others look for a place to stand far from the player, and rooms from behind the title get their collision during the next frames.
+            if (WarmFrames == 0 && !Map->IsStreamSettled()) return false;
             if (Target == TEXT("StairFarPlate") || Target == TEXT("StairKeyHud"))
             {
                 if (++WarmFrames <= 4) return false;
@@ -1157,8 +1161,6 @@ namespace
                 if (++WarmFrames <= 4) return false;
                 return CaptureStationAnnunciator(*Map, *Pawn, *Player, *Viewport);
             }
-            if (Target == TEXT("BusinessHours"))
-                return BusinessHoursShot.Update(*Map, *Pawn, *Player, *Viewport, Audit);
             if (!bPlaced)
             {
                 if (++WarmFrames <= 4) return false;
