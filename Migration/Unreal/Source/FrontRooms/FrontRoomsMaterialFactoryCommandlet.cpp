@@ -5,6 +5,7 @@
 #include "FrontRoomsPhoneCardPrint.h"
 #include "FrontRoomsStationPaperDateOverlay.h"
 #include "FrontRoomsAmbientToneMaterial.h"
+#include "FrontRoomsCartons.h"
 #include "FrontRoomsOfficeKitLod.h"
 
 #include "Algo/AnyOf.h"
@@ -784,7 +785,8 @@ int32 UFrontRoomsMaterialFactoryCommandlet::Main(const FString& Params)
         // The detail fades are copies of their source and follow it.
         Materials.RemoveAll([](const UMaterialInterface* Material)
         {
-            return !FPackageName::DoesPackageExist(FrontRoomsOfficeKitLod::FadeMaterialPath(*Material).GetLongPackageName());
+            return !FrontRoomsCartons::WearsOwn(Material) &&
+                !FPackageName::DoesPackageExist(FrontRoomsOfficeKitLod::FadeMaterialPath(*Material).GetLongPackageName());
         });
         return Materials.IsEmpty() || FrontRoomsOfficeKitLod::BakeMaterialInterfaces(Materials) ? 0 : 3;
     }

@@ -1,4 +1,5 @@
 #include "FrontRoomsOfficeDressingRuntime.h"
+#include "FrontRoomsCartons.h"
 #include "FrontRoomsOfficeKitLod.h"
 #include "FrontRoomsRollingChairs.h"
 #include "FrontRoomsStreamTimers.h"
@@ -262,6 +263,7 @@ namespace
             }
             return nullptr;
         }
+        Mesh = FrontRoomsCartons::At(Mesh, Pose.GetLocation());       // in the map's own frame: the same wherever the map lies
         auto* Component = NewObject<UStaticMeshComponent>(&Owner, NAME_None, RF_Transient);
         Component->SetupAttachment(&Root);
         Component->SetMobility(EComponentMobility::Movable);
@@ -289,9 +291,17 @@ TArray<FSoftObjectPath> GetFrontRoomsOfficeKits()
     TArray<FString> Sidecars;
     IFileManager::Get().FindFiles(Sidecars, *(FPaths::ProjectContentDir() / TEXT("FrontRooms/RuntimeData/Office/*.json")), true, false);
     TArray<FSoftObjectPath> Kits;
+    TArray<FName> Names;
     for (const FString& Sidecar : Sidecars)
     {
-        for (const FString& Path : KitPaths(FName(FPaths::GetBaseFilename(Sidecar))))
+        const FName Kit(FPaths::GetBaseFilename(Sidecar));
+        const TArray<FName> Forms = FrontRoomsCartons::FormsOf(Kit);
+        if (Forms.IsEmpty()) Names.Add(Kit);
+        else Names.Append(Forms);
+    }
+    for (const FName Name : Names)
+    {
+        for (const FString& Path : KitPaths(Name))
         {
             if (!FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(Path))) continue;
             Kits.Emplace(Path);

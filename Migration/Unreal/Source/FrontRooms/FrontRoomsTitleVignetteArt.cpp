@@ -1,4 +1,5 @@
 #include "FrontRoomsTitleVignetteArt.h"
+#include "FrontRoomsCartons.h"
 #include "FrontRoomsPhoneText.h"
 #include "FrontRoomsStationAnnunciatorArt.h"
 #include "FrontRoomsStationKeyPlateArt.h"
@@ -444,6 +445,7 @@ namespace FrontRoomsTitleVignetteArt
                     Result.Destroy();
                     return false;
                 }
+                Mesh = FrontRoomsCartons::At(Mesh, Node->GetComponentLocation());
                 auto* Render = AddPart<UStaticMeshComponent>(Owner, *Node, Result);
                 Render->SetStaticMesh(Mesh);
                 Render->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
@@ -460,7 +462,7 @@ namespace FrontRoomsTitleVignetteArt
                 }
                 const TArray<int32> Slots = SlotsOf(*Mesh, Finishes);
                 for (int32 Index = 0; Index < Finishes.Num(); ++Index)
-                    if (Finishes[Index]) Render->SetMaterial(Slots[Index], FrontRoomsSurfaceBinding::PrepareForDraw(Finishes[Index]));
+                    if (Finishes[Index] && !FrontRoomsCartons::WearsOwn(Mesh->GetMaterial(Slots[Index]))) Render->SetMaterial(Slots[Index], FrontRoomsSurfaceBinding::PrepareForDraw(Finishes[Index]));
                 if (Render->GetMaterialIndex(FrontRoomsStationKeyPlateArt::SlotName) != INDEX_NONE)
                     Result.KeyPlates.Add(Render);
                 if (Render->GetMaterialIndex(FrontRoomsStationAnnunciatorArt::SlotName) != INDEX_NONE)

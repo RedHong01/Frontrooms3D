@@ -29,6 +29,10 @@ ANEW = {
     "run_bumper_rail": (("Kit_BumperRail_1200", "unreal_bumper_rail", "build"), ("Kit_BumperRail_1200_A", "unreal_bumper_rail", "build_a"),
                         ("Kit_BumperRail_1200_B", "unreal_bumper_rail", "build_b"), ("Kit_BumperRail_1200_AB", "unreal_bumper_rail", "build_ab")),
 }
+# The records boxes come in several forms each, the first under Unity's name.
+for _tail, _forms in (("", "ABCD"), ("_LidOff", "AB"), ("_Stack3", "ABC"), ("_Stack5", "ABC"), ("_Sagging", "ABC"), ("_Plain", "AB"), ("_FlatBundle", "A")):
+    _names = ["Kit_RecordsCarton" + _tail + ("" if _form == "A" else "__" + _form) for _form in _forms]
+    ANEW["structures_records_carton" + {"_LidOff": "_lid_off", "_FlatBundle": "_flat_bundle"}.get(_tail, _tail.lower())] = tuple((_name, "unreal_records_cartons", "build" + _name[3:]) for _name in _names)
 
 
 def around(radius, asked):
