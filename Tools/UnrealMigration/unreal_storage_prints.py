@@ -103,7 +103,7 @@ def paint(source, fonts, out):
             tens, ones, hundreds = f["number"] // 10 % 10, f["number"] % 10, (f["number"] // 100 + 4) % 10
             # The labels have yellowed, and on three folders in ten somebody wrote on the board itself: from afar a shelf is brown, not white.
             white, tall = shade((198, 189, 163), dice.uniform(.92, 1.03)) if dice.random() < .70 else base, dice.uniform(.0340, .0440)
-            serial = f"{80 + f['year']}-{dice.randrange(0, 9999):04d}" + (f"\n{dice.choice(('ACCT', 'FILE', 'REC.', 'CLAIM'))}  VOL {dice.randrange(1, 4)}" if f["tab"] > .0085 else "")
+            serial = f"{80 + f['year']}-{dice.randrange(0, 9999):04d}" + (f"\n{dice.choice(('11/84', '02/86', '07/85', '10/87'))}   {dice.randrange(1, 4)}" if f["tab"] > .0085 else "")
             label(l, r, .2120 - tall + s, .2120 + s, white, serial if f["tab"] > .0032 else None, typed(.0036 if f["tab"] > .0042 else .0027), (44, 42, 46), True)
             pen.rectangle((l * scale, y(.2120 + s), r * scale, y(.2090 + s)), fill=shade(NUMBERS[(f["number"] // 20) % 10], .95))
             if name == "A":
@@ -159,8 +159,8 @@ def paint(source, fonts, out):
 # ---------------------------------------------------------------- what a course left on the boards
 # The cells of the picture (x, y, width, height) and how wide each is in the room.
 CELLS = {"written": ((0, 1288, 1024, 512), 2.400), "flip": ((1024, 1288, 384, 480), .686), "chalk": ((0, 1800, 512, 248), 2.400), "clean": ((512, 1800, 256, 128), 2.400)}
-# Name cards for a course, where Unity's picture is empty.
-SEATS = ("ACCTG.", "PAYROLL", "MAIL RM.", "SUPPLY")
+# Name cards for a course, where Unity's picture is empty: the letters of each name and where it has gaps.
+SEATS = ((5,), (4, 3), (6,), (3, 4))
 CELLS.update({f"seat{k}": ((1804 + 124 * (k % 2), 1711 + 45 * (k // 2), 118, 42), .200) for k in range(4)})
 
 
@@ -172,10 +172,10 @@ INK = {"blue": (38, 52, 128), "black": (34, 33, 36), "red": (168, 38, 34), "gree
 
 
 def written_on(colour, bump):
-    """Ordinary words of a day's course, in the hand of somebody who writes on boards: nothing that could be read as a hint."""
+    """What a day's course left: drawings, and the running hand of somebody who writes on boards all day, which nobody else can read. The game
+    speaks ten languages and whatever can be read has to follow the player's, so no cell here holds a word, a time or a sum."""
     import numpy as np
     from PIL import Image, ImageDraw, ImageFilter
-    from gen_carton_marks import GLYPHS, written
     fine, noise = 4, np.random.default_rng(11)
 
     def cloud(w, h, n): return np.asarray(Image.fromarray((noise.random((h // n + 2, w // n + 2)) * 255).astype(np.uint8)).resize((w, h), Image.BICUBIC)).astype(np.float32) / 255.
@@ -198,13 +198,32 @@ def written_on(colour, bump):
                 x, y, r = (a[0] + (b[0] - a[0]) * f) * self.scale, (a[1] + (b[1] - a[1]) * f) * self.scale, (ra + (rb - ra) * f) * self.scale
                 pen.ellipse((x - r, y - r, x + r, y + r), fill=255)
 
-        def words(self, name, x, y, text, cap, pen=None):
-            """A line of capitals, its foot at y."""
-            pen, cap = pen or cap * .062, cap * self.dice.uniform(.93, 1.05)
-            # Just as wide as the words need, so that they begin where they should.
-            wide = cap * sum(.42 if c == " " else GLYPHS[c][0] + .23 for c in text) + .016
-            for a, b, ra, rb in written(text, wide, cap * 2., cap, pen, random.Random(text + str(x))):
-                self.stroke(name, (x + a[0], y - a[1] + cap / 2.), (x + b[0], y - b[1] + cap / 2.), ra, rb)
+        def words(self, name, x, y, letters, cap, pen=None):
+            """A line of joined writing, its foot at y; letters: how many each word has. Returns where it ends."""
+            dice, pen, lean = self.dice, pen or cap * .062, self.dice.uniform(.16, .30)
+            cap *= dice.uniform(.93, 1.05)
+            for count in letters:
+                low, at, line = cap * dice.uniform(.44, .54), 0., [(0., cap * .10)]
+                for k in range(count):
+                    wide = cap * dice.uniform(.34, .50)
+                    kind = dice.choices(("arch", "round", "tall", "tail", "flat"), (.36, .25, .17, .08, .14) if k else (.24, .26, .42, .08, 0.))[0]
+                    high = low * dice.uniform(.82, 1.12) * (1. if k else 1.25)
+                    shape = {"arch": ((.34, high), (.62, 0.), (1., high * .30)), "round": ((.62, high * .96), (.14, high * .56), (.46, 0.), (1., high * .34)),
+                             "tall": ((.52, cap * dice.uniform(.92, 1.10)), (.24, cap * .80), (.44, 0.), (1., high * .30)), "flat": ((.55, high * .22), (1., high * .16)),
+                             "tail": ((.50, high), (.56, -cap * .34), (.20, -cap * .26), (1., high * .24))}[kind]
+                    line += [(at + wide * u + dice.gauss(0., cap * .016), v + dice.gauss(0., cap * .016)) for u, v in shape]
+                    at += wide
+                line.append((at + cap * dice.uniform(.10, .30), cap * dice.uniform(.02, .14)))
+                ends, last, drift = [line[0], *line, line[-1]], None, dice.uniform(-.02, .02)
+                for a, b, c, d in zip(ends, ends[1:], ends[2:], ends[3:]):        # a smooth line through all of them
+                    for s in range(8):
+                        f = s / 8.
+                        u, v = (.5 * (2. * b[i] + (c[i] - a[i]) * f + (2. * a[i] - 5. * b[i] + 4. * c[i] - d[i]) * f * f + (3. * b[i] - a[i] - 3. * c[i] + d[i]) * f ** 3) for i in (0, 1))
+                        here, press = (x + u + v * lean, y - v - u * drift), pen * (1.06 if c[1] < b[1] else .80)
+                        if last: self.stroke(name, last[0], here, last[1], press)
+                        last = here, press
+                x += at + cap * dice.uniform(.42, .62)
+            return x
 
         def path(self, name, points, pen, shaky=.0035):
             line = [(x + self.dice.gauss(0., shaky), y + self.dice.gauss(0., shaky)) for x, y in points]
@@ -253,28 +272,28 @@ def written_on(colour, bump):
 
     # The white board: the day's points, who passes a form to whom, four quarters.
     ghost = Hand("written", 3)
-    for k, text in enumerate(("OVERTIME", "TOTALS", "HOLIDAYS", "CARPOOL")): ghost.words("black", .25 + .52 * k, .52 + .24 * (k % 2), text, .060)
+    for k, letters in enumerate(((8,), (6,), (4, 3), (7,))): ghost.words("black", .25 + .52 * k, .52 + .24 * (k % 2), letters, .070)
     day = Hand("written", 5)
-    day.words("blue", .10, .160, "NEW FORMS", .078)
-    day.path("blue", [(.11 + .07 * k, .188) for k in range(9)], .0042, .0018)
-    for k, text in enumerate(("INTRO 9-10", "TIME CARDS", "EXPENSE RPTS", "LUNCH 12-1", "COPIER & FAX", "REVIEW")):
-        y = .310 + .128 * k
-        day.words("black", .105, y, f"{k + 1}.", .052)
-        day.words("black", .200, y, text, .052)
-    day.path("red", [(.205 + .04 * k, .7120) for k in range(8)], .0038, .0012)
-    for x, y, text in ((1.02, .150, "DEPT."), (1.02, .420, "ACCTG."), (1.02, .690, "PAYROLL")):
+    end = day.words("blue", .10, .170, (4, 7), .092, .0050)
+    day.path("blue", [(.11 + (end - .16) * k / 8., .205) for k in range(9)], .0042, .0018)
+    for k, letters in enumerate(((5, 3), (4, 5), (7, 4), (5,), (6, 2, 4), (6,))):
+        y = .325 + .126 * k
+        day.path("black", [(.112, y - .020), (.134, y - .021)], .0052, .0010)
+        end = day.words("black", .185, y, letters, .062)
+        if k == 3: day.path("red", [(.190 + (end - .22) * j / 7., y + .024) for j in range(8)], .0038, .0012)
+    for x, y, letters in ((1.02, .150, (5,)), (1.02, .420, (3, 3)), (1.02, .690, (6,))):
         day.box("blue", x, y, .360, .135, .0036)
-        day.words("blue", x + .045, y + .092, text, .050)
+        day.words("blue", x + .055, y + .092, letters, .058)
     for y in (.285, .555): day.path("blue", [(1.200, y + .027 * k) for k in range(6)], .0036, .0012)
-    day.words("green", 1.045, .905, "3 COPIES", .046)
+    day.words("green", 1.045, .910, (2, 6), .054)
     day.path("black", [(1.600, .14), (1.602, .40), (1.600, .62), (1.601, .800)], .0036, .0010)
     day.path("black", [(1.600, .800), (1.80, .802), (2.05, .800), (2.290, .803)], .0036, .0010)
     for k, high in enumerate((.30, .42, .37, .53)):
         x = 1.655 + .160 * k
         day.box(("red", "blue", "green", "black")[k], x, .800 - high, .096, high, .0034)
         for j in range(int(high / .052)): day.path(("red", "blue", "green", "black")[k], [(x + .012, .785 - .050 * j), (x + .086, .755 - .050 * j)], .0024, .0014)
-        day.words("black", x + .006, .872, f"Q{k + 1}", .040)
-    day.words("black", 1.660, .190, "FORMS PER WEEK", .038)
+        day.path("black", [(x + .048, .806), (x + .049, .826)], .0034, .0008)
+    day.words("black", 1.660, .190, (5, 3, 5), .046)
     x, y, w, h = CELLS["written"][0]
     ground = enamel(w, h, (224, 226, 220), 10)
     put("written", board(day, board(ghost, ground, .10, .7), .93, .42))
@@ -282,28 +301,31 @@ def written_on(colour, bump):
     put("clean", enamel(w, h, (224, 226, 220), 9))
     # The pad: heavier pens on paper that has come through a little.
     pad = Hand("flip", 8)
-    pad.words("red", .060, .105, "GOALS", .046, .0034)
-    pad.path("red", [(.064 + .035 * k, .124) for k in range(9)], .0024, .0008)
-    for k, (ink, text) in enumerate((("black", "FEWER ERRORS"), ("blue", "FILE DAILY"), ("black", "RETURN CALLS"), ("blue", "LABEL BOXES"), ("black", "DATE ALL FORMS"))):
-        y = .205 + .068 * k
+    end = pad.words("red", .060, .105, (6,), .054, .0036)
+    pad.path("red", [(.064 + (end - .09) * k / 8., .126) for k in range(9)], .0024, .0008)
+    for k, (ink, letters) in enumerate((("black", (5, 6)), ("blue", (4, 5)), ("black", (6, 4)), ("blue", (5, 5)), ("black", (4, 3, 5)))):
+        y = .207 + .068 * k
         pad.path(ink, [(.070, y - .012), (.074, y - .012)], .0052, .0004)
-        pad.words(ink, .096, y, text, .030, .0022)
+        pad.words(ink, .096, y, letters, .036, .0024)
     cx, cy, r = .440, .690, .115
     ring = [(cx + r * math.cos(math.radians(a)) * (1. + .02 * math.sin(a * .03)), cy + r * math.sin(math.radians(a))) for a in range(-95, 272, 12)]
     pad.path("blue", ring, .0026, .0010)
     for a in (-90., 54., 180.): pad.path("blue", [(cx, cy), (cx + .5 * r * math.cos(math.radians(a)), cy + .5 * r * math.sin(math.radians(a))), (cx + r * math.cos(math.radians(a)), cy + r * math.sin(math.radians(a)))], .0026, .0010)
-    for a, text in ((-20., "40"), (115., "35"), (225., "25")): pad.words("black", cx + .58 * r * math.cos(math.radians(a)) - .018, cy + .58 * r * math.sin(math.radians(a)) + .010, text, .024, .0019)
+    for j in range(-2, 11):                                                   # one part hatched, inside its lines
+        line = [(u, .9 * u - .017 * j) for u in (.004 * k for k in range(1, 28))]
+        line = [(cx + u, cy + v) for u, v in line if math.hypot(u, v) < r * .90 and v < u * .95 and u > .008]
+        if len(line) > 2: pad.path("blue", (line[0], line[len(line) // 2], line[-1]), .0016, .0006)
     x, y, w, h = CELLS["flip"][0]
     paper = np.ones((h, w, 3), np.float32) * np.array((229., 226., 214.), np.float32) * (1. - .030 * cloud(w, h, 50))[..., None]
     through = np.asarray(Image.fromarray((pad.small("black") * 255).astype(np.uint8)).transpose(Image.FLIP_LEFT_RIGHT).filter(ImageFilter.GaussianBlur(3))).astype(np.float32) / 255.
     put("flip", board(pad, paper - through[..., None] * 9., .95, .22))
     # Slate: yesterday's chalk wiped into clouds, a few words that were left.
     slate = Hand("chalk", 13)
-    slate.words("chalk", .16, .200, "THURS. 1-3", .085, .0060)
-    slate.path("chalk", [(.17 + .08 * k, .245) for k in range(8)], .0045, .0020)
-    for k, text in enumerate(("FORMS", "MAIL ROOM", "SUPPLIES")): slate.words("chalk", .20, .420 + .170 * k, text, .070, .0050)
+    end = slate.words("chalk", .16, .205, (5, 4), .100, .0062)
+    slate.path("chalk", [(.17 + (end - .24) * k / 7., .250) for k in range(8)], .0045, .0020)
+    for k, letters in enumerate(((5,), (4, 4), (7,))): slate.words("chalk", .20, .425 + .170 * k, letters, .084, .0052)
     faint = Hand("chalk", 17)
-    for k, text in enumerate(("INVENTORY", "JAN-JUN", "FILING")): faint.words("chalk", 1.15 + .12 * k, .330 + .260 * k, text, .100, .0070)
+    for k, letters in enumerate(((8,), (3, 4), (6,))): faint.words("chalk", 1.15 + .12 * k, .330 + .260 * k, letters, .116, .0072)
     x, y, w, h = CELLS["chalk"][0]
     ground = np.ones((h, w, 3), np.float32) * np.array((44., 62., 53.), np.float32) * (1. - .14 * cloud(w, h, 30))[..., None]
     veil = np.clip(.16 * cloud(w, h, 70) + .14 * cloud(w, h, 21) - .06, 0., 1.)
@@ -312,11 +334,10 @@ def written_on(colour, bump):
     ground += (np.array((186., 190., 182.), np.float32) - ground) * np.clip(veil + wiped * .30, 0., .5)[..., None]
     INK["chalk"] = (214, 214, 204)
     put("chalk", board(slate, board(faint, ground, .16, .8), .80, .60))
-    # Four cards for the places at the course tables, each lettered with a felt pen inside its printed line.
-    for k, text in enumerate(SEATS):
-        card, cap = Hand(f"seat{k}", 31 + k), .027
-        long = cap * sum(.42 if c == " " else GLYPHS[c][0] + .23 for c in text)
-        card.words("black", .100 - long / 2., .050, text, cap, .0019)
+    # Four cards for the places at the course tables, each with a name in felt pen inside its printed line, as people sign.
+    for k, letters in enumerate(SEATS):
+        card = Hand(f"seat{k}", 31 + k)
+        card.words("black", .100 - .0155 * sum(letters) / 1.9 - .010, .048, letters, .034, .0019)
         x, y, w, h = CELLS[f"seat{k}"][0]
         sheet = np.ones((h, w, 3), np.float32) * np.array((231., 228., 217.), np.float32)
         for box in ((slice(4, 6), slice(4, w - 4)), (slice(h - 6, h - 4), slice(4, w - 4)), (slice(4, h - 4), slice(4, 6)), (slice(4, h - 4), slice(w - 6, w - 4))): sheet[box] = (62., 86., 152.)

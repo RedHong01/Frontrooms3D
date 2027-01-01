@@ -138,8 +138,9 @@ bool FFrontRoomsOfficeTerminalSetupTest::RunTest(const FString& Parameters)
         Furnished.ContainsByPredicate([&](const auto& Item)
         {
             const auto& Part = *Item;
+            const UStaticMesh* Mesh = Part.GetStaticMesh();       // a part may stand there before its mesh is set
             const FVector At = Part.GetRelativeLocation();
-            return Part.GetStaticMesh()->GetName().StartsWith(TEXT("Kit_PCDesktop_")) &&
+            return Mesh && Mesh->GetName().StartsWith(TEXT("Kit_PCDesktop_")) &&
                 FVector::DistSquared2D(At, CrtLocation) < .01 && FMath::IsNearlyEqual(At.Z, 74., .01);
         }));
     TestTrue(TEXT("P5 stand-box size and height match the authored clearance"),

@@ -253,7 +253,6 @@ def bucket(kit, lv):
         # Black print on both long sides, on the slope of the wall.
         half = .1305 + (.142 - .046) * math.tan(lean) + .0006
         out = Matrix.Translation((BUCKET - .012, y * half, FLOOR + .142)) @ Matrix.Rotation(0. if y < 0 else math.pi, 4, "Z") @ Matrix.Rotation(math.pi / 2. + lean, 4, "X")
-        if lv < 2: words(kit, "bucket print", "CAUTION", .050, out, BLACK, lv, 1.04)
 
 
 def wringer(kit, lv):
@@ -471,8 +470,6 @@ def floor_sign(kit, lv):
     mesh = bmesh.new()
     mesh.faces.new([mesh.verts.new(print_ @ (p + Vector((0., -.034, 0.)))) for p in slot])
     kit._new_object("sign slot", mesh, BLACK, "metres", "xz")
-    words(kit, "sign print", "CAUTION", .040, print_ @ Matrix.Translation((0., -.092, .0002)), BLACK, lv, 1.02)
-    words(kit, "sign print", "WET\nFLOOR", .066, print_ @ Matrix.Translation((0., -.475, .0002)), BLACK, lv, 1.)
     # A warning triangle.
     mesh = bmesh.new()
     big, small = [Vector((.092 * math.cos(math.radians(a)), .092 * math.sin(math.radians(a)) - .262, .0002)) for a in (90., 210., 330.)], []
