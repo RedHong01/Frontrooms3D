@@ -419,9 +419,15 @@ class Kit:
             ref = Vector((0, 0, 1)) if abs(tangent.z) < 0.9 else Vector((1, 0, 0))
             side = tangent.cross(ref).normalized()
             up = side.cross(tangent).normalized()
+            # Where the reference changes, the ring starts elsewhere round the tube. Joined so, the skin crosses the axis
+            # and the tube is pinched off: start at the corner that follows the last ring's first one.
+            turn = 0
+            if rings:
+                was = (rings[-1][0].co - pts[k - 1]).normalized()
+                turn = max(range(verts), key=lambda i: (side * math.cos(2 * math.pi * i / verts) + up * math.sin(2 * math.pi * i / verts)).dot(was))
             ring = []
             for i in range(verts):
-                a = 2 * math.pi * i / verts
+                a = 2 * math.pi * (i + turn) / verts
                 ring.append(bm.verts.new(p + (side * math.cos(a) + up * math.sin(a)) * radius))
             rings.append(ring)
         for a, b in zip(rings, rings[1:]):
