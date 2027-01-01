@@ -94,8 +94,9 @@ follow the model.
 32 pictures in `Resources/Surfaces/Textures` come from there too: the
 plastics, the black, brown and putty steel, `PaintedMetal_N`,
 `DoorVeneer_S`, `Run_SoffitPaint`, `Prop_PaperAtlas` and `Prop_CopierPanel`.
-The boards, the flip chart and the name cards in the atlas carry strokes, no
-words (`research/narrative/95_world_text_localization.md`).
+The boards, the flip chart and the name cards in the atlas carry drawings and
+a running hand that nobody can read, no words, times or sums
+(`research/narrative/95_world_text_localization.md`).
 `gen_structures_g3a2.py` would write the old paper atlas back under the new
 models and `gen_props.py` the old copier sheet; `import_cc0_textures.py`,
 `gen_surfaces.py` and `gen_door_wood.py` do the same to the others.
@@ -112,6 +113,8 @@ models and `gen_props.py` the old copier sheet; `import_cc0_textures.py`,
 - **Levels.** A level ends where nobody sees the change to the next one: under
   6 pixels or 1 % of the model's box on 1280 x 720, at LOD bias 1 and 2.
   Where it shows all the way, the nearest level stays until the cull.
+  `Kit_ChairDolly8` keeps its 4 and 20 m, which `FrontRoomsRunRigTests`
+  holds.
 - **Phones.** Where the new model is clearly heavier, an import for iOS,
   Android or WebGL draws the former one from `Assets/PhoneKits`, so the
   phone tier weighs what it did. Delete a model there and phones get the
