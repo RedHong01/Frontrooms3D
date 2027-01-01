@@ -1,0 +1,911 @@
+# Русский. AI draft 2026-10-30, needs a native check before a public release (D4). English, tab, translation, tab, note. research/localization/README.md
+2 CLOSE DOORS BEHIND YOU.	2 ЗАКРЫВАЙТЕ ЗА СОБОЙ ДВЕРИ.	TEXT panel
+30 FPS saves battery and heat; 60 FPS moves more smoothly.	30 FPS экономит батарею и меньше греет; 60 FPS даёт более плавную картинку.
+4 EXIT BY STAIR, ONE FLOOR DOWN.	4 ВЫХОДИТЕ ПО ЛЕСТНИЦЕ, НА ЭТАЖ НИЖЕ.	TEXT panel
+4 STAIR DOORS ARE LOCKED. KEY AT SECURITY DESK.	4 ДВЕРИ НА ЛЕСТНИЦУ ЗАПЕРТЫ. КЛЮЧ НА ПОСТУ ОХРАНЫ.	TEXT panel
+AGAIN TO RESET	ЕЩЁ РАЗ ДЛЯ СБРОСА
+ALSO	ТАКЖЕ
+ALWAYS	ВСЕГДА
+AMBIENT OCCLUSION	ФОНОВОЕ ЗАТЕНЕНИЕ
+ANTI-ALIASING	СГЛАЖИВАНИЕ
+ARRIVE	ПРИБЫВАЕТ
+ARROW KEYS	СТРЕЛКИ
+ASSIST	ПОМОЩЬ
+AUTO	АВТО
+AUTO draws at the window's full size. FIXED lets you draw at a share of it.	АВТО рисует в полном размере окна. ФИКС. позволяет задать долю от этого размера.	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was АВТО рисует в полном размере окна. ФИКС. позволяет рисовать в его доле.
+AUTO draws every screen at about the same number of pixels: less on big displays such as the iPhone Duo's inner one. FIXED lets you set it.	АВТО рисует каждый экран примерно с одинаковым числом пикселей, поэтому на больших дисплеях вроде внутреннего экрана iPhone Duo доля меньше. ФИКС. позволяет задать её самому.	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was АВТО рисует каждый экран примерно с одним числом пикселей: меньше на больших дисплеях вроде внутреннего экрана iPhone Duo. ФИКС. позволяет задать его самому.
+AWAY	ДАЛЕКО
+BACK	НАЗАД
+BACK TO DEFAULT	ВЕРНУТЬ ПО УМОЛЧАНИЮ
+BALANCED	БАЛАНС
+BATTERY	БАТАРЕЯ
+BEYOND BREAK: NOT TO SCALE	ЗА ЛИНИЕЙ РАЗРЫВА: БЕЗ МАСШТАБА	TEXT panel
+BLOOM	СВЕЧЕНИЕ
+BREAK	РАЗБИТЬ
+BREAK GLASS	РАЗБИТЬ СТЕКЛО
+BROKEN	СЛОМАНО
+BUTTON	КНОПКА
+CAMERA MOTION	ТРЯСКА КАМЕРЫ
+CANCEL	ОТМЕНА
+CAPTIONS	СУБТИТРЫ
+CAUGHT	ПОЙМАН
+CHANGE	ИЗМЕНИТЬ
+CHASE	ПРЕСЛЕДУЕТ
+CHOSEN	ВЫБРАНО
+CLICK THE PICTURE OR PRESS SPACE TO SEE IT FULL SCREEN	ЩЁЛКНИТЕ ПО КАРТИНКЕ ИЛИ НАЖМИТЕ ПРОБЕЛ, ЧТОБЫ УВИДЕТЬ ЕЁ НА ВЕСЬ ЭКРАН
+CLOSE-UPS	КРУПНЫЙ ПЛАН
+CLOSER	БЛИЖЕ
+COMFORT	КОМФОРТ
+CONTROLS	УПРАВЛЕНИЕ
+CONTROLS OPACITY	НЕПРОЗРАЧНОСТЬ КНОПОК	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "ПЛОТНОСТЬ КНОПОК"
+CONTROLS SIZE	РАЗМЕР КНОПОК
+CUSTOM	СВОЁ
+Captions for its steps and the other sounds that matter, with where each one comes from.	Субтитры для его шагов и других важных звуков, с указанием, откуда идёт каждый.
+Caught in {0}.	Пойман: {0}.
+DEFAULTS	ВСЁ ПО УМОЛЧАНИЮ
+DEFAULTS?	ВСЁ ПО УМОЛЧАНИЮ?
+DETAIL	ДЕТАЛИ
+DOORS IT BROKE	ДВЕРЕЙ СЛОМАЛО ОНО	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was ДВЕРЕЙ СЛОМАНО
+DORMANT	ДРЕМЛЕТ
+DRAG	ПРОВЕСТИ	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was СВАЙП
+DRAG  ·  TURN	ПРОВЕСТИ  ·  ПОВОРОТ	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was СВАЙП  ·  ПОВОРОТ; close-up hint, whole line
+DRAG · LOOK	ПРОВЕСТИ · ОБЗОР
+Keys, locks and anything you can read. At a window, hold it to break the glass; BREAK GLASS on the CONTROLS page can make that a tap.	Ключи, замки и всё, что можно прочитать. У окна удерживайте, чтобы разбить стекло; пункт РАЗБИТЬ СТЕКЛО на странице УПРАВЛЕНИЕ меняет это на нажатия.	signed 叙事设计 90 K5; AI draft 2026-11-01
+Drag on the look side of the screen to turn your head.	Проведите по стороне обзора на экране, чтобы повернуть голову.
+Dragging up looks down.	Движение пальца вверх — взгляд вниз.	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was Свайп вверх смотрит вниз.
+Draws the picture at this share of the screen, then scales it up. Lower is smoother and softer; text and the HUD stay sharp.	Рисует картинку в этой доле разрешения экрана, затем растягивает её. Чем ниже, тем плавнее и мягче; текст и интерфейс остаются чёткими.	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was Рисует картинку в этой доле экрана, затем растягивает её. Ниже значит плавнее и мягче; текст и HUD остаются чёткими.
+END RUN	ЗАКОНЧИТЬ ЗАБЕГ
+END THIS RUN?	ЗАКОНЧИТЬ ЗАБЕГ?
+ESC  RESUME	ESC  ПРОДОЛЖИТЬ
+ESC ALWAYS PAUSES AND GOES BACK	ESC ВСЕГДА ДЛЯ ПАУЗЫ И ВОЗВРАТА	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was ESC ВСЕГДА ПАУЗА И НАЗАД
+EVACUATION PLAN · LEVEL 0	ПЛАН ЭВАКУАЦИИ · ЭТАЖ 0	TEXT panel, placard title
+EXAMINE	ОСМОТРЕТЬ
+EXAMINE KEY	ОСМОТРЕТЬ КЛЮЧ
+EXIT (over the stair door)	ВЫХОД (над дверью на лестницу)	TEXT panel; the sign says the word of the language (95 §1, Red 2026-11-03)
+EXIT (over the stair door, padlocked)	ВЫХОД (над дверью на лестницу, на навесном замке)	TEXT panel; the sign says the word of the language (95 §1, Red 2026-11-03)
+Every key and button the game uses, drawn on a keyboard and a mouse. Choose one to read what it does, or to change its key.	Все клавиши и кнопки игры на рисунке клавиатуры и мыши. Выберите одну, чтобы узнать, что она делает, или переназначить её.
+FIXED	ФИКС.
+FLOATING	ПЛАВАЮЩИЙ
+FLOATING starts the stick where your thumb lands; FIXED keeps it in one place.	ПЛАВАЮЩИЙ: стик появляется под большим пальцем. ФИКС.: стик всегда на одном месте.
+FOLLOW	СЛЕДОВАТЬ
+FOLLOW: while iOS Low Power Mode is on, the game drops to 30 FPS and LOW. IGNORE keeps your settings.	СЛЕДОВАТЬ: в режиме энергосбережения iOS игра переходит на 30 FPS и НИЗКОЕ качество. ИГНОРИРОВАТЬ: ваши настройки остаются.
+FORWARD	ВПЕРЁД
+FRAME COST	НАГРУЗКА
+FRAME RATE	FPS
+FRAME RATE NOW	ЧАСТОТА СЕЙЧАС
+FREE	СВОБОДНО
+FRONT ROOMS	FRONT ROOMS
+GAMEPLAY	ИГРА
+GESTURES	ЖЕСТЫ
+GLASS BROKEN  /  WALK INTO THE FRAME TO CLIMB THROUGH	СТЕКЛО РАЗБИТО  /  ШАГНИТЕ В ПРОЁМ, ЧТОБЫ ПРОЛЕЗТЬ	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was СТЕКЛО РАЗБИТО  /  ЗАЙДИТЕ В РАМУ, ЧТОБЫ ПРОЛЕЗТЬ
+GLASS BROKEN  /  WALK INTO THE FRAME\nTO CLIMB THROUGH	СТЕКЛО РАЗБИТО  /  ШАГНИТЕ В ПРОЁМ,\nЧТОБЫ ПРОЛЕЗТЬ	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was СТЕКЛО РАЗБИТО  /  ЗАЙДИТЕ В РАМУ,\nЧТОБЫ ПРОЛЕЗТЬ
+SASH OPEN  /  WALK INTO THE FRAME TO CLIMB THROUGH	ОКНО ОТКРЫТО  /  ШАГНИТЕ В ПРОЁМ, ЧТОБЫ ПРОЛЕЗТЬ	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was ОКНО ОТКРЫТО  /  ЗАЙДИТЕ В РАМУ, ЧТОБЫ ПРОЛЕЗТЬ; signed 叙事设计 90 s3; AI draft 2026-11-01
+SASH OPEN  /  WALK INTO THE FRAME\nTO CLIMB THROUGH	ОКНО ОТКРЫТО  /  ШАГНИТЕ В ПРОЁМ,\nЧТОБЫ ПРОЛЕЗТЬ	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was ОКНО ОТКРЫТО  /  ЗАЙДИТЕ В РАМУ,\nЧТОБЫ ПРОЛЕЗТЬ; signed 叙事设计 90 s3; AI draft 2026-11-01
+GRAPHICS	ГРАФИКА
+GYRO LOOK	ОБЗОР ГИРОСКОПОМ
+HAPTICS	ВИБРАЦИЯ
+HDR RENDER	HDR-РЕНДЕР
+HIGH	ВЫСОКОЕ
+HOLD	ДЕРЖАТЬ
+HOLD AT GLASS: BREAK IT	ДЕРЖАТЬ У СТЕКЛА: РАЗБИТЬ
+HOLD USE	ДЕРЖАТЬ
+HOLD USE · BREAK GLASS	ДЕРЖАТЬ · РАЗБИТЬ СТЕКЛО
+HOLD keeps USE down to break a pane. TAP banks a little progress per tap, never faster than holding.	ДЕРЖАТЬ: удерживайте ДЕЙСТВИЕ, чтобы разбить стекло. НАЖИМАТЬ: каждое нажатие даёт немного прогресса, но не быстрее удержания.
+HOLD keeps {0} down to break a pane. TAP banks a little progress per tap, never faster than holding.	ДЕРЖАТЬ: удерживайте {0}, чтобы разбить стекло. НАЖИМАТЬ: каждое нажатие даёт немного прогресса, но не быстрее удержания.
+HOLD {0}	ДЕРЖАТЬ {0}
+HOLD · FORWARD ONLY	ДЕРЖАТЬ · ТОЛЬКО ВПЕРЁД
+HOLD · UNHEARD	ДЕРЖАТЬ · НЕ СЛЫШНО
+HUNT	ОХОТИТСЯ
+Higher is smoother but costs battery and heat. 40 FPS is a steady middle step here; iOS drops 120 in Low Power Mode or when hot.	Чем выше, тем плавнее, но больше расход батареи и нагрев. 40 FPS здесь — устойчивая середина; в режиме энергосбережения или при нагреве iOS отключает 120.	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was Выше значит плавнее, но больше расход батареи и нагрев. 40 FPS здесь устойчивая середина; в режиме энергосбережения или при нагреве iOS отключает 120.
+Hold it to run, forward only. Running is loud: it carries further than a walk.	Удерживайте, чтобы бежать, только вперёд. Бег громкий: его слышно дальше, чем шаг.	signed 叙事设计 90 K2; AI draft 2026-11-01
+Hold it to walk slowly. Slow steps are not heard; a normal walk is. A door still makes a sound.	Удерживайте, чтобы идти медленно. Медленные шаги не слышны; обычный шаг слышен. Дверь всё равно издаёт звук.	signed 叙事设计 90 K1; AI draft 2026-11-01
+How far the view turns for each point you drag. 100% turns 0.20° per point.	Насколько поворачивается обзор на каждый пункт движения пальца. 100% — это 0,20° на пункт.	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was Насколько поворачивается обзор на каждый пункт свайпа. 100% это 0,20° на пункт.
+How much close-ups, shakes and dips move the camera. OFF keeps the view still; everything still happens.	Насколько крупные планы, тряска и наклоны двигают камеру. ВЫКЛ.: вид неподвижен, а всё остальное происходит как обычно.	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was Насколько крупные планы, тряска и просадки двигают камеру. ВЫКЛ.: вид неподвижен, а всё остальное происходит как обычно.
+How sharp shadows are and how far they reach. LOW draws coarser shadows that end sooner.	Насколько чёткие тени и как далеко они видны. НИЗКОЕ: тени грубее и заканчиваются раньше.
+How solid the empty controls look. A control that carries a word stays solid.	Насколько непрозрачны пустые кнопки. Кнопка со словом всегда остаётся непрозрачной.	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was Насколько плотными выглядят пустые кнопки. Кнопка со словом всегда остаётся плотной.
+How the smaller picture is scaled up to the screen. SHARP restores edges (FSR 1); SOFT is a plain, smooth scale.	Как меньшая картинка растягивается на экран. РЕЗКО восстанавливает края (FSR 1); МЯГКО — это простое плавное растяжение.	signed 叙事设计 2026-12-11 (50 §7), ru dash: МЯГКО — это
+IGNORE	ИГНОРИРОВАТЬ
+IN A CLOSE-UP	КРУПНЫЙ ПЛАН
+IN CASE OF ALARM	ПРИ ТРЕВОГЕ	TEXT panel, region head
+IN USE	ЗАНЯТО
+INSIDE THE RING	ВНУТРИ КОЛЬЦА
+INVERT LOOK	ИНВЕРСИЯ ОБЗОРА
+IT  /  BREAKING DOOR	ОНО  /  ЛОМАЕТ ДВЕРЬ
+IT  /  {0}	ОНО  /  {0}
+IT  {0} M	ОНО  {0} М
+In a close-up, each turn of the wheel zooms one step.	В крупном плане каждый щелчок колеса — шаг зума.
+In a close-up, this fills the screen with what you are looking at, and again goes back.	В крупном плане показывает предмет на весь экран, ещё раз — обратно.
+In the pause, ends the run and goes straight back to the title; nothing asks first. Once you are caught, the same key is TRY AGAIN.	В паузе заканчивает забег и сразу возвращает в главное меню, ничего не спрашивая. Если вас поймали, та же клавиша — ЕЩЁ РАЗ.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "В паузе заканчивает забег и сразу возвращает на заставку, ничего не спрашивая. Если вас поймали, та же клавиша — ЕЩЁ РАЗ."; signed 叙事设计 90 K3; AI draft 2026-11-01
+KEY	КЛАВИША
+KEYBOARD & MOUSE	КЛАВИАТУРА И МЫШЬ
+KEYS	КЛАВИШИ
+KEYS TAKEN	КЛЮЧЕЙ ВЗЯТО
+Keep the stick inside its ring: you walk slowly, and slow steps are not heard.	Держите стик внутри кольца: вы идёте медленно, и таких шагов не слышно.	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was Держите стик внутри кольца: вы идёте медленно, и такие шаги не слышно.
+LANGUAGE	ЯЗЫК
+LAYOUT	РАСКЛАДКА
+LEGEND	УСЛОВНЫЕ ОБОЗНАЧЕНИЯ	TEXT panel, region head
+LEVEL 0	ЭТАЖ 0
+LEVEL 0 · SHEET A-2 OF 4 · PRINTED 11/89	ЭТАЖ 0 · ЛИСТ A-2 ИЗ 4 · НАПЕЧАТАНО 11/89	TEXT panel
+LEVEL 4 / OFFICE	ЭТАЖ 4 / ОФИС
+LEVEL B{0}	ЭТАЖ B{0}
+LISTEN	СЛУШАЕТ
+LOCKED	ЗАПЕРТО
+LOOK	СМОТРЕТЬ	Both senses: the camera control and the close-up prompt E  ·  LOOK
+LOOK SPEED	ЧУВСТВИТЕЛЬНОСТЬ
+LOW	НИЗКОЕ
+LOW POWER MODE	ЭНЕРГОСБЕРЕЖЕНИЕ
+Lamp strobes become soft dips and dead tubes stop blinking. It reduces flashing; some bright changes remain.	Резкое мигание ламп сменяется мягким затуханием, а неисправные лампы перестают мерцать. Вспышек меньше, но часть резких перепадов яркости остаётся.	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was Стробоскоп ламп становится мягким затуханием, а мёртвые лампы перестают мигать. Вспышек меньше, но часть резких перепадов яркости остаётся.
+MAX	МАКС.
+MEDIUM	СРЕДНЕЕ
+MOUSE  ·  TURN	МЫШЬ  ·  ПОВОРОТ	close-up hint, whole line
+MOVE	ДВИЖЕНИЕ
+MOVE        DRAG · LOOK\nUSE · DOOR        HOLD USE · BREAK GLASS	ДВИЖЕНИЕ        ПРОВЕСТИ · ОБЗОР\nДЕЙСТВИЕ · ДВЕРЬ        ДЕРЖАТЬ · РАЗБИТЬ СТЕКЛО
+MOVE BACK	ИДТИ НАЗАД
+MOVE FORWARD	ИДТИ ВПЕРЁД
+MOVE LEFT	ИДТИ ВЛЕВО
+MOVE RIGHT	ИДТИ ВПРАВО
+# 叙事设计 2026-12-17 (TR16 one name for the goal and the lock says where its key is; TR19 the take line; research/tutorial/20_requests.md). Replaces NEEDS STAIR KEY and OPENS THE STAIR DOOR (both retired). UNSIGNED (叙事设计 12-17, Red L4): AI draft for 本地化 to review; English signed 叙事设计 12-17.
+OPENS EXIT · STAIR A	ОТКРЫВАЕТ ВЫХОД · ЛЕСТНИЦА A	UNSIGNED (叙事设计 12-17, Red L4): AI draft for 本地化 to review; English signed 叙事设计 12-17; TR16 (research/tutorial/20_requests.md): the stair key's HUD panel, line 2 (FrontRoomsKeyHud.Strings.PanelMeta), was OPENS THE STAIR DOOR; EXIT and STAIR A as the door shows them (the sign over it, the plate on its leaf), each as its own row translates it (EXIT, STAIR A)
+STAIR KEY AT SECURITY DESK	КЛЮЧ ОТ ЛЕСТНИЦЫ НА ПОСТУ ОХРАНЫ	UNSIGNED (叙事设计 12-17, Red L4): AI draft for 本地化 to review; English signed 叙事设计 12-17; TR16: line 2 on the locked EXIT without the stair key on LEVEL 0 (FrontRoomsKeyHud.NeedsKeyFor), and the map's one-line prompt after LOCKED (FrontRoomsMapWorld.LockedNeedsStairKey); was NEEDS STAIR KEY; SECURITY DESK and the word order as in KEY AT SECURITY DESK
+STAIR KEY AT THIS FLOOR'S SECURITY DESK	КЛЮЧ ОТ ЛЕСТНИЦЫ НА ПОСТУ ОХРАНЫ ЭТОГО ЭТАЖА	UNSIGNED (叙事设计 12-17, Red L4): AI draft for 本地化 to review; English signed 叙事设计 12-17; TR16: the same line on a B floor, where each floor's stair key hangs at its own desk (FrontRoomsKeyHud.NeedsKeyFor); THIS FLOOR as in THIS FLOOR MAY DIFFER FROM PLAN
+SILENT ALARM TRIPPED	СРАБОТАЛА ТИХАЯ ТРЕВОГА	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was СРАБОТАЛА БЕЗЗВУЧНАЯ СИГНАЛИЗАЦИЯ; UNSIGNED (叙事设计 12-17, Red L4): AI draft for 本地化 to review; English signed 叙事设计 12-17; TR19: the stair key panel's line 2 for 4 s after each take, every floor, then OPENS EXIT · STAIR A (FrontRoomsKeyHud.Strings.TakeLine); the take is a silent alarm's call; the alarm-log voice and verb of the caught card's ALARM: DOOR ALARM TRIPPED and ALARM: STAIR KEY REMOVED
+NEEDS THIS ZONE'S KEY	НУЖЕН КЛЮЧ ОТ ЭТОЙ ЗОНЫ	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was НУЖЕН КЛЮЧ ЭТОЙ ЗОНЫ
+NO REENTRY (the door into this floor)	ВХОДА НЕТ (дверь на этот этаж)	TEXT panel
+NOW	СЕЙЧАС
+O  SETTINGS	O  НАСТРОЙКИ
+OCCUPANT ACCOUNTED FOR	ПОСЕТИТЕЛЬ УЧТЁН	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "ЖИЛЕЦ УЧТЁН"
+OFF	ВЫКЛ.
+ON	ВКЛ.
+ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.	ПРИ ТРЕВОГЕ ДЕЖУРНЫЙ ПО ЭТАЖУ ПРОВЕРЯЕТ КАЖДОЕ ПОМЕЩЕНИЕ.	TEXT panel; FLOOR WARDEN is the story's word, keep it plain
+ON THIS DEVICE	НА ЭТОМ УСТРОЙСТВЕ
+OPEN	ОТКРЫТЬ
+OPEN DOOR	ОТКРЫТЬ ДВЕРЬ
+On the title screen, starts the run.	В главном меню начинает забег.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "На заставке начинает забег."
+PAST THE RING · RUN	ЗА КОЛЬЦОМ · БЕГ
+PAUSE · BACK	ПАУЗА · НАЗАД
+PAUSED	ПАУЗА
+PEEK	ЗАГЛЯНУТЬ
+PLAN	ПЛАН	TEXT panel, region head
+PRESET	ПРЕСЕТ
+PRESS A KEY	НАЖМИТЕ КЛАВИШУ
+PRESS A KEY OR A MOUSE BUTTON     ESC  CANCEL	НАЖМИТЕ КЛАВИШУ ИЛИ КНОПКУ МЫШИ     ESC  ОТМЕНА
+PRESS SPACE TO START	ПРОБЕЛ — НАЧАТЬ
+PRESS {0} TO START	{0} — НАЧАТЬ
+PREVIEW	ПРОСМОТР
+PREVIEW  ·  TAP ANYWHERE TO RETURN	ПРОСМОТР  ·  НАЖМИТЕ, ЧТОБЫ ВЕРНУТЬСЯ	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was ПРЕДПРОСМОТР  ·  НАЖМИТЕ, ЧТОБЫ ВЕРНУТЬСЯ
+Pauses the run and opens this page; Esc again goes back to the game. In a close-up it steps back; on a page like this one it goes back a level.	Ставит забег на паузу и открывает эту страницу; ещё раз Esc — обратно в игру. В крупном плане делает шаг назад; на такой странице — уровень вверх.
+Press the key for {0}, then LEFT, BACK and RIGHT. Esc stops; the keys already set stay.	Нажмите клавишу для «{0}», затем ВЛЕВО, НАЗАД и ВПРАВО. Esc прерывает; заданные клавиши остаются.
+Press the key for {0}. Esc stops; the keys already set stay.	Нажмите клавишу для «{0}». Esc прерывает; заданные клавиши остаются.
+Press the key or mouse button you want for {0}. Esc cancels; it keeps {1}.	Нажмите клавишу или кнопку мыши для «{0}». Esc отменяет; останется {1}.
+Push the stick to walk; past its ring you run.	Отклоните стик, чтобы идти; за кольцом вы бежите.	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was Толкните стик, чтобы идти; за кольцом вы бежите.
+Puts every graphics row back to this device's default. Press twice to confirm.	Возвращает все настройки графики к значениям по умолчанию для этого устройства. Нажмите дважды, чтобы подтвердить.
+QUALITY	КАЧЕСТВО
+QUIT TO TITLE	В ГЛАВНОЕ МЕНЮ
+READ	ЧИТАТЬ
+READ PLAN	ЧИТАТЬ ПЛАН
+READ SCREEN	ЧИТАТЬ ЭКРАН
+READ SIGN	ЧИТАТЬ ТАБЛИЧКУ
+REDUCE FLASHING	МЕНЬШЕ ВСПЫШЕК
+RENDER SCALE	МАСШТАБ РЕНДЕРА
+RESET	СБРОС
+RESET GRAPHICS	СБРОС ГРАФИКИ
+RESOLUTION	РАЗРЕШЕНИЕ
+RESTART	ЗАНОВО
+RESUME	ПРОДОЛЖИТЬ
+RIGHT SHIFT (LOCKED)	ПРАВЫЙ SHIFT (ЗАКРЕПЛЁН)
+RIGHT STICK  ·  TURN	ПРАВЫЙ СТИК  ·  ПОВОРОТ
+RIGHT {0} (LOCKED)	ПРАВЫЙ {0} (ЗАКРЕПЛЁН)
+RUN	БЕГ
+RUN BUTTON	КНОПКА БЕГА
+Renders light with high dynamic range before the film look. OFF is plain SDR.	Рендерит свет с высоким динамическим диапазоном перед обработкой под киноплёнку. ВЫКЛ.: обычный SDR.	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was Рендерит свет с высоким динамическим диапазоном перед киношной обработкой. ВЫКЛ.: обычный SDR.
+SCROLL  ·  CLOSER	КОЛЕСО  ·  БЛИЖЕ	close-up hint, whole line; keep the spaces around the dot
+SEARCH	ИЩЕТ
+SECURITY DESK	ПОСТ ОХРАНЫ	TEXT panel
+SETTINGS	НАСТРОЙКИ
+SHADOWS	ТЕНИ
+SHARP	РЕЗКО
+SHUT	ЗАКРЫТЬ
+SHUT DOOR	ЗАКРЫТЬ ДВЕРЬ
+SLOW	МЕДЛЕННО
+SLOW · UNHEARD	МЕДЛЕННО · НЕ СЛЫШНО
+SOFT	МЯГКО
+SPACE OR ENTER · TITLE	ПРОБЕЛ ИЛИ ENTER · ГЛАВНОЕ МЕНЮ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "ПРОБЕЛ ИЛИ ENTER · ЗАСТАВКА"
+SPRINT	БЕГ
+STAIR A	ЛЕСТНИЦА A	TEXT panel
+STAIR KEY	КЛЮЧ ОТ ЛЕСТНИЦЫ
+STANDARD	ОБЫЧНЫЙ
+START	НАЧАТЬ
+STICK	СТИК
+STICK HINTS	ПОДСКАЗКИ СТИКА
+STICK: push past the ring to run. BUTTON: a RUN button above the stick.	СТИК: отклоните за кольцо, чтобы бежать. КНОПКА: кнопка БЕГ над стиком.	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was СТИК: толкните за кольцо, чтобы бежать. КНОПКА: кнопка БЕГ над стиком.
+STRAIGHT TO THE TITLE	СРАЗУ В ГЛАВНОЕ МЕНЮ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "СРАЗУ НА ЗАСТАВКУ"
+SURVIVED	ПРОДЕРЖАЛСЯ	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was ВЫЖИЛ
+SWAP	ПОМЕНЯТЬ
+SWAP WITH {0}?	ПОМЕНЯТЬ С «{0}»?
+Sets every detail at once. BATTERY saves power, BALANCED holds the frame, QUALITY keeps detail, ULTRA draws it all. A change reads CUSTOM.	Задаёт все детали сразу. БАТАРЕЯ экономит заряд, БАЛАНС держит частоту кадров, КАЧЕСТВО сохраняет детали, УЛЬТРА рисует всё. После изменения будет СВОЁ.	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was Задаёт все детали сразу. БАТАРЕЯ экономит заряд, БАЛАНС держит кадры, КАЧЕСТВО сохраняет детали, УЛЬТРА рисует всё. После изменения будет СВОЁ.
+Sets every detail below at once. ULTRA is the game's full look; lower presets keep the frame steady on smaller computers. Change a detail and it reads CUSTOM.	Задаёт сразу все детали ниже. УЛЬТРА — игра во всей красе; более низкие пресеты держат частоту кадров ровной на слабых компьютерах. Измените деталь, и будет СВОЁ.	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was Задаёт сразу все детали ниже. УЛЬТРА это полный вид игры; низшие пресеты держат кадры ровными на слабых компьютерах. Измените деталь, и будет СВОЁ.
+Shows what hunts you, its state, its distance and its tier, on the HUD. The tier rises as you explore. An assist; off by default.	Показывает на экране то, что охотится на вас: его состояние, расстояние и уровень. Уровень растёт по мере исследования. Это помощь; по умолчанию выключена.	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was Показывает на HUD то, что охотится на вас: его состояние, расстояние и уровень. Уровень растёт по мере исследования. Это помощь; по умолчанию выключена.
+Smooths jagged edges. HIGH samples each pixel four times, LOW twice.	Сглаживает зубчатые края. ВЫСОКОЕ: четыре выборки на пиксель, НИЗКОЕ: две.	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was Сглаживает рваные края. ВЫСОКОЕ: четыре выборки на пиксель, НИЗКОЕ: две.
+Soft shading where walls, floors and furniture meet. LOW draws it at half resolution.	Мягкое затенение там, где сходятся стены, пол и мебель. НИЗКОЕ рисует его в половинном разрешении.
+TAKE	ВЗЯТЬ
+TAKE KEY	ВЗЯТЬ КЛЮЧ
+TALL	ВЫСОКИЙ
+TAP	НАЖИМАТЬ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "НАЖАТЬ"
+TAP  ·  CLOSER	НАЖАТЬ  ·  БЛИЖЕ	close-up hint, whole line
+TAP AT GLASS: BREAK IT	НАЖИМАТЬ У СТЕКЛА: РАЗБИТЬ
+TAP E  ·  BREAK GLASS	TAP E  ·  РАЗБИТЬ СТЕКЛО
+PRY SASH	ПОДДЕТЬ РАМУ
+TAP E  ·  PRY SASH	TAP E  ·  ПОДДЕТЬ РАМУ
+PRY SASH  ·  ALARMED	ПОДДЕТЬ РАМУ  ·  С СИГНАЛИЗАЦИЕЙ	signed 叙事设计 90 s3; AI draft 2026-11-01
+TAP E  ·  PRY SASH  ·  ALARMED	TAP E  ·  ПОДДЕТЬ РАМУ  ·  С СИГНАЛИЗАЦИЕЙ	signed 叙事设计 90 s3; AI draft 2026-11-01
+TAP HERE TO SEE IT FULL SCREEN	НАЖМИТЕ ЗДЕСЬ ДЛЯ ПОЛНОГО ЭКРАНА
+TAP THE PICTURE TO SEE IT FULL SCREEN	НАЖМИТЕ НА КАРТИНКУ ДЛЯ ПОЛНОГО ЭКРАНА
+TAP TO START	НАЖМИТЕ, ЧТОБЫ НАЧАТЬ
+TAP USE	НАЖИМАТЬ
+TAP USE · BREAK GLASS	НАЖИМАТЬ · РАЗБИТЬ СТЕКЛО
+TAP {0}	НАЖИМАТЬ {0}
+TARGET	ЦЕЛЬ
+TEXT	ТЕКСТ
+THE ARROW KEYS (LOCKED)	СТРЕЛКИ (ЗАКРЕПЛЕНЫ)
+THE ARROWS ALWAYS WALK	СТРЕЛКИ ВСЕГДА ДЛЯ ХОДЬБЫ
+THE MOUSE	МЫШЬ
+THE MOUSE ALWAYS LOOKS	МЫШЬ ВСЕГДА ДЛЯ ОБЗОРА
+THE TITLE ALWAYS STARTS WITH SPACE OR ENTER	В ГЛАВНОМ МЕНЮ ЗАБЕГ ВСЕГДА НАЧИНАЮТ ПРОБЕЛ И ENTER	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "ЗАСТАВКА ВСЕГДА НАЧИНАЕТСЯ С ПРОБЕЛА ИЛИ ENTER"
+THE WHEEL ALWAYS STEPS THE ZOOM	КОЛЕСО ВСЕГДА ДЛЯ ЗУМА
+THIS FLOOR MAY DIFFER FROM PLAN	ЭТОТ ЭТАЖ МОЖЕТ ОТЛИЧАТЬСЯ ОТ ПЛАНА	TEXT panel
+THREAT READOUT	ДАТЧИК УГРОЗЫ
+TIER {0}	УРОВЕНЬ {0}
+TITLE BLOCK	ШТАМП	TEXT panel, region head
+TRY AGAIN	ЕЩЁ РАЗ
+TURN	ПОВОРОТ
+TYPICAL FLOOR · NOT TO SCALE	ТИПОВОЙ ЭТАЖ · БЕЗ МАСШТАБА	TEXT panel
+Tap USE, or the door itself, to open it.	Нажмите ДЕЙСТВИЕ или саму дверь, чтобы открыть её.
+The arrow keys walk too, whatever W A S D become, so the walk can never be lost.	Стрелки тоже управляют ходьбой, как бы вы ни переназначили W A S D, так что без ходьбы вы не останетесь.	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was Стрелки тоже управляют ходьбой, что бы ни стало с W A S D, поэтому ходьба никогда не потеряется.
+The frame rate the game is drawing right now, measured. Every dash lit means it holds its target.	Измеренная частота кадров, которую игра выдаёт прямо сейчас. Если горят все штрихи, игра держит целевую частоту.	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was Частота кадров, которую игра выдаёт прямо сейчас. Все штрихи горят, значит цель держится.
+The glow around the tubes and the lit screens. LOW uses a cheaper, slightly blockier glow.	Свечение вокруг ламп и горящих экранов. НИЗКОЕ дешевле и чуть грубее.
+The language of the menus, prompts and captions, and of the building's signs and papers.	Язык меню, подсказок и субтитров, а также табличек и бумаг в здании.
+The size of the stick, USE and the buttons.	Размер стика, кнопки ДЕЙСТВИЕ и других кнопок.
+Turn by tilting the phone: only while a finger is on the screen, or always.	Поворот наклоном телефона: только пока палец на экране или всегда.
+Turn your head. The game holds the mouse while you play; Esc lets it go.	Поворачивает голову. Во время игры мышь захвачена; Esc отпускает её.
+ULTRA	УЛЬТРА
+UNLOCK	ОТПЕРЕТЬ
+UPSCALING	МАСШТАБИРОВАНИЕ
+USE	ДЕЙСТВИЕ
+USE · DOOR	ДЕЙСТВИЕ · ДВЕРЬ
+VSYNC	VSYNC
+VSYNC follows the display. A number caps the frame rate; MAX draws as fast as it can.	VSYNC подстраивается под частоту дисплея. Число ограничивает частоту кадров; МАКС. рисует так быстро, как может.	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was VSYNC следует за дисплеем. Число ограничивает частоту кадров; МАКС. рисует так быстро, как может.
+Vibration for doors, glass, being seen and being caught.	Вибрация от дверей, стекла, когда вас заметили и когда поймали.
+Vibration for the run click, USE and menu presses.	Вибрация от щелчка бега, кнопки ДЕЙСТВИЕ и нажатий в меню.
+W walks forward, S back, A and D to the sides. In a close-up the BACK key also steps out of it.	W — вперёд, S — назад, A и D — вбок. В крупном плане клавиша НАЗАД ещё и выводит из него.
+WANDER	БРОДИТ
+WATCH	СМОТРЕТЬ
+WATCH TV	СМОТРЕТЬ ТВ
+WHEEL · CLOSE-UPS	КОЛЕСО · КРУПНЫЙ ПЛАН
+WHILE TOUCHING	ПРИ КАСАНИИ
+WINDED	ОДЫШКА
+WITHDRAW	ОТСТУПАЕТ
+WON'T SHUT	НЕ ЗАКРЫВАЕТСЯ
+Words on the stick that teach the walk and the run. ON shows them again.	Слова на стике, которые учат ходьбе и бегу. ВКЛ. показывает их снова.
+YOU ARE HERE	ВЫ ЗДЕСЬ	TEXT panel
+ZONES CROSSED	ЗОН ПРОЙДЕНО
+ZOOM	ЗУМ
+ZOOM STEP	ШАГ ЗУМА
+{0}  END RUN	{0}  ЗАКОНЧИТЬ ЗАБЕГ
+{0} / FRONT ROOMS	{0} / FRONT ROOMS
+{0} / LOW ROOMS	{0} / НИЗКИЕ КОМНАТЫ
+{0} / TALL HALLS	{0} / ВЫСОКИЕ ЗАЛЫ
+{0} / THE MAZE	{0} / ЛАБИРИНТ
+{0} DOOR BROKEN	СЛОМАНО ДВЕРЕЙ: {0}
+{0} DOORS BROKEN	СЛОМАНО ДВЕРЕЙ: {0}
+{0} KEY	КЛЮЧИ: {0}
+{0} KEYS	КЛЮЧИ: {0}
+{0} ON THIS COMPUTER	{0} НА ЭТОМ КОМПЬЮТЕРЕ
+{0} OR ESC BACK	{0} ИЛИ ESC — НАЗАД	signed 叙事设计 90 K6; AI draft 2026-11-01
+{0} S	{0} С
+{0} ZONE	ЗОНЫ: {0}
+{0} ZONES	ЗОНЫ: {0}
+{0} s	{0} с
+# Captions: keep ASCII [ ] (FrontRoomsCaptions.Format)
+[FAR DOOR SLAMS]	[ВДАЛЕКЕ ХЛОПАЕТ ДВЕРЬ]
+[HEAVY STEPS]	[ТЯЖЁЛЫЕ ШАГИ]
+[MUFFLED HEAVY STEPS]	[ГЛУХИЕ ТЯЖЁЛЫЕ ШАГИ]
+[LOW HUM]	[НИЗКОЕ ЖУЖЖАНИЕ]
+[LOW DRONE]	[НИЗКИЙ ГУЛ]
+[LIGHTS DIP]	[СВЕТ ТУСКНЕЕТ]
+[HUM DROPS]	[ЖУЖЖАНИЕ СТИХАЕТ]
+[GLASS SHATTERS]	[СТЕКЛО РАЗБИВАЕТСЯ]
+[GLASS CRACKS]	[СТЕКЛО ТРЕСКАЕТСЯ]
+[DOOR BREAKS]	[ДВЕРЬ ЛОМАЕТСЯ]
+[DOOR BLOWS]	[УДАРЫ В ДВЕРЬ]
+[TV]	[ТВ]
+[TV, MUFFLED]	[ТВ, ПРИГЛУШЁННО]
+[TV SWITCHES OFF]	[ТВ ВЫКЛЮЧАЕТСЯ]
+[IT STOPS AND TURNS]	[ОНО ЗАМИРАЕТ И ОБОРАЧИВАЕТСЯ]	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was [ОНО ОСТАНАВЛИВАЕТСЯ И ОБОРАЧИВАЕТСЯ]
+[SASH SLIDES UP]	[РАМА СКОЛЬЗИТ ВВЕРХ]	caption (声音设计 2026-10-31 11:46); draft 2026-10-31
+[IT CLIMBS THROUGH A WINDOW]	[ОНО ПРОЛЕЗАЕТ ЧЕРЕЗ ОКНО]	caption (声音设计 2026-10-31 11:46); draft 2026-10-31
+AHEAD	ВПЕРЕДИ
+BEHIND	СЗАДИ
+LEFT	СЛЕВА
+RIGHT	СПРАВА
+ALARMED	С СИГНАЛИЗАЦИЕЙ	body-door interaction; draft 2026-10-31
+BLOCKED	ЗАБЛОКИРОВАНО	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was ПРЕГРАДА; body-door interaction; draft 2026-10-31
+BODY	ТЕЛОМ	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was ТЕЛО; body-door interaction; draft 2026-10-31
+DOORS	ДВЕРИ	body-door interaction; draft 2026-10-31
+E  ·  UNLOCK	E  ·  ОТПЕРЕТЬ	body-door interaction; draft 2026-10-31
+HOLD · QUIET STEPS	ДЕРЖАТЬ · ТИХИЕ ШАГИ	body-door interaction; draft 2026-10-31
+SEALED	ЗАПЕЧАТАНО	body-door interaction; draft 2026-10-31
+SLOW · QUIET STEPS	МЕДЛЕННО · ТИХИЕ ШАГИ	body-door interaction; draft 2026-10-31
+STEP BACK  ·  SHUT DOOR	ШАГ НАЗАД  ·  ЗАКРЫТЬ ДВЕРЬ	body-door interaction; draft 2026-10-31
+STEP BACK  ·  SLAM DOOR	ШАГ НАЗАД  ·  ХЛОПНУТЬ ДВЕРЬЮ	body-door interaction; draft 2026-10-31
+Slow footsteps are not heard. Doors still make a sound.	Медленные шаги не слышны. Двери по-прежнему издают звук.	body-door interaction; draft 2026-10-31
+WALK INTO DOOR	ИДИТЕ НА ДВЕРЬ	signed 叙事设计 90 D1; AI draft 2026-11-01
+STEP BACK TO SHUT	ШАГ НАЗАД — ЗАКРЫТЬ	signed 叙事设计 90 D3; AI draft 2026-11-01
+WALK INTO DOORS  ·  STEP BACK TO SHUT	ИДИТЕ НА ДВЕРИ  ·  ШАГ НАЗАД — ЗАКРЫТЬ	signed 叙事设计 90 D4; AI draft 2026-11-01
+Walk into a door to push it. Turn, aim at the door and step back to pull it shut. USE only unlocks.	Идите на дверь, чтобы толкнуть её. Развернитесь, наведитесь на дверь и отступите, чтобы потянуть и закрыть. ДЕЙСТВИЕ только отпирает замок.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "Идите на дверь, чтобы толкнуть её. Развернитесь, наведитесь на дверь и отступите, чтобы потянуть и закрыть. ИСПОЛЬЗОВАТЬ только отпирает замок."; signed 叙事设计 90 D2; AI draft 2026-11-01
+{0}  MOVE	{0}  ДВИЖЕНИЕ	key map / controller page; draft 2026-10-31
+{0}  LOOK	{0}  ОБЗОР	key map / controller page; draft 2026-10-31
+{0}  SPRINT	{0}  БЕГ	key map / controller page; draft 2026-10-31
+{0}  SLOW	{0}  МЕДЛЕННО	key map / controller page; draft 2026-10-31
+{0}  USE	{0}  ДЕЙСТВИЕ	key map / controller page; draft 2026-10-31
+{0}  TRY AGAIN	{0}  ЕЩЁ РАЗ	key map / controller page; draft 2026-10-31
+MOUSE	МЫШЬ	key map / controller page; draft 2026-10-31
+LEFT STICK	ЛЕВЫЙ СТИК	key map / controller page; draft 2026-10-31
+RIGHT STICK	ПРАВЫЙ СТИК	key map / controller page; draft 2026-10-31
+HALF TILT	ЛЁГКИЙ НАКЛОН	key map / controller page; draft 2026-10-31
+{0} IS FIXED	{0} НЕ МЕНЯЕТСЯ	key map / controller page; draft 2026-10-31
+{0} IS {1}'S	{0} — ДЛЯ «{1}»	key map / controller page; draft 2026-10-31
+{0} is {1}'s key. Swap them? {2} takes {0} and {1} takes {3}.	{0} — клавиша «{1}». Поменять их? «{2}» получит {0}, а «{1}» — {3}.	key map / controller page; draft 2026-10-31
+{0} is {1}'s button. Swap them? {2} takes {0} and {1} takes {3}.	{0} — кнопка «{1}». Поменять их? «{2}» получит {0}, а «{1}» — {3}.	key map / controller page; draft 2026-10-31
+PRESS A BUTTON	НАЖМИТЕ КНОПКУ	key map / controller page; draft 2026-10-31
+Press the button you want for {0}. {1} cancels; it keeps {2}.	Нажмите кнопку для «{0}». {1} отменяет; останется {2}.	key map / controller page; draft 2026-10-31
+{0} (LOCKED)	{0} (НЕ МЕНЯЕТСЯ)	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was {0} (ЗАКРЕПЛЁН); key map / controller page; draft 2026-10-31
+{0} OR {1} BACK	{0} ИЛИ {1} — НАЗАД	signed 叙事设计 90 K6; AI draft 2026-11-01
+CONNECT A CONTROLLER	ПОДКЛЮЧИТЕ ГЕЙМПАД	key map / controller page; draft 2026-10-31
+HALF TILT · UNHEARD	ЛЁГКИЙ НАКЛОН · НЕ СЛЫШНО	key map / controller page; draft 2026-10-31
+HALF TILT · QUIET STEPS	ЛЁГКИЙ НАКЛОН · ТИХИЕ ШАГИ	key map / controller page; draft 2026-10-31
+D-PAD · CLOSE-UPS	КРЕСТОВИНА · КРУПНЫЙ ПЛАН	key map / controller page; draft 2026-10-31
+LEAVES A CLOSE-UP	ВЫХОД ИЗ КРУПНОГО ПЛАНА	key map / controller page; draft 2026-10-31
+THE RIGHT STICK	ПРАВЫЙ СТИК	key map / controller page; draft 2026-10-31
+THE LEFT STICK ALWAYS WALKS	ЛЕВЫЙ СТИК ВСЕГДА ДЛЯ ХОДЬБЫ	key map / controller page; draft 2026-10-31
+THE RIGHT STICK ALWAYS LOOKS	ПРАВЫЙ СТИК ВСЕГДА ДЛЯ ОБЗОРА	key map / controller page; draft 2026-10-31
+{0} ALWAYS PAUSES AND GOES BACK	{0} ВСЕГДА ДЛЯ ПАУЗЫ И ВОЗВРАТА	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was {0} ВСЕГДА ПАУЗА И НАЗАД; key map / controller page; draft 2026-10-31
+THE D-PAD ALWAYS STEPS THE ZOOM	КРЕСТОВИНА ВСЕГДА ДЛЯ ЗУМА	key map / controller page; draft 2026-10-31
+The left stick walks. Tilted less than halfway it is the slow walk, whose steps are not heard; further, a normal walk, which is.	Левый стик — ходьба. Наклон меньше половины — медленный шаг, которого не слышно; сильнее — обычный шаг, который слышно.	signed 叙事设计 90 K4; AI draft 2026-11-01
+In a close-up, each press of the d-pad's up or down zooms one step. In the menus the d-pad moves the choice.	В крупном плане каждое нажатие крестовины вверх или вниз — шаг зума. В меню крестовина двигает выбор.	key map / controller page; draft 2026-10-31
+Pauses the run and opens this page; {0} again goes back to the game. In a close-up it steps back; on a page like this one it goes back a level. On the title, it and {1} start the run.	Ставит забег на паузу и открывает эту страницу; ещё раз {0} — обратно в игру. В крупном плане делает шаг назад; на такой странице — уровень вверх. В главном меню она, как и {1}, начинает забег.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "Ставит забег на паузу и открывает эту страницу; ещё раз {0} — обратно в игру. В крупном плане делает шаг назад; на такой странице — уровень вверх. На заставке она, как и {1}, начинает забег."; key map / controller page; draft 2026-10-31
+Steps back out of a close-up. The menus keep their own buttons whatever this is: {0} chooses, {1} goes back.	Выводит из крупного плана. Что бы здесь ни стояло, в меню свои кнопки: {0} — выбор, {1} — назад.	key map / controller page; draft 2026-10-31
+Turn your head. The further you push, the faster you turn; a small push aims finely.	Поворачивает голову. Чем сильнее наклон, тем быстрее поворот; лёгкий наклон — точное наведение.	key map / controller page; draft 2026-10-31
+CONTROLLER	ГЕЙМПАД	key map / controller page; draft 2026-10-31
+Every button and stick the game uses, drawn on a controller. Choose one to read what it does, or to change its button.	Все кнопки и стики игры на рисунке геймпада. Выберите элемент, чтобы узнать, что он делает, или сменить его кнопку.	key map / controller page; draft 2026-10-31
+{0}  CHOOSE	{0}  ВЫБОР	key map / controller page; draft 2026-10-31
+{0}  CHANGE	{0}  ИЗМЕНИТЬ	key map / controller page; draft 2026-10-31
+{0}  GROUP	{0}  ГРУППА	key map / controller page; draft 2026-10-31
+{0}  DEFAULT	{0}  ПО УМОЛЧАНИЮ	key map / controller page; draft 2026-10-31
+{0}  PREVIEW	{0}  ПРОСМОТР	key map / controller page; draft 2026-10-31
+{0}  RESUME	{0}  ПРОДОЛЖИТЬ	key map / controller page; draft 2026-10-31
+{0}  BACK	{0}  НАЗАД	key map / controller page; draft 2026-10-31
+{0}  ALL DEFAULTS	{0}  ВСЁ ПО УМОЛЧАНИЮ	key map / controller page; draft 2026-10-31
+{0}  SWAP	{0}  ПОМЕНЯТЬ	key map / controller page; draft 2026-10-31
+{0}  CANCEL	{0}  ОТМЕНА	key map / controller page; draft 2026-10-31
+{0}  SET	{0}  ПРИМЕНИТЬ	key map / controller page; draft 2026-10-31
+{0}  OPEN	{0}  ОТКРЫТЬ	key map / controller page; draft 2026-10-31
+ACTIVE	АКТИВНО	device state; draft 2026-11-01
+CONNECTED	ПОДКЛЮЧЕНО	device state; draft 2026-11-01
+XBOX CONTROLLER	ГЕЙМПАД XBOX	device state; draft 2026-11-01
+PLAYSTATION CONTROLLER	ГЕЙМПАД PLAYSTATION	device state; draft 2026-11-01
+{0} CONNECTED	{0} ПОДКЛЮЧЁН	device state; draft 2026-11-01
+{0} DISCONNECTED	{0} ОТКЛЮЧЁН	device state; draft 2026-11-01
+KEYBOARD	КЛАВИАТУРА	device state; draft 2026-11-01
+CONNECT A KEYBOARD	ПОДКЛЮЧИТЕ КЛАВИАТУРУ	device state; draft 2026-11-01
+Choose it, then press the key you want for it. A key another action has asks before it swaps.	Выберите действие и нажмите нужную для него клавишу. Если клавиша уже занята другим действием, игра спросит, прежде чем поменять их.	device state; draft 2026-11-01
+Puts every button back to its default. Press twice to confirm.	Возвращает все кнопки к значениям по умолчанию. Нажмите дважды, чтобы подтвердить.	device state; draft 2026-11-01
+Puts every key back to its default. Press twice to confirm.	Возвращает все клавиши к значениям по умолчанию. Нажмите дважды, чтобы подтвердить.	device state; draft 2026-11-01
+EXIT	ВЫХОД	world text, 95 §5 (叙事设计 2026-11-03); AI draft
+NOT AN EXIT	НЕ ВЫХОД	world text, 95 §5 (叙事设计 2026-11-03); AI draft
+AREA OF RESCUE ASSISTANCE	ЗОНА ОЖИДАНИЯ СПАСАТЕЛЕЙ	world text, 95 §5 (叙事设计 2026-11-03); AI draft
+NO ROOF ACCESS	ВЫХОДА НА КРЫШУ НЕТ	world text, 95 §5 (叙事设计 2026-11-03); AI draft
+LEVELS 0 TO B1	ЭТАЖИ 0–B1	world text, 95 §5 (叙事设计 2026-11-03); AI draft
+NEAREST REENTRY ON LEVEL B1	БЛИЖАЙШИЙ ВХОД: ЭТАЖ B1	world text, 95 §5 (叙事设计 2026-11-03); AI draft
+REENTRY ON THIS FLOOR	ВХОД НА ЭТОТ ЭТАЖ	world text, 95 §5 (叙事设计 2026-11-03); AI draft
+SILENT ALARM: REMOVAL SIGNALS PANEL	ТИХАЯ ТРЕВОГА: СНЯТИЕ ПЕРЕДАЁТ СИГНАЛ НА ПУЛЬТ	world text, 95 §5 (叙事设计 2026-11-03); AI draft
+THIS DOOR TO REMAIN UNLOCKED DURING BUSINESS HOURS	В РАБОЧЕЕ ВРЕМЯ ДВЕРЬ НЕ ЗАПИРАТЬ	world text, 95 §5 (叙事设计 2026-11-03); AI draft
+SECURITY	ОХРАНА	world text, 95 §5 (叙事设计 2026-11-03); AI draft
+ALARM\nZONE	ЗОНА\nТРЕВОГИ	world text, 95 §5 (叙事设计 2026-11-03); AI draft
+ALARM WILL SOUND	НА СИГНАЛИЗАЦИИ	world text, 95 §5 (叙事设计 2026-11-03); AI draft
+TROUBLE	НЕИСПРАВНОСТЬ	world text, 95 §5 (叙事设计 2026-11-03); AI draft
+POWER	ПИТАНИЕ	world text, 95 §5 (叙事设计 2026-11-03); AI draft
+SPARE	РЕЗЕРВ	world text, 95 §5 (叙事设计 2026-11-03); AI draft
+SPRINKLER FLOW	ПОТОК СПРИНКЛЕРОВ	world text, 95 §5 (叙事设计 2026-11-03); AI draft
+STAY TUNED.	ОСТАВАЙТЕСЬ С НАМИ.	world text, 95 §5 (叙事设计 2026-11-03); AI draft
+ELECTRICAL\nROOM	ЭЛЕКТРОЩИТОВАЯ	world text, 95 §5.2 (叙事设计 2026-11-03); AI draft
+AUTHORIZED PERSONNEL ONLY	ТОЛЬКО ДЛЯ ПЕРСОНАЛА	world text, 95 §5.2 (叙事设计 2026-11-03); AI draft
+EMPLOYEES ONLY	ТОЛЬКО ДЛЯ СОТРУДНИКОВ	world text, 95 §5.2 (叙事设计 2026-11-03); AI draft
+STAFF ONLY	СЛУЖЕБНОЕ ПОМЕЩЕНИЕ	world text, 95 §5.2 (叙事设计 2026-11-03); AI draft
+STORAGE	КЛАДОВАЯ	world text, 95 §5.2 (叙事设计 2026-11-03); AI draft
+NO SMOKING	НЕ КУРИТЬ	world text, 95 §5.2 (叙事设计 2026-11-03); AI draft
+SNACKS • CANDY • CHIPS	СНЕКИ • КОНФЕТЫ • ЧИПСЫ	world text, 95 §5.2 (叙事设计 2026-11-03); AI draft
+FRAGILE	ХРУПКОЕ	world text, 95 §5.2 (叙事设计 2026-11-03); AI draft
+THIS SIDE UP	ВЕРХ	world text, 95 §5.2 (叙事设计 2026-11-03); AI draft
+KEEP DRY	БЕРЕЧЬ ОТ ВЛАГИ	world text, 95 §5.2 (叙事设计 2026-11-03); AI draft
+PAYROLL	ЗАРПЛАТА	world text, 95 §5.2 (叙事设计 2026-11-03); AI draft
+MISC	РАЗНОЕ	world text, 95 §5.2 (叙事设计 2026-11-03); AI draft
+Q3 REPORTS	ОТЧЁТЫ ЗА 3 КВ.	world text, 95 §5.2 (叙事设计 2026-11-03); AI draft
+MINUTES	ПРОТОКОЛЫ	world text, 95 §5.2 (叙事设计 2026-11-03); AI draft
+CLIENT FILES	ДЕЛА КЛИЕНТОВ	world text, 95 §5.2 (叙事设计 2026-11-03); AI draft
+DATE · NAME · COMPANY · VISITING · TIME IN · TIME OUT	ДАТА · ФАМИЛИЯ · ОРГАНИЗАЦИЯ · К КОМУ · ПРИХОД · УХОД	world text, 95 §5.3 (叙事设计 2026-11-03); AI draft
+COURIER · COPIER SVC · HVAC SVC · WATER SVC · OFFICE SUPPLY · PEST CONTROL · VENDING	КУРЬЕР · РЕМОНТ КОПИРОВ · ВЕНТИЛЯЦИЯ · ДОСТАВКА ВОДЫ · КАНЦТОВАРЫ · ДЕЗИНСЕКЦИЯ · АВТОМАТЫ	world text, 95 §5.3 (叙事设计 2026-11-03); AI draft
+MAILROOM · RM 214 · BLDG SVCS · FRONT OFFICE · STOCK RM 3 · RM 118	ЭКСПЕДИЦИЯ · КОМН. 214 · ХОЗЧАСТЬ · ПРИЁМНАЯ · СКЛАД 3 · КОМН. 118	world text, 95 §5.3 (叙事设计 2026-11-03); AI draft
+NIGHT DESK	НОЧНОЙ ПОСТ	world text, 95 §5.3 (叙事设计 2026-11-03); AI draft
+ON DUTY D.K.	ЗАСТУПИЛ D.K.	world text, 95 §5.3 (叙事设计 2026-11-03); AI draft
+TOUR 1 COMPLETE  ALL SECURE	ОБХОД 1 ЗАВЕРШЁН  ВСЁ В ПОРЯДКЕ	world text, 95 §5.3 (叙事设计 2026-11-03); AI draft
+BLDG SVCS CALLED  LAMPS OUT STOCK RM 3	ВЫЗВАНА ХОЗЧАСТЬ  НЕТ СВЕТА СКЛАД 3	world text, 95 §5.3 (叙事设计 2026-11-03); AI draft
+TOUR 3	ОБХОД 3	world text, 95 §5.3 (叙事设计 2026-11-03); AI draft
+KEY CONTROL	УЧЁТ КЛЮЧЕЙ	world text, 95 §5.3 (叙事设计 2026-11-03); AI draft
+ALL KEYS MUST BE SIGNED OUT	ВЫДАЧА КЛЮЧЕЙ ТОЛЬКО ПОД РОСПИСЬ	world text, 95 §5.3 (叙事设计 2026-11-03); AI draft
+DATE · KEY NO. · NAME · OUT · IN · INIT.	ДАТА · № КЛЮЧА · ФАМИЛИЯ · ВЫДАН · СДАН · ПОДП.	world text, 95 §5.3 (叙事设计 2026-11-03); AI draft
+PHONE LIST	ТЕЛЕФОНЫ	world text, 95 §5.3 (叙事设计 2026-11-03); AI draft
+FIRE · POLICE	ПОЖАРНЫЕ · ПОЛИЦИЯ	world text, 95 §5.3 (叙事设计 2026-11-03); AI draft
+BOILER RM	КОТЕЛЬНАЯ	world text, 95 §5.3 (叙事设计 2026-11-03); AI draft
+POST ORDERS	ИНСТРУКЦИЯ ПОСТА	world text, 95 §5.3 (叙事设计 2026-11-03); AI draft
+BACK ROOM CLEARANCE	РАСПРОДАЖА СО СКЛАДА	world text, 95 §5.4 (叙事设计 2026-11-03); AI draft
+3-PC SOFA SET	ГАРНИТУР 3 ПРЕДМ.	world text, 95 §5.4 (叙事设计 2026-11-03); AI draft
+NOW $499  WAS $899	ТЕПЕРЬ $499  БЫЛО $899	world text, 95 §5.4 (叙事设计 2026-11-03); AI draft
+90 DAYS SAME AS CASH	90 ДНЕЙ БЕЗ ПРОЦЕНТОВ	world text, 95 §5.4 (叙事设计 2026-11-03); AI draft
+CALL 555-0147	ЗВОНИТЕ 555-0147	world text, 95 §5.4 (叙事设计 2026-11-03); AI draft
+OPEN 9 TO 9  7 DAYS	ЕЖЕДНЕВНО С 9 ДО 21	world text, 95 §5.4 (叙事设计 2026-11-03); AI draft
+OPEN 9 TO 9	С 9 ДО 21	world text, 95 §5.4 (叙事设计 2026-11-03); AI draft
+FREE DELIVERY	БЕСПЛАТНАЯ ДОСТАВКА	world text, 95 §5.4 (叙事设计 2026-11-03); AI draft
+ALWAYS MORE\nIN THE BACK	В ГЛУБИНЕ\nВСЕГДА ЕСТЬ ЕЩЁ	world text, 95 §5.4 (叙事设计 2026-11-03); AI draft
+PLEASE STAND BY	ПОДОЖДИТЕ	world text, 95 §5.4 (叙事设计 2026-11-03); AI draft
+TECHNICAL DIFFICULTIES	ТЕХНИЧЕСКИЕ НЕПОЛАДКИ	world text, 95 §5.4 (叙事设计 2026-11-03); AI draft
+WTCZ 61 SIGNS OFF AT 2 AM	WTCZ 61: КОНЕЦ ЭФИРА В 2:00	world text, 95 §5.4 (叙事设计 2026-11-03); AI draft
+THOUGHT FOR TODAY\nTHE STEADY WALKER\nGOES FARTHER THAN\nTHE ONE WHO RUNS.	МЫСЛЬ ДНЯ\nИДУЩИЙ РОВНО\nУЙДЁТ ДАЛЬШЕ\nБЕГУЩЕГО.	world text, 95 §5.4 (叙事设计 2026-11-03); AI draft
+[WINDOW ALARM]	[СИГНАЛИЗАЦИЯ ОКНА]	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was [СИГНАЛ ТРЕВОГИ ОКНА]; caption (声音设计 2026-11-03, V7a/V7b; unused until the flag is on); draft 2026-11-03
+[DOOR ALARM]	[СИГНАЛИЗАЦИЯ ДВЕРИ]	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was [СИГНАЛ ТРЕВОГИ ДВЕРИ]; caption (声音设计 2026-11-03, V7a/V7b; unused until the flag is on); draft 2026-11-03
+CONTROL RM	ЦЕНТРАЛЬНЫЙ ПОСТ	world text, 95 §5.3 (叙事设计 2026-11-03); AI draft
+DN	ВНИЗ	world text, 95 §5 (叙事设计 2026-11-03): the stair's run arrow on the plan; AI draft
+DEFAULT  {0}	ПО УМОЛЧАНИЮ  {0}	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
++ AO HIGH	+ AO ВЫС.	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+FULL RES	ПОЛНОЕ	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+YOUR MIX	ВАШ НАБОР	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was МОЙ МИКС; settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+FSR 1	FSR 1	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+BILINEAR	БИЛИНЕЙНО	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+33 MS	33 MS	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+17 MS	17 MS	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+25 MS	25 MS	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+8 MS	8 MS	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+DISPLAY	ЭКРАН	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+NO CAP	БЕЗ ЛИМИТА	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was СВОБОДНО; settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+JAGGED	ЗУБЦЫ	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+MSAA 2×	MSAA 2×	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+MSAA 4×	MSAA 4×	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+HALF	ПОЛОВИНА	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+FULL	ПОЛНОЕ	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+25 M	25 М	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was 25 M; settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+2K	2K	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+BLOCKY	БЛОКАМИ	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+SDR	SDR	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+FULL RANGE	ПОЛНЫЙ ДИАПАЗОН	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+30 FPS·LOW	30 FPS·НИЗК.	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was 30 FPS·НИЗ; settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+AS SET	КАК ЗАДАНО	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was ПО НАСТР.; settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+STILL	СТАТИКА	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+STROBES	СТРОБЫ	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+SOFT DIPS	МЯГКОЕ ЗАТУХАНИЕ	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was МЯГКОЕ ЗАТЕМНЕНИЕ; settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+HELD DOWN	ДЕРЖАТЬ	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
++0.35 S	+0,35 С	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI correction from the 12-10 sweep, was "+0.35 S"; settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+0.20° PER PT	0,20° НА ПУНКТ	signed 叙事设计 2026-12-11 (50 §7), was "0.20° НА ПУНКТ": Decimal comma: row 102 (signed) says «0,20° на пункт» and this table writes 3,2 МП and +0,35 С; this is its only decimal point. Same length. | AI correction from the 12-10 sweep, was "0.20° НА PT"; settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+DRAG UP · LOOK UP	ВВЕРХ · ВЗГЛЯД ВВЕРХ	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+DRAG UP · LOOK DOWN	ВВЕРХ · ВЗГЛЯД ВНИЗ	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+FINGER DOWN	КАСАНИЕ	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+ANY TIME	ВСЕГДА	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+UNDER THUMB	ПОД ПАЛЬЦЕМ	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+ONE SPOT	НА МЕСТЕ	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+PUSH OUT	ЗА КОЛЬЦО	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was ЗА КРУГ; settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+OVER STICK	НАД СТИКОМ	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+WORDS ON THE STICK	СЛОВА НА СТИКЕ	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+SOUNDS THAT HUNT YOU	ЗВУКИ, ОХОТЯЩИЕСЯ ЗА ВАМИ	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+STATE · DISTANCE · TIER	СОСТОЯНИЕ · РАССТОЯНИЕ · УРОВЕНЬ	settings note (叙事设计 signed 2026-11-04, 90 §9); AI draft
+How the smaller picture is scaled up to the screen. SHARP restores edges from the last few frames (STP); SOFT is a plain, smooth scale.	Как меньшая картинка растягивается на экран. РЕЗКО восстанавливает края по последним кадрам (STP); МЯГКО — это простое плавное растяжение.	settings, UPSCALING when SHARP is STP (tech_art 20_ranked_changes §3.13, 2026-11-04; shown once FrontRooms/Surface writes motion vectors); AI draft, 叙事设计 to sign; signed 叙事设计 2026-12-11 (50 §7), ru dash: МЯГКО — это
+STP	STP	settings note, UPSCALING when SHARP is STP (tech_art 20 §3.13, 2026-11-04); AI draft, 叙事设计 to sign; signed 叙事设计 2026-12-11 (50 §7)
+[CRADLE CLICKS]	[ЩЕЛЧОК ПОДСТАВКИ]	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was [ЩЕЛЧОК ЗАРЯДНОЙ ПОДСТАВКИ]; signed 叙事设计 97 §3.2; caption (声音设计, the in-game phone); AI draft 2026-12-03
+[CHARGER HUMS]	[ГУДИТ ЗАРЯДНОЕ УСТРОЙСТВО]	signed 叙事设计 97 §3.2; caption (声音设计, the in-game phone); AI draft 2026-12-03
+[LOW-BATTERY TONE]	[СИГНАЛ НИЗКОГО ЗАРЯДА]	signed 叙事设计 97 §3.2; caption (声音设计, the in-game phone); AI draft 2026-12-03
+MAP	КАРТА	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+NOTES	ЗАМЕТКИ	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+DOCS	ДОКУМ.	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+DOCUMENTS	ДОКУМЕНТЫ	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+NO PLAN STORED	НЕТ ПЛАНА В ПАМЯТИ	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+STAND STILL TO READ	ОСТАНОВИТЕСЬ, ЧТОБЫ ЧИТАТЬ	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+LOW BATTERY	МАЛО ЗАРЯДА	signed 叙事设计 97 §3.3 (status line: 11 columns or fewer); phone world text, 97 §3; AI draft 2026-12-03
+CHARGE AT AN OUTLET	ЗАРЯДИТЕ ОТ РОЗЕТКИ	signed 叙事设计 2026-12-19 (97 section 9): phone glass, one line at the first low-battery warning, under the warn bar's LOW BATTERY (TW6, 交互设计)
+RECHARGE	ЗАРЯДИТЕ	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+NO SVC	НЕТ СЕТИ	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+PHONE	ТЕЛЕФОН	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+TAB  ·  PHONE	TAB  ·  ТЕЛЕФОН	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+RB  ·  PHONE	RB  ·  ТЕЛЕФОН	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+TAKE CHARGER	ВЗЯТЬ ЗАРЯДКУ	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+CHARGE PHONE	ЗАРЯДИТЬ ТЕЛЕФОН	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+NO CHARGER	НЕТ ЗАРЯДКИ	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+TAKE PHONE	ЗАБРАТЬ ТЕЛЕФОН	signed 叙事设计 97 §3.2; phone world text, 97 §3; AI draft 2026-12-03
+HALVERSON VISITOR · CHARGER	HALVERSON VISITOR · ЗАРЯДНОЕ УСТРОЙСТВО	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
+1 Charge in the cradle at any wall outlet.	1 Заряжайте в подставке от любой настенной розетки.	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
+2 Red lamp: fast, to about three quarters. Green lamp: slow, to full.	2 Красная лампа: быстро, примерно до трёх четвертей. Зелёная лампа: медленно, до полного заряда.	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
+2 It charges fast to about three quarters, then slowly to full.	2 Быстро заряжается примерно до трёх четвертей, затем медленно до полного заряда.	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
+3 Lift the VISITOR out at any time. It cannot be used in the cradle.	3 VISITOR можно вынуть в любой момент. В подставке им пользоваться нельзя.	signed 叙事设计 97 §3.2; phone world text, the charger card, 97 §5; AI draft 2026-12-03
+4 IN QUIET PLACES: the cradle's click and the charger's hum carry about 10 ft (3 m), the low-battery tone about 20 ft (6 m). Nothing else on the VISITOR carries.	4 В ТИХИХ МЕСТАХ: щелчок подставки и гудение зарядного устройства слышны примерно на 3 м (10 футов), сигнал низкого заряда — примерно на 6 м (20 футов). Остальные звуки VISITOR далеко не расходятся.	signed 叙事设计 97 §3.4; phone world text, the charger card, 97 §5; AI draft 2026-12-03, measures 2026-12-04
+LANDING	ЛЕСТНИЧНАЯ ПЛОЩАДКА	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
+OFFICE	КАБИНЕТ	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
+ROOM	КОМНАТА	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
+CORRIDOR	КОРИДОР	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
+HALL	ПРОХОД	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
+POOL	БАССЕЙН	signed 叙事设计 97 §3.2; phone world text, room name, 97 §3.1; AI draft 2026-12-03
+EVACUATION PLAN · LEVEL B1	ПЛАН ЭВАКУАЦИИ · ЭТАЖ B1	TEXT panel, landing sheet title; built as the LEVEL 0 row, 2026-12-03
+LEVEL B1 · SHEET A-2 OF 4 · PRINTED 11/89	ЭТАЖ B1 · ЛИСТ A-2 ИЗ 4 · НАПЕЧАТАНО 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
+EVACUATION PLAN · LEVEL B2	ПЛАН ЭВАКУАЦИИ · ЭТАЖ B2	TEXT panel, landing sheet title; built as the LEVEL 0 row, 2026-12-03
+LEVEL B2 · SHEET A-2 OF 4 · PRINTED 11/89	ЭТАЖ B2 · ЛИСТ A-2 ИЗ 4 · НАПЕЧАТАНО 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
+EVACUATION PLAN · LEVEL B3	ПЛАН ЭВАКУАЦИИ · ЭТАЖ B3	TEXT panel, landing sheet title; built as the LEVEL 0 row, 2026-12-03
+LEVEL B3 · SHEET A-2 OF 4 · PRINTED 11/89	ЭТАЖ B3 · ЛИСТ A-2 ИЗ 4 · НАПЕЧАТАНО 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
+EVACUATION PLAN · LEVEL B4	ПЛАН ЭВАКУАЦИИ · ЭТАЖ B4	TEXT panel, landing sheet title; built as the LEVEL 0 row, 2026-12-03
+LEVEL B4 · SHEET A-2 OF 4 · PRINTED 11/89	ЭТАЖ B4 · ЛИСТ A-2 ИЗ 4 · НАПЕЧАТАНО 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
+EVACUATION PLAN · LEVEL B5	ПЛАН ЭВАКУАЦИИ · ЭТАЖ B5	TEXT panel, landing sheet title; built as the LEVEL 0 row, 2026-12-03
+LEVEL B5 · SHEET A-2 OF 4 · PRINTED 11/89	ЭТАЖ B5 · ЛИСТ A-2 ИЗ 4 · НАПЕЧАТАНО 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
+EVACUATION PLAN · LEVEL B6	ПЛАН ЭВАКУАЦИИ · ЭТАЖ B6	TEXT panel, landing sheet title; built as the LEVEL 0 row, 2026-12-03
+LEVEL B6 · SHEET A-2 OF 4 · PRINTED 11/89	ЭТАЖ B6 · ЛИСТ A-2 ИЗ 4 · НАПЕЧАТАНО 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
+EVACUATION PLAN · LEVEL B7	ПЛАН ЭВАКУАЦИИ · ЭТАЖ B7	TEXT panel, landing sheet title; built as the LEVEL 0 row, 2026-12-03
+LEVEL B7 · SHEET A-2 OF 4 · PRINTED 11/89	ЭТАЖ B7 · ЛИСТ A-2 ИЗ 4 · НАПЕЧАТАНО 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
+EVACUATION PLAN · LEVEL B8	ПЛАН ЭВАКУАЦИИ · ЭТАЖ B8	TEXT panel, landing sheet title; built as the LEVEL 0 row, 2026-12-03
+LEVEL B8 · SHEET A-2 OF 4 · PRINTED 11/89	ЭТАЖ B8 · ЛИСТ A-2 ИЗ 4 · НАПЕЧАТАНО 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
+EVACUATION PLAN · LEVEL B9	ПЛАН ЭВАКУАЦИИ · ЭТАЖ B9	TEXT panel, landing sheet title; built as the LEVEL 0 row, 2026-12-03
+LEVEL B9 · SHEET A-2 OF 4 · PRINTED 11/89	ЭТАЖ B9 · ЛИСТ A-2 ИЗ 4 · НАПЕЧАТАНО 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
+EVACUATION PLAN · LEVEL B10+	ПЛАН ЭВАКУАЦИИ · ЭТАЖ B10+	TEXT panel, landing sheet title; built as the LEVEL 0 row, 2026-12-03
+LEVEL B10+ · SHEET A-2 OF 4 · PRINTED 11/89	ЭТАЖ B10+ · ЛИСТ A-2 ИЗ 4 · НАПЕЧАТАНО 11/89	TEXT panel, landing sheet foot; built as the LEVEL 0 row, 2026-12-03
+UNTITLED	БЕЗ НАЗВАНИЯ	signed 叙事设计 97 §3.3; phone: a document with no title; AI draft 2026-12-03
+NO NOTES	НЕТ ЗАМЕТОК	signed 叙事设计 97 §3.3; phone: the empty Notes list; AI draft 2026-12-03
+NO DOCUMENTS	НЕТ ДОКУМЕНТОВ	signed 叙事设计 97 §3.3; phone: the empty Documents list; AI draft 2026-12-03
+{0} NEW	НОВЫХ: {0}	signed 叙事设计 97 §3.3; phone: right of the Documents heading, the count of unread pages ({0} = the number); AI draft 2026-12-03
+PHONE TEXT SIZE	РАЗМЕР ТЕКСТА ТЕЛЕФОНА	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Makes the phone's screen and everything on it larger. Long pages scroll.	Увеличивает экран телефона и всё на нём. Длинные страницы прокручиваются.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Makes the phone's words larger. LARGE doubles the letters, so half as many lines fit. Long pages scroll.	Увеличивает текст на телефоне. КРУПНЫЙ удваивает буквы, и строк помещается вдвое меньше. Длинные страницы прокручиваются.	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was Увеличивает текст на телефоне. КРУПНО удваивает буквы, и строк помещается вдвое меньше. Длинные страницы прокручиваются.; phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+LARGE	КРУПНЫЙ	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was КРУПНО; phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+DOUBLE	ВДВОЕ	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+10 LINES	10 СТРОК	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+5 LINES	5 СТРОК	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+PHONE SCREEN	ЭКРАН ТЕЛЕФОНА	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+LIGHT	СВЕТЛЫЙ	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+DARK	ТЁМНЫЙ	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+AUTO turns the screen dark when the room's lamps are off. LIGHT or DARK keeps one look in every room.	АВТО делает экран тёмным, когда лампы в комнате выключены. СВЕТЛЫЙ или ТЁМНЫЙ сохраняет один вид в любой комнате.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+BY LAMPS	ПО СВЕТУ	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+BRIGHT	ЯРКИЙ	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+BLACK	ЧЁРНЫЙ	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+REDUCE SCREEN EFFECTS	МЕНЬШЕ ЭФФЕКТОВ ЭКРАНА	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Takes the glare off the phone's screen. The low-battery warning is one soft dim, the charging bar stands still and the screen fades between light and dark.	Убирает блики с экрана телефона. Предупреждение о разряде — одно плавное затемнение, шкала зарядки неподвижна, а смена светлого и тёмного вида идёт плавно.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+FULL LOOK	ПОЛНЫЙ ВИД	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+PLAIN	ПРОСТОЙ	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+RAISE PHONE	ПОДЪЁМ ТЕЛЕФОНА	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+TOGGLE	ПЕРЕКЛЮЧ.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+STAYS UP	ОСТАЁТСЯ	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+IF HELD	ПОКА ДЕРЖИТЕ	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was ПОКА ЖМЁТЕ; phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+TOGGLE: {0} raises the phone, {0} again lowers it. HOLD: it stays up only while you hold {0}.	ПЕРЕКЛЮЧ.: {0} поднимает телефон, ещё раз {0} опускает. ДЕРЖАТЬ: телефон поднят, только пока вы держите {0}.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+PHONE MAP ARROW	СТРЕЛКА НА КАРТЕ	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Adds an arrow to your room on the phone's map, showing which way you face. On by default.	Добавляет на карте телефона стрелку в вашей комнате, показывающую, куда вы смотрите. По умолчанию включена.	UNSIGNED (交互设计 12-17, Red L4): AI draft; TR17: the arrow is on by default, the sentence after the first redrafted (was "Добавляет на карте телефона стрелку в вашей комнате, показывающую, куда вы смотрите. Это помощь; по умолчанию выключена."); phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+YOUR FACING	КУДА СМОТРИТЕ	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+# 交互设计 2026-12-17 (TR17, side session interaction_map; Red 12-17 in 总控's chat: "开子对话做最急的 5 条"): the phone map's legend under the floor switcher (FrontRoomsPhoneScreens.Legend, FrontRoomsPhoneLegend); its first row is the TEXT panel's YOU ARE HERE. UNSIGNED (交互设计 12-17, Red L4): AI draft until 叙事设计 signs it.
+LOCKED DOOR	ЗАПЕРТАЯ ДВЕРЬ	UNSIGNED (交互设计 12-17, Red L4): AI draft; TR17 phone map legend, row 2: beside the padlock, a door the player tried and found locked
+PLAN YOU READ	ПЛАН ПРОЧИТАН	signed 叙事设计 2026-12-19 (97 section 9): phone map legend, row 3 where the player read the plan (TR17; signed with TW5 as drafted, two lines in double type)
+PLAN STORED	ПЛАН В ПАМЯТИ	signed 叙事设计 2026-12-19 (97 section 9): phone map legend, row 3 where a terminal stored the plan (TW5, 交互设计 · 手机地图; FrontRoomsPhoneScreens.cs 571-572)
+Lamp strobes become soft dips, dead tubes stop blinking and the phone's low warning dims smoothly. It reduces flashing; some bright changes remain.	Резкое мигание ламп сменяется мягким затуханием, неисправные лампы перестают мерцать, а предупреждение телефона о разряде плавно тускнеет. Вспышек меньше, но часть резких перепадов яркости остаётся.	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was Стробоскоп ламп становится мягким затуханием, мёртвые лампы перестают мигать, а предупреждение телефона о разряде — плавным затемнением. Вспышек меньше, но часть резких перепадов яркости остаётся.; phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+SCREENS	ЭКРАНЫ	phone key hints (N30): beside the raised phone, the keys that switch its screens; AI draft 2026-12-04, 叙事设计 to sign
+LEVEL	ЭТАЖ	phone key hints (N30): the keys that step the map's level; the glass's word in LEVEL {0}; AI draft 2026-12-04, 叙事设计 to sign
+STAMP	МЕТКА	phone key hints (N30): the key that picks a map stamp; AI draft 2026-12-04, 叙事设计 to sign
+PLACE	ПОСТАВИТЬ	phone key hints (N30): the key that puts the picked stamp on the player's room; AI draft 2026-12-04, 叙事设计 to sign
+PAGE	СТРАНИЦА	phone key hints (N30): the keys that page the reader's text; AI draft 2026-12-04, 叙事设计 to sign
+SCROLL  ·  ZOOM	КОЛЕСО  ·  ЗУМ	phone key hints (N30): the mouse wheel zooms the map; head from SCROLL  ·  CLOSER, tail from ZOOM; keep the spaces around the dot (the line wraps there); AI draft 2026-12-04, 叙事设计 to sign
+SCROLL  ·  CHOOSE	КОЛЕСО  ·  ВЫБОР	phone key hints (N30): the mouse wheel moves the Notes or Documents selection; head from SCROLL  ·  CLOSER, tail from {0}  CHOOSE; keep the spaces around the dot (the line wraps there); AI draft 2026-12-04, 叙事设计 to sign
+HOLD RIGHT CLICK  ·  POINTER	ДЕРЖАТЬ ПКМ  ·  УКАЗАТЕЛЬ	phone key hints (N30): holding the right button shows the phone's pointer; HOLD {0} with RIGHT CLICK (drafted: the tables have no RIGHT CLICK row); keep the spaces around the dot (the line wraps there); AI draft 2026-12-04, 叙事设计 to sign
+PHONE HINTS	ПОДСКАЗКИ ТЕЛЕФОНА	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+Words beside the raised phone that name its keys, when you play with a keyboard or a pad. ON shows them again.	Слова рядом с поднятым телефоном, которые называют его клавиши, когда вы играете на клавиатуре или геймпаде. ВКЛ. показывает их снова.	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+KEYS BESIDE THE PHONE	КЛАВИШИ У ТЕЛЕФОНА	phone settings (research/interaction/settings/IA.md section 8); AI draft 2026-12-04, for 叙事设计
+VOLUMETRIC LIGHT	ОБЪЁМНЫЙ СВЕТ	settings row VOLUMETRIC LIGHT (research/interaction/settings/IA.md section 3; Lighting's air, Red 2026-12-05 00:06); AI draft 2026-12-05, for 叙事设计
+Haze and dust in the lamp light. HIGH traces the haze drifting through the room; LOW draws a cheaper, still haze.	Дымка и пыль в свете ламп. ВЫСОКОЕ просчитывает дымку, плывущую по комнате; НИЗКОЕ рисует более дешёвую неподвижную дымку.	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was Дымка и пыль в свете ламп. ВЫСОКОЕ следит за дымкой, плывущей по комнате; НИЗКОЕ рисует более дешёвую неподвижную дымку.; settings row VOLUMETRIC LIGHT (research/interaction/settings/IA.md section 3; Lighting's air, Red 2026-12-05 00:06); AI draft 2026-12-05, for 叙事设计
+DRIFTING	ДРЕЙФ	settings row VOLUMETRIC LIGHT (research/interaction/settings/IA.md section 3; Lighting's air, Red 2026-12-05 00:06); AI draft 2026-12-05, for 叙事设计
+TOGGLE: swipe in from the right edge to bring the phone, push it right to put it aside. HOLD: it stays up only while your thumb holds it in.	ПЕРЕКЛЮЧ.: проведите от правого края внутрь, чтобы достать телефон, и сдвиньте его вправо, чтобы убрать. ДЕРЖАТЬ: телефон поднят, только пока его держит большой палец.	phone settings, A78 on touch (research/interaction/settings/IA.md section 8; 交互设计's GESTURE_SPEC section 17, Red 2026-12-05 00:39); AI draft 2026-12-05, for 叙事设计
+SWIPE	СВАЙП	signed 叙事设计 2026-12-19 (97 section 9): touch's name for the phone raise (A78): the settings' PHONE row on touch, and the reception terminal's refusal SWIPE  ·  HOLD UP THE VISITOR PHONE (TW2, 交互设计 · 手机与规则教学), as TAB and Y name it on keys and pads; the existing row, signed
+Swipe in from the right edge to bring the phone. Push it to the right to put it aside.	Проведите от правого края внутрь, чтобы достать телефон. Сдвиньте его вправо, чтобы убрать.	phone settings, A78 on touch (research/interaction/settings/IA.md section 8; 交互设计's GESTURE_SPEC section 17, Red 2026-12-05 00:39); AI draft 2026-12-05, for 叙事设计
+Words beside the raised phone that name its keys, when you play with a keyboard or a pad. On touch, the marks that show where the phone comes back and how to put it away. ON shows them again.	Слова рядом с поднятым телефоном, которые называют его клавиши, когда вы играете на клавиатуре или геймпаде. На сенсорном экране — метки, которые показывают, откуда вернуть телефон и как его убрать. ВКЛ. показывает их снова.	phone settings, A78 on touch (research/interaction/settings/IA.md section 8; 交互设计's GESTURE_SPEC section 17, Red 2026-12-05 00:39); AI draft 2026-12-05, for 叙事设计
+PHONE BY TAP	ТЕЛЕФОН ПО КАСАНИЮ	phone settings, A78 on touch (research/interaction/settings/IA.md section 8; 交互设计's GESTURE_SPEC section 17, Red 2026-12-05 00:39); AI draft 2026-12-05, for 叙事设计
+A tap on the groove at the right edge brings the phone; a tap on its plastic puts it away.	Касание желобка у правого края достаёт телефон; касание его пластикового корпуса убирает.	phone settings, A78 on touch (research/interaction/settings/IA.md section 8; 交互设计's GESTURE_SPEC section 17, Red 2026-12-05 00:39); AI draft 2026-12-05, for 叙事设计
+PUT AWAY	УБРАТЬ	phone first-time cue L3, A78 on touch: three chevrons over the word on the raised phone's left plastic, at its first raises until the first push aside (交互设计's GESTURE_SPEC sections 16-17; Red 2026-12-05 00:39, question 2); must fit 59-70 pt in Bayon 17, else the chevrons show alone; AI draft 2026-12-05, 叙事设计 to sign
+# localization 2026-12-09 (README §10.2 rows 2, 10, 12): strings that reach T through constants and had no row. UNSIGNED (localization 12-09, Red L4): AI draft until 叙事设计 signs it.
+KEY AT SECURITY DESK	КЛЮЧ НА ПОСТУ ОХРАНЫ	signed 叙事设计 2026-12-11 (50 §7), localization 12-09: AI draft; RG5 placeholder: line 2 on a locked reception door without the door key, and the reception doors' prompt after LOCKED; words as plan line 4
+DOOR KEY	КЛЮЧ ОТ ДВЕРЕЙ	signed 叙事设计 2026-12-11 (50 §7), localization 12-09: AI draft; RG5/RG7 placeholder: the door key's HUD panel label, and line 2 on a reception door with the key
+OPENS THE LOBBY DOORS	ОТКРЫВАЕТ ДВЕРИ ВЕСТИБЮЛЯ	signed 叙事设计 2026-12-11 (50 §7), localization 12-09: AI draft; RG5 placeholder: the door key's HUD panel meta, as OPENS THE STAIR DOOR
+READ THE EVACUATION PLAN	ПРОЧТИТЕ ПЛАН ЭВАКУАЦИИ	signed 叙事设计 2026-12-11 (50 §7), localization 12-09: AI draft; RG5 placeholder: the door key's prompt before the plan is read (where TAKE KEY would be)
+[ALARM CHIME: YOU ARE SEEN]	[СИГНАЛ ТРЕВОГИ: ВАС ЗАМЕТИЛИ]	signed 叙事设计 2026-12-11 (50 §7), localization 12-09: AI draft; caption (声音设计, FrontRoomsSoundDirector.cs relay lock-on)
+AS HIGH	КАК ВЫС.	signed 叙事设计 2026-12-11 (50 §7), localization 12-09: AI draft; settings note under ULTRA, desktop QUALITY (ULTRA sets what HIGH sets); 叙事设计's item 8 asks whether it stays; width not measured
+3 IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.	3 ЕСЛИ ВЕСЬ СВЕТ РАЗОМ ТУСКНЕЕТ, ПОКИНЬТЕ ЭТУ ЗОНУ.	signed 叙事设计 2026-12-11 (50 §7), localization 12-09: AI draft; W1 placard line 3 (Red-approved English, relayed by 平面视觉 from 系统设计 12-09) and the TEXT panel; the old row retired 12-09 once the code asked only for this one (游戏视觉 egress_w1_code, 交互设计's driver)
+1 WALK SLOWLY AND QUIETLY. DO NOT RUN.	1 ИДИТЕ МЕДЛЕННО И ТИХО. НЕ БЕГИТЕ.	signed 叙事设计 2026-12-11 (50 §7), localization 12-09: AI draft; W1 placard and TEXT panel (Red-approved English, relayed by 教程设计, TR4); the old row retired 12-09 once the code asked only for this one (游戏视觉 egress_w1_code, 交互设计's driver)
+LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM	УСЛОВНЫЕ ОБОЗНАЧЕНИЯ: ВЫ ЗДЕСЬ · ЛЕСТНИЦА (ВЫХОД), НА ЭТАЖ НИЖЕ · ПОСТ ОХРАНЫ (КЛЮЧ) · СТРЕЛКИ НА СТЕНАХ, УКАЗЫВАЮЩИЕ ПУТЬ ПРИ ТУСКЛОМ СВЕТЕ	signed 叙事设计 2026-12-11 (50 §7), was "УСЛОВНЫЕ ОБОЗНАЧЕНИЯ: ВЫ ЗДЕСЬ · ЛЕСТНИЦА (ВЫХОД), НА ЭТАЖ НИЖЕ · ПОСТ ОХРАНЫ (КЛЮЧ) · СТРЕЛКИ НА СТЕНАХ, УКАЗЫВАЮТ ПУТЬ ПРИ ТУСКЛОМ СВЕТЕ": A comma between subject and verb (СТРЕЛКИ…, УКАЗЫВАЮТ) is a Russian punctuation error; the participle keeps the comma and reads as a legend entry like the other three. Longer (+2). Printed on the W1 plan art (95 §W1): words and re-bake together.; re-bake: W1 placards and plans (平面视觉) | AI draft; W1 placard and TEXT panel (Red-approved English, relayed by 教程设计, TR4); the old row retired 12-09 once the code asked only for this one (游戏视觉 egress_w1_code, 交互设计's driver)
+LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM	УСЛОВНЫЕ ОБОЗНАЧЕНИЯ: ВЫ ЗДЕСЬ · ЛЕСТНИЦА (ВЫХОД), НА ЭТАЖ НИЖЕ · СТРЕЛКИ НА СТЕНАХ, УКАЗЫВАЮЩИЕ ПУТЬ ПРИ ТУСКЛОМ СВЕТЕ	signed 叙事设计 2026-12-11 (50 §7), was "УСЛОВНЫЕ ОБОЗНАЧЕНИЯ: ВЫ ЗДЕСЬ · ЛЕСТНИЦА (ВЫХОД), НА ЭТАЖ НИЖЕ · СТРЕЛКИ НА СТЕНАХ, УКАЗЫВАЮТ ПУТЬ ПРИ ТУСКЛОМ СВЕТЕ": As the row above (comma between subject and verb). Longer (+2). Printed on the W1 plan art: words and re-bake together.; re-bake: W1 placards and plans (平面视觉) | AI draft; W1 placard and TEXT panel (Red-approved English, relayed by 教程设计, TR4); the old row retired 12-09 once the code asked only for this one (游戏视觉 egress_w1_code, 交互设计's driver)
+AFTER HOURS · SIGN IN AT THE TERMINAL BEHIND THE DESK →	ВНЕРАБОЧЕЕ ВРЕМЯ · ОТМЕТЬТЕСЬ У ТЕРМИНАЛА ЗА СТОЙКОЙ →	signed 叙事设计 2026-12-11 (50 §7), localization 12-09: AI draft; English is 教程设计's placeholder (research/tutorial/20_requests.md RT4); the tent card in the station paper atlas (W11), → points to the visitor's right; re-baked by 平面视觉 (VL571), in the game 12-09 13:52 (station_paper_1209), PLEASE SIGN IN retired
+MATCH LINE — SEE SHEET A-{0}	ЛИНИЯ СОВМЕЩЕНИЯ — СМ. ЛИСТ A-{0}	signed 叙事设计 2026-12-11 (50 §7), localization 12-09: AI draft; EGRESS live sheet (lost-player sheet), the match line's label; 平面视觉's egress_words generator cuts the head at {0} as it cuts SHEET A- (keep {0} last: the game sets only digits after it); the sheet word as in LEVEL 0 · SHEET A-2 OF 4; the TEXT panel once 游戏视觉 composes it (README §10.2 row 6)
+SCALE: {0}	МАСШТАБ: {0}	signed 叙事设计 2026-12-11 (50 §7), localization 12-09: AI draft; EGRESS live sheet's first note; {0} = the inch scale (1/16" = 1'-0"), a US format that stays (L3); the word as in NOT TO SCALE; the TEXT panel once 游戏视觉 composes it (README §10.2 row 6)
+# localization 2026-12-11 (12-10 sweep N1, N2, K2, N6; Red 12-11 in chat local_4770431b: "批准落地"): strings that reach T through constants or Row() and had no row. UNSIGNED (localization 12-11, Red L4): AI draft until 叙事设计 signs it.
+UNLOCK AT TERMINAL	ОТОПРИТЕ С ТЕРМИНАЛА	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; 12-10 sweep N1: the shut reception key cabinet's line after LOCKED (FrontRoomsMapWorld.ReceptionDesk.cs CabinetLocked, split at the dot); replaces SIGN IN AT THE TERMINAL; verb as each table's UNLOCK, place as its SIGN IN AT THE TERMINAL
+SIGN IN	ОТМЕТИТЬСЯ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; 12-10 sweep N2: the reception terminal's aim line after E (ReceptionDesk.cs TerminalSignInPrompt, through PromptWords); verb of each table's SIGN IN AT THE TERMINAL, in the form of READ / TAKE KEY
+READ CARD	ЧИТАТЬ КАРТОЧКУ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; 12-10 sweep K2: the phone hand-off kit's card (FrontRoomsInspectCatalog.cs PromptReadCard); pattern of READ SIGN / READ PLAN
+DEFAULT	ПО УМОЛЧАНИЮ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; 12-10 sweep N6: the key map's detail line before the default key (FrontRoomsKeyMapView.Row, .Pad.cs); word of DEFAULT  {0}
+# localization 2026-12-11 (交互设计 N8, land_lead_order 14:31; Red 12-11 in chat local_4770431b: "批准落地"): the walk-back direction's own row; BACK stays for the menus.
+BACKWARD	НАЗАД	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; 交互设计 N8 (land_lead_order 12-11 14:31): the key capture's walk-back step and its help line (FrontRoomsKeyMapView.PartWord); BACK stays for the menus; the walk back's word in this table's step-0 help line, paired with FORWARD ВПЕРЁД
+# localization 2026-12-11 (TR5 alarm log, 关卡设计 tr5_caught_cause 11:22; K6 key and pad names, 交互设计 land_key_names 14:43; Red 12-11 in chat local_4770431b: "批准落地"): rows for strings the code asks for and no table had.
+NEXT: LEVEL 0 · NEW BUILDING	ДАЛЕЕ: ЭТАЖ 0 · НОВОЕ ЗДАНИЕ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+ALARM: ROUTINE PATROL	ТРЕВОГА: ПЛАНОВЫЙ ОБХОД	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+ALARM: RUNNING HEARD	ТРЕВОГА: СЛЫШЕН БЕГ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+ALARM: DOOR SLAMMED	ТРЕВОГА: ХЛОПНУЛА ДВЕРЬ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+ALARM: DOOR FORCED	ТРЕВОГА: ДВЕРЬ ВЫБИТА	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+ALARM: GLASS BROKEN	ТРЕВОГА: РАЗБИТО СТЕКЛО	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+ALARM: STAIR KEY REMOVED	ТРЕВОГА: ВЗЯТ КЛЮЧ ОТ ЛЕСТНИЦЫ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+ALARM: LOW-BATTERY TONE	ТРЕВОГА: СИГНАЛ НИЗКОГО ЗАРЯДА	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+ALARM: CHARGER HEARD	ТРЕВОГА: СЛЫШНА ЗАРЯДКА	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+ALARM: DOOR OPENED	ТРЕВОГА: ДВЕРЬ ОТКРЫТА	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+ALARM: DOOR UNLOCKED	ТРЕВОГА: ДВЕРЬ ОТПЕРТА	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+ALARM: LOCKED DOOR TRIED	ТРЕВОГА: ДЁРГАЛИ ЗАПЕРТУЮ ДВЕРЬ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+ALARM: WINDOW PRIED	ТРЕВОГА: ПОДДЕТА РАМА	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+ALARM: NOISE HEARD	ТРЕВОГА: СЛЫШЕН ШУМ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+ALARM: FOOTSTEPS HEARD	ТРЕВОГА: СЛЫШНЫ ШАГИ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+ALARM: ROOM ALARM TRIPPED	ТРЕВОГА: СИГНАЛИЗАЦИЯ КОМНАТЫ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+ALARM: DOOR ALARM TRIPPED	ТРЕВОГА: СИГНАЛИЗАЦИЯ ДВЕРИ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+ALARM: WINDOW ALARM TRIPPED	ТРЕВОГА: СИГНАЛИЗАЦИЯ ОКНА	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+LOCATED: BY SIGHT	ОБНАРУЖЕН: ВИЗУАЛЬНО	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+LOCATED: BY CONTACT	ОБНАРУЖЕН: ПРИ КОНТАКТЕ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+LOCATED: DOOR THROWN	ОБНАРУЖЕН: УДАР ДВЕРЬЮ	signed 叙事设计 2026-12-11 (50 §7), was "ОБНАРУЖЕН: ВЫБИТАЯ ДВЕРЬ": Meaning: DOOR THROWN is the leaf the hunter's break throws into the player (FrontRoomsCaughtCause.cs:55). ВЫБИТАЯ ДВЕРЬ reads as a forced door, the same words as ALARM: DOOR FORCED (ДВЕРЬ ВЫБИТА). УДАР ДВЕРЬЮ = struck by a door (zh 被…门板击中). Shorter. | AI draft; TR5, the caught card's alarm log (FrontRoomsCaughtCause.cs, 关卡设计 tr5_caught_cause 12-11 11:22); the English is 关卡设计's placeholder, the words 叙事设计's; keep the colon after the label (the card lines the colons up)
+LOCATED: HEARD GOING IN	ОБНАРУЖЕН: УСЛЫШАН ПРИ ВХОДЕ	signed 叙事设计 2026-12-19 (97 section 9): TR5, the caught card's alarm log: a catch in a hiding place it heard the player enter (TW10, 关卡设计: FrontRoomsCaughtCause.cs, FrontRoomsMapHunter.Hide.cs 1135); keep the colon after the label
+LEFT CLICK	ЛКМ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+RIGHT CLICK	ПКМ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+MIDDLE CLICK	СКМ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+MOUSE 4	МЫШЬ 4	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+MOUSE 5	МЫШЬ 5	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+WHEEL	КОЛЕСО	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+UNBOUND	НЕ НАЗНАЧЕНО	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+SHIFT	SHIFT	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+CTRL	CTRL	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+ALT	ALT	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+OPTION	OPTION	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+WIN	WIN	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+CMD	CMD	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+MENU	МЕНЮ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+SPACE	ПРОБЕЛ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+ENTER	ENTER	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+NUM ENTER	NUM ENTER	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+TAB	TAB	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+BACKSPACE	BACKSPACE	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+CAPS	CAPS	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+ESC	ESC	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+BACKQUOTE	`	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 (交互设计 land_key_names 12-11 14:43): the key's US legend, as the English names it (QWERTZ / AZERTY / JIS print another character there)
+MINUS	-	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 (交互设计 land_key_names 12-11 14:43): the key's US legend, as the English names it (QWERTZ / AZERTY / JIS print another character there)
+EQUALS	=	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 (交互设计 land_key_names 12-11 14:43): the key's US legend, as the English names it (QWERTZ / AZERTY / JIS print another character there)
+LEFT BRACKET	[	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 (交互设计 land_key_names 12-11 14:43): the key's US legend, as the English names it (QWERTZ / AZERTY / JIS print another character there)
+RIGHT BRACKET	]	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 (交互设计 land_key_names 12-11 14:43): the key's US legend, as the English names it (QWERTZ / AZERTY / JIS print another character there)
+BACKSLASH	\	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 (交互设计 land_key_names 12-11 14:43): the key's US legend, as the English names it (QWERTZ / AZERTY / JIS print another character there)
+SEMICOLON	;	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 (交互设计 land_key_names 12-11 14:43): the key's US legend, as the English names it (QWERTZ / AZERTY / JIS print another character there)
+QUOTE	'	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 (交互设计 land_key_names 12-11 14:43): the key's US legend, as the English names it (QWERTZ / AZERTY / JIS print another character there)
+COMMA	,	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 (交互设计 land_key_names 12-11 14:43): the key's US legend, as the English names it (QWERTZ / AZERTY / JIS print another character there)
+PERIOD	.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 (交互设计 land_key_names 12-11 14:43): the key's US legend, as the English names it (QWERTZ / AZERTY / JIS print another character there)
+SLASH	/	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 (交互设计 land_key_names 12-11 14:43): the key's US legend, as the English names it (QWERTZ / AZERTY / JIS print another character there)
+DELETE	DELETE	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+INSERT	INSERT	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+HOME	HOME	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+END	END	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+PAGE UP	PAGE UP	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+PAGE DOWN	PAGE DOWN	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+NUM {0}	NUM {0}	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+UP ARROW	СТРЕЛКА ВВЕРХ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+DOWN ARROW	СТРЕЛКА ВНИЗ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+LEFT ARROW	СТРЕЛКА ВЛЕВО	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+RIGHT ARROW	СТРЕЛКА ВПРАВО	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+CROSS	КРЕСТ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+CIRCLE	КРУГ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+SQUARE	КВАДРАТ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+TRIANGLE	ТРЕУГОЛЬНИК	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+OPTIONS	OPTIONS	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+CREATE	CREATE	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+SHARE	SHARE	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+VIEW	ПРОСМОТР	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+D-PAD	КРЕСТОВИНА	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+D-PAD UP	КРЕСТОВИНА ВВЕРХ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+D-PAD DOWN	КРЕСТОВИНА ВНИЗ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+D-PAD LEFT	КРЕСТОВИНА ВЛЕВО	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+D-PAD RIGHT	КРЕСТОВИНА ВПРАВО	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; K6 key or pad name (FrontRoomsInput, 交互设计 land_key_names 12-11 14:43; Red L3: named keys and buttons follow the language), as this language's keyboards, pads and rows name it, short for the keycap chips
+# localization 2026-12-11 (desktop LOOK group and the pad pair, 交互设计 land_desktop_look 16:23; Red 12-11 in chat local_4770431b: "批准落地"): rows for strings the code asks for and no table had.
+MOUSE SENSITIVITY	ЧУВСТВИТЕЛЬНОСТЬ МЫШИ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
+How far the view turns as you move the mouse. 100% is the game's own speed; lower it to look finely at small things.	Насколько поворачивается обзор при движении мыши. 100% — стандартная скорость; уменьшите, чтобы точнее рассматривать мелочи.	signed 叙事设计 2026-12-11 (50 §7), was "Насколько поворачивается обзор при движении мыши. 100% — собственная скорость игры; уменьшите, чтобы точнее рассматривать мелочи.": Calque: «собственная скорость игры» is unidiomatic and reads as the game's pace (скорость игры); 100% is the default look speed. Shorter. | AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
+INVERT MOUSE	ИНВЕРСИЯ МЫШИ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
+Moving the mouse up looks down.	Мышь вверх — взгляд вниз.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
+MOUSE UP · LOOK UP	МЫШЬ ВВЕРХ · ВЗГЛЯД ВВЕРХ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
+MOUSE UP · LOOK DOWN	МЫШЬ ВВЕРХ · ВЗГЛЯД ВНИЗ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
+CONTROLLER LOOK SPEED	ЧУВСТВИТЕЛЬНОСТЬ ГЕЙМПАДА	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
+How fast the right stick turns the view. 100% turns 160° a second at full tilt.	Как быстро правый стик поворачивает обзор. 100% — 160° в секунду при полном наклоне.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
+80°/S	80°/С	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
+160°/S	160°/С	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
+240°/S	240°/С	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
+INVERT CONTROLLER	ИНВЕРСИЯ ГЕЙМПАДА	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
+Pushing the right stick up looks down.	Правый стик вверх — взгляд вниз.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
+STICK UP · LOOK UP	СТИК ВВЕРХ · ВЗГЛЯД ВВЕРХ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
+STICK UP · LOOK DOWN	СТИК ВВЕРХ · ВЗГЛЯД ВНИЗ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the desktop LOOK group and the pad pair (FrontRoomsSettingsMenu.cs, 交互设计 land_desktop_look 12-11 16:23), worded as the touch LOOK SPEED / INVERT LOOK rows
+# localization 2026-12-11 (run / slow-walk toggles, 交互设计 land_gait_toggles 17:28; Red 12-11 in chat local_4770431b: "批准落地"): rows for strings the code asks for and no table had.
+HOLD: you run while {0} is down. TOGGLE: {0} starts a run; {0} again, or stopping, ends it.	ДЕРЖАТЬ: бег, пока вы держите {0}. ПЕРЕКЛЮЧ.: {0} включает бег; ещё раз {0} или остановка выключает его.	signed 叙事设计 2026-12-11 (50 §7), was "ДЕРЖАТЬ: бег, пока зажата {0}. ПЕРЕКЛЮЧ.: {0} включает бег; ещё раз {0} или остановка выключает его.": Agreement: {0} is a key or button name (SHIFT, ПРОБЕЛ, КРУГ are masculine), so feminine «зажата» clashes; row 587 (signed) words it «пока вы держите {0}». Longer (+5), sentence row. | AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
+HOLD: you walk slowly while {0} is down. TOGGLE: {0} starts the slow walk; {0} again, or a run, ends it.	ДЕРЖАТЬ: медленный шаг, пока вы держите {0}. ПЕРЕКЛЮЧ.: {0} включает медленный шаг; ещё раз {0} или бег выключает его.	signed 叙事设计 2026-12-11 (50 §7), was "ДЕРЖАТЬ: медленный шаг, пока зажата {0}. ПЕРЕКЛЮЧ.: {0} включает медленный шаг; ещё раз {0} или бег выключает его.": As the run row: «зажата» clashes with masculine key names; row 587's «пока вы держите {0}». Longer (+5), sentence row. | AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
+STAYS ON	ОСТАЁТСЯ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
+TOGGLE · FORWARD ONLY	ПЕРЕКЛЮЧ. · ТОЛЬКО ВПЕРЁД	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
+TOGGLE · UNHEARD	ПЕРЕКЛЮЧ. · НЕ СЛЫШНО	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
+TOGGLE · QUIET STEPS	ПЕРЕКЛЮЧ. · ТИХИЕ ШАГИ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
+Press it to run, forward only, and again to walk; stopping walks too. Running is loud: it carries further than a walk.	Нажмите, чтобы бежать, только вперёд, и ещё раз, чтобы идти; остановка тоже переводит на шаг. Бег громкий: его слышно дальше, чем шаг.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
+Press it to walk slowly, and again to walk; a run ends it too. Slow steps are not heard; a normal walk is. A door still makes a sound.	Нажмите, чтобы идти медленно, и ещё раз, чтобы идти обычно; бег тоже это прекращает. Медленные шаги не слышны; обычный шаг слышен. Дверь всё равно издаёт звук.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
+Hold it to walk slowly at any tilt. Slow steps are not heard; a normal walk is. A door still makes a sound.	Удерживайте, чтобы идти медленно при любом наклоне стика. Медленные шаги не слышны; обычный шаг слышен. Дверь всё равно издаёт звук.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
+Press it to walk slowly at any tilt, and again to walk; a run ends it too. Slow steps are not heard; a normal walk is. A door still makes a sound.	Нажмите, чтобы идти медленно при любом наклоне стика, и ещё раз, чтобы идти обычно; бег тоже это прекращает. Медленные шаги не слышны; обычный шаг слышен. Дверь всё равно издаёт звук.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the run / slow-walk toggles (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs, 交互设计 land_gait_toggles 12-11 17:28), worded as their HOLD twins
+# localization 2026-12-11 (controller response, dead zone, vertical look, gyro speed, controller type, 交互设计 land_pad_type 17:41; Red 12-11 in chat local_4770431b: "批准落地"): rows for strings the code asks for and no table had.
+CONTROLLER RESPONSE	ОТКЛИК ГЕЙМПАДА	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+LINEAR	ЛИНЕЙНО	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+CURVED	ПО КРИВОЙ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+PRECISE	ТОЧНО	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+EVEN	РОВНО	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+FINE AIM	ТОЧНЕЕ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+FINEST AIM	ТОЧНЕЕ ВСЕГО	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+How the right stick's push becomes turning speed. CURVED turns slowly for a small push and fast at full tilt; LINEAR turns in step with the push; PRECISE is slower still for a small push.	Как наклон правого стика превращается в скорость поворота. ПО КРИВОЙ: медленно при малом наклоне и быстро при полном; ЛИНЕЙНО: пропорционально наклону; ТОЧНО: ещё медленнее при малом наклоне.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+CONTROLLER DEAD ZONE	МЁРТВАЯ ЗОНА ГЕЙМПАДА	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+How far the sticks move before they count. Raise it if the view drifts on its own; lower it for a lighter touch.	Насколько должны сдвинуться стики, прежде чем это засчитается. Увеличьте, если обзор плывёт сам; уменьшите для лёгкого касания.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+VERTICAL LOOK	ВЕРТИКАЛЬНЫЙ ОБЗОР	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+How fast the view turns up and down against left and right, with the mouse, a controller or a drag. 100% keeps the game's own balance.	Как быстро обзор поворачивается вверх и вниз по сравнению с поворотом влево и вправо — мышью, геймпадом или движением пальца. 100% — стандартное соотношение.	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was Как быстро обзор поворачивается вверх и вниз по сравнению с поворотом влево и вправо — мышью, геймпадом или свайпом. 100% — стандартное соотношение.; signed 叙事设计 2026-12-11 (50 §7), was "Как быстро обзор поворачивается вверх и вниз по сравнению с поворотом влево и вправо — мышью, геймпадом или свайпом. 100% — собственный баланс игры.": Calque that drifts: «баланс игры» reads as game (difficulty) balance; the setting is the up-and-down to left-and-right ratio. Same length. | AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+GYRO SPEED	ЧУВСТВИТЕЛЬНОСТЬ ГИРОСКОПА	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+How far the view turns as you turn the phone, with GYRO LOOK on. 100% turns it exactly as far as the phone.	Насколько поворачивается обзор, когда вы поворачиваете устройство, при включённом ОБЗОРЕ ГИРОСКОПОМ. 100% — ровно настолько же, насколько устройство.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+CONTROLLER TYPE	ТИП ГЕЙМПАДА	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+XBOX	XBOX	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+PLAYSTATION	PLAYSTATION	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+NINTENDO	NINTENDO	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+AUTO names the buttons as your controller reports itself. Pick yours if they read wrong: a browser or Steam can show a PlayStation or Nintendo controller as an Xbox one. NINTENDO also confirms with A, on the right.	АВТО называет кнопки так, как геймпад сообщает о себе. Если названия неверны, выберите свой: браузер или Steam могут показывать геймпад PlayStation или Nintendo как Xbox. С NINTENDO подтверждение тоже на A, справа.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller response / dead zone / vertical look / gyro speed / controller type (FrontRoomsSettingsMenu.cs, 交互设计 land_pad_type 12-11 17:41), worded as LOOK SPEED and step 11's controller rows; the brands as printed
+# localization 2026-12-11 (controller vibration and its strength, the phone's STRENGTH, PHONE's key-map notes, 交互设计 land_phone_key 17:53 and land_haptics_strength 17:56; Red 12-11 in chat local_4770431b: "批准落地"): rows for strings the code asks for and no table had.
+CONTROLLER VIBRATION	ВИБРАЦИЯ ГЕЙМПАДА	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller vibration and its strength, the phone's STRENGTH, PHONE's key-map note (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs; 交互设计 land_phone_key 17:53, land_haptics_strength 17:56), worded as HAPTICS, the CONTROLLER rows and RAISE PHONE's notes
+A controller in hand rumbles for doors, glass, being seen and being caught. Some controllers on a Mac do not rumble.	Геймпад в руках вибрирует от дверей, стекла, когда вас заметили и когда поймали. Некоторые геймпады на Mac не вибрируют.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller vibration and its strength, the phone's STRENGTH, PHONE's key-map note (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs; 交互设计 land_phone_key 17:53, land_haptics_strength 17:56), worded as HAPTICS, the CONTROLLER rows and RAISE PHONE's notes
+VIBRATION STRENGTH	СИЛА ВИБРАЦИИ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller vibration and its strength, the phone's STRENGTH, PHONE's key-map note (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs; 交互设计 land_phone_key 17:53, land_haptics_strength 17:56), worded as HAPTICS, the CONTROLLER rows and RAISE PHONE's notes
+How hard the controller rumbles.	Насколько сильно вибрирует геймпад.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller vibration and its strength, the phone's STRENGTH, PHONE's key-map note (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs; 交互设计 land_phone_key 17:53, land_haptics_strength 17:56), worded as HAPTICS, the CONTROLLER rows and RAISE PHONE's notes
+STRENGTH	СИЛА	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller vibration and its strength, the phone's STRENGTH, PHONE's key-map note (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs; 交互设计 land_phone_key 17:53, land_haptics_strength 17:56), worded as HAPTICS, the CONTROLLER rows and RAISE PHONE's notes
+How hard the phone's vibration plays, for both rows above.	Насколько сильно вибрирует устройство, для обеих строк выше.	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller vibration and its strength, the phone's STRENGTH, PHONE's key-map note (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs; 交互设计 land_phone_key 17:53, land_haptics_strength 17:56), worded as HAPTICS, the CONTROLLER rows and RAISE PHONE's notes
+HOLD · UP IF HELD	ДЕРЖАТЬ · ПОКА ДЕРЖИТЕ	signed 叙事设计 2026-12-11 (50 §7), was "ДЕРЖАТЬ · ПОКА ЖМЁТЕ": жать is colloquial; держать, as the signed run / slow-walk rows (пока вы держите {0}) (step 14, 叙事设计) | AI draft; controller vibration and its strength, the phone's STRENGTH, PHONE's key-map note (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs; 交互设计 land_phone_key 17:53, land_haptics_strength 17:56), worded as HAPTICS, the CONTROLLER rows and RAISE PHONE's notes
+TOGGLE · STAYS UP	ПЕРЕКЛЮЧ. · ОСТАЁТСЯ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; controller vibration and its strength, the phone's STRENGTH, PHONE's key-map note (FrontRoomsSettingsMenu.cs, FrontRoomsKeyMapView.cs; 交互设计 land_phone_key 17:53, land_haptics_strength 17:56), worded as HAPTICS, the CONTROLLER rows and RAISE PHONE's notes
+# localization 2026-12-11 (the desktop DISPLAY group, 设置菜单与画质预设 stage_display_group 20:42, words signed by 叙事设计 2026-12-11 in 50_settings_strings_review.md §6; Red 12-11 in chat local_4770431b: "批准落地"): rows for strings the code asks for and no table had; DISPLAY zh-Hans 显示器 → 屏幕. Retired with it: 3.2 MPX, SOFTEST, SHARPEST (no code asks for them: RESOLUTION and RENDER SCALE show drawn pixels).
+MONITOR	МОНИТОР	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+WINDOW MODE	РЕЖИМ ЭКРАНА	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+FULL SCREEN	ПОЛНЫЙ ЭКРАН	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+WINDOWED	В ОКНЕ	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+EDGE TO EDGE	БЕЗ РАМОК	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+MOVABLE	ПОДВИЖНОЕ	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+ASPECT RATIO	СООТНОШЕНИЕ СТОРОН	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+NATIVE	РОДНОЕ	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+APPLY DISPLAY	ПРИМЕНИТЬ НАСТРОЙКИ	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+APPLY	ПРИМЕНИТЬ	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+APPLYING	ПРИМЕНЕНИЕ	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+KEEP THIS DISPLAY?	ОСТАВИТЬ НАСТРОЙКИ?	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+KEEP	ОСТАВИТЬ	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+REVERT	ОТМЕНИТЬ	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+GOES BACK IN {0} S	ОТМЕНА ЧЕРЕЗ {0} С	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+RENDER RESOLUTION	РАЗРЕШЕНИЕ РЕНДЕРА	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+The screen the game shows on.	Экран, на котором идёт игра.	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+FULL SCREEN fills the screen edge to edge. WINDOWED is a window you can move and resize.	ПОЛНЫЙ ЭКРАН занимает экран от края до края. В ОКНЕ — окно, которое можно двигать и менять в размере.	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+The picture's shape. Wider shows more at the sides. In full screen, a shape other than the screen's adds black bars.	Форма картинки. Чем шире, тем больше видно по бокам. В полноэкранном режиме другая форма даёт чёрные полосы.	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+The pixels sent to the screen. Below its own size everything, text too, is scaled up and softer; for more frames, use RENDER RESOLUTION.	Пиксели для экрана. Ниже родного разрешения всё растягивается и теряет чёткость, даже текст; чтобы поднять FPS, используйте РАЗРЕШЕНИЕ РЕНДЕРА.	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+Display changes wait here until you apply them. Then you have 20 seconds to keep them, or they go back.	Изменения экрана ждут здесь, пока вы их не примените. Затем у вас 20 секунд, чтобы их оставить, иначе они отменятся.	settings, the desktop DISPLAY group (FrontRoomsSettingsMenu.cs, FrontRoomsDesktopSettingsView.cs, FrontRoomsDisplay.cs; 设置菜单与画质预设 stage_display_group 20:42); 叙事设计 signed 2026-12-11, 50 §6
+{0}  APPLY	{0}  ПРИМЕНИТЬ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the prompt bar's verb (FrontRoomsDesktopSettingsView.cs 173, 2626-2633), 叙事设计's signed APPLY / KEEP / REVERT word after {0}
+{0}  KEEP	{0}  ОСТАВИТЬ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the prompt bar's verb (FrontRoomsDesktopSettingsView.cs 173, 2626-2633), 叙事设计's signed APPLY / KEEP / REVERT word after {0}
+{0}  REVERT	{0}  ОТМЕНИТЬ	signed 叙事设计 2026-12-11 (50 §7), localization 12-11: AI draft; the prompt bar's verb (FrontRoomsDesktopSettingsView.cs 173, 2626-2633), 叙事设计's signed APPLY / KEEP / REVERT word after {0}
+# localization 2026-12-11 step 16 (叙事设计's sign-off, 50 §7; Red 12-11 in chat local_4770431b: "批准落地"): the EGRESS READ text's templates, signed by 叙事设计 in nine.
+THROUGH THE DOOR AHEAD	ЧЕРЕЗ ДВЕРЬ ВПЕРЕДИ	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+THROUGH THE DOOR ON YOUR LEFT	ЧЕРЕЗ ДВЕРЬ СЛЕВА	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+THROUGH THE DOOR BEHIND YOU	ЧЕРЕЗ ДВЕРЬ СЗАДИ	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+THROUGH THE DOOR ON YOUR RIGHT	ЧЕРЕЗ ДВЕРЬ СПРАВА	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+THROUGH THE OPENING AHEAD	ЧЕРЕЗ ПРОЁМ ВПЕРЕДИ	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+THROUGH THE OPENING ON YOUR LEFT	ЧЕРЕЗ ПРОЁМ СЛЕВА	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+THROUGH THE OPENING BEHIND YOU	ЧЕРЕЗ ПРОЁМ СЗАДИ	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+THROUGH THE OPENING ON YOUR RIGHT	ЧЕРЕЗ ПРОЁМ СПРАВА	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+GO AHEAD	ИДИТЕ ВПЕРЁД	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+GO LEFT	ИДИТЕ НАЛЕВО	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+TURN AROUND	РАЗВЕРНИТЕСЬ	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+GO RIGHT	ИДИТЕ НАПРАВО	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+THEN 1 ROOM EAST	ЗАТЕМ 1 ПОМЕЩ. НА ВОСТОК	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+THEN 1 ROOM NORTH	ЗАТЕМ 1 ПОМЕЩ. НА СЕВЕР	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+THEN 1 ROOM WEST	ЗАТЕМ 1 ПОМЕЩ. НА ЗАПАД	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+THEN 1 ROOM SOUTH	ЗАТЕМ 1 ПОМЕЩ. НА ЮГ	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+THEN {0} ROOMS EAST	ЗАТЕМ {0} ПОМЕЩ. НА ВОСТОК	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+THEN {0} ROOMS NORTH	ЗАТЕМ {0} ПОМЕЩ. НА СЕВЕР	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+THEN {0} ROOMS WEST	ЗАТЕМ {0} ПОМЕЩ. НА ЗАПАД	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+THEN {0} ROOMS SOUTH	ЗАТЕМ {0} ПОМЕЩ. НА ЮГ	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+THEN AS SHOWN	ДАЛЕЕ ПО СХЕМЕ	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+, 	, 	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+EXIT: {0}.	ВЫХОД: {0}.	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+SECURITY DESK: {0}.	ПОСТ ОХРАНЫ: {0}.	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+THE WAY GOES ON: {0}; SEE SHEET A-{1}.	ПУТЬ ПРОДОЛЖАЕТСЯ: {0}; СМ. ЛИСТ A-{1}.	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+DOOR MARKED IN RED: {0}.	ОТМЕЧЕННАЯ КРАСНЫМ ДВЕРЬ: {0}.	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+LEVEL 0 · SHEET A-{0} · PRINTED 11/89	ЭТАЖ 0 · ЛИСТ A-{0} · НАПЕЧАТАНО 11/89	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+LEVEL B{0} · SHEET A-{1} · PRINTED 11/89	ЭТАЖ B{0} · ЛИСТ A-{1} · НАПЕЧАТАНО 11/89	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+LEVEL B10+ · SHEET A-{0} · PRINTED 11/89	ЭТАЖ B10+ · ЛИСТ A-{0} · НАПЕЧАТАНО 11/89	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+DOOR MARKED IN RED (the way goes on through it)	ОТМЕЧЕННАЯ КРАСНЫМ ДВЕРЬ (путь идёт через неё)	signed 叙事设计 2026-12-11 (50 §7); the EGRESS READ text's template (FrontRoomsEgressSheetDraw.Templates(), looked up whole by FrontRoomsEgressSheet.Say(); ~/FrontRoomsNarrativeWork/rows/egress_rows.tsv)
+# 交互设计 2026-12-17 (W7 round; Red 12-17 00:1x in 总控's chat: "就这么改"): the phone's RULES page (FrontRoomsCodex) and the deepest record (FrontRoomsRecord). UNSIGNED (交互设计 12-17, Red L4): AI draft until 叙事设计 signs it.
+IT COMES TO SOUND.	ОНО ИДЁТ НА ЗВУК.	UNSIGNED (交互设计 12-17, Red L4): AI draft; phone RULES page: a rule (FrontRoomsCodex.Words), learned when a noise of the player's brought the Relay
+WHERE THE WALLS ARE TORN, IT HAS BEEN. BARE WALLS HAVE NOTHING LEFT FOR YOU.	ГДЕ СТЕНЫ ОБОДРАНЫ, ТАМ ОНО УЖЕ БЫЛО. ГДЕ СТЕНЫ ГОЛЫЕ, БРАТЬ БОЛЬШЕ НЕЧЕГО.	UNSIGNED (总控 B for 叙事设计 12-20, Red L4): AI draft; phone RULES page: rule 2 (CS6; systems.json A115), learned when the player saw a wall that came down or walked into a stripped room, paper or paint; torn as in [WALL TEARS]; replaces "WHERE THE LIGHTS ARE OUT, IT HAS BEEN."; 叙事设计's signed words of 12-19, for the fresh trace alone and never in the game: ГДЕ СТЕНЫ НЕДАВНО ОБОДРАНЫ, ТАМ ОНО БЫЛО.
+CLOSE DOORS BEHIND YOU.	ЗАКРЫВАЙТЕ ЗА СОБОЙ ДВЕРИ.	UNSIGNED (交互设计 12-17, Red L4): AI draft; signed text of the placard's row 2, number dropped; phone RULES page: a rule; the placard's row 2 without its number
+AN ALARM ZONE TRIPS THE ALARM. MAKE FOR THE LIT DOOR.	ЗОНА ТРЕВОГИ ВКЛЮЧАЕТ СИГНАЛИЗАЦИЮ. ИДИТЕ К ОСВЕЩЁННОЙ ДВЕРИ.	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was ЗОНА ТРЕВОГИ ВКЛЮЧАЕТ ТРЕВОГУ. ИДИ К ОСВЕЩЁННОЙ ДВЕРИ.; UNSIGNED (交互设计 12-17, Red L4): AI draft; phone RULES page: a rule, learned at the first Run! trip (ALARM ZONE is the room's card)
+HIDE BEFORE IT SEES YOU. IF IT HEARS YOU GO IN, IT LOOKS IN.	ПРЯЧЬСЯ, ПОКА ОНО ТЕБЯ НЕ УВИДЕЛО. ЕСЛИ ОНО УСЛЫШИТ, КАК ТЫ ЗАХОДИШЬ, ОНО ЗАГЛЯНЕТ ВНУТРЬ.	signed 叙事设计 2026-12-19 (97 section 9): phone RULES page, the hide rule (TR22, TW10, 交互设计's codex; FrontRoomsCodex.cs 219, replaces "HIDE WHEN IT COMES.", retired once the code asks only for this one)
+IT GOES TO A RINGING PHONE.	ОНО ИДЁТ К ЗВОНЯЩЕМУ ТЕЛЕФОНУ.	UNSIGNED (交互设计 12-17, Red L4): AI draft; phone RULES page: a rule, learned when the Relay went to a ringing phone
+RULES	ПРАВИЛА	UNSIGNED (交互设计 12-17, Red L4): AI draft; phone: the RULES page's title in DOCUMENTS and the reader
+{0} OF {1}	{0} ИЗ {1}	UNSIGNED (交互设计 12-17, Red L4): AI draft; phone: the RULES page's count, rules learned of all; {0} and {1} are numbers
+RECORD {0}	РЕКОРД {0}	UNSIGNED (交互设计 12-17, Red L4): AI draft; the deepest floor reached in any run: title, phone, landing flash; {0} is a floor token (B4)
+NEW RECORD	НОВЫЙ РЕКОРД	UNSIGNED (交互设计 12-17, Red L4): AI draft; landing flash past the record the run started with: B5 · NEW RECORD
+
+# 关卡设计 map_events 2026-12-17 (the last guard's memo hints, FrontRooms3DGame.Anomalies.cs GuardToken; the caught card's PHONE RANG, FrontRoomsCaughtCause TR5). UNSIGNED (关卡设计 12-17, Red L4): AI draft until 叙事设计 signs it.
+There is no key on this floor. The EXIT is unlocked: follow the arrows, but never in the gray.	На этом этаже ключа нет. ВЫХОД не заперт: идите по стрелкам, но никогда в серой зоне.	signed 叙事设计 2026-12-19 (97 section 9): the last guard's {GUARD_HINT}, a floor with no station (FrontRooms3DGame.Anomalies.cs 289, 关卡设计; TW13; replaces "There is no key on this floor. The EXIT is unlocked: follow the arrows.", retired once the code asks only for this one)
+The stair key hangs in the cabinet by the TV. Take it, then follow the arrows to the EXIT, but never in the gray.	Ключ от лестницы висит в шкафу у телевизора. Возьмите его, потом идите по стрелкам к ВЫХОДУ, но никогда в серой зоне.	signed 叙事设计 2026-12-19 (97 section 9): the last guard's {GUARD_HINT}, a station floor whose plan gives no direction (FrontRooms3DGame.Anomalies.cs 297, 关卡设计; TW13; replaces "The stair key hangs in the cabinet by the TV. Take it, then follow the arrows to the EXIT.", retired once the code asks only for this one)
+There is no key on this floor. The EXIT is unlocked: follow the solid arrows, but never in the gray.	На этом этаже ключа нет. ВЫХОД не заперт: идите по сплошным стрелкам, но никогда в серой зоне.	signed 叙事设计 2026-12-19 (97 section 9): the last guard's {GUARD_HINT}, a floor with no station, from B2 down, where forged hollow arrows appear (FrontRooms3DGame.Anomalies.cs, 关卡设计's floor check; TW13 with 关卡设计 19:4x; Red 12-17: hollow arrows are not to be trusted)
+The stair key hangs in the cabinet by the TV. Take it, then follow the solid arrows to the EXIT, but never in the gray.	Ключ от лестницы висит в шкафу у телевизора. Возьмите его, потом идите по сплошным стрелкам к ВЫХОДУ, но никогда в серой зоне.	signed 叙事设计 2026-12-19 (97 section 9): the last guard's {GUARD_HINT}, a station floor whose plan gives no direction, from B2 down, where forged hollow arrows appear (FrontRooms3DGame.Anomalies.cs, 关卡设计's floor check; TW13 with 关卡设计 19:4x; Red 12-17: hollow arrows are not to be trusted)
+The stair key hangs in the cabinet by the TV. The EXIT is further on, the same way.	Ключ от лестницы висит в шкафу у телевизора. ВЫХОД дальше, в ту же сторону.	UNSIGNED (叙事设计 12-17, Red L4): AI draft for 本地化 to review; English signed 叙事设计 12-17; the guard memo hint, terminal and phone Notes (FrontRooms3DGame.Anomalies.cs GuardHint); TR16: the EXIT, was "the stair door"
+The stair key hangs in the cabinet by the TV. Then turn back: the EXIT is back toward the stair you came down.	Ключ от лестницы висит в шкафу у телевизора. Затем поверните назад: ВЫХОД позади, в сторону лестницы, по которой вы спустились.	UNSIGNED (叙事设计 12-17, Red L4): AI draft for 本地化 to review; English signed 叙事设计 12-17; the guard memo hint, terminal and phone Notes (FrontRooms3DGame.Anomalies.cs GuardHint); TR16: the EXIT, was "the stair door"
+The stair key hangs in the cabinet by the TV. The EXIT is off to one side of it.	Ключ от лестницы висит в шкафу у телевизора. ВЫХОД находится сбоку от него.	UNSIGNED (叙事设计 12-17, Red L4): AI draft for 本地化 to review; English signed 叙事设计 12-17; the guard memo hint, terminal and phone Notes (FrontRooms3DGame.Anomalies.cs GuardHint); TR16: the EXIT, was "the stair door"
+Some halls down here have an alarm. If one goes off around you, run for the far door and do not stop.	В некоторых коридорах здесь внизу стоит сигнализация. Если она сработает рядом с вами, бегите к дальней двери и не останавливайтесь.	UNSIGNED (关卡设计 12-17, Red L4): AI draft; the guard memo hint, terminal and phone Notes
+Ringing.	Идёт вызов.	UNSIGNED (关卡设计 12-17, TR14's option, Red 「要做」): AI draft; the reception terminal's {LINE_214} (Call hall desk): the line rings
+No answer.	Нет ответа.	UNSIGNED (关卡设计 12-17, TR14's option, Red 「要做」): AI draft; the reception terminal's {LINE_214} (Call hall desk): nothing rings
+ALARM: PHONE RANG	ТРЕВОГА: ЗВОНИЛ ТЕЛЕФОН	UNSIGNED (关卡设计 12-17, Red L4): AI draft; the caught card WHY line (TR5), alarm-log voice
+IT MAKES ITS ROUNDS. NOISE BRINGS IT STRAIGHT TO YOU.	ОНО ДЕЛАЕТ ОБХОД. ШУМ ПРИВОДИТ ЕГО ПРЯМО К ВАМ.	UNSIGNED (localization ru 12-19, Red: 继续做本地化的翻译): was ОНО ДЕЛАЕТ ОБХОДЫ. ШУМ ПРИВОДИТ ЕГО ПРЯМО К ТЕБЕ.; UNSIGNED (交互设计 12-17, Red L4): AI draft; English signed 叙事设计 12-17; phone RULES page: rule 7 (TR19), learned at a sweep the player perceived
+WHEN THE LIGHTS FLICKER, IT IS NEAR.	КОГДА СВЕТ МИГАЕТ, ОНО РЯДОМ.	signed 叙事设计 2026-12-19 (97 section 9): phone RULES page, the warning rule, filed in S3 when the flicker was seen with the warden in view, named at the first landing (TW11, D3; 交互设计's codex; lands after the zone look is in main)
+IN THE GRAY, THE WALL ARROWS POINT TO IT, NOT THE WAY OUT.	В СЕРОЙ ЗОНЕ СТРЕЛКИ НА СТЕНАХ УКАЗЫВАЮТ НА НЕГО, А НЕ ПУТЬ.	signed 叙事设计 2026-12-19 (97 section 9): phone RULES page, the arrows rule (Red 12-19 19:27 in the zone-look chat: in the gray the arrows point at it), filed in S3 when the reception's gray arrows were seen pointing at the warden, named at the first landing (TW13, 交互设计's codex, with TW11, after the zone look)
+# 关卡设计 2026-12-17 (TR19 with TR1, C07; Red 12-17 10:0x in 总控's chat: "开子对话做最急的 5 条"): the alarm panel's CALLED tick and RESTORE's hum return, captions (FrontRoomsSoundDirector). UNSIGNED (关卡设计 12-17, Red L4): AI draft until 叙事设计 signs it.
+[ALARM PANEL CLICKS]	[ЩЕЛЧОК ПАНЕЛИ СИГНАЛИЗАЦИИ]	UNSIGNED (关卡设计 12-17, Red L4): AI draft; caption (FrontRoomsSoundDirector.cs, the CALLED tick: a call the player caused went out, or the stair key's take signals the panel)
+[HUM RETURNS]	[ЖУЖЖАНИЕ ВОЗВРАЩАЕТСЯ]	UNSIGNED (关卡设计 12-17, Red L4): AI draft; caption (FrontRoomsSoundDirector.cs, RESTORE: it truly left after a felt warning, the room hum comes back)
+RULE · {0}	ПРАВИЛО · {0}	UNSIGNED (交互设计 12-17, Red L4): AI draft; English signed 叙事设计 12-17; TR15: the landing flash naming a rule learned since the last landing (RULE · IT COMES TO SOUND.); {0} is the rule's words
+RULE: {0}	ПРАВИЛО: {0}	UNSIGNED (交互设计 12-17, Red L4): AI draft; English signed 叙事设计 12-17; TR15: the caught card's alarm-log line for the rule the catch taught (RULE: IT COMES TO SOUND.); {0} is the rule's words
+Locked. Take the stair key first.	Заперта. Сначала возьмите ключ от лестницы.	signed 叙事设计 2026-12-19 (narrative 70 §9): the reception terminal's {LOBBY_DOOR}, Unlock lobby door's STATE until the lobby door (E1) is unlocked
+Unlocked.	Отперта.	signed 叙事设计 2026-12-19 (narrative 70 §9): the reception terminal's {LOBBY_DOOR}, Unlock lobby door's STATE once E1 is unlocked
+HIDE	СПРЯТАТЬСЯ	signed 叙事设计 2026-12-19 (narrative 70 §9): the hiding spot's control after E (FrontRooms3DGame.Hide.cs HidePrompt, split at the dot; touch UseKind.Hide); line 3's verb
+LEAVE	ВЫЙТИ	signed 叙事设计 2026-12-19 (narrative 70 §9): the hiding spot's control after E while hidden (FrontRooms3DGame.Hide.cs LeaveHidePrompt; touch UseKind.Leave)
+HOLD UP THE VISITOR PHONE	ПОДНИМИТЕ ТЕЛЕФОН VISITOR	signed 叙事设计 2026-12-19 (narrative 70 §10, the first room's stage 3): the reception terminal's E · SIGN IN refused before the raise, the raise input named beside it (OP3)
+FLOOR CHECK IN PROGRESS	ИДЁТ ПРОВЕРКА ЭТАЖА	signed 叙事设计 2026-12-19 (narrative 70 §10, the first room's stage 3): E1 while the set piece holds the release, line 2 under LOCKED on the key HUD (OP4)
+Floor check in progress. The door unlocks after the check.	Идёт проверка этажа. Дверь отопрётся после проверки.	signed 叙事设计 2026-12-19 (narrative 70 §10, the first room's stage 3): the reception terminal's {LOBBY_DOOR} while the set piece holds the release, Unlock lobby door's STATE (OP4)
+# Sound (声音设计 2026-12-19): A + B's steps and hiding, B3's chase start and W1's wall; 叙事设计's words, signed 2026-12-19 (chase signals)
+[ELECTRIC CLANG: IT GIVES CHASE]	[ЭЛЕКТРИЧЕСКИЙ ЛЯЗГ: ОНО НАЧИНАЕТ ПОГОНЮ]	signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): B3, the body sound when a chase starts (StateChanged(Chase)), the first in an encounter
+[ELECTRIC CLANG]	[ЭЛЕКТРИЧЕСКИЙ ЛЯЗГ]	signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): B3, the same sound when a chase starts again in the same encounter
+[MUFFLED ELECTRIC CLANG: IT GIVES CHASE]	[ГЛУХОЙ ЭЛЕКТРИЧЕСКИЙ ЛЯЗГ: ОНО НАЧИНАЕТ ПОГОНЮ]	signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): B3 through a pane or a door: floor 1's set piece charging the reception glass (S3, CS4)
+[MUFFLED ELECTRIC CLANG]	[ГЛУХОЙ ЭЛЕКТРИЧЕСКИЙ ЛЯЗГ]	signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): B3, a chase starting again in the same encounter, heard through a pane or a closed door
+[WALL TEARS]	[СДИРАЕТСЯ ПОКРЫТИЕ СТЕНЫ]	signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): W1, the walls round it tearing as it moves (tape and face paper, paint chips), within 12 m in sight
+[CHIPS FALL]	[СЫПЛЕТСЯ КРОШКА]	signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): W1's trace where it lingered: a strip of the wall tears away and chips fall on the carpet
+[DISTANT HEAVY STEPS]	[ДАЛЁКИЕ ТЯЖЁЛЫЕ ШАГИ]	signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): A+B, its steps far off (stage 1, about 30 m, not seen), muffled
+[HEAVY STEPS, COMING CLOSER]	[ТЯЖЁЛЫЕ ШАГИ, ВСЁ БЛИЖЕ]	signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): A+B, its steps when it walks toward the player, brighter than in passing
+[CLOSET DOOR CLICKS SHUT]	[ДВЕРЦА ШКАФА ЗАЩЁЛКИВАЕТСЯ]	signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): A+B, the player hides in a closet: the door clicks shut
+[CLOSET DOOR CLICKS OPEN]	[ДВЕРЦА ШКАФА ОТКРЫВАЕТСЯ СО ЩЕЛЧКОМ]	signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): A+B, the player leaves a closet: the latch clicks open
+[CLOSET DOOR YANKED OPEN]	[ДВЕРЦУ ШКАФА РЕЗКО РАСПАХИВАЮТ]	signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): A+B, it checks a closet: the door yanked open
+[DESK CREAKS]	[СТОЛ СКРИПИТ]	signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): A+B, the player hides under a desk: the desk creaks (FrontRoomsCaptions.HideDeskCaption)
+[IT CROUCHES]	[ОНО ПРИСЕДАЕТ]	signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): A+B, it crouches to look under a desk (HideCheckDeskCaption)
+[BOXES SHIFT]	[КОРОБКИ СДВИГАЮТСЯ]	signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): A+B, the player shifts in a corner of boxes (HideClosetCaption)
+[BOXES SCRAPE]	[КОРОБКИ СКРЕБУТ ПО ПОЛУ]	signed 叙事设计 2026-12-19 (chase signals and A+B; 声音设计's sounds): A+B, it checks the corner of boxes (HideCheckClosetCaption)
+# localization 2026-12-19 step 17 (Red: 继续做本地化的翻译): LOOK SPEED's end notes and the readout's CHECKHIDE state
+0.12°	0,12°	UNSIGNED (localization 12-19, Red: 继续做本地化的翻译): FrontRoomsSettingsMenu.cs LookNotes, beside 0.20° PER PT: the end notes had no rows, so a decimal comma stood beside points
+0.30°	0,30°	UNSIGNED (localization 12-19, Red: 继续做本地化的翻译): FrontRoomsSettingsMenu.cs LookNotes, beside 0.20° PER PT: the end notes had no rows, so a decimal comma stood beside points
+CHECKHIDE	ПРОВЕРЯЕТ УКРЫТИЕ	UNSIGNED (localization 12-19, Red: 继续做本地化的翻译): THREAT READOUT's state while it looks into a hiding spot (FrontRooms3DGame.cs, HunterState.CheckHide looked up in capitals); showed the code word
+# Sound (声音设计 2026-12-20): the steel wardrobe's door creaking by itself on the first floor; a draft, unsigned
+[CLOSET DOOR CREAKS]	[ДВЕРЦА ШКАФА СКРИПИТ]	UNSIGNED (声音设计 12-20, a draft for 叙事设计): the first floor's closet door eases further open by itself, once, at the lamps' first flicker (FrontRoomsHideSound.OnNudged)
+# Sound (声音设计 2026-12-20): the Relay's body at a door frame, a shut door and the ceiling; drafts, unsigned
+[DOOR CREAKS]	[ДВЕРЬ СКРИПИТ]	UNSIGNED (声音设计 12-20, a draft for 叙事设计): the Relay forcing through a door frame, or leaning on a shut door as it listens (FrontRoomsRelaySound)
+[CEILING RATTLES]	[ПОТОЛОК ДРЕБЕЗЖИТ]	UNSIGNED (声音设计 12-20, a draft for 叙事设计): the Relay's load scraping the ceiling grid as it walks stooped (FrontRoomsRelaySound)
+# 交互设计 2026-12-20: ASSIST > AIM ASSIST (land_aimassist). AI drafts for 叙事设计 to sign.
+AIM ASSIST	ПОМОЩЬ В ПРИЦЕЛИВАНИИ	UNSIGNED (交互设计 12-20, Red L4): AI draft; ASSIST > AIM ASSIST's label (FrontRoomsSettingsMenu.cs), on by default
+With a mouse or a controller, aiming just beside a small thing, such as a key or a screen, still aims at it. On by default.	С мышью или геймпадом достаточно навестись рядом с мелким предметом, например ключом или экраном. По умолчанию включена.	UNSIGNED (交互设计 12-20, Red L4): AI draft; AIM ASSIST's line: aiming just beside a small usable thing counts as aiming at it; nothing changes on touch
+KEYS · SCREENS · PLANS	КЛЮЧИ · ЭКРАНЫ · ПЛАНЫ	UNSIGNED (交互设计 12-20, Red L4): AI draft; AIM ASSIST's note while ON: what it catches (door keys, not keyboard keys; terminal and TV screens; evacuation plans)
+# Sound (声音设计 2026-12-20): the Relay shoving a chair aside, the black and white running over the walls; drafts, unsigned
+[CHAIR SHOVED ASIDE]	[СТУЛ ОТШВЫРИВАЮТ]	UNSIGNED (声音设计 12-20, a draft for 叙事设计): the Relay's boot sweeping an office chair away before it reaches under a desk (FrontRoomsRelaySound)
+[CLATTER RUNS OVER THE WALLS]	[ПО СТЕНАМ БЕЖИТ ТРЕСК]	UNSIGNED (声音设计 12-20, a draft for 叙事设计): the black and white round the Relay turning the squares near the player, small relays and cards (FrontRoomsWarnSound)
+# Settings (设置菜单与画质预设 2026-12-20, Red 15:28 「还需要增加超分辨率+垂直同步等选项，超分辨率windows端点利用 Nvidia」): VSYNC and SUPER RESOLUTION on the desktop's GRAPHICS; drafts, unsigned
+SUPER RESOLUTION	СВЕРХРАЗРЕШЕНИЕ	UNSIGNED (设置菜单与画质预设 12-20, Red: 超分辨率+垂直同步): AI draft; SUPER RESOLUTION's label (NVIDIA DLSS; Windows on an RTX card only)
+NVIDIA DLSS draws fewer pixels and rebuilds the full picture from the last frames: smoother, almost as sharp. DLAA keeps every pixel and only smooths the edges. OFF draws at RENDER RESOLUTION.	NVIDIA DLSS рисует меньше пикселей и восстанавливает полный кадр по последним кадрам: плавнее и почти так же чётко. DLAA сохраняет каждый пиксель и только сглаживает края. При ВЫКЛ. действует РАЗРЕШЕНИЕ РЕНДЕРА.	UNSIGNED (设置菜单与画质预设 12-20, Red: 超分辨率+垂直同步): AI draft
+DLAA	DLAA	UNSIGNED (设置菜单与画质预设 12-20, Red: 超分辨率+垂直同步): AI draft; DLSS's native mode: NVIDIA's own name, kept
+PERFORMANCE	СКОРОСТЬ	UNSIGNED (设置菜单与画质预设 12-20, Red: 超分辨率+垂直同步): AI draft; a SUPER RESOLUTION segment (DLSS Performance, 50 %): keep it short, it shares a row with four
+ON waits for the screen, so the picture never tears. OFF sends each frame out as soon as it is drawn: a little less delay, but a line may tear across the picture.	ВКЛ. ждёт экран, поэтому картинка не рвётся. ВЫКЛ. отправляет кадр сразу, как он готов: задержка чуть меньше, но по картинке может пройти разрыв.	UNSIGNED (设置菜单与画质预设 12-20, Red: 超分辨率+垂直同步): AI draft
+MAY TEAR	ВОЗМОЖЕН РАЗРЫВ	UNSIGNED (设置菜单与画质预设 12-20, Red: 超分辨率+垂直同步): AI draft; VSYNC OFF's note
+NO TEARING	БЕЗ РАЗРЫВОВ	UNSIGNED (设置菜单与画质预设 12-20, Red: 超分辨率+垂直同步): AI draft; VSYNC ON's note
+DISPLAY matches the screen's refresh. A number caps the frame rate; MAX draws as fast as it can while VSYNC is off.	ЭКРАН следует частоте обновления дисплея. Число ограничивает частоту кадров; МАКС. рисует так быстро, как может, пока VSYNC выключен.	UNSIGNED (设置菜单与画质预设 12-20, Red: 超分辨率+垂直同步): AI draft
+# Settings (设置菜单与画质预设 2026-12-20 17:xx, Red 16:42 「mac上则是metal的上采样」 and 「Build MetalFX now」): SUPER RESOLUTION on a Mac; drafts, unsigned
+Apple MetalFX draws fewer pixels and rebuilds the full picture from the last frames: smoother, almost as sharp. NATIVE keeps every pixel and only smooths the edges. OFF draws at RENDER RESOLUTION.	Apple MetalFX рисует меньше пикселей и восстанавливает полный кадр по последним кадрам: плавнее и почти так же чётко. РОДНОЕ сохраняет каждый пиксель и только сглаживает края. При ВЫКЛ. действует РАЗРЕШЕНИЕ РЕНДЕРА.	UNSIGNED (设置菜单与画质预设 12-20, Red: 「mac上则是metal的上采样」): AI draft, the DLSS row's words with Apple MetalFX and NATIVE

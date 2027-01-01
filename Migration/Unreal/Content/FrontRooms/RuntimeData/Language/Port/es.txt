@@ -1,0 +1,97 @@
+# Words the Unreal port shows and the table in Assets/Resources/Language does not have yet. That table wins once it has a word.
+# English, tab, translation. Taken from the original's newer table:
+MOUSE SENSITIVITY	SENSIBILIDAD DEL RATÓN
+How far the view turns as you move the mouse. 100% is the game's own speed; lower it to look finely at small things.	Cuánto gira la vista al mover el ratón. 100% es la velocidad propia del juego; bájala para mirar con detalle las cosas pequeñas.
+INVERT MOUSE	INVERTIR RATÓN
+Moving the mouse up looks down.	Al mover el ratón hacia arriba, miras hacia abajo.
+MOUSE UP · LOOK UP	RATÓN ARRIBA · MIRAR ARRIBA
+MOUSE UP · LOOK DOWN	RATÓN ARRIBA · MIRAR ABAJO
+CONTROLLER LOOK SPEED	SENSIBILIDAD DEL MANDO
+How fast the right stick turns the view. 100% turns 160° a second at full tilt.	La velocidad a la que el stick derecho gira la vista. 100% gira 160° por segundo con el stick a fondo.
+INVERT CONTROLLER	INVERTIR MANDO
+Pushing the right stick up looks down.	Al empujar el stick derecho hacia arriba, miras hacia abajo.
+STICK UP · LOOK UP	STICK ARRIBA · MIRAR ARRIBA
+STICK UP · LOOK DOWN	STICK ARRIBA · MIRAR ABAJO
+CONTROLLER RESPONSE	RESPUESTA DEL MANDO
+How the right stick's push becomes turning speed. CURVED turns slowly for a small push and fast at full tilt; LINEAR turns in step with the push; PRECISE is slower still for a small push.	Cómo el empuje del stick derecho se convierte en velocidad de giro. CURVA gira despacio con poco empuje y rápido con el stick a fondo; LINEAL gira al ritmo del empuje; PRECISA es aún más lenta con poco empuje.
+LINEAR	LINEAL
+CURVED	CURVA
+PRECISE	PRECISA
+EVEN	UNIFORME
+FINE AIM	PUNTERÍA FINA
+FINEST AIM	MÁS FINA
+CONTROLLER DEAD ZONE	ZONA MUERTA DEL MANDO
+How far the sticks move before they count. Raise it if the view drifts on its own; lower it for a lighter touch.	Cuánto se mueven los sticks antes de contar. Súbela si la vista se desvía sola; bájala para un toque más ligero.
+VERTICAL LOOK	VISTA VERTICAL
+How fast the view turns up and down against left and right, with the mouse, a controller or a drag. 100% keeps the game's own balance.	La velocidad a la que gira la vista arriba y abajo frente a izquierda y derecha, con el ratón, un mando o arrastrando. 100% mantiene el equilibrio propio del juego.
+CONTROLLER VIBRATION	VIBRACIÓN DEL MANDO
+A controller in hand rumbles for doors, glass, being seen and being caught. Some controllers on a Mac do not rumble.	El mando en la mano vibra con puertas, cristal, al ser visto y al ser atrapado. Algunos mandos no vibran en un Mac.
+VIBRATION STRENGTH	INTENSIDAD DE VIBRACIÓN
+How hard the controller rumbles.	Con qué fuerza vibra el mando.
+80°/S	80°/S
+160°/S	160°/S
+240°/S	240°/S
+MONITOR	MONITOR
+The screen the game shows on.	La pantalla en la que se ve el juego.
+WINDOW MODE	MODO DE VENTANA
+FULL SCREEN	PANTALLA COMPLETA
+WINDOWED	VENTANA
+EDGE TO EDGE	SIN BORDES
+MOVABLE	MOVIBLE
+FULL SCREEN fills the screen edge to edge. WINDOWED is a window you can move and resize.	PANTALLA COMPLETA ocupa la pantalla de borde a borde. VENTANA es una ventana que puedes mover y redimensionar.
+ASPECT RATIO	RELACIÓN DE ASPECTO
+The pixels sent to the screen. Below its own size everything, text too, is scaled up and softer; for more frames, use RENDER RESOLUTION.	Los píxeles que se envían a la pantalla. Por debajo de su tamaño todo se amplía y pierde nitidez, también el texto; para más FPS, usa RESOLUCIÓN DE RENDER.
+RENDER RESOLUTION	RESOLUCIÓN DE RENDER
+APPLY DISPLAY	APLICAR CAMBIOS
+APPLY	APLICAR
+APPLYING	APLICANDO
+KEEP THIS DISPLAY?	¿MANTENER LOS CAMBIOS?
+KEEP	MANTENER
+REVERT	REVERTIR
+Display changes wait here until you apply them. Then you have 20 seconds to keep them, or they go back.	Los cambios de pantalla esperan aquí hasta que los apliques. Luego tienes 20 segundos para mantenerlos; si no, se revierten.
+ON waits for the screen, so the picture never tears. OFF sends each frame out as soon as it is drawn: a little less delay, but a line may tear across the picture.	ACT. espera a la pantalla, así la imagen nunca se rasga. DESACT. envía cada fotograma en cuanto está dibujado: un poco menos de retraso, pero una línea puede rasgar la imagen.
+MAY TEAR	PUEDE RASGAR
+NO TEARING	SIN RASGADO
+DISPLAY matches the screen's refresh. A number caps the frame rate; MAX draws as fast as it can while VSYNC is off.	PANTALLA sigue la frecuencia de la pantalla. Un número limita los FPS; MÁX. dibuja tan rápido como puede si VSYNC está desactivado.
+GOES BACK IN {0} S	SE REVIERTE EN {0} S
+NATIVE	NATIVA
+{0}  APPLY	{0}  APLICAR
+{0}  KEEP	{0}  MANTENER
+{0}  REVERT	{0}  REVERTIR
+# New with the port, drafts:
+SOUND	SONIDO
+MASTER VOLUME	VOLUMEN GENERAL
+How loud everything is. 100% is the level the sounds were mixed at.	Lo fuerte que suena todo. 100% es el nivel al que se mezclaron los sonidos.
+EFFECTS	EFECTOS
+Doors, glass, footsteps, the phone and the screens, and its steps too: turned down, you hear it later.	Puertas, cristal, pasos, el teléfono y las pantallas, y también sus pasos: si lo bajas, lo oyes más tarde.
+AMBIENCE	AMBIENTE
+The hum of the lamps and the air in the rooms.	El zumbido de las lámparas y el aire de las salas.
+RAY TRACING	TRAZADO DE RAYOS
+ON traces the lamps' light through the rooms: soft shadows, light off the walls, true reflections. OFF paints that light instead. Which is faster depends on the card.	ACT. sigue la luz de las lámparas por las salas: sombras suaves, luz rebotada en las paredes, reflejos reales. DESACT. pinta esa luz. Cuál va más rápido depende de la tarjeta gráfica.
+This graphics card does not trace light, so the game paints it.	Esta tarjeta gráfica no admite el trazado de rayos, así que el juego pinta la luz.
+PAINTED	PINTADA
+TRACED	TRAZADA
+How sharp shadows are. LOW draws them coarser, HIGH in full detail.	Qué tan nítidas son las sombras. BAJO las dibuja más toscas; ALTO, con todo detalle.
+How the smaller picture is scaled up to the screen. SHARP restores edges; SOFT is a plain, smooth scale.	Cómo se amplía la imagen más pequeña a la pantalla. NÍTIDO recupera bordes; SUAVE es un escalado simple.
+Smooths jagged edges. LOW uses FXAA and HIGH uses temporal anti-aliasing.	Suaviza los bordes dentados. BAJO usa FXAA; ALTO, suavizado temporal.
+TEMPORAL	TEMPORAL
+COARSE	TOSCO
+BICUBIC	BICÚBICO
+HDR DISPLAY	PANTALLA HDR
+Shows lamps and signs brighter than white paper on an HDR screen. OFF sends the normal picture.	Muestra lámparas y letreros más brillantes que el papel blanco en una pantalla HDR. DESACT. envía la imagen normal.
+This screen is not in HDR. Turn HDR on for it in the Windows display settings first.	Esta pantalla no está en HDR. Actívalo antes en la configuración de pantalla de Windows.
+PEAK BRIGHTNESS	BRILLO MÁXIMO
+The brightest light your screen can show, in nits. AUTO asks the screen. Too high, and lamps lose their shape; too low, and they look dull.	La luz más brillante que tu pantalla puede mostrar, en nits. AUTO le pregunta a la pantalla. Si es demasiado alta, las lámparas pierden su forma; si es demasiado baja, se ven apagadas.
+PAPER WHITE	BLANCO DEL PAPEL
+How bright white paper and this menu are on an HDR screen, in nits. Raise it in a bright room, lower it in a dark one.	Lo brillantes que son el papel blanco y este menú en una pantalla HDR, en nits. Súbelo en una habitación luminosa; bájalo en una oscura.
+# Older words of the original that this port still prints:
+1 WALK, DO NOT RUN.	1 CAMINE, NO CORRA.
+3 IF THE LIGHTS DIM, LEAVE THE AREA.	3 SI LAS LUCES BAJAN, ABANDONE LA ZONA.
+LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY OUT	LEYENDA: USTED ESTÁ AQUÍ · ESCALERA (SALIDA), UN PISO ABAJO · PUESTO DE SEGURIDAD (LLAVE) · FLECHAS EN LA PARED, SEÑALAN LA SALIDA
+LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY OUT	LEYENDA: USTED ESTÁ AQUÍ · ESCALERA (SALIDA), UN PISO ABAJO · FLECHAS EN LA PARED, SEÑALAN LA SALIDA
+NEEDS STAIR KEY	NECESITA LLAVE DE ESCALERA
+{0} M	{0} M
+3.2 MPX	3.2 MPX
+SOFTEST	MÁS SUAVE
+SHARPEST	MÁS NÍTIDO
+Adds an arrow to your room on the phone's map, showing which way you face. An assist; off by default.	Añade en el mapa del teléfono una flecha en tu sala que muestra hacia dónde miras. Una asistencia; desactivada por defecto.

@@ -1,0 +1,97 @@
+# Words the Unreal port shows and the table in Assets/Resources/Language does not have yet. That table wins once it has a word.
+# English, tab, translation. Taken from the original's newer table:
+MOUSE SENSITIVITY	SENSIBILITÉ SOURIS
+How far the view turns as you move the mouse. 100% is the game's own speed; lower it to look finely at small things.	De combien la vue tourne quand vous bougez la souris. 100 % est la vitesse du jeu ; baissez-la pour regarder finement les petits objets.
+INVERT MOUSE	INVERSER LA SOURIS
+Moving the mouse up looks down.	Bouger la souris vers le haut fait regarder vers le bas.
+MOUSE UP · LOOK UP	SOURIS VERS LE HAUT · LA VUE MONTE
+MOUSE UP · LOOK DOWN	SOURIS VERS LE HAUT · LA VUE DESCEND
+CONTROLLER LOOK SPEED	SENSIBILITÉ MANETTE
+How fast the right stick turns the view. 100% turns 160° a second at full tilt.	La vitesse à laquelle le stick droit tourne la vue. 100 % tourne de 160° par seconde à fond.
+INVERT CONTROLLER	INVERSER LA MANETTE
+Pushing the right stick up looks down.	Pousser le stick droit vers le haut fait regarder vers le bas.
+STICK UP · LOOK UP	STICK VERS LE HAUT · LA VUE MONTE
+STICK UP · LOOK DOWN	STICK VERS LE HAUT · LA VUE DESCEND
+CONTROLLER RESPONSE	RÉPONSE MANETTE
+How the right stick's push becomes turning speed. CURVED turns slowly for a small push and fast at full tilt; LINEAR turns in step with the push; PRECISE is slower still for a small push.	Comment la poussée du stick droit devient une vitesse de rotation. COURBE tourne lentement pour une petite poussée et vite à fond ; LINÉAIRE suit la poussée ; PRÉCISE est encore plus lente pour une petite poussée.
+LINEAR	LINÉAIRE
+CURVED	COURBE
+PRECISE	PRÉCISE
+EVEN	RÉGULIÈRE
+FINE AIM	VISÉE FINE
+FINEST AIM	TRÈS FINE
+CONTROLLER DEAD ZONE	ZONE MORTE MANETTE
+How far the sticks move before they count. Raise it if the view drifts on its own; lower it for a lighter touch.	De combien les sticks bougent avant d'être pris en compte. Augmentez-la si la vue dérive toute seule ; baissez-la pour un toucher plus léger.
+VERTICAL LOOK	REGARD VERTICAL
+How fast the view turns up and down against left and right, with the mouse, a controller or a drag. 100% keeps the game's own balance.	La vitesse à laquelle la vue tourne vers le haut et le bas par rapport à gauche et droite, à la souris, à la manette ou en glissant. 100 % garde l'équilibre du jeu.
+CONTROLLER VIBRATION	VIBRATIONS MANETTE
+A controller in hand rumbles for doors, glass, being seen and being caught. Some controllers on a Mac do not rumble.	La manette en main vibre pour les portes, le verre, quand on vous voit et quand on vous attrape. Certaines manettes ne vibrent pas sur Mac.
+VIBRATION STRENGTH	INTENSITÉ DES VIBRATIONS
+How hard the controller rumbles.	La force des vibrations de la manette.
+80°/S	80°/S
+160°/S	160°/S
+240°/S	240°/S
+MONITOR	MONITEUR
+The screen the game shows on.	L'écran sur lequel le jeu s'affiche.
+WINDOW MODE	MODE D'AFFICHAGE
+FULL SCREEN	PLEIN ÉCRAN
+WINDOWED	FENÊTRÉ
+EDGE TO EDGE	BORD À BORD
+MOVABLE	DÉPLAÇABLE
+FULL SCREEN fills the screen edge to edge. WINDOWED is a window you can move and resize.	PLEIN ÉCRAN remplit l'écran bord à bord. FENÊTRÉ est une fenêtre que vous pouvez déplacer et redimensionner.
+ASPECT RATIO	FORMAT D'IMAGE
+The pixels sent to the screen. Below its own size everything, text too, is scaled up and softer; for more frames, use RENDER RESOLUTION.	Les pixels envoyés à l'écran. En dessous de sa taille, tout est agrandi et moins net, texte compris ; pour plus de FPS, utilisez RÉSOLUTION DE RENDU.
+RENDER RESOLUTION	RÉSOLUTION DE RENDU
+APPLY DISPLAY	APPLIQUER L'AFFICHAGE
+APPLY	APPLIQUER
+APPLYING	EN COURS
+KEEP THIS DISPLAY?	GARDER CET AFFICHAGE ?
+KEEP	GARDER
+REVERT	RÉTABLIR
+Display changes wait here until you apply them. Then you have 20 seconds to keep them, or they go back.	Les changements d'écran attendent ici que vous les appliquiez. Vous avez ensuite 20 secondes pour les garder, sinon ils sont annulés.
+ON waits for the screen, so the picture never tears. OFF sends each frame out as soon as it is drawn: a little less delay, but a line may tear across the picture.	OUI attend l'écran : l'image ne se déchire jamais. NON envoie chaque image dès qu'elle est dessinée : un peu moins de latence, mais une ligne peut déchirer l'image.
+MAY TEAR	PEUT DÉCHIRER
+NO TEARING	SANS DÉCHIREMENT
+DISPLAY matches the screen's refresh. A number caps the frame rate; MAX draws as fast as it can while VSYNC is off.	ÉCRAN suit la fréquence de l'écran. Un nombre limite la fréquence ; MAX dessine aussi vite que possible quand VSYNC est sur NON.
+GOES BACK IN {0} S	RETOUR DANS {0} S
+NATIVE	NATIVE
+{0}  APPLY	{0}  APPLIQUER
+{0}  KEEP	{0}  GARDER
+{0}  REVERT	{0}  RÉTABLIR
+# New with the port, drafts:
+SOUND	SON
+MASTER VOLUME	VOLUME GÉNÉRAL
+How loud everything is. 100% is the level the sounds were mixed at.	Le volume de l'ensemble. 100 % est le niveau auquel les sons ont été mixés.
+EFFECTS	EFFETS
+Doors, glass, footsteps, the phone and the screens, and its steps too: turned down, you hear it later.	Les portes, le verre, les pas, le téléphone et les écrans, et ses pas aussi : plus bas, vous l'entendez plus tard.
+AMBIENCE	AMBIANCE
+The hum of the lamps and the air in the rooms.	Le bourdonnement des lampes et l'air des pièces.
+RAY TRACING	RAY TRACING
+ON traces the lamps' light through the rooms: soft shadows, light off the walls, true reflections. OFF paints that light instead. Which is faster depends on the card.	OUI suit la lumière des lampes dans les pièces : ombres douces, lumière renvoyée par les murs, vrais reflets. NON peint cette lumière. Le plus rapide dépend de la carte graphique.
+This graphics card does not trace light, so the game paints it.	Cette carte graphique ne gère pas le ray tracing : le jeu peint donc la lumière.
+PAINTED	PEINTE
+TRACED	TRACÉE
+How sharp shadows are. LOW draws them coarser, HIGH in full detail.	La netteté des ombres. BAS les dessine plus grossières, HAUT dans tous leurs détails.
+How the smaller picture is scaled up to the screen. SHARP restores edges; SOFT is a plain, smooth scale.	Comment la petite image est agrandie à l'écran. NET restaure les bords ; DOUX est une mise à l'échelle simple.
+Smooths jagged edges. LOW uses FXAA and HIGH uses temporal anti-aliasing.	Lisse les bords crénelés. BAS utilise le FXAA, HAUT l'anticrénelage temporel.
+TEMPORAL	TEMPOREL
+COARSE	GROSSIER
+BICUBIC	BICUBIQUE
+HDR DISPLAY	ÉCRAN HDR
+Shows lamps and signs brighter than white paper on an HDR screen. OFF sends the normal picture.	Affiche les lampes et les panneaux plus lumineux que le papier blanc sur un écran HDR. NON envoie l'image normale.
+This screen is not in HDR. Turn HDR on for it in the Windows display settings first.	Cet écran n'est pas en HDR. Activez-le d'abord dans les paramètres d'affichage de Windows.
+PEAK BRIGHTNESS	LUMINOSITÉ MAXIMALE
+The brightest light your screen can show, in nits. AUTO asks the screen. Too high, and lamps lose their shape; too low, and they look dull.	La lumière la plus vive que votre écran peut afficher, en nits. AUTO interroge l'écran. Trop haut, les lampes perdent leur forme ; trop bas, elles paraissent ternes.
+PAPER WHITE	BLANC DU PAPIER
+How bright white paper and this menu are on an HDR screen, in nits. Raise it in a bright room, lower it in a dark one.	La luminosité du papier blanc et de ce menu sur un écran HDR, en nits. Augmentez-la dans une pièce claire, baissez-la dans une pièce sombre.
+# Older words of the original that this port still prints:
+1 WALK, DO NOT RUN.	1 MARCHEZ, NE COUREZ PAS.
+3 IF THE LIGHTS DIM, LEAVE THE AREA.	3 SI LA LUMIÈRE BAISSE, QUITTEZ LA ZONE.
+LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY OUT	LÉGENDE : VOUS ÊTES ICI · ESCALIER (SORTIE), UN ÉTAGE PLUS BAS · POSTE DE SÉCURITÉ (CLÉ) · FLÈCHES MURALES, INDIQUENT LA SORTIE
+LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY OUT	LÉGENDE : VOUS ÊTES ICI · ESCALIER (SORTIE), UN ÉTAGE PLUS BAS · FLÈCHES MURALES, INDIQUENT LA SORTIE
+NEEDS STAIR KEY	CLÉ DE L'ESCALIER REQUISE
+{0} M	{0} M
+3.2 MPX	3.2 MPX
+SOFTEST	LE PLUS DOUX
+SHARPEST	LE PLUS NET
+Adds an arrow to your room on the phone's map, showing which way you face. An assist; off by default.	Ajoute sur la carte du téléphone une flèche dans votre pièce, qui montre où vous regardez. Une assistance, désactivée par défaut.

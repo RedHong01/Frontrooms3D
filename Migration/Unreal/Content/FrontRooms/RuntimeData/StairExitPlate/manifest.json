@@ -1,0 +1,284 @@
+{
+  "schema": "frontrooms.unity.stair-exit-plate-source/1",
+  "sourceCommit": "c6fbf18f7a20bb1ca23e96336f09ba9198720f96",
+  "fallbackLanguage": "en",
+  "plates": [
+    {
+      "art": "rt_exit_door",
+      "widthM": 0.2794,
+      "heightM": 0.127,
+      "sheetWidthPx": 1120,
+      "sheetHeightPx": 508,
+      "texts": [
+        "exit_door_to"
+      ]
+    },
+    {
+      "art": "rt_id",
+      "widthM": 0.3048,
+      "heightM": 0.3556,
+      "sheetWidthPx": 1220,
+      "sheetHeightPx": 1424,
+      "texts": [
+        "id_floor",
+        "id_terminus"
+      ]
+    },
+    {
+      "art": "stair_letter_A",
+      "widthM": 0.1524,
+      "heightM": 0.1524,
+      "sheetWidthPx": 612,
+      "sheetHeightPx": 612,
+      "texts": []
+    }
+  ],
+  "formats": {
+    "desktopFilter": 2,
+    "reducedFilter": 4,
+    "inputs": "Original PNG y-down (straight RGBA albedo, gray8 height/mask/coverage)",
+    "slotCoordinates": "Unity bottom-up 4x pixels"
+  },
+  "localeInputs": {
+    "en": {
+      "templates": {
+        "exit_door_to": "ON LEVEL {to}",
+        "id_floor": "{floor}",
+        "id_terminus": "LEVELS {from} TO {to}"
+      },
+      "inputs": {
+        "rt_exit_door_albedo.png": "7922b7a96ce7681fda7446227ea7e2379d6a42ff5446521710b09d865985a555",
+        "rt_exit_door_height.png": "b5e4d829056b4456407d1b6eca587739ff53b2f3b27f52d68d284d34b217050e",
+        "rt_exit_door_mask.png": "3269404f1752b8c516aaed86bae60a80817632023f2803784959bca7b0fb0001",
+        "exit_door_to_glyphs.png": "96ceed4d44175c7ebfa9dfd26602ef5f7eafbbecfe429318468583570e8eb0c2",
+        "exit_door_to_glyphs.json": "07031d023f7355ade847a26697e08a5cb2366556169c8c7fa8d0b6fd3cbfb5d8",
+        "rt_id_albedo.png": "a6a1caa7de957b3b5c7a39c00d9c971fc3adc2d284a902c6280a4222400f935f",
+        "rt_id_height.png": "cb5339be5bcc3ec3e6f6c63f99cd221f30afaa3a9d6881f13c6d4d529295d443",
+        "rt_id_mask.png": "b7d83b348e7b66b4438d4021bf0f721eb44e222440593600de0292a9aaf9c684",
+        "id_floor_glyphs.png": "6201e02e7159a89ea468aa9cafae84c661d13a8d4e01aa84ef1dd5f0412e99b9",
+        "id_floor_glyphs.json": "ce66d40fbd2593eb9b106cea65f398085ee6e5a95be0c369102d8b5b8aacfe37",
+        "id_terminus_glyphs.png": "e5fff0f5da800f8a8242967ba80724ad64f9c8ae0114fa6ae73321bb26d24552",
+        "id_terminus_glyphs.json": "3599613846c45c1899f2de0d31672531e0fc4d3c1acb7303dc55e2b77f8f3b5e",
+        "stair_letter_A_albedo.png": "4550e5a13c57a5df90595077d4f3a6b2427eb74d8e8c114125f06d8c9a560f12",
+        "stair_letter_A_height.png": "f75cfddfe29da6b4ded5e4d10d35701f44551030231e39e4dee63092f68c06f6",
+        "stair_letter_A_mask.png": "7cbc3826cad61ed2faa6e4ee5b3880d51b2b453a1f23612ad65e0019ecdbeab3"
+      }
+    },
+    "de": {
+      "templates": {
+        "exit_door_to": "EBENE {to}",
+        "id_floor": "{floor}",
+        "id_terminus": "EBENEN {from} BIS {to}"
+      },
+      "inputs": {
+        "rt_exit_door_albedo.png": "5511efbed9ba636eb743a0b2b9cbf6a4cf37c156a465a782f5d40ec1cbf5b18d",
+        "rt_exit_door_height.png": "ecb8c5ea4f0b38c00839be915e551fa578c8e31b9e554f151c5bf5d8da7b3fc3",
+        "rt_exit_door_mask.png": "d0bb3ff53518557a9071cb2ee71bfcfd7ac4a9728ccfa9f1e0b37c399f61af98",
+        "exit_door_to_glyphs.png": "08d8e6068ec1cb0a902b5d7ea7be47138abba53386c9a58fdb51d5db2abf84b8",
+        "exit_door_to_glyphs.json": "6000abea0d795aa2876d55a574c916fe59084a5be320e152e74ee98992dbe4ca",
+        "rt_id_albedo.png": "de8d8e5ed483dfd17ac72f08e58e6bef0f37ca14f65c3e35be804732da9d8535",
+        "rt_id_height.png": "47c88795fad26e21b2efb39b3d13ece762e2397a460f46c1d6108b5f646df3c9",
+        "rt_id_mask.png": "84c7322b212e7ccf7b101aab5ff931e7870a73a490952f6558a55ab19a9beb7f",
+        "id_floor_glyphs.png": "6201e02e7159a89ea468aa9cafae84c661d13a8d4e01aa84ef1dd5f0412e99b9",
+        "id_floor_glyphs.json": "ce66d40fbd2593eb9b106cea65f398085ee6e5a95be0c369102d8b5b8aacfe37",
+        "id_terminus_glyphs.png": "97209161ca01150b22332c7bb71beb8879e8773ea074dac926becc1a6c662043",
+        "id_terminus_glyphs.json": "3053c004cb0155434ff72c2dc735a1f6f4fc7a093dbc20d9f0e5db4cb57356dc",
+        "stair_letter_A_albedo.png": "f657a0f69898409333909755d53ff771e3220d7bcd7756fabef36bff65dd8b8d",
+        "stair_letter_A_height.png": "988d4f07f8e9c7c8beb97959b222731b99e7bb9156af5e98b4402b72162fecc5",
+        "stair_letter_A_mask.png": "19f8239d9acf5ce8f515356af44b44d27231484f141fd873cdcdcdda567a3d2f"
+      }
+    },
+    "es": {
+      "templates": {
+        "exit_door_to": "NIVEL {to}",
+        "id_floor": "{floor}",
+        "id_terminus": "NIVELES {from} A {to}"
+      },
+      "inputs": {
+        "rt_exit_door_albedo.png": "561f2b75a9d145c0545882f1f2a1743451aa23eef7d8551dee2085893bb71700",
+        "rt_exit_door_height.png": "c5f2dafc66c3d5143aaced464220460ed22210b86ce9e18417c58f4f0384f56e",
+        "rt_exit_door_mask.png": "72e3cb1a325e73500d5540d3b8b9f2d8569ddd4e0c775bece8c45c45722dc12a",
+        "exit_door_to_glyphs.png": "2787a9e060d07fdd6bb35f5fe16c969aa2e83b25d4cda8753d2a86b99b2bb92a",
+        "exit_door_to_glyphs.json": "0c4c84f955f33313498ed2d2318a7dc1ff8475e96e309c17153c6b1bdc689257",
+        "rt_id_albedo.png": "81494fc3524250e1b7f123bd9a9dd65d1f2e8794eed52a5896e3876ffd2fa1b0",
+        "rt_id_height.png": "bffa13994f2647cfa65f25296468770a0ed766d16a775e11c49c608c1b331152",
+        "rt_id_mask.png": "aba8e9d1a5f49072eded5864a99d4a19500f6a9fda6bb43efb0f17cd674e0ab1",
+        "id_floor_glyphs.png": "6201e02e7159a89ea468aa9cafae84c661d13a8d4e01aa84ef1dd5f0412e99b9",
+        "id_floor_glyphs.json": "ce66d40fbd2593eb9b106cea65f398085ee6e5a95be0c369102d8b5b8aacfe37",
+        "id_terminus_glyphs.png": "efe9d126e1ecdc59cf667ee5b4231216d04e16916015a9930a8ea2044bb76e15",
+        "id_terminus_glyphs.json": "7a48385364a68772664247b981a7c2310a8f77c863d3db987eaadcacc2484ac8",
+        "stair_letter_A_albedo.png": "f6baeca578feaf87318671d4e1e557c45d0b07c2bf9bb366536c706dd79fbf55",
+        "stair_letter_A_height.png": "2480795c9b21350bf344e02d505bb94607a59b7c704aa04ebd1ba4ca9b423ef3",
+        "stair_letter_A_mask.png": "4d2e32db94642e1d55d395bf17f3c0df09adc9ee62b2ba3273e70401f2b86256"
+      }
+    },
+    "fr": {
+      "templates": {
+        "exit_door_to": "NIVEAU {to}",
+        "id_floor": "{floor}",
+        "id_terminus": "NIVEAUX {from} À {to}"
+      },
+      "inputs": {
+        "rt_exit_door_albedo.png": "e2ad60a380adce8546e72c1d6baaf2e7ef56b0d791ae81b9dd88e382db57ba6d",
+        "rt_exit_door_height.png": "eb3b2ce3425c38ed88f24421b0b4d98cc33ed87a81ace9a440af8e1f17378b4a",
+        "rt_exit_door_mask.png": "1a15da1d7718e92c9f5df76091e4e9212f75b956cdc740027adfa14195a1e8e1",
+        "exit_door_to_glyphs.png": "3a1f85cf3d2490ce7a04118692e62a3abb052f7ccfb0b7a8ca35198e8e3d81a7",
+        "exit_door_to_glyphs.json": "dc826d4f9abbb2d75fbd4b18c98cd806a7c6d65896f5920ea6a954373ba9794e",
+        "rt_id_albedo.png": "aa1d4d3c9e60b6f3ea79c80925e55e132a236da339e63e3d8217bb4e238da717",
+        "rt_id_height.png": "118dd6b57ba1771581300668968f22215d9830236e30f225ade6c737457acbae",
+        "rt_id_mask.png": "639f1fc8c5d1ac41378f6e1e83d8fed80962daaa181b44f280af8d9bf60967ed",
+        "id_floor_glyphs.png": "6201e02e7159a89ea468aa9cafae84c661d13a8d4e01aa84ef1dd5f0412e99b9",
+        "id_floor_glyphs.json": "ce66d40fbd2593eb9b106cea65f398085ee6e5a95be0c369102d8b5b8aacfe37",
+        "id_terminus_glyphs.png": "5b8447f2e29f522de0bee60809d2d41d9d421a4bfc5fb44f198e5cd85f0bb642",
+        "id_terminus_glyphs.json": "04060a9866e3a04b341f0f6d0ffcbef71673a71609c51ef2e0a6fe0d8c37d78d",
+        "stair_letter_A_albedo.png": "395a372dfaad41f87966f4e0e73c4a0506fae68f68c16f22e907b7616086977a",
+        "stair_letter_A_height.png": "5de0d116770b1e708c281f92635458b1c81031d28da4c48a9d4082327d784e07",
+        "stair_letter_A_mask.png": "9432b5271b09a994ec98e047f1c52cbc791984d99fcf8dd6f38c345500837678"
+      }
+    },
+    "ja": {
+      "templates": {
+        "exit_door_to": "{to}階",
+        "id_floor": "{floor}",
+        "id_terminus": "{from}階〜{to}階"
+      },
+      "inputs": {
+        "rt_exit_door_albedo.png": "f87267570ed23ec5f8f15bf54a3b7fbff425995d04debd1056f5ce1a12faa1c1",
+        "rt_exit_door_height.png": "ce2a70f8f5327604fbcf2e26395d4d36756d7bce8a8d926b89a47e773478cb88",
+        "rt_exit_door_mask.png": "d48a274928a1e05df45faffb4b1a66728f1680599a985a3f60c26b29bbfb3ca3",
+        "exit_door_to_glyphs.png": "f608951334980e4195cb89b351014c0f6baddacfdcb7582825973d868043d53b",
+        "exit_door_to_glyphs.json": "448ece2db5a29e11de49850bb558a03ef455a06152d51a14609bc341153e550e",
+        "rt_id_albedo.png": "49db3432c3e132a049e071d8420f6c4dcc169503874915bcd0ab2826cef60073",
+        "rt_id_height.png": "c2c6c1a8c0ad7fad64fea9747971d198e2a445ae6724f286fd067d0f2ec435ee",
+        "rt_id_mask.png": "668b85f157c953d4e7e94d5b1d36bae1f578a13515c96ad8bdb285cb4accd21a",
+        "id_floor_glyphs.png": "99275f11419055df796616eec8a4552df460491029e404f30a7378c41e35058c",
+        "id_floor_glyphs.json": "64894edffc6c05a03d4ec0511e9c9b398e97241608c17d13eb2de627fffd5b7e",
+        "id_terminus_glyphs.png": "8bb0ef68f7789ef482f86a97f7fc4f850bed7cb558a6be33af873e8e24f4fbf2",
+        "id_terminus_glyphs.json": "84a0962d95d71b013619b5aaebf512051bfdaf99610a11119461c559bee4a813",
+        "stair_letter_A_albedo.png": "74261b8c090b54cf4b39f0d2ef199e17ec181eeb3056bfdac62af303de2ec26a",
+        "stair_letter_A_height.png": "c330f9fabe43182618b6dfd3e55584932dcbbdcb2997fffe571b09a658c8f1fb",
+        "stair_letter_A_mask.png": "7be51aad5f142a66b3c0ef2337f873343403cf30a54db8c4bc209f667d344ccb"
+      }
+    },
+    "ko": {
+      "templates": {
+        "exit_door_to": "{to}층",
+        "id_floor": "{floor}",
+        "id_terminus": "{from}층~{to}층"
+      },
+      "inputs": {
+        "rt_exit_door_albedo.png": "43fa0eb11a5be35c88c7f310f37e20c09510ebba9cd3d1b599fb0b2b6b143a78",
+        "rt_exit_door_height.png": "eb32933199f1d28a8fdf3645525ac31fd48204b20f418a73fa8c4df933ca92e0",
+        "rt_exit_door_mask.png": "22aa526e6a8950570959101a794de29f28dbf3bf14683cb37e15f9daa7858ba4",
+        "exit_door_to_glyphs.png": "f612922b5019a0a562e515156b21e61cc2f78e8c104bc427083b44ca26c2e617",
+        "exit_door_to_glyphs.json": "b9d00759e6027100f17b8299fb25331c859179af4a605e5beafe480274e6af67",
+        "rt_id_albedo.png": "447bddd4374e4e6036cffabc1e17cf13219ffc0cb7c688c33428dc6a4708f62a",
+        "rt_id_height.png": "518ede320804a5362209059d009b55d005e49d1631c15cba45be3c3d01bae901",
+        "rt_id_mask.png": "0829a95a2da264adc27de379c77223680a6bf03a52d5432aeef0c09b338334cd",
+        "id_floor_glyphs.png": "99275f11419055df796616eec8a4552df460491029e404f30a7378c41e35058c",
+        "id_floor_glyphs.json": "64894edffc6c05a03d4ec0511e9c9b398e97241608c17d13eb2de627fffd5b7e",
+        "id_terminus_glyphs.png": "5ab9a82f28e70009e1201ab52a010dba5381bcb42517528570442404f233b64d",
+        "id_terminus_glyphs.json": "fc25311bf833255817f981f35efe0b317331328fb361f85583065c5ee4bca654",
+        "stair_letter_A_albedo.png": "6b752956c4240338d691625ee3c55cdd0e6a528f4d0f71cf4c5064aba5ae4bee",
+        "stair_letter_A_height.png": "aff377461e7d29d3fcfd68dccd64104fea41cb181d8eb5b1d82cc6d7cc56a94d",
+        "stair_letter_A_mask.png": "8325a4f3ee62ce5273cd70314fcca27473dd35cfa7d952df877438a360b91bd0"
+      }
+    },
+    "pt-BR": {
+      "templates": {
+        "exit_door_to": "NÍVEL {to}",
+        "id_floor": "{floor}",
+        "id_terminus": "NÍVEIS {from} A {to}"
+      },
+      "inputs": {
+        "rt_exit_door_albedo.png": "606b762ad07e29cc949746f3e4f53b39d617731963971ccc0f703443de91e883",
+        "rt_exit_door_height.png": "7352ab9236dd8f444625909e4c8c004f0b7c95ddf2e96282621a1d57004a770a",
+        "rt_exit_door_mask.png": "0fedfac3ef5995ab678b64d04c22c51eba95c5781b43907d837da9e3031c08bf",
+        "exit_door_to_glyphs.png": "845412d74ce153a1704425135f5f06f809121506161899f7e6fa147c905a3079",
+        "exit_door_to_glyphs.json": "ecbb639770ae66e3fc06dbd506877ea96ae865c3cc97f6a39424aa65dfede0e8",
+        "rt_id_albedo.png": "d3b6ae268d9efd991221f16bc1df70a8ebb7dfab19dc98ab61c19c159e4efc8a",
+        "rt_id_height.png": "5bbd87fcf3ca033297bd8f49e8872b43a78ec6784a0629f3b9d185b5872b852a",
+        "rt_id_mask.png": "093599dc1ed286f1ac22b1b5540dbc6e0f1523c2a7bfd9d6ebf255600e0ec88a",
+        "id_floor_glyphs.png": "6201e02e7159a89ea468aa9cafae84c661d13a8d4e01aa84ef1dd5f0412e99b9",
+        "id_floor_glyphs.json": "ce66d40fbd2593eb9b106cea65f398085ee6e5a95be0c369102d8b5b8aacfe37",
+        "id_terminus_glyphs.png": "7966d5ad1c0998f30e0e77b9a9211c546578464251b1048fc58c7533694afda7",
+        "id_terminus_glyphs.json": "d7a6edf1470b4cd9cb498344f1d8d17e267ade8ebca9ca83aec4e400ff1a25de",
+        "stair_letter_A_albedo.png": "bf7cdfa5bd59105ae779e30b5b99d3e5fd25c5c0264016878064f432f9201334",
+        "stair_letter_A_height.png": "115a2f5f2d48fea959c478bf77eb69cf733a419ef4fc5df9db0ffdb1fda4ffa3",
+        "stair_letter_A_mask.png": "f85c15b57fed022a1d72121d9ceb658534266170f0a057953821589ed2e64632"
+      }
+    },
+    "ru": {
+      "templates": {
+        "exit_door_to": "ЭТАЖ {to}",
+        "id_floor": "{floor}",
+        "id_terminus": "ЭТАЖИ {from}–{to}"
+      },
+      "inputs": {
+        "rt_exit_door_albedo.png": "c699cb72812e10f7aae7b9e10bd121115f2c3b99612333f9589def313aef285c",
+        "rt_exit_door_height.png": "adccf3603a2be8cbc3a5b34d4e013b0b13e855e9cdb35f2e89d671e82b2ddda0",
+        "rt_exit_door_mask.png": "41249618d4c1c835e104088eea16067ea5aff647d156adc091a00c44ec067a05",
+        "exit_door_to_glyphs.png": "3ca589e6f39ac09c8461f1a7a7455583206c13562203dde2965541d23db1aebb",
+        "exit_door_to_glyphs.json": "9ee2b7f2df484b4825b4a2fb7bc631915ecb73d30d469304ecd00133e04d295f",
+        "rt_id_albedo.png": "3784a38249a3c2e3d880529e4d67a4ee5efe8e5ff5929fcdcac08fc889c873ab",
+        "rt_id_height.png": "b8d8be1a39514df8c06ae38a32d59f6fdcf92eb6378ac1d7172deb8dbfe175b8",
+        "rt_id_mask.png": "82fa4006434c3bc1b4b3cdb0585333a3c4794c8cb26346d7868e9f50948d9409",
+        "id_floor_glyphs.png": "6201e02e7159a89ea468aa9cafae84c661d13a8d4e01aa84ef1dd5f0412e99b9",
+        "id_floor_glyphs.json": "ce66d40fbd2593eb9b106cea65f398085ee6e5a95be0c369102d8b5b8aacfe37",
+        "id_terminus_glyphs.png": "0dee8aa3fb1d434aee8008cb525a461908c115f78d89141a9d386c8c8581f9c3",
+        "id_terminus_glyphs.json": "8a3b653391dcacb17123a6f65b9868a73e22418d6e4448a4f4c183a16b5040e6",
+        "stair_letter_A_albedo.png": "1fad226d11d5ab0a371245036de52877d8a8be07a414bf8603ba4c6f1a195f5f",
+        "stair_letter_A_height.png": "a9e51b357a94ae956d5d1bf82034bfc9bdcff598a806460ae9ee156f7d105a1f",
+        "stair_letter_A_mask.png": "87ac5c540838b7027e42bfe1dc921560d6821c28eab87f813eaf116064e30b05"
+      }
+    },
+    "zh-Hans": {
+      "templates": {
+        "exit_door_to": "第 {to} 层",
+        "id_floor": "{floor}",
+        "id_terminus": "第 {from} 层至第 {to} 层"
+      },
+      "inputs": {
+        "rt_exit_door_albedo.png": "9a6439030b5daa0cf9b1cf668e1452d250004dc52af58c598a1b6250efcbadea",
+        "rt_exit_door_height.png": "cd98f3bb9f726d899c5f3682748aa5348e0c32c0df74550da50ff957a588e583",
+        "rt_exit_door_mask.png": "8ce4e986e216994001e87646bd59bfd6438a685ccee8cdecfe2f4d6c6da5dc9d",
+        "exit_door_to_glyphs.png": "55f5d95434d8a4501113aac99cb645087572937fad3b9a89f833216724935508",
+        "exit_door_to_glyphs.json": "f7c4f548b8e318c17ebf3bafcefbbec4b6bd95ac795d32a408b5c404bfa70f1f",
+        "rt_id_albedo.png": "356c26e59eec685907e80d40b22e08b93538809730e969565bd985c0977df268",
+        "rt_id_height.png": "0d4f39feaf678b8ec42513b47a0c488512b4c1da7084fff420e8c7102556d9ab",
+        "rt_id_mask.png": "eb11ed80efbd74fed1438f186ed2a31bacdd9773244609666dae59c6650ac599",
+        "id_floor_glyphs.png": "99275f11419055df796616eec8a4552df460491029e404f30a7378c41e35058c",
+        "id_floor_glyphs.json": "160a0704dfa1bb807d0c5b2aa660f9ef95bcd948ac58a40ab7d86f320168a4f0",
+        "id_terminus_glyphs.png": "1d98d2bcaa61285f2721837d6c092cfed2cd2aab10be91ae69839fbb68247b76",
+        "id_terminus_glyphs.json": "85cc3265d34baccc13ad7c441380fbac62831a21934817da2bd88926f56a3bdc",
+        "stair_letter_A_albedo.png": "875eeac0ecab65332387b45e468f3412e02187021a219533cadd30bdf4e7ed3a",
+        "stair_letter_A_height.png": "05a4a70b60eb20cfe7ca5dc086bec78ed62d52c1817b3d3c738aae60ffaca54c",
+        "stair_letter_A_mask.png": "361789210cbfe8d545c53ce8e918a2f32187f025d6529c0aead648cdb198b3a1"
+      }
+    },
+    "zh-Hant": {
+      "templates": {
+        "exit_door_to": "第 {to} 層",
+        "id_floor": "{floor}",
+        "id_terminus": "第 {from} 層至第 {to} 層"
+      },
+      "inputs": {
+        "rt_exit_door_albedo.png": "b27f2a2caed911d950ca916a5344a065e9736e4dacd8a16c2314f6817de144fd",
+        "rt_exit_door_height.png": "a7f26f02ea7fe767070f764622c92673248f55c3817add00f237028daad16c99",
+        "rt_exit_door_mask.png": "087cc22b7b87bd935296fcb1b79407864c20740698530b465adb9dea4adc4052",
+        "exit_door_to_glyphs.png": "ef9da4761c0e30bd007219686a11b6d71044da95894ccdcbac9a9c177331b7f3",
+        "exit_door_to_glyphs.json": "1524cae60764c3811d8f2098ea70fe4b463fe293ea6848211370665ccb761a45",
+        "rt_id_albedo.png": "84ff7661441229800552f3ee2ed54525f8572fc9dabc2604545d5fecf4e877e9",
+        "rt_id_height.png": "a1b6c69e447b2de99c4b46d7f7cd4fc664418986f99e5c857cf455b43b2d4292",
+        "rt_id_mask.png": "233b6e92ced3850a1dab615fe4ac7fb9d03857ebfc96c9c52ae3517e867115c0",
+        "id_floor_glyphs.png": "99275f11419055df796616eec8a4552df460491029e404f30a7378c41e35058c",
+        "id_floor_glyphs.json": "64894edffc6c05a03d4ec0511e9c9b398e97241608c17d13eb2de627fffd5b7e",
+        "id_terminus_glyphs.png": "f18e49702f2f48a0b6e492105d7373f8c553155cb73f91eb42fa61b77f9f3ae6",
+        "id_terminus_glyphs.json": "4bbac8002f2a1d0f2291789440cffe8865b5c3db51dbf77d96d2ef20890dd5c1",
+        "stair_letter_A_albedo.png": "ea8ee55c42c047e3d4fd82c77744d30d22f3b4b21322ed3d3301aba4acc7526e",
+        "stair_letter_A_height.png": "4505ed708ba78216c285cd5323527ae8a168df28da31ab9100b8baf46bfdaf71",
+        "stair_letter_A_mask.png": "01e9a3f6983f76699b48c06973649c0a6d2dac29a7e21b0018ed7c05bf95cc07"
+      }
+    }
+  }
+}

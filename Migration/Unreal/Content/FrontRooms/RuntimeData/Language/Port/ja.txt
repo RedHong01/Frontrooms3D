@@ -1,0 +1,97 @@
+# Words the Unreal port shows and the table in Assets/Resources/Language does not have yet. That table wins once it has a word.
+# English, tab, translation. Taken from the original's newer table:
+MOUSE SENSITIVITY	マウス感度
+How far the view turns as you move the mouse. 100% is the game's own speed; lower it to look finely at small things.	マウスを動かしたときの視点の回転量です。100%がゲーム本来の速さです。下げると小さなものを細かく見られます。
+INVERT MOUSE	マウスの反転
+Moving the mouse up looks down.	マウスを上に動かすと下を向きます。
+MOUSE UP · LOOK UP	マウスを上へ · 上を見る
+MOUSE UP · LOOK DOWN	マウスを上へ · 下を見る
+CONTROLLER LOOK SPEED	コントローラー視点感度
+How fast the right stick turns the view. 100% turns 160° a second at full tilt.	右スティックで視点が回る速さです。100%では、倒しきると1秒に160°回ります。
+INVERT CONTROLLER	コントローラーの反転
+Pushing the right stick up looks down.	右スティックを上に倒すと下を向きます。
+STICK UP · LOOK UP	スティックを上へ · 上を見る
+STICK UP · LOOK DOWN	スティックを上へ · 下を見る
+CONTROLLER RESPONSE	コントローラー応答
+How the right stick's push becomes turning speed. CURVED turns slowly for a small push and fast at full tilt; LINEAR turns in step with the push; PRECISE is slower still for a small push.	右スティックの倒し具合を回転速度に変える方法です。「カーブ」は少し倒すとゆっくり、倒しきると速く回ります。「リニア」は倒した分だけ回ります。「精密」は少し倒したときさらにゆっくりです。
+LINEAR	リニア
+CURVED	カーブ
+PRECISE	精密
+EVEN	均等
+FINE AIM	精密照準
+FINEST AIM	超精密照準
+CONTROLLER DEAD ZONE	スティックのデッドゾーン
+How far the sticks move before they count. Raise it if the view drifts on its own; lower it for a lighter touch.	スティックをどれだけ動かすと反応するかです。視点が勝手に流れるときは上げ、軽い操作にしたいときは下げます。
+VERTICAL LOOK	上下の視点
+How fast the view turns up and down against left and right, with the mouse, a controller or a drag. 100% keeps the game's own balance.	左右に対して上下に視点が回る速さです。マウス、コントローラー、ドラッグのどれにも効きます。100%はゲーム本来のバランスです。
+CONTROLLER VIBRATION	コントローラーの振動
+A controller in hand rumbles for doors, glass, being seen and being caught. Some controllers on a Mac do not rumble.	手にしたコントローラーが、ドア、ガラス、見つかったとき、捕まったときに振動します。Macでは振動しないコントローラーもあります。
+VIBRATION STRENGTH	振動の強さ
+How hard the controller rumbles.	コントローラーの振動の強さです。
+80°/S	80°/秒
+160°/S	160°/秒
+240°/S	240°/秒
+MONITOR	モニター
+The screen the game shows on.	ゲームを表示するモニターです。
+WINDOW MODE	表示モード
+FULL SCREEN	フルスクリーン
+WINDOWED	ウィンドウ
+EDGE TO EDGE	画面全体
+MOVABLE	移動可能
+FULL SCREEN fills the screen edge to edge. WINDOWED is a window you can move and resize.	フルスクリーンは画面全体に表示します。ウィンドウは移動やサイズ変更ができます。
+ASPECT RATIO	アスペクト比
+The pixels sent to the screen. Below its own size everything, text too, is scaled up and softer; for more frames, use RENDER RESOLUTION.	画面に送るピクセル数です。画面本来のサイズより低いと、文字も含めて全体が拡大されてぼやけます。フレームレートを上げるならレンダー解像度を使ってください。
+RENDER RESOLUTION	レンダー解像度
+APPLY DISPLAY	画面設定を適用
+APPLY	適用
+APPLYING	適用中
+KEEP THIS DISPLAY?	この画面設定を維持する？
+KEEP	維持
+REVERT	元に戻す
+Display changes wait here until you apply them. Then you have 20 seconds to keep them, or they go back.	画面設定の変更は、適用するまでここで待機します。適用後20秒以内に維持しないと元に戻ります。
+ON waits for the screen, so the picture never tears. OFF sends each frame out as soon as it is drawn: a little less delay, but a line may tear across the picture.	「オン」は画面を待つので、ティアリングが起きません。「オフ」は描き終えたフレームをすぐに送ります。反応は少し速くなりますが、ティアリングが起きることがあります。
+MAY TEAR	ティアリングあり
+NO TEARING	ティアリングなし
+DISPLAY matches the screen's refresh. A number caps the frame rate; MAX draws as fast as it can while VSYNC is off.	「画面」はディスプレイのリフレッシュレートに合わせます。数字はフレームレートの上限です。「垂直同期」がオフのとき、「最大」はできる限り速く描画します。
+GOES BACK IN {0} S	{0}秒後に戻る
+NATIVE	ネイティブ
+{0}  APPLY	{0}  適用
+{0}  KEEP	{0}  維持
+{0}  REVERT	{0}  元に戻す
+# New with the port, drafts:
+SOUND	サウンド
+MASTER VOLUME	マスター音量
+How loud everything is. 100% is the level the sounds were mixed at.	すべての音の大きさです。100%はミックスしたときの音量です。
+EFFECTS	効果音
+Doors, glass, footsteps, the phone and the screens, and its steps too: turned down, you hear it later.	ドア、ガラス、足音、携帯、画面の音です。それの足音も含まれるので、下げると聞こえるのがあとになります。
+AMBIENCE	アンビエンス
+The hum of the lamps and the air in the rooms.	照明のうなりと、部屋の空気の音です。
+RAY TRACING	レイトレーシング
+ON traces the lamps' light through the rooms: soft shadows, light off the walls, true reflections. OFF paints that light instead. Which is faster depends on the card.	オンは部屋を進む照明の光を追跡し、やわらかい影、壁からの照り返し、本物の映り込みを描きます。オフはその光を描き込みで表します。どちらが速いかはグラフィックカードによります。
+This graphics card does not trace light, so the game paints it.	このグラフィックカードはレイトレーシングに対応していないため、光は描き込みで表します。
+PAINTED	描き込み
+TRACED	追跡
+How sharp shadows are. LOW draws them coarser, HIGH in full detail.	影の鮮明さです。低は粗く、高は細部まで描画します。
+How the smaller picture is scaled up to the screen. SHARP restores edges; SOFT is a plain, smooth scale.	小さな画像の拡大方法です。シャープは輪郭を復元します。ソフトは単純で滑らかな拡大です。
+Smooths jagged edges. LOW uses FXAA and HIGH uses temporal anti-aliasing.	ギザギザの輪郭を滑らかにします。低はFXAA、高はテンポラルアンチエイリアシングを使います。
+TEMPORAL	テンポラル
+COARSE	粗い
+BICUBIC	バイキュービック
+HDR DISPLAY	HDR画面
+Shows lamps and signs brighter than white paper on an HDR screen. OFF sends the normal picture.	HDR画面で、照明や標識をメニューより明るく表示します。オフは通常の映像を送ります。
+This screen is not in HDR. Turn HDR on for it in the Windows display settings first.	この画面ではHDRがオフです。先にWindowsのディスプレイ設定でオンにしてください。
+PEAK BRIGHTNESS	最大の明るさ
+The brightest light your screen can show, in nits. AUTO asks the screen. Too high, and lamps lose their shape; too low, and they look dull.	画面が出せる最大の明るさで、nitで表します。「自動」は画面が報告する数字を使います。高いと照明の形が消え、低いと暗く見えます。
+PAPER WHITE	ホワイトの明るさ
+How bright white paper and this menu are on an HDR screen, in nits. Raise it in a bright room, lower it in a dark one.	HDR画面でのホワイトとこのメニューの明るさで、nitで表します。明るい部屋では上げ、暗い部屋では下げます。
+# Older words of the original that this port still prints:
+1 WALK, DO NOT RUN.	1 歩いてください。走らないでください。
+3 IF THE LIGHTS DIM, LEAVE THE AREA.	3 照明が暗くなったら、その場を離れてください。
+LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY OUT	凡例：現在地 · 階段（出口）、一階下へ · 警備デスク（鍵） · 壁の矢印、出口を指す
+LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY OUT	凡例：現在地 · 階段（出口）、一階下へ · 壁の矢印、出口を指す
+NEEDS STAIR KEY	階段の鍵が必要
+{0} M	{0} M
+3.2 MPX	3.2 MPX
+SOFTEST	最もソフト
+SHARPEST	最もシャープ
+Adds an arrow to your room on the phone's map, showing which way you face. An assist; off by default.	携帯の地図で現在の部屋に、向いている方向の矢印を表示します。アシスト機能で、初期設定はオフです。

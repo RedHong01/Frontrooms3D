@@ -1,0 +1,97 @@
+# Words the Unreal port shows and the table in Assets/Resources/Language does not have yet. That table wins once it has a word.
+# English, tab, translation. Taken from the original's newer table:
+MOUSE SENSITIVITY	ЧУВСТВИТЕЛЬНОСТЬ МЫШИ
+How far the view turns as you move the mouse. 100% is the game's own speed; lower it to look finely at small things.	Насколько поворачивается обзор при движении мыши. 100% — стандартная скорость; уменьшите, чтобы точнее рассматривать мелочи.
+INVERT MOUSE	ИНВЕРСИЯ МЫШИ
+Moving the mouse up looks down.	Мышь вверх — взгляд вниз.
+MOUSE UP · LOOK UP	МЫШЬ ВВЕРХ · ВЗГЛЯД ВВЕРХ
+MOUSE UP · LOOK DOWN	МЫШЬ ВВЕРХ · ВЗГЛЯД ВНИЗ
+CONTROLLER LOOK SPEED	ЧУВСТВИТЕЛЬНОСТЬ ГЕЙМПАДА
+How fast the right stick turns the view. 100% turns 160° a second at full tilt.	Как быстро правый стик поворачивает обзор. 100% — 160° в секунду при полном наклоне.
+INVERT CONTROLLER	ИНВЕРСИЯ ГЕЙМПАДА
+Pushing the right stick up looks down.	Правый стик вверх — взгляд вниз.
+STICK UP · LOOK UP	СТИК ВВЕРХ · ВЗГЛЯД ВВЕРХ
+STICK UP · LOOK DOWN	СТИК ВВЕРХ · ВЗГЛЯД ВНИЗ
+CONTROLLER RESPONSE	ОТКЛИК ГЕЙМПАДА
+How the right stick's push becomes turning speed. CURVED turns slowly for a small push and fast at full tilt; LINEAR turns in step with the push; PRECISE is slower still for a small push.	Как наклон правого стика превращается в скорость поворота. ПО КРИВОЙ: медленно при малом наклоне и быстро при полном; ЛИНЕЙНО: пропорционально наклону; ТОЧНО: ещё медленнее при малом наклоне.
+LINEAR	ЛИНЕЙНО
+CURVED	ПО КРИВОЙ
+PRECISE	ТОЧНО
+EVEN	РОВНО
+FINE AIM	ТОЧНЕЕ
+FINEST AIM	ТОЧНЕЕ ВСЕГО
+CONTROLLER DEAD ZONE	МЁРТВАЯ ЗОНА ГЕЙМПАДА
+How far the sticks move before they count. Raise it if the view drifts on its own; lower it for a lighter touch.	Насколько должны сдвинуться стики, прежде чем это засчитается. Увеличьте, если обзор плывёт сам; уменьшите для лёгкого касания.
+VERTICAL LOOK	ВЕРТИКАЛЬНЫЙ ОБЗОР
+How fast the view turns up and down against left and right, with the mouse, a controller or a drag. 100% keeps the game's own balance.	Как быстро обзор поворачивается вверх и вниз по сравнению с поворотом влево и вправо — мышью, геймпадом или движением пальца. 100% — стандартное соотношение.
+CONTROLLER VIBRATION	ВИБРАЦИЯ ГЕЙМПАДА
+A controller in hand rumbles for doors, glass, being seen and being caught. Some controllers on a Mac do not rumble.	Геймпад в руках вибрирует от дверей, стекла, когда вас заметили и когда поймали. Некоторые геймпады на Mac не вибрируют.
+VIBRATION STRENGTH	СИЛА ВИБРАЦИИ
+How hard the controller rumbles.	Насколько сильно вибрирует геймпад.
+80°/S	80°/С
+160°/S	160°/С
+240°/S	240°/С
+MONITOR	МОНИТОР
+The screen the game shows on.	Экран, на котором идёт игра.
+WINDOW MODE	РЕЖИМ ЭКРАНА
+FULL SCREEN	ПОЛНЫЙ ЭКРАН
+WINDOWED	В ОКНЕ
+EDGE TO EDGE	БЕЗ РАМОК
+MOVABLE	ПОДВИЖНОЕ
+FULL SCREEN fills the screen edge to edge. WINDOWED is a window you can move and resize.	ПОЛНЫЙ ЭКРАН занимает экран от края до края. В ОКНЕ — окно, которое можно двигать и менять в размере.
+ASPECT RATIO	СООТНОШЕНИЕ СТОРОН
+The pixels sent to the screen. Below its own size everything, text too, is scaled up and softer; for more frames, use RENDER RESOLUTION.	Пиксели для экрана. Ниже родного разрешения всё растягивается и теряет чёткость, даже текст; чтобы поднять FPS, используйте РАЗРЕШЕНИЕ РЕНДЕРА.
+RENDER RESOLUTION	РАЗРЕШЕНИЕ РЕНДЕРА
+APPLY DISPLAY	ПРИМЕНИТЬ НАСТРОЙКИ
+APPLY	ПРИМЕНИТЬ
+APPLYING	ПРИМЕНЕНИЕ
+KEEP THIS DISPLAY?	ОСТАВИТЬ НАСТРОЙКИ?
+KEEP	ОСТАВИТЬ
+REVERT	ОТМЕНИТЬ
+Display changes wait here until you apply them. Then you have 20 seconds to keep them, or they go back.	Изменения экрана ждут здесь, пока вы их не примените. Затем у вас 20 секунд, чтобы их оставить, иначе они отменятся.
+ON waits for the screen, so the picture never tears. OFF sends each frame out as soon as it is drawn: a little less delay, but a line may tear across the picture.	ВКЛ. ждёт экран, поэтому картинка не рвётся. ВЫКЛ. отправляет кадр сразу, как он готов: задержка чуть меньше, но по картинке может пройти разрыв.
+MAY TEAR	ВОЗМОЖЕН РАЗРЫВ
+NO TEARING	БЕЗ РАЗРЫВОВ
+DISPLAY matches the screen's refresh. A number caps the frame rate; MAX draws as fast as it can while VSYNC is off.	ЭКРАН следует частоте обновления дисплея. Число ограничивает частоту кадров; МАКС. рисует так быстро, как может, пока VSYNC выключен.
+GOES BACK IN {0} S	ОТМЕНА ЧЕРЕЗ {0} С
+NATIVE	РОДНОЕ
+{0}  APPLY	{0}  ПРИМЕНИТЬ
+{0}  KEEP	{0}  ОСТАВИТЬ
+{0}  REVERT	{0}  ОТМЕНИТЬ
+# New with the port, drafts:
+SOUND	ЗВУК
+MASTER VOLUME	ОБЩАЯ ГРОМКОСТЬ
+How loud everything is. 100% is the level the sounds were mixed at.	Насколько громко звучит всё. 100% — уровень, на котором звуки сводились.
+EFFECTS	ЭФФЕКТЫ
+Doors, glass, footsteps, the phone and the screens, and its steps too: turned down, you hear it later.	Двери, стекло, шаги, телефон и экраны, а также его шаги: если убавить, вы услышите его позже.
+AMBIENCE	ОБСТАНОВКА
+The hum of the lamps and the air in the rooms.	Гул ламп и шум воздуха в комнатах.
+RAY TRACING	ТРАССИРОВКА ЛУЧЕЙ
+ON traces the lamps' light through the rooms: soft shadows, light off the walls, true reflections. OFF paints that light instead. Which is faster depends on the card.	ВКЛ. прослеживает свет ламп по комнатам: мягкие тени, отсвет от стен, настоящие отражения. ВЫКЛ. рисует этот свет. Что быстрее, зависит от видеокарты.
+This graphics card does not trace light, so the game paints it.	Эта видеокарта не поддерживает трассировку лучей, поэтому игра рисует свет.
+PAINTED	РИСОВАНИЕ
+TRACED	ТРАССИРОВКА
+How sharp shadows are. LOW draws them coarser, HIGH in full detail.	Насколько чёткие тени. НИЗКОЕ рисует их грубее, ВЫСОКОЕ — во всех деталях.
+How the smaller picture is scaled up to the screen. SHARP restores edges; SOFT is a plain, smooth scale.	Как меньшая картинка растягивается на экран. РЕЗКО восстанавливает края; МЯГКО это простое плавное растяжение.
+Smooths jagged edges. LOW uses FXAA and HIGH uses temporal anti-aliasing.	Сглаживает рваные края. НИЗКОЕ: FXAA, ВЫСОКОЕ: темпоральное сглаживание.
+TEMPORAL	ТЕМПОРАЛЬНОЕ
+COARSE	ГРУБЫЕ
+BICUBIC	БИКУБИЧНО
+HDR DISPLAY	HDR-ЭКРАН
+Shows lamps and signs brighter than white paper on an HDR screen. OFF sends the normal picture.	На HDR-экране лампы и таблички ярче белой бумаги. ВЫКЛ. передаёт обычную картинку.
+This screen is not in HDR. Turn HDR on for it in the Windows display settings first.	На этом экране HDR выключен. Сначала включите его в параметрах дисплея Windows.
+PEAK BRIGHTNESS	ПИКОВАЯ ЯРКОСТЬ
+The brightest light your screen can show, in nits. AUTO asks the screen. Too high, and lamps lose their shape; too low, and they look dull.	Самый яркий свет, на который способен экран, в нитах. АВТО берёт значение самого экрана. Слишком много — лампы теряют форму, слишком мало — выглядят тускло.
+PAPER WHITE	ЯРКОСТЬ БЕЛОГО
+How bright white paper and this menu are on an HDR screen, in nits. Raise it in a bright room, lower it in a dark one.	Насколько яркими на HDR-экране будут белая бумага и это меню, в нитах. Увеличьте в светлой комнате, уменьшите в тёмной.
+# Older words of the original that this port still prints:
+1 WALK, DO NOT RUN.	1 ИДИТЕ ШАГОМ, НЕ БЕГИТЕ.
+3 IF THE LIGHTS DIM, LEAVE THE AREA.	3 ЕСЛИ СВЕТ ТУСКНЕЕТ, ПОКИНЬТЕ ЭТУ ЗОНУ.
+LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY OUT	УСЛОВНЫЕ ОБОЗНАЧЕНИЯ: ВЫ ЗДЕСЬ · ЛЕСТНИЦА (ВЫХОД), НА ЭТАЖ НИЖЕ · ПОСТ ОХРАНЫ (КЛЮЧ) · СТРЕЛКИ НА СТЕНАХ, УКАЗЫВАЮТ ВЫХОД
+LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY OUT	УСЛОВНЫЕ ОБОЗНАЧЕНИЯ: ВЫ ЗДЕСЬ · ЛЕСТНИЦА (ВЫХОД), НА ЭТАЖ НИЖЕ · СТРЕЛКИ НА СТЕНАХ, УКАЗЫВАЮТ ВЫХОД
+NEEDS STAIR KEY	НУЖЕН КЛЮЧ ОТ ЛЕСТНИЦЫ
+{0} M	{0} М
+3.2 MPX	3.2 MPX
+SOFTEST	МЯГЧЕ ВСЕГО
+SHARPEST	РЕЗЧЕ ВСЕГО
+Adds an arrow to your room on the phone's map, showing which way you face. An assist; off by default.	Добавляет на карте телефона стрелку в вашей комнате, показывающую, куда вы смотрите. Это помощь; по умолчанию выключена.

@@ -1,0 +1,11 @@
+{
+ "lang": "ja",
+ "face": "Shinonome 16 (JIS X 0208), the rest Unifont 16",
+ "slotW": 8,
+ "slotH": 16,
+ "perRow": 64,
+ "baseline": 14,
+ "note": "Half-dots (a dot is 2 x 2 of them). Slot k at x = (k % perRow) * 8, y = (k / perRow) * 16, top-down, white ink on black. \"half\" takes slots 0, 1, 2 ...; \"wide\" starts at the next even slot, two slots each (as Terminal/Faces). A glyph's row 0 sits 6 half-dots under its line's top; the strike is rows 7-8. Characters: every character the phone can show in ja (Language/ja.txt, translations and English keys; the OFFICE MEMO sets, WorldText/ja/Terminal/Content and Terminal/Content, with the drill's day and month names), printable ASCII, and the guard § and U+3000.",
+ "half": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~·—•",
+ "wide": "§°×…　、。「」〜あいうえおかがきくぐけこごさしじすずせそぞただちっつづてでとどなにのはばぱひびぶへべほぼまみむめもやゆよらりるれろわをんァアィイウェエォオカガキギクグケゲコサザシジスズセゼソゾタダチッテデトドナニネノハバヒビピフブプヘペホボポマミムメモャュョラリルレロワンー一上下不与中了予事京今他付以件休会位低体何作使例価便係保倉倒側備傾像元充先光入全具内再凡処出分切初利到制刷前剤割力助動務勤化区十午半南単印却又反取受口古叩可台右号各合同名向含告品員問善喫営器四回団図固圏土在地垂域基報場塞増壁壊変外夜大天失奥始威字存宅守安完定宛実客室害家寄察対封専小少尺尾居届屋巡工左差帯帰帳常幕平広床度庫廊建引弱強影役待徊後従徘復必快急性息意感慈態戻所手扱技抑抜択押担拡括持指振捕捜掃探接掲描揺携撤操改放故救教数文料断方施既日早明時暗曜更書替最月有朝期木未末本机来枚枠柔案業標権横機欄次止正歩残段毎氏気水池決沈法注洗流浄浅消深清済減温測湿満源準滅滑濡火灯災点無煙照熱片物特状狙狩玄現理生用申画留番異発的監盤目直省眠着矢知砕破確示社禁秒移程穏空窓立端第管節簿粗粧約純紛索細終経絡給続総緑線練縮置者耳聞脅自荷虫行術表装要見規視覧親解言訓記訪設話詳認語読調識警議負販貸質赤走起越足距跡路踊転軽輪込迎近返迷追退送透途通速連週進過遠適選遺避部郭郵配重量金錠録鍵鎖長閉開間関防降限除陰階際障離難電静面音項順頭題願類顧風館駆高鮮鳴（）：？"
+}

@@ -1,0 +1,239 @@
+{
+  "_about": "VISITOR REGISTER, ru (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_20.json by build_reception_langs.py; do not edit by hand. 12-19 (叙事设计 E local_36726157; Red 12-18/19 in the course chat: one door, unlocked from this terminal with the stair key in hand): memo 1 is Unlock lobby door; the key register has no hooks; D.K.'s memo drops the sign-out lines here. Stage 3 (12-19, Red 「做第三步」 in 关卡设计's fork chat; 教程设计's OP3 and OP4): holding the VISITOR up to this terminal signs in, memo 0 is the visitor's pass, and {LOBBY_DOOR} has a third word while the set piece's floor check holds the release. The 12-19 words are signed by 叙事设计 in every language. 12-19 (localization, Red 继续做本地化的翻译): the plan block, the touch words and the corrected lines are UNSIGNED drafts until narrative design signs them; lists in W/localization/lang/ru/.",
+  "program": "VISITOR REGISTER",
+  "titles": {
+    "main": "Главное меню",
+    "doc": "Читать страницу",
+    "list": "Журнал ключей",
+    "help": "Справка"
+  },
+  "main": {
+    "headline": "ПОСТ",
+    "second": "ОТМЕТКА",
+    "secondNone": "ОТМЕТКА",
+    "listItem": "Журнал ключей",
+    "listMessage": "Посмотреть, где хранится каждый ключ.",
+    "helpItem": "Справка",
+    "helpMessage": "Посмотреть назначение клавиш."
+  },
+  "memos": [
+    {
+      "index": "Отметиться",
+      "date": "{DATE_NOW}",
+      "message": "Поднимите телефон VISITOR перед этим терминалом, чтобы отметиться.",
+      "head": [
+        {
+          "label": "Пост:",
+          "value": "Охрана, главный вход"
+        },
+        {
+          "label": "Дата:",
+          "value": "{DATE_NOW}"
+        },
+        {
+          "label": "Время:",
+          "value": "{CLOCK}"
+        }
+      ],
+      "body": [
+        "Телефон VISITOR охранника лежит на посту охраны.",
+        "Сначала возьмите его: терминал работает, только когда телефон у вас в руке.",
+        "",
+        "Затем поднимите его перед этим терминалом, чтобы отметиться.",
+        "Дверь вестибюля отпирается отсюда."
+      ],
+      "sign": "Охрана"
+    },
+    {
+      "index": "Отпереть дверь вестибюля",
+      "date": "{DATE_NOW}",
+      "message": "Отпереть дверь вестибюля, держа в руке ключ от лестницы.",
+      "head": [
+        {
+          "label": "Дверь:",
+          "value": "Дверь вестибюля"
+        },
+        {
+          "label": "Сост.:",
+          "value": "Заперта"
+        }
+      ],
+      "body": [
+        "Сначала возьмите телефон VISITOR охранника на посту охраны.",
+        "Дверь вестибюля отпирается отсюда, когда телефон VISITOR и ключ от лестницы у вас в руке."
+      ],
+      "sign": "Охрана"
+    },
+    {
+      "index": "D.K., Охрана      Нерабочее время",
+      "date": "{DATE_BACK4}",
+      "message": "Прочитать записку D.K., охрана.",
+      "head": [
+        {
+          "label": "От:",
+          "value": "D.K., Охрана"
+        },
+        {
+          "label": "Кому:",
+          "value": "Всем арендаторам"
+        },
+        {
+          "label": "Дата:",
+          "value": "{DATE_BACK4}"
+        },
+        {
+          "label": "Тема:",
+          "value": "Нерабочее время"
+        }
+      ],
+      "body": [
+        "В нерабочее время главный вход заперт.",
+        "Посетители отмечаются на посту охраны.",
+        "",
+        "Охрана обходит здание раз в час, с 2300 до 0700."
+      ],
+      "sign": "D.K."
+    },
+    {
+      "index": "R.M., Хозчасть    При пожарной тревоге",
+      "date": "{DATE_NOW}",
+      "message": "Прочитать записку R.M., хозчасть.",
+      "head": [
+        {
+          "label": "От:",
+          "value": "R.M., Хозчасть"
+        },
+        {
+          "label": "Кому:",
+          "value": "Всем арендаторам"
+        },
+        {
+          "label": "Дата:",
+          "value": "{DATE_NOW}"
+        },
+        {
+          "label": "Тема:",
+          "value": "При пожарной тревоге"
+        }
+      ],
+      "body": [
+        "При пожарной тревоге идите шагом, не бегите. Следуйте к лестнице A по вывешенному плану.",
+        "При тревоге дежурный по этажу проверяет каждое помещение.",
+        "",
+        "Разбитое окно включает тревогу.",
+        "",
+        "Следующие учения: {DRILL_WEEKDAY}, {DRILL_DAY} {DRILL_MONTH}, в 10:00."
+      ],
+      "sign": "R.M."
+    }
+  ],
+  "list": {
+    "heading": "Журнал ключей      Пост: ГЛАВНЫЙ ВХОД      Дата: {DATE_NOW}",
+    "columns": [
+      "№",
+      "Ключ",
+      "Этаж",
+      "Бирка",
+      "Где"
+    ],
+    "jobs": [
+      {
+        "job": "01",
+        "document": "Лестница A (только ВЫХОД)",
+        "owner": "Этаж 0",
+        "pages": "Длинная",
+        "status": "У пульта",
+        "message": "Единственный ключ на этаже. Висит на щитке рядом с пожарным пультом."
+      },
+      {
+        "job": "--",
+        "document": "Дверь вестибюля (без ключа)",
+        "owner": "Этаж 0",
+        "pages": "--",
+        "status": "Этот терминал",
+        "message": "У двери вестибюля нет ключа. Её отпирают с этого терминала."
+      },
+      {
+        "job": "--",
+        "document": "Ключи от лестниц, нижние этажи",
+        "owner": "Каждый",
+        "pages": "Длинная",
+        "status": "На каждом посту",
+        "message": "На каждом этаже ключ от лестницы висит на посту охраны этого этажа."
+      }
+    ]
+  },
+  "help": {
+    "heading": "Клавиши",
+    "rows": [
+      {
+        "action": "Move",
+        "text": "Выбрать пункт"
+      },
+      {
+        "action": "Side",
+        "text": "Предыдущий или следующий"
+      },
+      {
+        "action": "Select",
+        "text": "Открыть выбранный пункт"
+      },
+      {
+        "action": "Page",
+        "text": "Предыдущая или следующая страница"
+      },
+      {
+        "action": "Cancel",
+        "text": "На шаг назад"
+      },
+      {
+        "action": "Exit",
+        "text": "Выйти из {PROGRAM}"
+      },
+      {
+        "action": "Help",
+        "text": "Эта справка"
+      }
+    ]
+  },
+  "words": {
+    "help": "Справка",
+    "select": "Выбор",
+    "cancel": "Отмена",
+    "exit": "Выход",
+    "page": "Стр.",
+    "softSelect": "Enter",
+    "softCancel": "Отмена",
+    "softHelp": "Справка",
+    "more": "Ещё:",
+    "memoOf": "Страница {N} из {M}",
+    "tapItem": "Нажмите на пункт",
+    "tapAgain": "Нажмите ещё раз",
+    "swipe": "Проведите",
+    "back": "НАЗАД"
+  },
+  "refusals": {
+    "notAuthorized": "Нет прав: изменить журнал ключей может только охрана.",
+    "topOfData": "Начало списка: перед этой страницей ничего нет.",
+    "bottomOfData": "Конец списка: после этой страницы ничего нет."
+  },
+  "plan": {
+    "item": "План этажа",
+    "message": "Посмотреть этаж и путь к выходу от этого стола.",
+    "title": "План этажа",
+    "heading": "Этот этаж от этого стола. Вверх по плану - это вперёд.",
+    "here": "Вы здесь",
+    "way": "Путь к цели ({GOAL})",
+    "exit": "ВЫХ.",
+    "station": "ПОСТ",
+    "none": "Плана этого этажа нет в архиве.",
+    "noWay": "Отсюда путь к выходу не отмечен.",
+    "wayOn": "Путь: {LEGS}, до цели ({GOAL}).",
+    "wayOff": "Путь: {LEGS}, до края плана. Цель ({GOAL}) за ним.",
+    "ahead": "прямо",
+    "right": "направо",
+    "back": "назад",
+    "left": "налево",
+    "then": ", затем "
+  }
+}

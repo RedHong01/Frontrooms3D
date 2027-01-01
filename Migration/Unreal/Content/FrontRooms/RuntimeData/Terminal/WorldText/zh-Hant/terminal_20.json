@@ -1,0 +1,239 @@
+{
+  "_about": "VISITOR REGISTER, zh-Hant (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_20.json by build_reception_langs.py; do not edit by hand. 12-19 (叙事设计 E local_36726157; Red 12-18/19 in the course chat: one door, unlocked from this terminal with the stair key in hand): memo 1 is Unlock lobby door; the key register has no hooks; D.K.'s memo drops the sign-out lines here. Stage 3 (12-19, Red 「做第三步」 in 关卡设计's fork chat; 教程设计's OP3 and OP4): holding the VISITOR up to this terminal signs in, memo 0 is the visitor's pass, and {LOBBY_DOOR} has a third word while the set piece's floor check holds the release. The 12-19 words are signed by 叙事设计 in every language. 12-19 (localization, Red 继续做本地化的翻译): the plan block, the touch words and the corrected lines are UNSIGNED drafts until narrative design signs them; lists in W/localization/lang/zh-Hant/.",
+  "program": "VISITOR REGISTER",
+  "titles": {
+    "main": "主選單",
+    "doc": "閱讀頁面",
+    "list": "鑰匙登記簿",
+    "help": "說明"
+  },
+  "main": {
+    "headline": "警衛台",
+    "second": "訪客登記",
+    "secondNone": "訪客登記",
+    "listItem": "鑰匙登記簿",
+    "listMessage": "查看每把鑰匙的存放位置。",
+    "helpItem": "說明",
+    "helpMessage": "查看各鍵的用途。"
+  },
+  "memos": [
+    {
+      "index": "訪客登記",
+      "date": "{DATE_NOW}",
+      "message": "請把 VISITOR 手機舉到本終端機前完成登記。",
+      "head": [
+        {
+          "label": "地點:",
+          "value": "正門警衛台"
+        },
+        {
+          "label": "日期:",
+          "value": "{DATE_NOW}"
+        },
+        {
+          "label": "時間:",
+          "value": "{CLOCK}"
+        }
+      ],
+      "body": [
+        "警衛的 VISITOR 手機就放在警衛台上。",
+        "請先拿起手機：拿在手上，終端機才能使用。",
+        "",
+        "然後把手機舉到本終端機前完成登記。",
+        "大廳門在本終端機開鎖。"
+      ],
+      "sign": "警衛部"
+    },
+    {
+      "index": "大廳門開鎖",
+      "date": "{DATE_NOW}",
+      "message": "手拿樓梯鑰匙，為大廳門開鎖。",
+      "head": [
+        {
+          "label": "門:",
+          "value": "大廳門"
+        },
+        {
+          "label": "狀態:",
+          "value": "已上鎖"
+        }
+      ],
+      "body": [
+        "請先從警衛台上拿起警衛的 VISITOR 手機。",
+        "手上拿著 VISITOR 手機和樓梯鑰匙，就能在這裡為大廳門開鎖。"
+      ],
+      "sign": "警衛部"
+    },
+    {
+      "index": "D.K., 警衛部      非上班時間",
+      "date": "{DATE_BACK4}",
+      "message": "閱讀警衛部 D.K. 的備忘錄。",
+      "head": [
+        {
+          "label": "寄件:",
+          "value": "D.K., 警衛部"
+        },
+        {
+          "label": "收件:",
+          "value": "全體承租戶"
+        },
+        {
+          "label": "日期:",
+          "value": "{DATE_BACK4}"
+        },
+        {
+          "label": "主旨:",
+          "value": "非上班時間"
+        }
+      ],
+      "body": [
+        "非上班時間，大樓正門上鎖。",
+        "訪客請在警衛台登記。",
+        "",
+        "警衛每小時巡邏大樓一次，2300 至 0700。"
+      ],
+      "sign": "D.K."
+    },
+    {
+      "index": "R.M., 總務部      火警須知",
+      "date": "{DATE_NOW}",
+      "message": "閱讀總務部 R.M. 的備忘錄。",
+      "head": [
+        {
+          "label": "寄件:",
+          "value": "R.M., 總務部"
+        },
+        {
+          "label": "收件:",
+          "value": "全體承租戶"
+        },
+        {
+          "label": "日期:",
+          "value": "{DATE_NOW}"
+        },
+        {
+          "label": "主旨:",
+          "value": "火警須知"
+        }
+      ],
+      "body": [
+        "火警時請步行，不要奔跑。依張貼的平面圖前往樓梯 A。",
+        "警報響起時，樓層巡查員會檢查每個房間。",
+        "",
+        "打破窗戶會觸發警報。",
+        "",
+        "下次演習：{DRILL_MONTH}月{DRILL_DAY}日（{DRILL_WEEKDAY}）上午 10:00。"
+      ],
+      "sign": "R.M."
+    }
+  ],
+  "list": {
+    "heading": "鑰匙登記簿      地點: 正門      日期: {DATE_NOW}",
+    "columns": [
+      "編號",
+      "鑰匙",
+      "樓層",
+      "鑰匙牌",
+      "位置"
+    ],
+    "jobs": [
+      {
+        "job": "01",
+        "document": "樓梯 A（只能開出口）",
+        "owner": "第 0 層",
+        "pages": "長條",
+        "status": "火警控制盤旁",
+        "message": "本層只有這一把鑰匙，掛在火警控制盤旁。"
+      },
+      {
+        "job": "--",
+        "document": "大廳門（無鑰匙）",
+        "owner": "第 0 層",
+        "pages": "--",
+        "status": "本終端機",
+        "message": "大廳門沒有鑰匙，在本終端機開鎖。"
+      },
+      {
+        "job": "--",
+        "document": "下方各樓層的樓梯鑰匙",
+        "owner": "各樓層",
+        "pages": "長條",
+        "status": "各樓層警衛台",
+        "message": "各樓層的樓梯鑰匙都掛在該樓層的警衛台。"
+      }
+    ]
+  },
+  "help": {
+    "heading": "按鍵",
+    "rows": [
+      {
+        "action": "Move",
+        "text": "選擇項目"
+      },
+      {
+        "action": "Side",
+        "text": "上一個或下一個"
+      },
+      {
+        "action": "Select",
+        "text": "開啟所選項目"
+      },
+      {
+        "action": "Page",
+        "text": "上一頁或下一頁"
+      },
+      {
+        "action": "Cancel",
+        "text": "返回上一步"
+      },
+      {
+        "action": "Exit",
+        "text": "離開 {PROGRAM}"
+      },
+      {
+        "action": "Help",
+        "text": "本說明"
+      }
+    ]
+  },
+  "words": {
+    "help": "說明",
+    "select": "選擇",
+    "cancel": "取消",
+    "exit": "離開",
+    "page": "翻頁",
+    "softSelect": "Enter",
+    "softCancel": "取消",
+    "softHelp": "說明",
+    "more": "更多:",
+    "memoOf": "第 {N} / {M} 頁",
+    "tapItem": "點按項目",
+    "tapAgain": "再點按一次",
+    "swipe": "滑動",
+    "back": "返回"
+  },
+  "refusals": {
+    "notAuthorized": "無權操作：只有警衛部才能更改鑰匙登記簿。",
+    "topOfData": "已到清單開頭：本頁之前沒有內容。",
+    "bottomOfData": "已到清單結尾：本頁之後沒有內容。"
+  },
+  "plan": {
+    "item": "樓層平面圖",
+    "message": "查看本層，與從這張桌子出去的路線。",
+    "title": "樓層平面圖",
+    "heading": "從這張桌子看本層。圖的上方就是你的前方。",
+    "here": "您在此處",
+    "way": "前往{GOAL}的路線",
+    "exit": "出口",
+    "station": "警衛台",
+    "none": "查無本層的平面圖。",
+    "noWay": "圖上沒有從這裡出去的路線。",
+    "wayOn": "路線：{LEGS}，到{GOAL}。",
+    "wayOff": "路線：{LEGS}，到平面圖的邊上。{GOAL}還在更遠的地方。",
+    "ahead": "向前",
+    "right": "向右",
+    "back": "向後",
+    "left": "向左",
+    "then": "，再"
+  }
+}

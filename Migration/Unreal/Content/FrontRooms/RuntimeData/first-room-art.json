@@ -1,0 +1,1200 @@
+{
+    "schema": "frontrooms.unreal.room-module-catalog",
+    "schemaVersion": 1,
+    "sourceCommit": "c6fbf18f7a20bb1ca23e96336f09ba9198720f96",
+    "unityVersion": "6000.6.3f1",
+    "profilePath": "Assets/Levels/FrontRoomsLevel0.asset",
+    "profileGuid": "726f5ecc3eaf749f3a6b366658c4638c",
+    "cellSizeMetres": 3.0,
+    "generation": {
+        "seed": 0,
+        "lowShare": 0.3499999940395355,
+        "standardShare": 0.550000011920929,
+        "tallShare": 0.10000000149011612,
+        "lowDoorway": 0.25,
+        "standardDoorway": 0.30000001192092896,
+        "tallDoorway": 0.10000000149011612,
+        "lowWall": 0.5,
+        "lowArch": 0.20000000298023224,
+        "standardWall": 0.8199999928474426,
+        "standardArch": 0.10000000149011612,
+        "tallWall": 0.30000001192092896,
+        "tallArch": 0.10000000149011612,
+        "lowRooms": 2,
+        "lowRoomMin": 2,
+        "lowRoomMax": 3,
+        "standardRooms": 2,
+        "standardRoomMin": 2,
+        "standardRoomMax": 4,
+        "tallRooms": 1,
+        "tallRoomMin": 5,
+        "tallRoomMax": 7,
+        "borderOpening": 0.15000000596046448,
+        "columnMinRoomCells": 3,
+        "level0ColumnRooms": 0.25,
+        "officeColumnRooms": 0.75,
+        "tallColumnHalls": 0.699999988079071,
+        "officeShare": 0.30000001192092896,
+        "moduleChance": 0.30000001192092896,
+        "moduleTier": 0,
+        "doorRooms": true,
+        "roomCells": 54,
+        "roomMinCells": 8,
+        "roomBridges": 0.699999988079071,
+        "doorsPerPair": 2,
+        "roomIdleWall": 0.5
+    },
+    "modules": [
+        {
+            "moduleIndex": 0,
+            "id": "5182c0194ca04bc7804ebc62428bf1e5",
+            "name": "Station_FrontDesk_4x4",
+            "sourcePath": "Assets/Levels/Modules/Station_FrontDesk_4x4.asset",
+            "data": {
+                "width": 4,
+                "depth": 4,
+                "height": 1,
+                "theme": 0,
+                "south": [
+                    0,
+                    0,
+                    0,
+                    0
+                ],
+                "north": [
+                    0,
+                    0,
+                    2,
+                    0
+                ],
+                "west": [
+                    0,
+                    2,
+                    0,
+                    0
+                ],
+                "east": [
+                    0,
+                    0,
+                    0,
+                    0
+                ],
+                "innerEast": [
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1
+                ],
+                "innerNorth": [
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1
+                ],
+                "edgeRecords": [],
+                "columns": 1,
+                "customColumns": [],
+                "fill": 0,
+                "props": [
+                    {
+                        "kit": "Kit_TVWallBracket",
+                        "x": 9.350000381469727,
+                        "z": 11.920000076293945,
+                        "yaw": 180.0,
+                        "y": 0.0,
+                        "noCollider": true
+                    },
+                    {
+                        "kit": "Kit_CRTTV_Station",
+                        "x": 9.350000381469727,
+                        "z": 11.630000114440918,
+                        "yaw": 180.0,
+                        "y": 2.3299999237060547,
+                        "noCollider": true
+                    },
+                    {
+                        "kit": "Kit_KeySwitchPlate",
+                        "x": 10.300000190734863,
+                        "z": 10.399999618530273,
+                        "yaw": 270.0,
+                        "y": 0.0,
+                        "noCollider": true
+                    },
+                    {
+                        "kit": "Kit_FireAnnunciator",
+                        "x": 10.300000190734863,
+                        "z": 11.399999618530273,
+                        "yaw": 270.0,
+                        "y": 0.0,
+                        "noCollider": true
+                    },
+                    {
+                        "kit": "Kit_ConduitRun_StationKey",
+                        "x": 10.300000190734863,
+                        "z": 10.399999618530273,
+                        "yaw": 270.0,
+                        "y": 0.0,
+                        "noCollider": true
+                    },
+                    {
+                        "kit": "Kit_StationCounter_Run120",
+                        "x": 9.5,
+                        "z": 7.5,
+                        "yaw": 180.0,
+                        "y": 0.0,
+                        "noCollider": false
+                    },
+                    {
+                        "kit": "Kit_StationCounter_Run075",
+                        "x": 10.475000381469727,
+                        "z": 7.5,
+                        "yaw": 180.0,
+                        "y": 0.0,
+                        "noCollider": false
+                    },
+                    {
+                        "kit": "Kit_StationCounter_End",
+                        "x": 8.912500381469727,
+                        "z": 7.5,
+                        "yaw": 180.0,
+                        "y": 0.0,
+                        "noCollider": false
+                    },
+                    {
+                        "kit": "Kit_StationCounter_End",
+                        "x": 10.837499618530273,
+                        "z": 7.5,
+                        "yaw": 180.0,
+                        "y": 0.0,
+                        "noCollider": false
+                    },
+                    {
+                        "kit": "Kit_SecurityLetters",
+                        "x": 9.875,
+                        "z": 7.199999809265137,
+                        "yaw": 180.0,
+                        "y": 0.75,
+                        "noCollider": true
+                    },
+                    {
+                        "kit": "Kit_TaskChair_Charcoal",
+                        "x": 9.5600004196167,
+                        "z": 8.850000381469727,
+                        "yaw": 190.0,
+                        "y": 0.0,
+                        "noCollider": false
+                    },
+                    {
+                        "kit": "Kit_JacketDraped",
+                        "x": 9.5600004196167,
+                        "z": 8.850000381469727,
+                        "yaw": 190.0,
+                        "y": 0.0,
+                        "noCollider": true
+                    },
+                    {
+                        "kit": "Kit_OfficeDesk",
+                        "x": 10.0600004196167,
+                        "z": 8.182000160217285,
+                        "yaw": 0.0,
+                        "y": 0.0,
+                        "noCollider": false
+                    },
+                    {
+                        "kit": "Kit_Keyboard",
+                        "x": 10.4399995803833,
+                        "z": 8.418000221252441,
+                        "yaw": 0.0,
+                        "y": 0.7400000095367432,
+                        "noCollider": true
+                    },
+                    {
+                        "kit": "Kit_Mouse",
+                        "x": 10.074999809265137,
+                        "z": 8.418000221252441,
+                        "yaw": 0.0,
+                        "y": 0.7400000095367432,
+                        "noCollider": true
+                    },
+                    {
+                        "kit": "Kit_TentCard",
+                        "x": 10.0,
+                        "z": 7.349999904632568,
+                        "yaw": 180.0,
+                        "y": 1.0700000524520874,
+                        "noCollider": true
+                    },
+                    {
+                        "kit": "Kit_TVCords",
+                        "x": 9.550000190734863,
+                        "z": 11.920000076293945,
+                        "yaw": 180.0,
+                        "y": 0.0,
+                        "noCollider": true
+                    },
+                    {
+                        "kit": "Kit_OutletDuplex",
+                        "x": 9.600000381469727,
+                        "z": 11.920000076293945,
+                        "yaw": 180.0,
+                        "y": 0.30000001192092896,
+                        "noCollider": true
+                    }
+                ],
+                "markers": [
+                    {
+                        "kind": 0,
+                        "x": 10.232000350952148,
+                        "z": 10.399999618530273,
+                        "y": 1.4214999675750732,
+                        "yaw": 270.0,
+                        "tag": "",
+                        "host": "Kit_KeySwitchPlate"
+                    },
+                    {
+                        "kind": 2,
+                        "x": 9.350000381469727,
+                        "z": 11.315999984741211,
+                        "y": 2.4609999656677246,
+                        "yaw": 180.0,
+                        "tag": "",
+                        "host": ""
+                    },
+                    {
+                        "kind": 3,
+                        "x": 5.5,
+                        "z": 11.920000076293945,
+                        "y": 1.559999942779541,
+                        "yaw": 180.0,
+                        "tag": "",
+                        "host": ""
+                    },
+                    {
+                        "kind": 4,
+                        "x": 7.5,
+                        "z": 0.0,
+                        "y": 0.0,
+                        "yaw": 0.0,
+                        "tag": "",
+                        "host": ""
+                    }
+                ],
+                "lamps": [
+                    5,
+                    1,
+                    5,
+                    1,
+                    5,
+                    5,
+                    5,
+                    5,
+                    5,
+                    5,
+                    5,
+                    1,
+                    5,
+                    1,
+                    6,
+                    6
+                ],
+                "weight": 0.0,
+                "allowRotate": false,
+                "minTier": 0,
+                "maxTier": 4,
+                "placement": 0,
+                "trigger": 0,
+                "finish": 0,
+                "backOfHouse": false
+            },
+            "turns": [
+                {
+                    "quarterTurns": 0,
+                    "data": {
+                        "width": 4,
+                        "depth": 4,
+                        "height": 1,
+                        "theme": 0,
+                        "south": [
+                            0,
+                            0,
+                            0,
+                            0
+                        ],
+                        "north": [
+                            0,
+                            0,
+                            2,
+                            0
+                        ],
+                        "west": [
+                            0,
+                            2,
+                            0,
+                            0
+                        ],
+                        "east": [
+                            0,
+                            0,
+                            0,
+                            0
+                        ],
+                        "innerEast": [
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1
+                        ],
+                        "innerNorth": [
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1,
+                            1
+                        ],
+                        "edgeRecords": [],
+                        "columns": 1,
+                        "customColumns": [],
+                        "fill": 0,
+                        "props": [
+                            {
+                                "kit": "Kit_TVWallBracket",
+                                "x": 9.350000381469727,
+                                "z": 11.920000076293945,
+                                "yaw": 180.0,
+                                "y": 0.0,
+                                "noCollider": true
+                            },
+                            {
+                                "kit": "Kit_CRTTV_Station",
+                                "x": 9.350000381469727,
+                                "z": 11.630000114440918,
+                                "yaw": 180.0,
+                                "y": 2.3299999237060547,
+                                "noCollider": true
+                            },
+                            {
+                                "kit": "Kit_KeySwitchPlate",
+                                "x": 10.300000190734863,
+                                "z": 10.399999618530273,
+                                "yaw": 270.0,
+                                "y": 0.0,
+                                "noCollider": true
+                            },
+                            {
+                                "kit": "Kit_FireAnnunciator",
+                                "x": 10.300000190734863,
+                                "z": 11.399999618530273,
+                                "yaw": 270.0,
+                                "y": 0.0,
+                                "noCollider": true
+                            },
+                            {
+                                "kit": "Kit_ConduitRun_StationKey",
+                                "x": 10.300000190734863,
+                                "z": 10.399999618530273,
+                                "yaw": 270.0,
+                                "y": 0.0,
+                                "noCollider": true
+                            },
+                            {
+                                "kit": "Kit_StationCounter_Run120",
+                                "x": 9.5,
+                                "z": 7.5,
+                                "yaw": 180.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_StationCounter_Run075",
+                                "x": 10.475000381469727,
+                                "z": 7.5,
+                                "yaw": 180.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_StationCounter_End",
+                                "x": 8.912500381469727,
+                                "z": 7.5,
+                                "yaw": 180.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_StationCounter_End",
+                                "x": 10.837499618530273,
+                                "z": 7.5,
+                                "yaw": 180.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_SecurityLetters",
+                                "x": 9.875,
+                                "z": 7.199999809265137,
+                                "yaw": 180.0,
+                                "y": 0.75,
+                                "noCollider": true
+                            },
+                            {
+                                "kit": "Kit_TaskChair_Charcoal",
+                                "x": 9.5600004196167,
+                                "z": 8.850000381469727,
+                                "yaw": 190.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_JacketDraped",
+                                "x": 9.5600004196167,
+                                "z": 8.850000381469727,
+                                "yaw": 190.0,
+                                "y": 0.0,
+                                "noCollider": true
+                            },
+                            {
+                                "kit": "Kit_OfficeDesk",
+                                "x": 10.0600004196167,
+                                "z": 8.182000160217285,
+                                "yaw": 0.0,
+                                "y": 0.0,
+                                "noCollider": false
+                            },
+                            {
+                                "kit": "Kit_Keyboard",
+                                "x": 10.4399995803833,
+                                "z": 8.418000221252441,
+                                "yaw": 0.0,
+                                "y": 0.7400000095367432,
+                                "noCollider": true
+                            },
+                            {
+                                "kit": "Kit_Mouse",
+                                "x": 10.074999809265137,
+                                "z": 8.418000221252441,
+                                "yaw": 0.0,
+                                "y": 0.7400000095367432,
+                                "noCollider": true
+                            },
+                            {
+                                "kit": "Kit_TentCard",
+                                "x": 10.0,
+                                "z": 7.349999904632568,
+                                "yaw": 180.0,
+                                "y": 1.0700000524520874,
+                                "noCollider": true
+                            },
+                            {
+                                "kit": "Kit_TVCords",
+                                "x": 9.550000190734863,
+                                "z": 11.920000076293945,
+                                "yaw": 180.0,
+                                "y": 0.0,
+                                "noCollider": true
+                            },
+                            {
+                                "kit": "Kit_OutletDuplex",
+                                "x": 9.600000381469727,
+                                "z": 11.920000076293945,
+                                "yaw": 180.0,
+                                "y": 0.30000001192092896,
+                                "noCollider": true
+                            }
+                        ],
+                        "markers": [
+                            {
+                                "kind": 0,
+                                "x": 10.232000350952148,
+                                "z": 10.399999618530273,
+                                "y": 1.4214999675750732,
+                                "yaw": 270.0,
+                                "tag": "",
+                                "host": "Kit_KeySwitchPlate"
+                            },
+                            {
+                                "kind": 2,
+                                "x": 9.350000381469727,
+                                "z": 11.315999984741211,
+                                "y": 2.4609999656677246,
+                                "yaw": 180.0,
+                                "tag": "",
+                                "host": ""
+                            },
+                            {
+                                "kind": 3,
+                                "x": 5.5,
+                                "z": 11.920000076293945,
+                                "y": 1.559999942779541,
+                                "yaw": 180.0,
+                                "tag": "",
+                                "host": ""
+                            },
+                            {
+                                "kind": 4,
+                                "x": 7.5,
+                                "z": 0.0,
+                                "y": 0.0,
+                                "yaw": 0.0,
+                                "tag": "",
+                                "host": ""
+                            }
+                        ],
+                        "lamps": [
+                            5,
+                            1,
+                            5,
+                            1,
+                            5,
+                            5,
+                            5,
+                            5,
+                            5,
+                            5,
+                            5,
+                            1,
+                            5,
+                            1,
+                            6,
+                            6
+                        ],
+                        "weight": 0.0,
+                        "allowRotate": false,
+                        "minTier": 0,
+                        "maxTier": 4,
+                        "placement": 0,
+                        "trigger": 0,
+                        "finish": 0,
+                        "backOfHouse": false
+                    }
+                }
+            ]
+        }
+    ],
+    "template": {
+        "depth": 4,
+        "corridor": 4,
+        "entrance": 2,
+        "e2Row": 1,
+        "e1Width": 1.7000000476837158,
+        "e2Width": 1.2000000476837158,
+        "lamps": [
+            5,
+            1,
+            5,
+            1,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            1,
+            5,
+            1,
+            6,
+            6
+        ],
+        "innerEast": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+        ],
+        "innerNorth": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+        ]
+    },
+    "stationArt": {
+        "ceiling": 2.9000000953674316,
+        "riserWidth": 1.7000000476837158,
+        "riserDepth": 2.0999999046325684,
+        "ceilingSlab": 0.1599999964237213,
+        "facadeFace": 0.019999999552965164,
+        "linerProud": 0.004000000189989805,
+        "streamDoorWidth": 2.4000000953674316,
+        "streamHeaderBottom": 2.6600000858306885,
+        "entranceLeafWidth": 1.1200000047683716,
+        "entranceLeafHeight": 2.619999885559082,
+        "entranceLeafDepth": 0.05000000074505806,
+        "trimFace": 0.07000000029802322,
+        "trimProud": 0.019999999552965164,
+        "wallHalf": 0.07999999821186066,
+        "axisHalfWidth": 0.6000000238418579,
+        "axisMaxHeight": 1.5,
+        "entryClearDepth": 1.0,
+        "doorClearDepth": 1.2000000476837158,
+        "relayHeight": 2.049999952316284,
+        "receptionDoors": true,
+        "receptionReadGate": true,
+        "receptionReadMode": 0,
+        "receptionReadRepeat": 0,
+        "floorSurface": "Station_Floor",
+        "wallSurface": "Station_Wall",
+        "ceilingSurface": "L0_Ceiling",
+        "entranceLeafSurface": "Door_Veneer",
+        "entranceTrimSurface": "Cove_Base",
+        "placardKit": "Kit_EvacPlacard",
+        "placardLensKit": "Kit_EvacPlacardLens",
+        "placardMountProud": 0.0005000000237487257,
+        "placardFace": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.004550000187009573
+        },
+        "placardBoundsMin": {
+            "x": -0.23340000212192535,
+            "y": -0.15690000355243683,
+            "z": 0.0
+        },
+        "placardBoundsMax": {
+            "x": 0.23340000212192535,
+            "y": 0.15690000355243683,
+            "z": 0.013500000350177288
+        },
+        "doorKeyPosition": {
+            "x": 9.145000457763672,
+            "y": 1.0700000524520874,
+            "z": 7.243000030517578
+        },
+        "doorKeyBoundsCenter": {
+            "x": 0.01893637329339981,
+            "y": 0.004200004506856203,
+            "z": 0.005144484341144562
+        },
+        "doorKeyBoundsSize": {
+            "x": 0.16444306075572968,
+            "y": 0.008400014601647854,
+            "z": 0.08860965073108673
+        },
+        "doorKeyYaw": 180.0,
+        "doorKeyParts": [
+            {
+                "kit": "Kit_Key_RoundBow",
+                "position": {
+                    "x": -0.036405812948942184,
+                    "y": 0.0010999999940395355,
+                    "z": -0.003856533206999302
+                },
+                "scale": {
+                    "x": 1.0,
+                    "y": 1.0,
+                    "z": 1.0
+                },
+                "rotation": {
+                    "x": 0.5417463183403015,
+                    "y": 0.5417463779449463,
+                    "z": -0.45443472266197205,
+                    "w": -0.45443472266197205
+                }
+            },
+            {
+                "kit": "Kit_KeyRing",
+                "position": {
+                    "x": 0.010900000110268593,
+                    "y": 0.0008999999845400453,
+                    "z": 0.0
+                },
+                "scale": {
+                    "x": 1.0,
+                    "y": 1.0,
+                    "z": 1.0
+                },
+                "rotation": {
+                    "x": 0.5,
+                    "y": 0.5,
+                    "z": 0.5,
+                    "w": -0.5
+                }
+            },
+            {
+                "kit": "Kit_KeyTag_Round_White",
+                "position": {
+                    "x": 0.011699999682605267,
+                    "y": 0.00419999985024333,
+                    "z": 0.0
+                },
+                "scale": {
+                    "x": 2.0,
+                    "y": 2.0,
+                    "z": 2.0
+                },
+                "rotation": {
+                    "x": -0.5336291790008545,
+                    "y": 0.4639396369457245,
+                    "z": 0.4639396369457245,
+                    "w": 0.5336291193962097
+                }
+            }
+        ]
+    },
+    "propKits": [
+        {
+            "kit": "Kit_CRTMonitor",
+            "sourcePath": "Assets/Resources/Props/Models/Kit_CRTMonitor.fbx",
+            "sourceGuid": "54cb27592a1ea4a5a9f105e6744ff22e",
+            "unrealMesh": "/Game/FrontRooms/UnityImported/Props/Kit_CRTMonitor/Kit_CRTMonitor_Kit_CRTMonitor_LOD0.Kit_CRTMonitor_Kit_CRTMonitor_LOD0",
+            "centreX": 0.0,
+            "centreZ": 0.0,
+            "width": 0.3720000088214874,
+            "depth": 0.4099999964237213,
+            "height": 0.40700000524520874,
+            "colliders": [
+                {
+                    "centre": [
+                        0.0,
+                        0.2199999988079071,
+                        0.0
+                    ],
+                    "size": [
+                        0.3720000088214874,
+                        0.4399999976158142,
+                        0.4099999964237213
+                    ]
+                }
+            ]
+        },
+        {
+            "kit": "Kit_CRTTV_Station",
+            "sourcePath": "Assets/Resources/Props/Models/Kit_CRTTV_Station.fbx",
+            "sourceGuid": "80cfe99847237459b87a9d90cacbb594",
+            "unrealMesh": "/Game/FrontRooms/UnityImported/Props/Kit_CRTTV_Station/Kit_CRTTV_Station_Kit_CRTTV_Station_LOD0.Kit_CRTTV_Station_Kit_CRTTV_Station_LOD0",
+            "centreX": 0.0,
+            "centreZ": 0.00599999725818634,
+            "width": 0.6200000047683716,
+            "depth": 0.46799999475479126,
+            "height": 0.5,
+            "colliders": [
+                {
+                    "centre": [
+                        0.0,
+                        0.25,
+                        0.006000000052154064
+                    ],
+                    "size": [
+                        0.6200000047683716,
+                        0.5,
+                        0.46799999475479126
+                    ]
+                }
+            ]
+        },
+        {
+            "kit": "Kit_ConduitRun_StationKey",
+            "sourcePath": "Assets/Resources/Props/Models/Kit_ConduitRun_StationKey.fbx",
+            "sourceGuid": "8188a2e3b2c044de6994a3d318a10e53",
+            "unrealMesh": "/Game/FrontRooms/UnityImported/Props/Kit_ConduitRun_StationKey/Kit_ConduitRun_StationKey_Kit_ConduitRun_StationKey_LOD0.Kit_ConduitRun_StationKey_Kit_ConduitRun_StationKey_LOD0",
+            "centreX": 0.4890249967575073,
+            "centreZ": 0.01577499881386757,
+            "width": 1.0519499778747559,
+            "depth": 0.03154999762773514,
+            "height": 1.2960000038146973,
+            "colliders": []
+        },
+        {
+            "kit": "Kit_DeskPhone_Corded",
+            "sourcePath": "Assets/Resources/Props/Models/Kit_DeskPhone_Corded.fbx",
+            "sourceGuid": "ea9434953fa0f43908afae7f7e524e24",
+            "unrealMesh": "/Game/FrontRooms/UnityImported/Props/Kit_DeskPhone_Corded/Kit_DeskPhone_Corded_Kit_DeskPhone_Corded_LOD0.Kit_DeskPhone_Corded_Kit_DeskPhone_Corded_LOD0",
+            "centreX": 0.0,
+            "centreZ": -0.030055105686187744,
+            "width": 0.20100000500679016,
+            "depth": 0.3245086669921875,
+            "height": 0.08720651268959045,
+            "colliders": []
+        },
+        {
+            "kit": "Kit_EvacPlacard",
+            "sourcePath": "Assets/Resources/Props/Models/Kit_EvacPlacard.fbx",
+            "sourceGuid": "9422a5e2b89a940cfb03eacb688a6ae6",
+            "unrealMesh": "/Game/FrontRooms/UnityImported/Props/Kit_EvacPlacard/Kit_EvacPlacard.Kit_EvacPlacard",
+            "centreX": 0.0,
+            "centreZ": 0.006750000175088644,
+            "width": 0.4668000042438507,
+            "depth": 0.013500000350177288,
+            "height": 0.15690000355243683,
+            "colliders": []
+        },
+        {
+            "kit": "Kit_EvacPlacardLens",
+            "sourcePath": "Assets/Resources/Props/Models/Kit_EvacPlacardLens.fbx",
+            "sourceGuid": "0d394adff2bf447e4baf2f33656d2d96",
+            "unrealMesh": "/Game/FrontRooms/UnityImported/Props/Kit_EvacPlacardLens/Kit_EvacPlacardLens.Kit_EvacPlacardLens",
+            "centreX": 0.0,
+            "centreZ": 0.00507500022649765,
+            "width": 0.4320000112056732,
+            "depth": 0.0009499997831881046,
+            "height": 0.13950000703334808,
+            "colliders": []
+        },
+        {
+            "kit": "Kit_FireAnnunciator",
+            "sourcePath": "Assets/Resources/Props/Models/Kit_FireAnnunciator.fbx",
+            "sourceGuid": "1146697d883a1448d8ce77cbde8e1da9",
+            "unrealMesh": "/Game/FrontRooms/UnityImported/Props/Kit_FireAnnunciator/Kit_FireAnnunciator_Kit_FireAnnunciator_LOD0.Kit_FireAnnunciator_Kit_FireAnnunciator_LOD0",
+            "centreX": 0.0,
+            "centreZ": 0.05000000074505806,
+            "width": 0.3799999952316284,
+            "depth": 0.10000000149011612,
+            "height": 1.75,
+            "colliders": [
+                {
+                    "centre": [
+                        0.0,
+                        1.5,
+                        0.05000000074505806
+                    ],
+                    "size": [
+                        0.3799999952316284,
+                        0.5,
+                        0.10000000149011612
+                    ]
+                }
+            ]
+        },
+        {
+            "kit": "Kit_JacketDraped",
+            "sourcePath": "Assets/Resources/Props/Models/Kit_JacketDraped.fbx",
+            "sourceGuid": "b80356dadde314e269a922adad7b06c4",
+            "unrealMesh": "/Game/FrontRooms/UnityImported/Props/Kit_JacketDraped/Kit_JacketDraped_Kit_JacketDraped_LOD0.Kit_JacketDraped_Kit_JacketDraped_LOD0",
+            "centreX": 0.04816606640815735,
+            "centreZ": -0.295392781496048,
+            "width": 0.6175739169120789,
+            "depth": 0.2852144241333008,
+            "height": 0.9828623533248901,
+            "colliders": []
+        },
+        {
+            "kit": "Kit_KeyRing",
+            "sourcePath": "Assets/Resources/Props/Models/Kit_KeyRing.fbx",
+            "sourceGuid": "8cbc4dde5ac664f33975d2d1b83182f6",
+            "unrealMesh": "/Game/FrontRooms/UnityImported/Props/Kit_KeyRing/Kit_KeyRing_Kit_KeyRing_LOD0.Kit_KeyRing_Kit_KeyRing_LOD0",
+            "centreX": 0.0,
+            "centreZ": 0.0,
+            "width": 0.024994051083922386,
+            "depth": 0.0017999999690800905,
+            "height": 0.0015970254316926003,
+            "colliders": []
+        },
+        {
+            "kit": "Kit_KeySwitchPlate",
+            "sourcePath": "Assets/Resources/Props/Models/Kit_KeySwitchPlate.fbx",
+            "sourceGuid": "84ada28a3f01242f88da944bb1d5408d",
+            "unrealMesh": "/Game/FrontRooms/UnityImported/Props/Kit_KeySwitchPlate/Kit_KeySwitchPlate_Kit_KeySwitchPlate_LOD0.Kit_KeySwitchPlate_Kit_KeySwitchPlate_LOD0",
+            "centreX": 0.0,
+            "centreZ": 0.019999999552965164,
+            "width": 0.30000001192092896,
+            "depth": 0.03999999910593033,
+            "height": 1.649999976158142,
+            "colliders": [
+                {
+                    "centre": [
+                        0.0,
+                        1.4500000476837158,
+                        0.019999999552965164
+                    ],
+                    "size": [
+                        0.30000001192092896,
+                        0.4000000059604645,
+                        0.03999999910593033
+                    ]
+                }
+            ]
+        },
+        {
+            "kit": "Kit_KeyTag_Round_White",
+            "sourcePath": "Assets/Resources/Props/Models/Kit_KeyTag_Round_White.fbx",
+            "sourceGuid": "345e0cf11698e4be6baf16a982c050ed",
+            "unrealMesh": "/Game/FrontRooms/UnityImported/Props/Kit_KeyTag_Round_White/Kit_KeyTag_Round_White_Kit_KeyTag_Round_LOD0.Kit_KeyTag_Round_White_Kit_KeyTag_Round_LOD0",
+            "centreX": 0.0,
+            "centreZ": 0.0,
+            "width": 0.03799999877810478,
+            "depth": 0.00419999985024333,
+            "height": 0.005499999970197678,
+            "colliders": []
+        },
+        {
+            "kit": "Kit_Key_RoundBow",
+            "sourcePath": "Assets/Resources/Props/Models/Kit_Key_RoundBow.fbx",
+            "sourceGuid": "c933aff153386433aab8eb94926ee96c",
+            "unrealMesh": "/Game/FrontRooms/UnityImported/Props/Kit_Key_RoundBow/Kit_Key_RoundBow_Kit_Key_RoundBow_LOD0.Kit_Key_RoundBow_Kit_Key_RoundBow_LOD0",
+            "centreX": 0.0,
+            "centreZ": -0.003998212516307831,
+            "width": 0.002199999988079071,
+            "depth": 0.05799642205238342,
+            "height": 0.013997805304825306,
+            "colliders": []
+        },
+        {
+            "kit": "Kit_Keyboard",
+            "sourcePath": "Assets/Resources/Props/Models/Kit_Keyboard.fbx",
+            "sourceGuid": "792baba49781c4218ae6ba1eda80e9b5",
+            "unrealMesh": "/Game/FrontRooms/UnityImported/Props/Kit_Keyboard/Kit_Keyboard_Kit_Keyboard_LOD0.Kit_Keyboard_Kit_Keyboard_LOD0",
+            "centreX": 0.0,
+            "centreZ": -0.04605776071548462,
+            "width": 0.46000000834465027,
+            "depth": 0.28161126375198364,
+            "height": 0.03433627635240555,
+            "colliders": []
+        },
+        {
+            "kit": "Kit_Mouse",
+            "sourcePath": "Assets/Resources/Props/Models/Kit_Mouse.fbx",
+            "sourceGuid": "1e7ca350970cb446eba2038f048b3f8f",
+            "unrealMesh": "/Game/FrontRooms/UnityImported/Props/Kit_Mouse/Kit_Mouse.Kit_Mouse",
+            "centreX": 0.0,
+            "centreZ": -0.04110042750835419,
+            "width": 0.2199999988079071,
+            "depth": 0.26220086216926575,
+            "height": 0.03749921917915344,
+            "colliders": []
+        },
+        {
+            "kit": "Kit_OfficeDesk",
+            "sourcePath": "Assets/Resources/Props/Models/Kit_OfficeDesk.fbx",
+            "sourceGuid": "dfd219a0bc33a4c95b91173eb5ec7e43",
+            "unrealMesh": "/Game/FrontRooms/UnityImported/Props/Kit_OfficeDesk/Kit_OfficeDesk_Kit_OfficeDesk_LOD0.Kit_OfficeDesk_Kit_OfficeDesk_LOD0",
+            "centreX": 0.0,
+            "centreZ": 0.0,
+            "width": 1.5240000486373901,
+            "depth": 0.7620000243186951,
+            "height": 0.7412000298500061,
+            "colliders": [
+                {
+                    "centre": [
+                        0.0,
+                        0.37049999833106995,
+                        0.0
+                    ],
+                    "size": [
+                        1.5240000486373901,
+                        0.7409999966621399,
+                        0.7620000243186951
+                    ]
+                }
+            ]
+        },
+        {
+            "kit": "Kit_OutletDuplex",
+            "sourcePath": "Assets/Resources/Props/Models/Kit_OutletDuplex.fbx",
+            "sourceGuid": "4c75c312c6514407aafc75e523085f25",
+            "unrealMesh": "/Game/FrontRooms/UnityImported/Props/Kit_OutletDuplex/Kit_OutletDuplex_Kit_OutletDuplex_LOD0.Kit_OutletDuplex_Kit_OutletDuplex_LOD0",
+            "centreX": 0.0,
+            "centreZ": 0.0032999999821186066,
+            "width": 0.0697999969124794,
+            "depth": 0.006599999964237213,
+            "height": 0.05714999884366989,
+            "colliders": []
+        },
+        {
+            "kit": "Kit_Phone_Handset",
+            "sourcePath": "Assets/Resources/Props/Models/Kit_Phone_Handset.fbx",
+            "sourceGuid": "53a07884392a4d1bb1222fc2003c63d8",
+            "unrealMesh": "/Game/FrontRooms/UnityImported/Props/Kit_Phone_Handset/Kit_Phone_Handset_Kit_Phone_Handset_LOD0.Kit_Phone_Handset_Kit_Phone_Handset_LOD0",
+            "centreX": 0.000550001859664917,
+            "centreZ": -0.003899998962879181,
+            "width": 0.06710000336170197,
+            "depth": 0.03819999843835831,
+            "height": 0.19760000705718994,
+            "colliders": []
+        },
+        {
+            "kit": "Kit_SecurityLetters",
+            "sourcePath": "Assets/Resources/Props/Models/Kit_SecurityLetters.fbx",
+            "sourceGuid": "1c00b0447236140a49ebdd1b3d3d1d93",
+            "unrealMesh": "/Game/FrontRooms/UnityImported/Props/Kit_SecurityLetters/Kit_SecurityLetters_Kit_SecurityLetters_LOD0.Kit_SecurityLetters_Kit_SecurityLetters_LOD0",
+            "centreX": 0.0,
+            "centreZ": 0.009525002911686897,
+            "width": 0.7584499716758728,
+            "depth": 0.019050005823373795,
+            "height": 0.10326757282018661,
+            "colliders": []
+        },
+        {
+            "kit": "Kit_StationCounter_End",
+            "sourcePath": "Assets/Resources/Props/Models/Kit_StationCounter_End.fbx",
+            "sourceGuid": "70799e513ce654866b7e92a8432810e4",
+            "unrealMesh": "/Game/FrontRooms/UnityImported/Props/Kit_StationCounter_End/Kit_StationCounter_End_Kit_StationCounter_End_LOD0.Kit_StationCounter_End_Kit_StationCounter_End_LOD0",
+            "centreX": 0.0,
+            "centreZ": 0.0,
+            "width": 0.02500000037252903,
+            "depth": 0.6000000238418579,
+            "height": 1.0700000524520874,
+            "colliders": [
+                {
+                    "centre": [
+                        0.0,
+                        0.5350000262260437,
+                        0.0
+                    ],
+                    "size": [
+                        0.02500000037252903,
+                        1.0700000524520874,
+                        0.6000000238418579
+                    ]
+                }
+            ]
+        },
+        {
+            "kit": "Kit_StationCounter_Run075",
+            "sourcePath": "Assets/Resources/Props/Models/Kit_StationCounter_Run075.fbx",
+            "sourceGuid": "c9cc53cf5f4b046dda7c22f1488846c9",
+            "unrealMesh": "/Game/FrontRooms/UnityImported/Props/Kit_StationCounter_Run075/Kit_StationCounter_Run075_Kit_StationCounter_Run075_LOD0.Kit_StationCounter_Run075_Kit_StationCounter_Run075_LOD0",
+            "centreX": 0.0,
+            "centreZ": 0.0,
+            "width": 0.75,
+            "depth": 0.6000000238418579,
+            "height": 1.0700000524520874,
+            "colliders": [
+                {
+                    "centre": [
+                        0.0,
+                        0.5350000262260437,
+                        0.0
+                    ],
+                    "size": [
+                        0.75,
+                        1.0700000524520874,
+                        0.6000000238418579
+                    ]
+                }
+            ]
+        },
+        {
+            "kit": "Kit_StationCounter_Run120",
+            "sourcePath": "Assets/Resources/Props/Models/Kit_StationCounter_Run120.fbx",
+            "sourceGuid": "f0ce94c40cb084b19b2f065286cfab69",
+            "unrealMesh": "/Game/FrontRooms/UnityImported/Props/Kit_StationCounter_Run120/Kit_StationCounter_Run120_Kit_StationCounter_Run120_LOD0.Kit_StationCounter_Run120_Kit_StationCounter_Run120_LOD0",
+            "centreX": 0.0,
+            "centreZ": 0.0,
+            "width": 1.2000000476837158,
+            "depth": 0.6000000238418579,
+            "height": 1.0700000524520874,
+            "colliders": [
+                {
+                    "centre": [
+                        0.0,
+                        0.5350000262260437,
+                        0.0
+                    ],
+                    "size": [
+                        1.2000000476837158,
+                        1.0700000524520874,
+                        0.6000000238418579
+                    ]
+                }
+            ]
+        },
+        {
+            "kit": "Kit_TVCords",
+            "sourcePath": "Assets/Resources/Props/Models/Kit_TVCords.fbx",
+            "sourceGuid": "1b47ad1d1deca4add823e2f8a0a4a258",
+            "unrealMesh": "/Game/FrontRooms/UnityImported/Props/Kit_TVCords/Kit_TVCords_Kit_TVCords_LOD0.Kit_TVCords_Kit_TVCords_LOD0",
+            "centreX": -0.006259217858314514,
+            "centreZ": 0.07149067521095276,
+            "width": 0.3982202708721161,
+            "depth": 0.14355725049972534,
+            "height": 2.420952081680298,
+            "colliders": []
+        },
+        {
+            "kit": "Kit_TVWallBracket",
+            "sourcePath": "Assets/Resources/Props/Models/Kit_TVWallBracket.fbx",
+            "sourceGuid": "ff921f71bc4d648d694e6c5b0883b789",
+            "unrealMesh": "/Game/FrontRooms/UnityImported/Props/Kit_TVWallBracket/Kit_TVWallBracket_Kit_TVWallBracket_LOD0.Kit_TVWallBracket_Kit_TVWallBracket_LOD0",
+            "centreX": 0.0,
+            "centreZ": 0.2886332869529724,
+            "width": 0.6352745294570923,
+            "depth": 0.5772665739059448,
+            "height": 2.7189431190490723,
+            "colliders": []
+        },
+        {
+            "kit": "Kit_TaskChair_Charcoal",
+            "sourcePath": "Assets/Resources/Props/Models/Kit_TaskChair_Charcoal.fbx",
+            "sourceGuid": "109026d289bf64e35a32d4ec18985f2a",
+            "unrealMesh": "/Game/FrontRooms/UnityImported/Props/Kit_TaskChair_Charcoal/Kit_TaskChair_Charcoal_Kit_TaskChair_Charcoal_LOD0.Kit_TaskChair_Charcoal_Kit_TaskChair_Charcoal_LOD0",
+            "centreX": 0.0,
+            "centreZ": -0.02899998426437378,
+            "width": 0.6240000128746033,
+            "depth": 0.656000018119812,
+            "height": 0.9528768062591553,
+            "colliders": [
+                {
+                    "centre": [
+                        0.0,
+                        0.47699999809265137,
+                        -0.028999999165534973
+                    ],
+                    "size": [
+                        0.6240000128746033,
+                        0.9539999961853027,
+                        0.656000018119812
+                    ]
+                }
+            ]
+        },
+        {
+            "kit": "Kit_TentCard",
+            "sourcePath": "Assets/Resources/Props/Models/Kit_TentCard.fbx",
+            "sourceGuid": "a192d362bcb824b3fae6a7b0e91eeab3",
+            "unrealMesh": "/Game/FrontRooms/UnityImported/Props/Kit_TentCard/Kit_TentCard_Kit_TentCard_LOD0.Kit_TentCard_Kit_TentCard_LOD0",
+            "centreX": 0.0,
+            "centreZ": 0.0,
+            "width": 0.20000000298023224,
+            "depth": 0.05562306195497513,
+            "height": 0.08628790825605392,
+            "colliders": []
+        }
+    ]
+}

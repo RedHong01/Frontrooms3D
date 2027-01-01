@@ -1,0 +1,97 @@
+# Words the Unreal port shows and the table in Assets/Resources/Language does not have yet. That table wins once it has a word.
+# English, tab, translation. Taken from the original's newer table:
+MOUSE SENSITIVITY	MAUSEMPFINDLICHKEIT
+How far the view turns as you move the mouse. 100% is the game's own speed; lower it to look finely at small things.	Wie weit sich die Sicht dreht, wenn du die Maus bewegst. 100% ist das Tempo des Spiels; weniger, um kleine Dinge genau anzusehen.
+INVERT MOUSE	MAUS INVERTIEREN
+Moving the mouse up looks down.	Bewegst du die Maus nach oben, schaust du nach unten.
+MOUSE UP · LOOK UP	MAUS NACH OBEN · NACH OBEN SEHEN
+MOUSE UP · LOOK DOWN	MAUS NACH OBEN · NACH UNTEN SEHEN
+CONTROLLER LOOK SPEED	CONTROLLER-EMPFINDLICHKEIT
+How fast the right stick turns the view. 100% turns 160° a second at full tilt.	Wie schnell der rechte Stick die Sicht dreht. 100% dreht bei vollem Ausschlag 160° pro Sekunde.
+INVERT CONTROLLER	CONTROLLER INVERTIEREN
+Pushing the right stick up looks down.	Drückst du den rechten Stick nach oben, schaust du nach unten.
+STICK UP · LOOK UP	STICK NACH OBEN · NACH OBEN SEHEN
+STICK UP · LOOK DOWN	STICK NACH OBEN · NACH UNTEN SEHEN
+CONTROLLER RESPONSE	CONTROLLER-REAKTION
+How the right stick's push becomes turning speed. CURVED turns slowly for a small push and fast at full tilt; LINEAR turns in step with the push; PRECISE is slower still for a small push.	Wie der Ausschlag des rechten Sticks zur Drehgeschwindigkeit wird. KURVE dreht bei kleinem Ausschlag langsam und bei vollem schnell; LINEAR dreht im Gleichschritt mit dem Ausschlag; PRÄZISE ist bei kleinem Ausschlag noch langsamer.
+LINEAR	LINEAR
+CURVED	KURVE
+PRECISE	PRÄZISE
+EVEN	STETIG
+FINE AIM	FEINER
+FINEST AIM	AM FEINSTEN
+CONTROLLER DEAD ZONE	CONTROLLER-TOTZONE
+How far the sticks move before they count. Raise it if the view drifts on its own; lower it for a lighter touch.	Wie weit sich die Sticks bewegen, bevor sie reagieren. Höher, wenn die Sicht von selbst wandert; niedriger für eine leichtere Berührung.
+VERTICAL LOOK	VERTIKALE SICHT
+How fast the view turns up and down against left and right, with the mouse, a controller or a drag. 100% keeps the game's own balance.	Wie schnell sich die Sicht nach oben und unten dreht, verglichen mit links und rechts, mit Maus, Controller oder Ziehen. 100% behält das Verhältnis des Spiels.
+CONTROLLER VIBRATION	CONTROLLER-VIBRATION
+A controller in hand rumbles for doors, glass, being seen and being caught. Some controllers on a Mac do not rumble.	Ein Controller in der Hand vibriert bei Türen, Glas und wenn du gesehen oder erwischt wirst. Manche Controller vibrieren am Mac nicht.
+VIBRATION STRENGTH	VIBRATIONSSTÄRKE
+How hard the controller rumbles.	Wie stark der Controller vibriert.
+80°/S	80°/S
+160°/S	160°/S
+240°/S	240°/S
+MONITOR	MONITOR
+The screen the game shows on.	Der Bildschirm, auf dem das Spiel läuft.
+WINDOW MODE	FENSTERMODUS
+FULL SCREEN	VOLLBILD
+WINDOWED	FENSTER
+EDGE TO EDGE	RANDLOS
+MOVABLE	VERSCHIEBBAR
+FULL SCREEN fills the screen edge to edge. WINDOWED is a window you can move and resize.	VOLLBILD füllt den Bildschirm randlos. FENSTER ist ein Fenster, das du verschieben und in der Größe ändern kannst.
+ASPECT RATIO	SEITENVERHÄLTNIS
+The pixels sent to the screen. Below its own size everything, text too, is scaled up and softer; for more frames, use RENDER RESOLUTION.	Die Pixel, die der Bildschirm bekommt. Unter seiner eigenen Größe wird alles, auch Text, hochskaliert und unschärfer; für mehr FPS nimm RENDERAUFLÖSUNG.
+RENDER RESOLUTION	RENDERAUFLÖSUNG
+APPLY DISPLAY	DISPLAY ÜBERNEHMEN
+APPLY	ÜBERNEHMEN
+APPLYING	WIRD ÜBERNOMMEN
+KEEP THIS DISPLAY?	DISPLAY BEHALTEN?
+KEEP	BEHALTEN
+REVERT	RÜCKGÄNGIG
+Display changes wait here until you apply them. Then you have 20 seconds to keep them, or they go back.	Display-Änderungen warten hier, bis du sie übernimmst. Dann hast du 20 Sekunden, sie zu behalten, sonst werden sie rückgängig gemacht.
+ON waits for the screen, so the picture never tears. OFF sends each frame out as soon as it is drawn: a little less delay, but a line may tear across the picture.	AN wartet auf den Bildschirm, damit das Bild nie reißt. AUS gibt jedes Bild aus, sobald es fertig ist: etwas weniger Verzögerung, aber eine Linie kann quer durchs Bild reißen.
+MAY TEAR	KANN REISSEN
+NO TEARING	KEIN REISSEN
+DISPLAY matches the screen's refresh. A number caps the frame rate; MAX draws as fast as it can while VSYNC is off.	DISPLAY folgt der Bildwiederholrate des Bildschirms. Eine Zahl begrenzt die Bildrate; MAX zeichnet so schnell wie möglich, solange VSYNC aus ist.
+GOES BACK IN {0} S	RÜCKGÄNGIG IN {0} S
+NATIVE	NATIV
+{0}  APPLY	{0}  ÜBERNEHMEN
+{0}  KEEP	{0}  BEHALTEN
+{0}  REVERT	{0}  RÜCKGÄNGIG
+# New with the port, drafts:
+SOUND	TON
+MASTER VOLUME	GESAMTLAUTSTÄRKE
+How loud everything is. 100% is the level the sounds were mixed at.	Wie laut alles ist. 100% ist der Pegel, mit dem die Klänge abgemischt wurden.
+EFFECTS	EFFEKTE
+Doors, glass, footsteps, the phone and the screens, and its steps too: turned down, you hear it later.	Türen, Glas, Schritte, das Telefon und die Bildschirme, auch seine Schritte: Leiser gestellt, hörst du es später.
+AMBIENCE	UMGEBUNG
+The hum of the lamps and the air in the rooms.	Das Summen der Lampen und die Luft in den Räumen.
+RAY TRACING	RAYTRACING
+ON traces the lamps' light through the rooms: soft shadows, light off the walls, true reflections. OFF paints that light instead. Which is faster depends on the card.	AN verfolgt das Licht der Lampen durch die Räume: weiche Schatten, Licht von den Wänden, echte Spiegelungen. AUS malt dieses Licht. Was schneller ist, hängt von der Grafikkarte ab.
+This graphics card does not trace light, so the game paints it.	Diese Grafikkarte kann kein Raytracing, deshalb malt das Spiel das Licht.
+PAINTED	GEMALT
+TRACED	VERFOLGT
+How sharp shadows are. LOW draws them coarser, HIGH in full detail.	Wie scharf Schatten sind. NIEDRIG zeichnet sie gröber, HOCH in allen Details.
+How the smaller picture is scaled up to the screen. SHARP restores edges; SOFT is a plain, smooth scale.	Wie das kleinere Bild auf den Bildschirm skaliert wird. SCHARF stellt Kanten wieder her; WEICH skaliert einfach und glatt.
+Smooths jagged edges. LOW uses FXAA and HIGH uses temporal anti-aliasing.	Glättet gezackte Kanten. NIEDRIG nutzt FXAA, HOCH zeitliche Kantenglättung.
+TEMPORAL	ZEITLICH
+COARSE	GROB
+BICUBIC	BIKUBISCH
+HDR DISPLAY	HDR-DISPLAY
+Shows lamps and signs brighter than white paper on an HDR screen. OFF sends the normal picture.	Zeigt Lampen und Schilder auf einem HDR-Display heller als weißes Papier. AUS sendet das normale Bild.
+This screen is not in HDR. Turn HDR on for it in the Windows display settings first.	Dieses Display ist nicht im HDR-Modus. Schalte HDR zuerst in den Windows-Anzeigeeinstellungen ein.
+PEAK BRIGHTNESS	SPITZENHELLIGKEIT
+The brightest light your screen can show, in nits. AUTO asks the screen. Too high, and lamps lose their shape; too low, and they look dull.	Das hellste Licht, das dein Display zeigen kann, in Nits. AUTO fragt das Display. Zu hoch, und Lampen verlieren ihre Form; zu niedrig, und sie wirken matt.
+PAPER WHITE	PAPIERWEISS
+How bright white paper and this menu are on an HDR screen, in nits. Raise it in a bright room, lower it in a dark one.	Wie hell weißes Papier und dieses Menü auf einem HDR-Display sind, in Nits. Höher in einem hellen Raum, niedriger in einem dunklen.
+# Older words of the original that this port still prints:
+1 WALK, DO NOT RUN.	1 GEHEN, NICHT RENNEN.
+3 IF THE LIGHTS DIM, LEAVE THE AREA.	3 WENN DAS LICHT SCHWÄCHER WIRD, DEN BEREICH VERLASSEN.
+LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY OUT	LEGENDE: SIE SIND HIER · TREPPE (AUSGANG), EIN STOCKWERK TIEFER · SICHERHEITSPOSTEN (SCHLÜSSEL) · WANDPFEILE, ZEIGEN DEN WEG HINAUS
+LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY OUT	LEGENDE: SIE SIND HIER · TREPPE (AUSGANG), EIN STOCKWERK TIEFER · WANDPFEILE, ZEIGEN DEN WEG HINAUS
+NEEDS STAIR KEY	TREPPENSCHLÜSSEL NÖTIG
+{0} M	{0} M
+3.2 MPX	3.2 MPX
+SOFTEST	AM WEICHSTEN
+SHARPEST	AM SCHÄRFSTEN
+Adds an arrow to your room on the phone's map, showing which way you face. An assist; off by default.	Zeichnet auf der Karte des Telefons einen Pfeil in deinen Raum, der deine Blickrichtung zeigt. Eine Hilfe; standardmäßig aus.

@@ -1,0 +1,11 @@
+{
+ "lang": "ko",
+ "face": "Neo둥근모 (Neodgm) 16, the rest Unifont 16",
+ "slotW": 8,
+ "slotH": 16,
+ "perRow": 64,
+ "baseline": 14,
+ "note": "Half-dots (a dot is 2 x 2 of them). Slot k at x = (k % perRow) * 8, y = (k / perRow) * 16, top-down, white ink on black. \"half\" takes slots 0, 1, 2 ...; \"wide\" starts at the next even slot, two slots each (as Terminal/Faces). A glyph's row 0 sits 6 half-dots under its line's top; the strike is rows 7-8. Characters: every character the phone can show in ko (Language/ko.txt, translations and English keys; the OFFICE MEMO sets, WorldText/ko/Terminal/Content and Terminal/Content, with the drill's day and month names), printable ASCII, and the guard § and U+3000.",
+ "half": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~§°·×•…",
+ "wide": "—　가각간감갑값같개객거건걷걸것게겨격견결경계고곳공과곽관광교구권균그근글금급기길김깁까깍깜깨깹꺼께꾸꿀꿉뀌끄끈끔끕끝끼낌나난날남납낮내낵낼냄냉냥너널넓넘네높놓누눌뉴느는늘능니님다닥단닫달담당닿대더덜데도돌돕동되된됨됩두둔둡뒤드득든듣들듦등디따딸때떠떨떻또뚜뛰라락란람래램러런럽레렌려력련렷렸례로록롤료루룸룹류르른를름릅리릭린릴림립링마막만많말맞매머먹멀멈메며면멸명모목몸무문묻물미밀바박밖반발밝방배버번범벽변보복본봄봅봉부분불붙블비빌빛빠빡빨사살상새색샘생서선설섬성세센셀셋셔소속손송쇄쇠수순술숨숫스습슷시신실십싱쓰쓸씁씩아안앉않알암았앞앰야약양어언얻얼엄업없엇었에엔여역연열엽엿영옆예오옥온올옮옵와완외왼요용우운울움웁웅워원월위유윤율으은을음의이인일읽잃임입있자작잠잡장잦재저적전절점접정젖제져졌조족존종주죽준줄줌줍중즈지직진질짐집짜짝쪽쫓쭉찍차착찰참창찾채책처척천청체초총최추축출충춰취측층치칙칠칩카컨컴케켜켬켰콘쾅크큰클큽키킵타탈탐탕태택탭터테텍토통퇴투트튼틀티틱팅파판패퍼페펫편평포폰폴표품퓨프플피픽필하한할함합항해행향험현협혔형호홀화확회후훈휠휴흐흔흡히힌힘"
+}

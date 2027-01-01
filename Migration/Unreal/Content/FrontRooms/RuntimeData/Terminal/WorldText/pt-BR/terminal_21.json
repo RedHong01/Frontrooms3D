@@ -1,0 +1,292 @@
+{
+  "_about": "VISITOR REGISTER, pt-BR (narrative design 2026-12-11, research/narrative/70 section 8). Built from terminal_21.json by build_reception_langs.py; do not edit by hand. 12-19 (叙事设计 E local_36726157; Red 12-18/19 in the course chat: one door, unlocked from this terminal with the stair key in hand): memo 1 is Unlock lobby door; the key register has no hooks; D.K.'s memo drops the sign-out lines here. Stage 3 (12-19, Red 「做第三步」 in 关卡设计's fork chat; 教程设计's OP3 and OP4): holding the VISITOR up to this terminal signs in, memo 0 is the visitor's pass, and {LOBBY_DOOR} has a third word while the set piece's floor check holds the release. The 12-19 words are signed by 叙事设计 in every language. 12-17 (关卡设计, TR14's option, Red 「要做」 in the side session's chat; UNSIGNED draft): memo 5, Call hall desk (English signed by 叙事设计 12-17; the other languages UNSIGNED drafts), rings the floor-1 set piece's far phone while its Relay walks to or stands at the glass (FrontRooms3DGame.SetPiece.cs SetPieceDialMemo; keep it the 6th memo). {LINE_214} is the game's token: Ringing. or No answer. (table rows). 12-19 (localization, Red 继续做本地化的翻译): the plan block, the touch words and the corrected lines are UNSIGNED drafts until narrative design signs them; lists in W/localization/lang/pt-BR/.",
+  "program": "VISITOR REGISTER",
+  "titles": {
+    "main": "Menu principal",
+    "doc": "Ler página",
+    "list": "Registro de chaves",
+    "help": "Ajuda"
+  },
+  "main": {
+    "headline": "POSTO",
+    "second": "REGISTRO",
+    "secondNone": "REGISTRO",
+    "listItem": "Registro de chaves",
+    "listMessage": "Ver onde fica cada chave.",
+    "helpItem": "Ajuda",
+    "helpMessage": "Ver o que cada tecla faz."
+  },
+  "memos": [
+    {
+      "index": "Passe de visitante",
+      "date": "{DATE_NOW}",
+      "message": "Autenticando... VISITOR confirmado.",
+      "head": [
+        {
+          "label": "Passe:",
+          "value": "Visitante nº 0412"
+        },
+        {
+          "label": "Data:",
+          "value": "{DATE_NOW}"
+        },
+        {
+          "label": "Entr.:",
+          "value": "{CLOCK}"
+        }
+      ],
+      "body": [
+        "Sua entrada foi registrada. O telefone VISITOR agora está em seu nome.",
+        "O caminho para sair deste hall já está no seu VISITOR.",
+        "",
+        "Próximo passo: pegue a chave da escada na placa ao lado da central de incêndio, atrás deste posto",
+        "e depois escolha Destrancar porta do hall, no menu principal.",
+        "",
+        "Evacuação: em cada andar, encontre a SAÍDA para a Escada A e desça.",
+        "A Escada A é o caminho para descer."
+      ],
+      "sign": "Segurança"
+    },
+    {
+      "index": "Destrancar porta do hall",
+      "date": "{DATE_NOW}",
+      "message": "Destrancar a porta do hall, com a chave da escada na mão.",
+      "head": [
+        {
+          "label": "Porta:",
+          "value": "Porta do hall"
+        },
+        {
+          "label": "Est.:",
+          "value": "{LOBBY_DOOR}"
+        }
+      ],
+      "body": [
+        "Fora do expediente, os visitantes saem pela Escada A.",
+        "A porta do hall só é destrancada com a chave da escada na mão.",
+        "",
+        "A chave da escada é a única chave deste andar. Ela só abre a SAÍDA.",
+        "O caminho para sair deste hall já está no seu VISITOR."
+      ],
+      "sign": "Segurança"
+    },
+    {
+      "index": "Recado do turno da noite",
+      "date": "{DATE_NOW}",
+      "message": "Ler o recado que o vigia noturno deixou.",
+      "head": [
+        {
+          "label": "De:",
+          "value": "Turno da noite"
+        },
+        {
+          "label": "Para:",
+          "value": "Turno do dia"
+        },
+        {
+          "label": "Ref.:",
+          "value": "Meu telefone"
+        }
+      ],
+      "body": [
+        "Deixei meu telefone VISITOR no posto de segurança.",
+        "Ele guarda a planta de cada andar que eu li.",
+        "",
+        "Levante-o para ver a planta. Guarde-o para ficar com as mãos livres.",
+        "",
+        "A bateria está fraca. Tem um carregador no posto de segurança lá de baixo."
+      ],
+      "sign": "Turno da noite"
+    },
+    {
+      "index": "D.K., Segurança   Fora do expediente",
+      "date": "{DATE_BACK4}",
+      "message": "Ler o memorando de D.K., Segurança.",
+      "head": [
+        {
+          "label": "De:",
+          "value": "D.K., Segurança"
+        },
+        {
+          "label": "Para:",
+          "value": "Todos os inquilinos"
+        },
+        {
+          "label": "Data:",
+          "value": "{DATE_BACK4}"
+        },
+        {
+          "label": "Ref.:",
+          "value": "Fora do expediente"
+        }
+      ],
+      "body": [
+        "Fora do expediente, a entrada principal fica trancada.",
+        "Visitantes registram a entrada no posto de segurança.",
+        "",
+        "A segurança faz uma ronda por hora no prédio, das 2300 às 0700."
+      ],
+      "sign": "D.K."
+    },
+    {
+      "index": "R.M., Manutenção  Procedimento de alarme",
+      "date": "{DATE_NOW}",
+      "message": "Ler o memorando de R.M., Manutenção.",
+      "head": [
+        {
+          "label": "De:",
+          "value": "R.M., Manutenção"
+        },
+        {
+          "label": "Para:",
+          "value": "Todos os inquilinos"
+        },
+        {
+          "label": "Data:",
+          "value": "{DATE_NOW}"
+        },
+        {
+          "label": "Ref.:",
+          "value": "Procedimento de alarme"
+        }
+      ],
+      "body": [
+        "Em caso de alarme de incêndio, ande; não corra. Siga a planta afixada até a Escada A.",
+        "Ao soar o alarme, um brigadista verifica cada sala.",
+        "",
+        "Quebrar uma janela dispara o alarme.",
+        "",
+        "Próximo simulado: {DRILL_WEEKDAY}, {DRILL_DAY} de {DRILL_MONTH}, às 10h."
+      ],
+      "sign": "R.M."
+    },
+    {
+      "index": "Ligar para a mesa do corredor",
+      "date": "{DATE_NOW}",
+      "message": "Ligar para a mesa do corredor, ramal 214.",
+      "head": [
+        {
+          "label": "Ramal:",
+          "value": "214"
+        },
+        {
+          "label": "Linha:",
+          "value": "{LINE_214}"
+        }
+      ],
+      "body": [
+        "O ramal 214 toca na mesa no fundo do corredor, atrás do vidro."
+      ],
+      "sign": "Segurança"
+    }
+  ],
+  "list": {
+    "heading": "Registro de chaves      Posto: ENTRADA PRINCIPAL      Data: {DATE_NOW}",
+    "columns": [
+      "Nº",
+      "Chave",
+      "Nível",
+      "Etiq.",
+      "Onde"
+    ],
+    "jobs": [
+      {
+        "job": "01",
+        "document": "Escada A (só abre a SAÍDA)",
+        "owner": "Nível 0",
+        "pages": "Longa",
+        "status": "Junto à central",
+        "message": "A única chave deste andar, na placa ao lado da central de incêndio."
+      },
+      {
+        "job": "--",
+        "document": "Porta do hall (sem chave)",
+        "owner": "Nível 0",
+        "pages": "--",
+        "status": "Este terminal",
+        "message": "A porta do hall não tem chave. Ela é destrancada neste terminal."
+      },
+      {
+        "job": "--",
+        "document": "Chaves de escada, andares abaixo",
+        "owner": "Cada um",
+        "pages": "Longa",
+        "status": "Em cada posto",
+        "message": "A chave de escada de cada andar fica no posto de segurança do andar."
+      }
+    ]
+  },
+  "help": {
+    "heading": "Teclas",
+    "rows": [
+      {
+        "action": "Move",
+        "text": "Escolher um item"
+      },
+      {
+        "action": "Side",
+        "text": "Anterior ou próximo"
+      },
+      {
+        "action": "Select",
+        "text": "Abrir o item escolhido"
+      },
+      {
+        "action": "Page",
+        "text": "Página anterior ou próxima"
+      },
+      {
+        "action": "Cancel",
+        "text": "Voltar um passo"
+      },
+      {
+        "action": "Exit",
+        "text": "Sair do {PROGRAM}"
+      },
+      {
+        "action": "Help",
+        "text": "Esta ajuda"
+      }
+    ]
+  },
+  "words": {
+    "help": "Ajuda",
+    "select": "Escolher",
+    "cancel": "Cancelar",
+    "exit": "Sair",
+    "page": "Página",
+    "softSelect": "Enter",
+    "softCancel": "Cancelar",
+    "softHelp": "Ajuda",
+    "more": "Mais:",
+    "memoOf": "Página {N} de {M}",
+    "tapItem": "Toque no item",
+    "tapAgain": "Toque de novo",
+    "swipe": "Deslize",
+    "back": "VOLTAR"
+  },
+  "refusals": {
+    "notAuthorized": "Sem autorização: só a segurança pode alterar o registro de chaves.",
+    "topOfData": "Início da lista: nada antes desta página.",
+    "bottomOfData": "Fim da lista: nada depois desta página."
+  },
+  "plan": {
+    "item": "Planta do andar",
+    "message": "Ver este andar e o caminho até a saída a partir daqui.",
+    "title": "Planta do andar",
+    "heading": "Este andar visto daqui. O alto da planta fica à sua frente.",
+    "here": "Você está aqui",
+    "way": "Caminho: {GOAL}",
+    "exit": "SAÍDA",
+    "station": "POSTO",
+    "none": "Não há planta deste andar no arquivo.",
+    "noWay": "Não há saída marcada a partir daqui.",
+    "wayOn": "Caminho: {LEGS}. Destino: {GOAL}.",
+    "wayOff": "Caminho: {LEGS}, até a borda da planta. Mais adiante: {GOAL}.",
+    "ahead": "em frente",
+    "right": "à direita",
+    "back": "para trás",
+    "left": "à esquerda",
+    "then": ", depois "
+  }
+}
