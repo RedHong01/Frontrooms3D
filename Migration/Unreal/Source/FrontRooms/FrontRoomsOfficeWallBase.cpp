@@ -154,8 +154,9 @@ namespace FrontRoomsOfficeWallBase
             }
             else if (Kind == EdgeKind::Arch)
             {
-                Run(Point(Inset0), Point(Left), Outward, End0, EEnd::Convex);
-                Run(Point(Right), Point(Cell - Inset1), Outward, EEnd::Convex, End1);
+                const EEnd Jamb = bRenovated && bCapAtRenovatedArch ? EEnd::Cap : EEnd::Convex;
+                Run(Point(Inset0), Point(Left), Outward, End0, Jamb);
+                Run(Point(Right), Point(Cell - Inset1), Outward, Jamb, End1);
                 const bool bOtherOffice = Office[1 - Side];
                 if ((!bOtherOffice || Side == 1) && !bRenovated)
                 {

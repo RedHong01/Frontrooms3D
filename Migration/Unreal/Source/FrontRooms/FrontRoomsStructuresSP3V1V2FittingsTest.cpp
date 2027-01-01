@@ -31,15 +31,21 @@ namespace
     {
         TSet<FName> Names;
         for (int32 I=0;I<Draw.GetNumMaterials();++I)
-            if (const auto* Mat=Draw.GetMaterial(I)) Names.Add(Mat->GetFName());
+            if (const auto* Mat=Draw.GetMaterial(I))
+            {
+                // The rebuilt models wear these finishes, and have parts of their own beside them.
+                FString Plain=Mat->GetName();
+                Plain.RemoveFromEnd(TEXT("_Worn"));
+                Names.Add(FName(*Plain));
+            }
         const FString Name=UTF8_TO_TCHAR(Asset.name);
         if (Name==TEXT("Kit_OfficeDesk"))
-            return Names.Num()==3 && Names.Contains(TEXT("M_Prop_LaminateBeige")) &&
+            return Names.Num()>=3 && Names.Contains(TEXT("M_Prop_LaminateBeige")) &&
                 Names.Contains(TEXT("M_Prop_SteelBrown")) && Names.Contains(TEXT("M_Prop_SteelPutty"));
         if (Name==TEXT("Kit_TaskChair"))
-            return Names.Num()==3 && Names.Contains(TEXT("M_Prop_PlasticBlack")) &&
+            return Names.Num()>=3 && Names.Contains(TEXT("M_Prop_PlasticBlack")) &&
                 Names.Contains(TEXT("M_Prop_Chrome")) && Names.Contains(TEXT("M_Prop_FabricCubicle"));
-        return Names.Num()==4 && Names.Contains(TEXT("M_Prop_SteelPutty")) && Names.Contains(TEXT("M_Prop_SteelBlack")) &&
+        return Names.Num()>=4 && Names.Contains(TEXT("M_Prop_SteelPutty")) && Names.Contains(TEXT("M_Prop_SteelBlack")) &&
             Names.Contains(TEXT("M_Prop_Aluminium")) && Names.Contains(TEXT("M_Prop_Label"));
     }
 

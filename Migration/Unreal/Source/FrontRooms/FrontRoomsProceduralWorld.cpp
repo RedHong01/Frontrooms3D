@@ -827,6 +827,7 @@ FFrontRoomsStreamWork AFrontRoomsProceduralWorld::BuildChunkInSteps(FFrontRoomsS
     const auto OtherTheme = [&](GridCoord Cell) { return ThemeAt(Cell) == ZoneTheme::Level0 ? ZoneTheme::Office : ZoneTheme::Level0; };
     const FrontRoomsOfficeWallBase::FTopology CarpetTopology{EdgeAt, OtherTheme, SpecialAt};
     FrontRoomsOfficeWallBase::FBuilder CarpetEdge(Origin);
+    WallBase.bCapAtRenovatedArch = CarpetEdge.bCapAtRenovatedArch = true;
     FrontRoomsOfficePortal::FBuilder Portal(Origin);
     const auto CeilingMetres = [&](GridCoord Cell) { return float(Ceiling(HeightAt(Cell)) * .01); };
     const auto ArchOpening = [&](GridCoord A, bool bNorth)

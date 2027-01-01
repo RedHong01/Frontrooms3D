@@ -1,5 +1,6 @@
 #include "FrontRoomsOfficeDressingRuntime.h"
-#include "FrontRoomsCartons.h"
+#include "FrontRoomsPropForms.h"
+#include "FrontRoomsPropUse.h"
 #include "FrontRoomsOfficeKitLod.h"
 #include "FrontRoomsRollingChairs.h"
 #include "FrontRoomsStreamTimers.h"
@@ -263,7 +264,7 @@ namespace
             }
             return nullptr;
         }
-        Mesh = FrontRoomsCartons::At(Mesh, Pose.GetLocation());       // in the map's own frame: the same wherever the map lies
+        Mesh = FrontRoomsPropForms::At(Mesh, Pose.GetLocation());       // in the map's own frame: the same wherever the map lies
         auto* Component = NewObject<UStaticMeshComponent>(&Owner, NAME_None, RF_Transient);
         Component->SetupAttachment(&Root);
         Component->SetMobility(EComponentMobility::Movable);
@@ -276,6 +277,8 @@ namespace
         if (Mesh->GetBoundingBox().GetSize().GetMax() <= 30.0) Component->SetCastShadow(false);
         Component->SetCanEverAffectNavigation(false);
         Component->ComponentTags.Add(OfficePropTag);
+        // A chair is pushed about and takes its marks with it.
+        if (Kit.ToString().StartsWith(TEXT("Kit_TaskChair"))) Component->SetCustomPrimitiveDataVector4(FrontRoomsPropUse::PlaceSlot, FVector4(Pose.GetLocation(), 1.));
         Component->RegisterComponent();
         UFrontRoomsRollingChairs::Place(*Component);
         Components.Add(Component);
@@ -295,7 +298,7 @@ TArray<FSoftObjectPath> GetFrontRoomsOfficeKits()
     for (const FString& Sidecar : Sidecars)
     {
         const FName Kit(FPaths::GetBaseFilename(Sidecar));
-        const TArray<FName> Forms = FrontRoomsCartons::FormsOf(Kit);
+        const TArray<FName> Forms = FrontRoomsPropForms::FormsOf(Kit);
         if (Forms.IsEmpty()) Names.Add(Kit);
         else Names.Append(Forms);
     }

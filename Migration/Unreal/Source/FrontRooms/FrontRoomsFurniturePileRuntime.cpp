@@ -1,4 +1,5 @@
 #include "FrontRoomsFurniturePileRuntime.h"
+#include "FrontRoomsPropForms.h"
 
 #include "../../../UnrealCore/FrontRoomsRoomFurnishing.hpp"
 #include "Components/StaticMeshComponent.h"
@@ -9,6 +10,8 @@
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
+#include "Serialization/MemoryReader.h"
+#include "Tasks/Task.h"
 #include "PhysicsEngine/BodySetup.h"
 #include "Serialization/JsonSerializer.h"
 #include "UObject/StrongObjectPtr.h"
@@ -139,6 +142,38 @@ namespace FrontRoomsFurniturePileRuntime
             }
             return true;
         }
+
+        /** Tools/UnrealMigration/gen_pile_shapes.py writes them, in the order of the catalog. */
+        bool ReadShapes(const std::vector<PileKit>& Kits, std::vector<PileShape>& Out)
+        {
+            TArray<uint8> Bytes;
+            if (!FFileHelper::LoadFileToArray(Bytes, *(FPaths::ProjectContentDir() / TEXT("FrontRooms/RuntimeData/furniture-pile-shapes.bin")))) return false;
+            FMemoryReader In(Bytes);
+            uint32 Magic = 0, Version = 0, Count = 0;
+            In << Magic << Version << Count;
+            if (Magic != 0x53505246u || Version != 2 || Count != Kits.size()) return false;
+            Out.reserve(Count);
+            for (const PileKit& Kit : Kits)
+            {
+                uint32 Length = 0, Points = 0;
+                In << Length;
+                if (In.IsError() || Length > 200) return false;
+                std::string Name(Length, '\0');
+                In.Serialize(Name.data(), Length);
+                In << Points;
+                struct FPacked { int16 At[3]; int8 Out[4]; };
+                static_assert(sizeof(FPacked) == 10);
+                if (In.IsError() || Name != Kit.name || Points == 0 || int64(Points) * int64(sizeof(FPacked)) > In.TotalSize() - In.Tell()) return false;
+                TArray<FPacked> Packed;
+                Packed.SetNumUninitialized(Points);
+                In.Serialize(Packed.GetData(), int64(Points) * sizeof(FPacked));
+                PileShape& Shape = Out.emplace_back();
+                Shape.points.reserve(Points);
+                for (const FPacked& Point : Packed)
+                    Shape.points.push_back({{Point.At[0] * .001f, Point.At[1] * .001f, Point.At[2] * .001f}, {Point.Out[0] * .01f, Point.Out[1] * .01f, Point.Out[2] * .01f}});
+            }
+            return !In.IsError();
+        }
     }
 
     TSharedPtr<FCatalog> FCatalog::Load(FString& Error)
@@ -181,7 +216,22 @@ namespace FrontRoomsFurniturePileRuntime
             Error = TEXT("Furniture pile catalog contains no source kits.");
             return nullptr;
         }
+        if (!ReadShapes(Out->Kits, Out->Shapes))
+        {
+            Error = TEXT("furniture-pile-shapes.bin is missing or belongs to another catalog (Tools/UnrealMigration/gen_pile_shapes.py).");
+            return nullptr;
+        }
         return Out;
+    }
+
+    FurniturePilePlan FCatalog::Plan(float Radius, float Ceiling, int32 Seed) const { return SolveFurniturePile(Kits, Radius, Ceiling, Seed); }
+
+    FurniturePilePlan FCatalog::Settled(float Radius, float Ceiling, int32 Seed, std::vector<PileSettled>* Report) const
+    {
+        FurniturePilePlan Result = Plan(Radius, Ceiling, Seed);
+        auto Said = SettleFurniturePile(Kits, Shapes, Radius, Result);
+        if (Report) *Report = MoveTemp(Said);
+        return Result;
     }
 
     const FCatalog* FCatalog::Shared()
@@ -214,7 +264,19 @@ namespace FrontRoomsFurniturePileRuntime
         if (Furnishing.kind != RoomFillKind::Pile || !Furnishing.pile) co_return;
         FFrontRoomsStreamSteps Steps("PilePlan");
         const auto& Site = *Furnishing.pile;
-        const auto Plan = SolveFurniturePile(Catalog.Kits, Site.radius, Furnishing.ceiling, Furnishing.seed);
+        // What lies where follows from the plan alone, so it may be worked out beside the game.
+        auto Settling = UE::Tasks::Launch(TEXT("FrontRoomsFurniturePile"), [Shared = Catalog.AsShared(), Radius = Site.radius, Ceiling = Furnishing.ceiling, Seed = Furnishing.seed]
+        {
+            return Shared->Settled(Radius, Ceiling, Seed);
+        });
+        // That takes a few frames. Should it ever take many, the room does not wait any longer but has it finished now.
+        constexpr int32 Patience = 40;
+        for (int32 Turn = 0; !Settling.IsCompleted(); ++Turn)
+        {
+            if (Clock.Deadline == MAX_dbl || Turn >= Patience) Settling.Wait();
+            else co_await Clock.Stop(Steps);
+        }
+        const FurniturePilePlan Plan = Settling.GetResult();
         const FVector Origin = ChunkOffset + ToUnreal({Site.x, 0.f, Site.z});
         TMap<int32, TStrongObjectPtr<UStaticMesh>> Loaded;
         for (const auto& Piece : Plan.placements)
@@ -228,6 +290,7 @@ namespace FrontRoomsFurniturePileRuntime
                 Error = FString::Printf(TEXT("Furniture pile kit %s lacks its authored mesh or box collision."), *Catalog.Meshes[Index].ToString());
                 co_return;
             }
+            FrontRoomsPropForms::Warm(Mesh);
             Loaded.Emplace(Index, Mesh);
         }
 
@@ -242,7 +305,7 @@ namespace FrontRoomsFurniturePileRuntime
             Component->SetMobility(EComponentMobility::Movable);
             Component->SetRelativeLocation(Origin + ToUnreal(Piece.localPosition));
             Component->SetRelativeRotation(FQuat(Q.z, Q.x, Q.y, Q.w).GetNormalized());
-            Component->SetStaticMesh(Loaded.FindChecked(Index).Get());
+            Component->SetStaticMesh(FrontRoomsPropForms::At(Loaded.FindChecked(Index).Get(), FrontRoomsPropForms::InMap(Root, Component->GetRelativeLocation())));
             Component->SetCollisionProfileName(Piece.blocks && !Catalog.Collision[Index].IsEmpty() ?
                 UCollisionProfile::BlockAllDynamic_ProfileName : UCollisionProfile::NoCollision_ProfileName);
             Component->SetCanEverAffectNavigation(false);

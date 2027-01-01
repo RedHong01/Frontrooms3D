@@ -1,4 +1,5 @@
 #include "FrontRoomsWallFixtureVisuals.h"
+#include "FrontRoomsPropForms.h"
 #include "Misc/PackageName.h"
 
 #include "Components/StaticMeshComponent.h"
@@ -89,6 +90,7 @@ namespace FrontRoomsWallFixtureVisuals
                 auto* Mesh = LoadObject<UStaticMesh>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
                 if (!Mesh && Lod > 0) Mesh = Kit->Lod[Lod - 1].Get();
                 Kit->Lod[Lod].Reset(FrontRoomsSurfaceBinding::PrepareMeshForDraw(Mesh));
+                FrontRoomsPropForms::Warm(Kit->Lod[Lod].Get());
                 if (!Kit->Lod[Lod].IsValid() || &Spec == &ScrewKit) break;
             }
             return *KitsByName.Add(Key, MoveTemp(Kit));
@@ -138,13 +140,13 @@ namespace FrontRoomsWallFixtureVisuals
         {
             switch (FinishValue)
             {
-            case Finish::IvoryAged: return Material(TEXT("Prop_ThermosetAged"), TEXT("Prop_PlasticPutty"));
+            case Finish::IvoryAged: return Material(TEXT("Prop_ThermosetAged"), TEXT("Prop_PlasticPutty_Worn"));
             case Finish::Almond: return Material(TEXT("Prop_ThermosetAlmond"), TEXT("Prop_LaminateBeige"));
             case Finish::White: return Material(TEXT("Prop_CeramicGlaze"));
             case Finish::Brown: return Material(TEXT("Prop_Ceramic"));
             case Finish::Grey: return Material(TEXT("Prop_PlasticPutty"));
             case Finish::Stainless: return Steel(false);
-            default: return Material(TEXT("Prop_ThermosetIvory"), TEXT("Prop_PlasticBeige"));
+            default: return Material(TEXT("Prop_ThermosetIvory"), TEXT("Prop_PlasticBeige_Worn"));
             }
         }
 
@@ -160,7 +162,7 @@ namespace FrontRoomsWallFixtureVisuals
                 break;
             default: break;
             }
-            return Material(TEXT("Prop_NylonIvory"), TEXT("Prop_PlasticPutty"));
+            return Material(TEXT("Prop_NylonIvory"), TEXT("Prop_PlasticPutty_Worn"));
         }
 
         FString SlotName(const FStaticMaterial& Slot)
@@ -345,7 +347,9 @@ namespace FrontRoomsWallFixtureVisuals
             }
             if (Part.Lod != Lod)
             {
-                Component->SetStaticMesh(Geometry);
+                // Three firms made the receptacles behind one plate.
+                Component->SetStaticMesh(FrontRoomsSurfaceBinding::PrepareMeshForDraw(
+                    FrontRoomsPropForms::At(Geometry, FrontRoomsPropForms::InMap(Root, Part.Pose.GetLocation()))));
                 Component->EmptyOverrideMaterials();
                 ApplyPartMaterials(Part, *Component, FixturePlan, Wall);
                 Part.Lod = Lod;

@@ -1,4 +1,5 @@
 #include "FrontRoomsStructuresSP4PitCubicles.h"
+#include "FrontRoomsPropUse.h"
 
 #include "../../../UnrealCore/FrontRoomsStructuresSP4PitCubicles.hpp"
 #include "Components/BoxComponent.h"
@@ -45,10 +46,11 @@ namespace FrontRoomsStructuresSP4PitCubicles
         {
             for (int32 Index=0;Index<UE_ARRAY_COUNT(FinishNames);++Index)
             {
-                const FName SourceName(FinishNames[Index]);
-                const FName BoundName(*FString::Printf(TEXT("M_%s"),FinishNames[Index]));
-                if (Slot.MaterialSlotName==SourceName ||
-                    (Slot.MaterialInterface && Slot.MaterialInterface->GetFName()==BoundName)) return Index;
+                // The models know how to wear (FrontRoomsPropUse); the finishes of the pit are its own.
+                const FName SourceName(FinishNames[Index]),UsedName(FString(FinishNames[Index])+FrontRoomsPropUse::Suffix);
+                const FName BoundName(*FString::Printf(TEXT("M_%s"),FinishNames[Index])),BoundUsed(FString::Printf(TEXT("M_%s%s"),FinishNames[Index],FrontRoomsPropUse::Suffix));
+                if (Slot.MaterialSlotName==SourceName || Slot.MaterialSlotName==UsedName || (Slot.MaterialInterface &&
+                    (Slot.MaterialInterface->GetFName()==BoundName || Slot.MaterialInterface->GetFName()==BoundUsed))) return Index;
             }
             return INDEX_NONE;
         }

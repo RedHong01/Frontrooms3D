@@ -1,4 +1,5 @@
 #include "FrontRoomsStationEnvironment.h"
+#include "FrontRoomsPropForms.h"
 #include "FrontRoomsPhoneText.h"
 #include "FrontRoomsStationAnnunciatorArt.h"
 #include "FrontRoomsStationKeyPlateArt.h"
@@ -297,7 +298,8 @@ namespace
             if (bChargerSet && (!FloorPlan || (Phone && Phone->HasCharger()) || State.ChargerPresentation.IsValid())) continue;
 
             const FTransform Placement = LocalPose(SW + FVector(Authored.x, Authored.y, Authored.z), Authored.yaw);
-            UStaticMeshComponent* Mesh = MountMesh(Owner, Root, State, KitMesh(Data, Prop.Kit), Placement);
+            UStaticMeshComponent* Mesh = MountMesh(Owner, Root, State,
+                FrontRoomsPropForms::At(KitMesh(Data, Prop.Kit), FrontRoomsPropForms::InMap(Root, Placement.GetLocation())), Placement);
             if (!Mesh)
             {
                 ++State.PropsMissing;

@@ -1,3 +1,4 @@
+#include "FrontRoomsPropUse.h"
 #include "FrontRoomsDrySurfaceDetailShader.h"
 
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
@@ -164,7 +165,8 @@ namespace
                 !FrontRoomsSurfaceReadbackTest::Prepare(Test, *Material)) return false;
             const int32 Slot = Mesh->GetStaticMaterials().IndexOfByPredicate([Material](const FStaticMaterial& Record)
             {
-                return Record.MaterialInterface && Record.MaterialInterface->GetMaterial() == Material->GetMaterial();
+                const auto* Worn = Record.MaterialInterface.Get();
+                return Worn && (Worn->GetMaterial() == Material->GetMaterial() || Worn->GetName() == Material->GetName() + FrontRoomsPropUse::Suffix);
             });
             if (!Test.TestTrue(TEXT("The real imported mesh uses the authored prop finish"), Slot != INDEX_NONE)) return false;
 

@@ -54,6 +54,8 @@ namespace
         Result->SetCanEverAffectNavigation(false);
         Result->SetCastShadow(Source.CastShadow);
         Result->SetVisibility(false);
+        const TArray<float>& Own = Source.GetCustomPrimitiveData().Data;
+        for (int32 Index = 0; Index < Own.Num(); ++Index) Result->SetCustomPrimitiveDataFloat(Index, Own[Index]);
         Result->RegisterComponent();
         return Result;
     }

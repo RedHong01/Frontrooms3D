@@ -1,4 +1,5 @@
 #include "FrontRoomsRoomAssets.h"
+#include "FrontRoomsPropForms.h"
 
 #include "FrontRoomsDoorLeakMaterial.h"
 #include "FrontRoomsLostSheetPaperMaterial.h"
@@ -122,9 +123,25 @@ namespace
         if (FPackageName::DoesPackageExist(Package)) Ask(FSoftObjectPath(Package + TEXT(".") + FPackageName::GetShortName(Package)), false);
     }
 
+    /** The other forms of a model, at the same level. */
+    void AskForForms(const FString& Package)
+    {
+        const FString Kit = FPackageName::GetShortName(FPackageName::GetLongPackagePath(Package));
+        FString Level = FPackageName::GetShortName(Package);
+        const bool bAlone = Level == Kit;
+        if (Kit.IsEmpty() || !bAlone && !Level.RemoveFromStart(Kit + TEXT("_") + Kit)) return;      // another colour is fetched when it is first mounted
+        for (const FName Form : FrontRoomsPropForms::FormsOf(FName(Kit)))
+        {
+            const FString Name = Form.ToString();
+            AskIfThere(FString::Printf(TEXT("/Game/FrontRooms/UnityImported/Props/%s/%s"), *Name, *(bAlone ? Name : Name + TEXT("_") + Name + Level)));
+        }
+    }
+
     void AskForMesh(const FString& Kit, const FString& Part)
     {
-        AskIfThere(FString::Printf(TEXT("/Game/FrontRooms/UnityImported/Props/%s/%s_%s"), *Kit, *Kit, *Part));
+        const FString Package = FString::Printf(TEXT("/Game/FrontRooms/UnityImported/Props/%s/%s_%s"), *Kit, *Kit, *Part);
+        AskIfThere(Package);
+        AskForForms(Package);
     }
 
     void AskForSurface(const FString& Name)
@@ -155,7 +172,11 @@ namespace
 
 void FrontRoomsRoomAssets::LoadAhead(TConstArrayView<FSoftObjectPath> Kits)
 {
-    for (const FSoftObjectPath& Kit : Kits) Ask(Kit, false);
+    for (const FSoftObjectPath& Kit : Kits)
+    {
+        Ask(Kit, false);
+        if (!Kit.IsNull()) AskForForms(Kit.GetLongPackageName());
+    }
 }
 
 void FrontRoomsRoomAssets::LoadOfficeAhead(TConstArrayView<FSoftObjectPath> Kits)

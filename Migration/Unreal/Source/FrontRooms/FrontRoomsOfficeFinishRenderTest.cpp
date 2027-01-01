@@ -1,3 +1,4 @@
+#include "FrontRoomsPropUse.h"
 #include "FrontRoomsDrySurfaceDetailShader.h"
 
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
@@ -263,7 +264,8 @@ bool FFrontRoomsOfficeFinishes::RunTest(const FString&)
         Panel && Cube && Fabric && Vinyl && Chrome)) return false;
     const int32 Slot = Panel->GetStaticMaterials().IndexOfByPredicate([Fabric](const FStaticMaterial& Record)
     {
-        return Record.MaterialInterface && Record.MaterialInterface->GetMaterial() == Fabric->GetMaterial();
+        const auto* Worn = Record.MaterialInterface.Get();
+        return Worn && (Worn->GetMaterial() == Fabric->GetMaterial() || Worn->GetName() == Fabric->GetName() + FrontRoomsPropUse::Suffix);
     });
     if (!TestTrue(TEXT("The panel wears the cubicle cloth"), Slot != INDEX_NONE) ||
         !FrontRoomsSurfaceReadbackTest::Prepare(*this, *Fabric) || !FrontRoomsSurfaceReadbackTest::Prepare(*this, *Vinyl) ||

@@ -1,4 +1,5 @@
 #include "FrontRoomsSurfaceBinding.h"
+#include "FrontRoomsPropForms.h"
 #include "FrontRoomsPlacardPhosphor.h"
 #include "FrontRoomsTitleDoorMaterials.h"
 #include "FrontRoomsGlassMaterial.h"
@@ -68,6 +69,7 @@ UStaticMesh* FrontRoomsSurfaceBinding::PrepareMeshForDraw(UStaticMesh* Mesh)
 #include "FrontRoomsWallEdgeShader.h"
 #include "FrontRoomsCounterUse.h"
 #include "FrontRoomsCartonShader.h"
+#include "FrontRoomsPropUse.h"
 #include "FrontRoomsDoorUse.h"
 #include "FrontRoomsPoolTileMaterial.h"
 #include "FrontRoomsLampSpecialMaterials.h"
@@ -245,7 +247,8 @@ namespace
         bool bWallEdge = false;
         bool bWallBaseStrip = false;
         bool bKickPlate = false;
-        UTexture2D* CartonMarks = nullptr;
+        UTexture2D* HandMarks = nullptr;
+        UTexture2D* PrintMarks = nullptr;
         bool bCeilingTiles = false;
         FrontRoomsDoorUse::EFinish DoorUse = FrontRoomsDoorUse::EFinish::None;
         UTexture2DArray* PrintFrames = nullptr;
@@ -2209,17 +2212,18 @@ return lerp(SourceColor * (1.0 - 0.35 * wear.r), ChipColor, wear.a);
             FinalColor = FinalSmoothness = Used;
             SmoothnessOutput = 1;
         }
-        if (Profile.Name == FrontRoomsCartonShader::Finish)
+        const auto Stuff = FrontRoomsPropUse::StuffOf(Profile.Name);
+        if (const bool bBox = Profile.Name == FrontRoomsCartonShader::Finish; bBox || Stuff != FrontRoomsPropUse::EStuff::None)
         {
             auto* Box = Node<UMaterialExpressionCustom>(Material, 420, -260);
-            Box->Description = TEXT("FrontRooms records boxes");
+            Box->Description = bBox ? TEXT("FrontRooms records boxes") : TEXT("FrontRooms things in use");
             Box->OutputType = CMOT_Float3;
             FCustomOutput& Pin = Box->AdditionalOutputs.AddDefaulted_GetRef();
             Pin.OutputName = TEXT("UseSmoothness");
             Pin.OutputType = CMOT_Float1;
             ConnectCustom(*Box, TEXT("Color"), FinalColor);
             ConnectCustom(*Box, TEXT("Smoothness"), FinalSmoothness, SmoothnessOutput);
-            const TCHAR* const Channels[] = {TEXT("BoardUV"), TEXT("Box"), TEXT("Wear")};
+            const TCHAR* const Channels[] = {TEXT("BoardUV"), bBox ? TEXT("Box") : TEXT("Wear"), bBox ? TEXT("Wear") : TEXT("Part")};
             for (int32 Channel = 0; Channel < UE_ARRAY_COUNT(Channels); ++Channel)
             {
                 auto* Coordinate = Node<UMaterialExpressionTextureCoordinate>(Material, 160, -560 + Channel * 90);
@@ -2230,24 +2234,46 @@ return lerp(SourceColor * (1.0 - 0.35 * wear.r), ChipColor, wear.a);
             World->WorldPositionShaderOffset = WPT_ExcludeAllShaderOffsets;
             auto* Local = Node<UMaterialExpressionTransformPosition>(Material, 160, 320);
             Local->TransformSourceType = TRANSFORMPOSSOURCE_World;
-            Local->TransformType = TRANSFORMPOSSOURCE_Local;
+            // Rooms that draw one model many times at once give each its own place.
+            Local->TransformType = bBox ? TRANSFORMPOSSOURCE_Local : TRANSFORMPOSSOURCE_Instance;
             Local->Input.Connect(0, World);
             auto* Pivot = Node<UMaterialExpressionTransformPosition>(Material, 160, 500);
-            Pivot->TransformSourceType = TRANSFORMPOSSOURCE_Local;
+            Pivot->TransformSourceType = bBox ? TRANSFORMPOSSOURCE_Local : TRANSFORMPOSSOURCE_Instance;
             Pivot->TransformType = TRANSFORMPOSSOURCE_World;
             auto* Origin = Node<UMaterialExpressionConstant3Vector>(Material, -140, 500);
             Origin->Constant = FLinearColor(0.f, 0.f, 0.f);
             Pivot->Input.Connect(0, Origin);
-            auto* Words = Node<UMaterialExpressionTextureObject>(Material, 160, 590);
-            Words->Texture = Profile.CartonMarks;
-            Words->AutoSetSampleType();
+            auto* FaceNormal = Node<UMaterialExpressionVertexNormalWS>(Material, -140, 230);
+            const auto Sheet = [&](const TCHAR* Input, UTexture2D* Texture, int32 Y)
+            {
+                if (!Texture) return;
+                auto* Words = Node<UMaterialExpressionTextureObject>(Material, 160, Y);
+                Words->Texture = Texture;
+                Words->AutoSetSampleType();
+                ConnectCustom(*Box, Input, Words);
+            };
             ConnectCustom(*Box, TEXT("LocalCm"), Local);
-            ConnectCustom(*Box, TEXT("FaceNormal"), Node<UMaterialExpressionVertexNormalWS>(Material, -140, 230));
+            ConnectCustom(*Box, TEXT("FaceNormal"), FaceNormal);
+            if (!bBox)
+            {
+                auto* Turned = Node<UMaterialExpressionTransform>(Material, 160, 410);
+                Turned->TransformSourceType = TRANSFORMSOURCE_World;
+                Turned->TransformType = TRANSFORM_Instance;
+                Turned->Input.Connect(0, FaceNormal);
+                ConnectCustom(*Box, TEXT("LocalNormal"), Turned);
+                auto* Own = Node<UMaterialExpressionVectorParameter>(Material, 160, 770);
+                Own->ParameterName = TEXT("FrontRoomsPropPlace");
+                Own->DefaultValue = FLinearColor(0.f, 0.f, 0.f, 0.f);
+                Own->bUseCustomPrimitiveData = true;
+                Own->PrimitiveDataIndex = FrontRoomsPropUse::PlaceSlot;
+                ConnectCustom(*Box, TEXT("OwnPlace"), Own, 5);
+            }
             ConnectCustom(*Box, TEXT("PointCm"), World);
             ConnectCustom(*Box, TEXT("CameraCm"), Node<UMaterialExpressionCameraPositionWS>(Material, 160, 230));
             ConnectCustom(*Box, TEXT("PivotCm"), Pivot);
-            ConnectCustom(*Box, TEXT("Marks"), Words);
-            Box->Code = FString(FrontRoomsWallEdgeShader::Noise) + FrontRoomsCartonShader::Code();
+            Sheet(TEXT("Marks"), Profile.HandMarks, 590);
+            Sheet(TEXT("Print"), Profile.PrintMarks, 680);
+            Box->Code = FString(FrontRoomsWallEdgeShader::Noise) + (bBox ? FrontRoomsCartonShader::Code() : FrontRoomsPropUse::Code(Stuff));
             Box->RebuildOutputs();
             FinalColor = FinalSmoothness = Box;
             SmoothnessOutput = 1;
@@ -2423,7 +2449,8 @@ return lerp(SourceColor * (1.0 - 0.35 * wear.r), ChipColor, wear.a);
     /**
      * The same finish on the pieces that need more: _Edge for FrontRoomsWallEdges, _Strip for FrontRoomsWallBasePieces. _Snap only keeps
      * the pattern in its place on things that lean a little, like the tiles of FrontRoomsCeilingCells. _Kick is a steel on the plate that
-     * shoes meet (FrontRoomsCounterUse), _Box is the cardboard of the records boxes (FrontRoomsCartonShader).
+     * shoes meet (FrontRoomsCounterUse), _Box is the cardboard of the records boxes (FrontRoomsCartonShader),
+     * _Worn a finish on a model that knows its edges (FrontRoomsPropUse).
      */
     void MakeShellPiece(FProfileInputs& Profile, const FString& Name)
     {
@@ -2431,13 +2458,17 @@ return lerp(SourceColor * (1.0 - 0.35 * wear.r), ChipColor, wear.a);
         Profile.bWallEdge = Name.EndsWith(TEXT("_Edge"));
         Profile.bKickPlate = Name.EndsWith(FrontRoomsCounterUse::PlateSuffix);
         const bool bBox = Name == FrontRoomsCartonShader::Finish;
-        Profile.bPlanarSnap = !Profile.bWallBaseStrip && !Profile.bKickPlate && !bBox;
-        if (bBox) Profile.CartonMarks = LoadObject<UTexture2D>(nullptr, FrontRoomsCartonShader::Marks);
+        const auto Stuff = FrontRoomsPropUse::StuffOf(Name);
+        const bool bWorn = Stuff != FrontRoomsPropUse::EStuff::None;
+        Profile.bPlanarSnap = !Profile.bWallBaseStrip && !Profile.bKickPlate && !bBox && !bWorn;
+        if (bBox || Stuff == FrontRoomsPropUse::EStuff::Paper) Profile.HandMarks = LoadObject<UTexture2D>(nullptr, FrontRoomsCartonShader::Marks);
+        if (Stuff == FrontRoomsPropUse::EStuff::Paper) Profile.PrintMarks = LoadObject<UTexture2D>(nullptr, FrontRoomsPropUse::Print);
         Profile.bCeilingTiles = Name.EndsWith(TEXT("Ceiling_Snap"));
         Profile.Identity += TEXT("#") + Name.RightChop(Profile.Name.Len() + 1);
         Profile.Name = Name;
         const FString Text = Profile.Fingerprint + (Profile.bKickPlate ? FString(FrontRoomsWallEdgeShader::Noise) + FrontRoomsCounterUse::Code(FrontRoomsCounterUse::EFinish::Plate) :
             bBox ? FString(FrontRoomsWallEdgeShader::Noise) + FrontRoomsCartonShader::Code() :
+            bWorn ? FString(FrontRoomsWallEdgeShader::Noise) + FrontRoomsPropUse::Code(Stuff) + TEXT("Each instance in its place") :
             Profile.bWallBaseStrip ? FString(FrontRoomsWallEdgeShader::Noise) + FrontRoomsWallEdgeShader::Strip :
             Profile.bWallEdge ? FString(FrontRoomsWallEdgeShader::Noise) + FrontRoomsWallEdgeShader::PaperTurn + FrontRoomsWallEdgeShader::Wear + TEXT("Wear of the part") :
             FString(TEXT("Snap")) + (Profile.bCeilingTiles ? TileTone : TEXT("")));
@@ -2711,9 +2742,10 @@ bool GenerateNamed(const TArray<TSharedPtr<FJsonValue>>& Profiles, const TArray<
         bool bChanged = false;
         bool bRead = ReadInputs(Object.ToSharedRef(), Profile, Error);
         if (bRead && Name != Profile.Name) MakeShellPiece(Profile, Name);
-        if (bRead && Name == FrontRoomsCartonShader::Finish && !Profile.CartonMarks)
+        const bool bPaper = FrontRoomsPropUse::StuffOf(Name) == FrontRoomsPropUse::EStuff::Paper;
+        if (bRead && ((Name == FrontRoomsCartonShader::Finish || bPaper) && !Profile.HandMarks || bPaper && !Profile.PrintMarks))
         {
-            Error = TEXT("the records boxes need Carton_Marks_M: import Migration/Unreal/SourceArt first");
+            Error = TEXT("boxes, notes and keys need Carton_Marks_M and Device_Marks_M: import Migration/Unreal/SourceArt first");
             bRead = false;
         }
         auto* Material = bRead ? CreateMaterial(Profile, bChanged, Error) : nullptr;
@@ -2732,7 +2764,7 @@ bool GenerateNamed(const TArray<TSharedPtr<FJsonValue>>& Profiles, const TArray<
         FString Name;
         if (!Value || !Value->TryGetObject(Object) || !Object || !Object->IsValid() ||
             !(*Object)->TryGetStringField(TEXT("name"), Name)) continue;
-        for (const FString& Wanted : {Name, Name + TEXT("_Edge"), Name + TEXT("_Strip"), Name + TEXT("_Snap"), Name + FrontRoomsCounterUse::PlateSuffix, Name + FrontRoomsCartonShader::Suffix})
+        for (const FString& Wanted : {Name, Name + TEXT("_Edge"), Name + TEXT("_Strip"), Name + TEXT("_Snap"), Name + FrontRoomsCounterUse::PlateSuffix, Name + FrontRoomsCartonShader::Suffix, Name + FrontRoomsPropUse::Suffix})
             if (Missing.Remove(Wanted) != 0 && !Bake(*Object, Wanted)) return false;
     }
     if (!Missing.IsEmpty()) UE_LOG(LogTemp, Error, TEXT("The material manifest has no profile named %s."), *FString::Join(Missing, TEXT(", ")));
@@ -3094,7 +3126,11 @@ int32 GenerateAndBind(const TArray<TSharedPtr<FJsonValue>>& Profiles, const FStr
                 ++Preserved;
                 continue;
             }
+            // What is derived from a finish (-Profiles) is not in the manifest: what wears already stays, what is missing is looked up.
+            if (FrontRoomsPropForms::WearsOwn(Slot.MaterialInterface)) { ++Bound; continue; }
             UMaterialInterface* Material = Native ? Native : Materials.FindRef(Name);
+            if (!Material && (Name.ToString().EndsWith(FrontRoomsPropUse::Suffix) || Name == FName(FrontRoomsCartonShader::Finish)))
+                Material = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("%s/M_%s.M_%s"), MaterialRoot, *Name.ToString(), *Name.ToString()), nullptr, LOAD_NoWarn);
             if (!Material)
             {
                 if (const FName* Alias = SlotAliases.Find(Name))

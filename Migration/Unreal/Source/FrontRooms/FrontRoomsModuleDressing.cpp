@@ -1,4 +1,5 @@
 #include "FrontRoomsModuleDressing.h"
+#include "FrontRoomsPropForms.h"
 #include "FrontRoomsSurfaceBinding.h"
 #include "FrontRoomsPhoneOutletBinding.h"
 
@@ -134,10 +135,12 @@ namespace
             if (bUnsupported) continue;
             UStaticMesh* Mesh = Cast<UStaticMesh>(Prop.Kit->Mesh.TryLoad());
             if (!Mesh) continue;
+            const FVector Location = Offset + FVector(RoomOrigin.Y + Authored.z, RoomOrigin.X + Authored.x, Authored.y) * 100.0;
+            Mesh = FrontRoomsPropForms::At(Mesh, FrontRoomsPropForms::InMap(Root, Location));
             UStaticMeshComponent* Component = NewObject<UStaticMeshComponent>(&Owner, NAME_None, RF_Transient);
             Component->SetupAttachment(&Root);
             Component->SetMobility(EComponentMobility::Movable);
-            Component->SetRelativeLocation(Offset + FVector(RoomOrigin.Y + Authored.z, RoomOrigin.X + Authored.x, Authored.y) * 100.0);
+            Component->SetRelativeLocation(Location);
             Component->SetRelativeRotation(FRotator(0, Authored.yaw, 0));
             Component->SetStaticMesh(FrontRoomsSurfaceBinding::PrepareMeshForDraw(Mesh));
             const UBodySetup* Body = Mesh->GetBodySetup();

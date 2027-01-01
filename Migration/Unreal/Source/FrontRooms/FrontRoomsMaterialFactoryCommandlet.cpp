@@ -5,7 +5,7 @@
 #include "FrontRoomsPhoneCardPrint.h"
 #include "FrontRoomsStationPaperDateOverlay.h"
 #include "FrontRoomsAmbientToneMaterial.h"
-#include "FrontRoomsCartons.h"
+#include "FrontRoomsPropForms.h"
 #include "FrontRoomsOfficeKitLod.h"
 
 #include "Algo/AnyOf.h"
@@ -143,7 +143,13 @@ namespace FrontRoomsMaterialFactoryPrivate
                 {
                     const FString Name = TEXT("M_") + (Slot.ImportedMaterialSlotName.IsNone() ? Slot.MaterialSlotName : Slot.ImportedMaterialSlotName).ToString();
                     auto* Surface = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/FrontRooms/UnityImported/Materials/%s.%s"), *Name, *Name));
+                    // Some names stand for a finish that another one draws (SlotAliases of FrontRoomsSurfaceBinding.cpp).
+                    if (!Surface)
+                        for (const auto& [From, To] : {MakeTuple(TEXT("M_Prop_NylonIvory"), TEXT("M_Prop_PlasticPutty_Worn")), MakeTuple(TEXT("M_Prop_ThermosetIvory"), TEXT("M_Prop_PlasticBeige_Worn")),
+                            MakeTuple(TEXT("M_LampOpt_Trim"), TEXT("M_Troffer_Trim")), MakeTuple(TEXT("M_LampOpt_L03_Lens"), TEXT("M_Troffer_L03_Lens")), MakeTuple(TEXT("M_LampOpt_L11_Lens"), TEXT("M_Troffer_L11_Lens"))})
+                            if (Name == From) Surface = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/FrontRooms/UnityImported/Materials/%s.%s"), To, To));
                     if (Surface) Slot.MaterialInterface = Surface;
+                    else UE_LOG(LogTemp, Warning, TEXT("%s has no finish %s."), *Mesh->GetName(), *Name);
                     ++(Surface ? Bound : Missing);
                 }
                 Mesh->PostEditChange();
@@ -785,7 +791,7 @@ int32 UFrontRoomsMaterialFactoryCommandlet::Main(const FString& Params)
         // The detail fades are copies of their source and follow it.
         Materials.RemoveAll([](const UMaterialInterface* Material)
         {
-            return !FrontRoomsCartons::WearsOwn(Material) &&
+            return !FrontRoomsPropForms::WearsOwn(Material) &&
                 !FPackageName::DoesPackageExist(FrontRoomsOfficeKitLod::FadeMaterialPath(*Material).GetLongPackageName());
         });
         return Materials.IsEmpty() || FrontRoomsOfficeKitLod::BakeMaterialInterfaces(Materials) ? 0 : 3;

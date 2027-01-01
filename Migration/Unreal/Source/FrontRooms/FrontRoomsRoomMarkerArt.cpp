@@ -1,4 +1,5 @@
 #include "FrontRoomsRoomMarkerArt.h"
+#include "FrontRoomsPropUse.h"
 
 #include "Components/StaticMeshComponent.h"
 #include "Engine/CollisionProfile.h"
@@ -26,9 +27,11 @@ namespace FrontRoomsRoomMarkerArt
             for (const TCHAR* Slot : Slots)
             {
                 const FName Name(Slot);
-                const int32 Index = Mesh.GetStaticMaterials().IndexOfByPredicate([Name](const FStaticMaterial& Material)
+                const FName Used(FString(Slot) + FrontRoomsPropUse::Suffix);
+                const int32 Index = Mesh.GetStaticMaterials().IndexOfByPredicate([Name, Used](const FStaticMaterial& Material)
                 {
-                    return Material.MaterialSlotName == Name || Material.ImportedMaterialSlotName == Name;
+                    return Material.MaterialSlotName == Name || Material.ImportedMaterialSlotName == Name ||
+                        Material.MaterialSlotName == Used || Material.ImportedMaterialSlotName == Used;
                 });
                 if (Index == INDEX_NONE) continue;
                 const FString Twin = FString::Printf(TEXT("M_%s_StairInside"), Slot);

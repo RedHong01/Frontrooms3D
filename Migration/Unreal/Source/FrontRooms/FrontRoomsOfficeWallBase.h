@@ -40,6 +40,9 @@ namespace FrontRoomsOfficeWallBase
         explicit FBuilder(GridCoord InChunkOrigin, bool bInReduced = false)
             : ChunkOrigin(InChunkOrigin), bReduced(bInReduced) {}
 
+        /** Unity lets the board turn the corner into a renovated arch, where nothing takes it over: a stub stays behind in the opening. */
+        bool bCapAtRenovatedArch = false;
+
         void AddEdge(GridCoord A, bool bNorth, EdgeKind Kind, float CentreMetres,
             float WidthMetres, bool bRenovated, const FTopology& Topology);
         static FOpenCorner DescribeOpenCorner(GridCoord Point, const FTopology& Topology);

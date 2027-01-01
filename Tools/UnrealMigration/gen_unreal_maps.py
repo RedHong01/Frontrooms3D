@@ -31,6 +31,10 @@ Run (numpy + Pillow, no downloads, the same result every time):
                            faded and yellowed, some are gone, folders were pushed in or shorter ones filed, and here and there a
                            few lean on their neighbour. The folders keep their places, because the shelf models are cut between them.
 
+  Prop_Plastic{Beige,Grey,Black,White}_{A,N,S}  the size they have: moulded housings. The Unity maps come from a scan of creased film, and a
+                           monitor looked as if it were wrapped in it. Injection moulding leaves one colour, a fine even grain and a skin
+                           that is flat to a fraction of a degree, a little shinier where hands go. Average colour, gloss and cavity stay.
+
 DoorVeneer_N stays as it is. The owner asked for a flat lacquer, so that map holds nothing steeper than one degree (five of
 its 256 steps): a larger copy would repeat the same five steps. AccessFloor stays too: its flecks are 15 mm wide, so 853 px a
 metre already hold all of it.
@@ -186,6 +190,40 @@ def enamel(common, unity, out):
         Image.fromarray(codes(colour)).save(out / f"{name}_A.png", optimize=True)
         Image.fromarray(codes(relief * .5 + .5 + .5 / 255)).save(out / f"{name}_N.png", optimize=True)
         Image.fromarray(codes(gloss)).save(out / f"{name}_S.png", optimize=True)
+
+
+def plastics(common, unity, out):
+    band, blur, normals = (common[k] for k in ("band", "blur", "normal_from_height"))
+    n = 1024                                                    # a texel is a millimetre
+    even = lambda a: (a - a.mean()) / a.std()
+    for number, name in enumerate(("Prop_PlasticBeige", "Prop_PlasticGrey", "Prop_PlasticBlack", "Prop_PlasticWhite")):
+        old = {k: np.asarray(Image.open(unity / f"{name}_{k}.png")).astype(np.float32) / 255 for k in "AS"}
+        grain, wave, cloud = even(band(n, n, 260, 500, 711 + number)), even(band(n, n, 3, 9, 721 + number)), even(band(n, n, 1, 8, 731 + number))
+        touched = np.clip(even(band(n, n, 4, 16, 741 + number)) - .8, 0, 1.6) / 1.6
+        height = .018 * grain + .07 * wave                      # the mould's grain, and a skin that sank by hundredths of a millimetre
+        relief = normals(blur(height, .6), 1.)
+        colour = old["A"][..., :3].mean((0, 1)) * (1 + .008 * grain + .010 * cloud)[..., None]
+        gloss = old["S"].copy()
+        gloss[..., 0] = old["S"][..., 0].mean() + .014 * cloud - .012 * grain + .05 * (touched - touched.mean())
+        gloss[..., 1] = old["S"][..., 1].mean()
+        Image.fromarray(codes(colour)).save(out / f"{name}_A.png", optimize=True)
+        Image.fromarray(codes(relief * .5 + .5 + .5 / 255)).save(out / f"{name}_N.png", optimize=True)
+        Image.fromarray(codes(gloss)).save(out / f"{name}_S.png", optimize=True)
+
+
+def painted(common, unity, out):
+    """Sprayed enamel on a door: fine orange peel, and sheet steel that is never quite flat. The old relief was four to eight millimetres wide, like leather."""
+    band, normals = common["band"], common["normal_from_height"]
+    n = 1024                                                    # a texel is a millimetre
+    even = lambda a: (a - a.mean()) / a.std()
+    peel, sheet = even(band(n, n, 210, 420, 811)) + .45 * even(band(n, n, 110, 200, 812)), even(band(n, n, 2, 7, 813))
+
+    def slope(height, wanted):
+        """The relief whose slopes deviate by so much."""
+        return height * wanted / max(normals(height * .01, 1.)[..., 0].std() / .01, 1e-9)
+
+    relief = normals(slope(peel, .019) + slope(sheet, .006), 1.)
+    Image.fromarray(codes(relief * .5 + .5 + .5 / 255)).save(out / "PaintedMetal_N.png", optimize=True)
 
 
 def files(script, unity, out):
@@ -345,14 +383,14 @@ def main():
     options = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     options.add_argument("--lookdev", type=Path, default=root / "Tools/lookdev", help="folder of the Unity texture scripts")
     options.add_argument("--out", type=Path, default=root / "Migration/Unreal/SourceArt")
-    options.add_argument("--only", nargs="*", choices=("soffit", "door", "coat", "metal", "enamel", "files"))
+    options.add_argument("--only", nargs="*", choices=("soffit", "door", "coat", "metal", "enamel", "plastics", "painted", "files"))
     options = options.parse_args()
     unity, out = root / TEXTURES, options.out / TEXTURES
     out.mkdir(parents=True, exist_ok=True)
     common = definitions(options.lookdev / "gen_common.py")
     makers = {"soffit": lambda: soffit(common, unity, out), "door": lambda: door(options.lookdev / "gen_door_wood.py", unity, out),
               "coat": lambda: coat(common, unity, out), "metal": lambda: metal(common, out),
-              "enamel": lambda: enamel(common, unity, out),
+              "enamel": lambda: enamel(common, unity, out), "plastics": lambda: plastics(common, unity, out), "painted": lambda: painted(common, unity, out),
               "files": lambda: files(options.lookdev / "structures/gen_structures_g3a2.py", unity, out)}
     for name in options.only or makers:
         makers[name]()

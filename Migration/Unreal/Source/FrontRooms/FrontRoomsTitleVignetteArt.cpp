@@ -1,5 +1,5 @@
 #include "FrontRoomsTitleVignetteArt.h"
-#include "FrontRoomsCartons.h"
+#include "FrontRoomsPropForms.h"
 #include "FrontRoomsPhoneText.h"
 #include "FrontRoomsStationAnnunciatorArt.h"
 #include "FrontRoomsStationKeyPlateArt.h"
@@ -445,9 +445,9 @@ namespace FrontRoomsTitleVignetteArt
                     Result.Destroy();
                     return false;
                 }
-                Mesh = FrontRoomsCartons::At(Mesh, Node->GetComponentLocation());
+                Mesh = FrontRoomsPropForms::At(Mesh, Node->GetComponentLocation());
                 auto* Render = AddPart<UStaticMeshComponent>(Owner, *Node, Result);
-                Render->SetStaticMesh(Mesh);
+                Render->SetStaticMesh(FrontRoomsSurfaceBinding::PrepareMeshForDraw(Mesh));
                 Render->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
                 Render->SetCanEverAffectNavigation(false);
                 Render->SetCastShadow(Text(Source, TEXT("shadows")) != TEXT("Off"));
@@ -461,8 +461,15 @@ namespace FrontRoomsTitleVignetteArt
                     Unresolved += MaterialId >= 0 && !Finishes.Last();
                 }
                 const TArray<int32> Slots = SlotsOf(*Mesh, Finishes);
+                // A model that was built anew knows its finishes: the room's numbers are those of Unity's model. What the title draws in its own way stays.
+                const bool bAnew = Mesh->GetStaticMaterials().ContainsByPredicate([](const FStaticMaterial& Slot) { return FrontRoomsPropForms::WearsOwn(Slot.MaterialInterface); });
                 for (int32 Index = 0; Index < Finishes.Num(); ++Index)
-                    if (Finishes[Index] && !FrontRoomsCartons::WearsOwn(Mesh->GetMaterial(Slots[Index]))) Render->SetMaterial(Slots[Index], FrontRoomsSurfaceBinding::PrepareForDraw(Finishes[Index]));
+                {
+                    UMaterialInterface* Own = Mesh->GetMaterial(Slots[Index]);
+                    if (!Finishes[Index] || FrontRoomsPropForms::WearsOwn(Own)) continue;
+                    if (bAnew && Own != Finishes[Index] && !(Own && Finishes[Index]->GetName().StartsWith(TEXT("M_TitleEffect_")))) continue;
+                    Render->SetMaterial(Slots[Index], FrontRoomsSurfaceBinding::PrepareForDraw(Finishes[Index]));
+                }
                 if (Render->GetMaterialIndex(FrontRoomsStationKeyPlateArt::SlotName) != INDEX_NONE)
                     Result.KeyPlates.Add(Render);
                 if (Render->GetMaterialIndex(FrontRoomsStationAnnunciatorArt::SlotName) != INDEX_NONE)

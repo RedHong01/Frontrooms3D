@@ -1,4 +1,5 @@
 #include "FrontRoomsRenovation.h"
+#include "FrontRoomsPropForms.h"
 
 #include "Async/ParallelFor.h"
 #include "Components/DynamicMeshComponent.h"
@@ -82,12 +83,13 @@ namespace FrontRoomsRenovation
             const TCHAR* Name;
             float Width, Depth, Height;  // the footprint and height in the kit's sidecar
             float Gap;                   // from the wall
+            float Aside = 0.f, Ahead = 0.f;  // how far the mesh reaches past the footprint along the wall and into the room: flaps, a handle, the spread cloth
         };
-        constexpr FKit PaintTray{TEXT("Kit_TransPaintTray"), .44f, .29f, .2019f, .05f};
-        constexpr FKit DropCloth{TEXT("Kit_TransDropCloth"), .47f, .35f, .1147f, .01f};
+        constexpr FKit PaintTray{TEXT("Kit_TransPaintTray"), .44f, .29f, .2019f, .05f, .09f};
+        constexpr FKit DropCloth{TEXT("Kit_TransDropCloth"), .47f, .35f, .1147f, .03f, 0.f, .27f};  // turned by 7 degrees its corner needs that gap
         constexpr FKit Bucket{TEXT("Kit_TransBucket"), .32f, .32f, .3967f, .05f};
-        constexpr FKit TileBox{TEXT("Kit_TransTileBox"), .625f, .625f, .5122f, .05f};
-        constexpr FKit StepStool{TEXT("Kit_StepStool"), .45f, .5f, 1.f, .03f};
+        constexpr FKit TileBox{TEXT("Kit_TransTileBox"), .625f, .625f, .5122f, .05f, .18f, .28f};
+        constexpr FKit StepStool{TEXT("Kit_StepStool"), .45f, .5f, 1.f, .06f};
         constexpr const FKit* Kits[] = {&PaintTray, &DropCloth, &Bucket, &TileBox, &StepStool};
 
         // The axes only change places in a circle, so cross products mean the same on both sides.
@@ -355,6 +357,54 @@ namespace FrontRoomsRenovation
             float Yaw;
         };
 
+        /** A torn piece of paper on the floor, one half curling up, either side out. */
+        struct FScrap
+        {
+            static constexpr int32 Columns = 12, Rows = 4;
+
+            GridCoord Room;
+            FVec At, Ax, Az;
+            FVec Foot, Along;  // of the wall it came off
+            float Width, Length, Radius;
+            bool bFlip;
+            FVector2f Print;
+
+            /** The waves only lift it. Where they went below the carpet, the carpet showed through the paper. */
+            FVec Point(int32 I, int32 J) const
+            {
+                const float S = Width * I / Columns, Bend = Width * .55f, Angle = FMath::Max(0.f, S - Bend) / Radius;
+                const float X = S <= Bend ? S : Bend + Radius * FMath::Sin(Angle), Y = S <= Bend ? 0.f : Radius * (1.f - FMath::Cos(Angle));
+                return At + Ax * (X - Width * .4f) + Az * (Length * J / Rows - Length * .5f) + Up * (.0008f + Y + .0016f * (1.f + FMath::Sin(13.6f * I / Columns + 3.f * J / Rows)));
+            }
+
+            /** Pushes it along Way until all of it is clear of a wall's surface and of the carpet that rises along it. */
+            void KeepOff(const FVec& Surface, const FVec& Way)
+            {
+                float Near = MAX_flt;
+                for (int32 I = 0; I <= Columns; ++I)
+                    for (int32 J = 0; J <= Rows; ++J) Near = FMath::Min(Near, (Point(I, J) - Surface) | Way);
+                At += Way * FMath::Max(0.f, .045f - Near);
+            }
+
+            void KeepInCell()
+            {
+                KeepOff(Foot + Along * WallHalf, Along);
+                KeepOff(Foot + Along * (Cell - WallHalf), -Along);
+            }
+
+            FArea Space() const
+            {
+                FArea Box{MAX_flt, MAX_flt, -MAX_flt, -MAX_flt};
+                for (int32 I = 0; I <= Columns; ++I)
+                    for (int32 J = 0; J <= Rows; ++J)
+                    {
+                        const FVec P = Point(I, J);
+                        Box = {FMath::Min(Box.X0, P.X), FMath::Min(Box.Z0, P.Z), FMath::Max(Box.X1, P.X), FMath::Max(Box.Z1, P.Z)};
+                    }
+                return Box;
+            }
+        };
+
         bool Passable(EdgeKind Kind) { return Kind == EdgeKind::Open || Kind == EdgeKind::Arch; }
 
         /** From the opening outwards: 60 % of the crossings are painted, 25 % only stripped, 15 % just begun. */
@@ -434,6 +484,7 @@ namespace FrontRoomsRenovation
         TArray<FMesh> Skins;
         TArray<FTransform> Slabs[int32(ESlab::Count)];
         TArray<FTool> Tools;
+        TArray<FScrap> Scraps;
         TArray<FArea> Taken;  // floor with something on it
         TArray<FBox2D> Uncarpeted;  // for BareFloor
 
@@ -898,7 +949,7 @@ namespace FrontRoomsRenovation
             const auto Lift = [&](float S, float Across)
             {
                 const float Q = (S - (Length - .10f)) / .10f;
-                return Curl <= 0.f || Q <= 0.f ? 0.f : Curl * Q * Q * (.35f + .65f * FMath::Clamp(Across / .03f, 0.f, 1.f));
+                return Curl <= 0.f || Q <= 0.f ? 0.f : Curl * Q * Q * FMath::Clamp(Across / .03f, 0.f, 1.f);
             };
             const auto Facing = [&](float S, float Across)
             {
@@ -947,7 +998,10 @@ namespace FrontRoomsRenovation
                 {
                     const float Width = FMath::Min(Dice.Range(.05f, .10f), Rest.Width * .5f);
                     const float U = Dice.Range(.01f, Rest.Width * .55f - Width * .2f);
-                    const float Y = Y1 - FMath::Max(Rest.At(U), Rest.At(U + Width)) + .006f;
+                    // It hangs from the patch along its whole width; where the patch is longer the strip lies on it.
+                    float Patch = MAX_flt;
+                    for (int32 I = 0; I <= 4; ++I) Patch = FMath::Min(Patch, Rest.At(U + Width * I / 4.f));
+                    const float Y = Y1 - Patch + .006f;
                     if (Y < Y1 - .02f && !NearDoor(Seam.At(U + Width * .5f, Y, 0.f), .35f))
                     {
                         const float Hanging = Dice.Range(.10f, .30f);
@@ -1264,12 +1318,12 @@ namespace FrontRoomsRenovation
                     const int32 K = Dice.Int(0, 4);
                     if (Face.DistanceOf(K) > 2) continue;
                     const FKit& Kit = Pick(Face.At(K), Dice, First);
-                    const float Half = Kit.Width * .5f;
+                    const float Half = Kit.Width * .5f, Reach = Half + Kit.Aside;
                     float U = K * Drop + Dice.Range(Half + .02f, Drop - Half - .02f);
-                    if (!OnWall(U - Half, U + Half) || !Clear(U - Half, U + Half))
+                    if (!OnWall(U - Reach, U + Reach) || !Clear(U - Half, U + Half))
                     {
                         // Slide it to the nearest spot on this wall that is a metre clear of every opening.
-                        TArray<float, TInlineAllocator<12>> Spots{WallHalf + .06f + Half, Cell - WallHalf - .06f - Half};
+                        TArray<float, TInlineAllocator<12>> Spots{WallHalf + .06f + Reach, Cell - WallHalf - .06f - Reach};
                         for (const FSpan& Opening : Face.KeepOut)
                         {
                             Spots.Add(Opening.From - 1.01f - Half);
@@ -1279,7 +1333,7 @@ namespace FrontRoomsRenovation
                         for (const float Spot : Spots)
                         {
                             const int32 At = FMath::FloorToInt32(Spot / Drop);
-                            if (At < 0 || At > 3 || Face.DistanceOf(At) > 2 || !OnWall(Spot - Half, Spot + Half) ||
+                            if (At < 0 || At > 3 || Face.DistanceOf(At) > 2 || !OnWall(Spot - Reach, Spot + Reach) ||
                                 !Clear(Spot - Half, Spot + Half) || FMath::Abs(Spot - U) >= Nearest) continue;
                             Nearest = FMath::Abs(Spot - U);
                             Found = Spot;
@@ -1291,8 +1345,12 @@ namespace FrontRoomsRenovation
                     const FVec P = Plane + E.Along * U + Normal * (Kit.Gap + Kit.Depth * .5f);
                     const float HalfX = (E.bNorth ? Kit.Width : Kit.Depth) * .5f + .04f, HalfZ = (E.bNorth ? Kit.Depth : Kit.Width) * .5f + .04f;
                     const FArea Space{P.X - HalfX, P.Z - HalfZ, P.X + HalfX, P.Z + HalfZ};
-                    if (Taken.ContainsByPredicate([&](const FArea& T) { return T.Touches(Space); }) || InDoorSweep(Space)) continue;
-                    Taken.Add(Space);
+                    const float AsideX = E.bNorth ? Kit.Aside : 0.f, AsideZ = E.bNorth ? 0.f : Kit.Aside;
+                    const FVec Ahead = Normal * Kit.Ahead;
+                    const FArea Whole{Space.X0 - AsideX + FMath::Min(0.f, Ahead.X), Space.Z0 - AsideZ + FMath::Min(0.f, Ahead.Z),
+                        Space.X1 + AsideX + FMath::Max(0.f, Ahead.X), Space.Z1 + AsideZ + FMath::Max(0.f, Ahead.Z)};
+                    if (Taken.ContainsByPredicate([&](const FArea& T) { return T.Touches(Whole); }) || InDoorSweep(Space)) continue;
+                    Taken.Add(Whole);
                     Tools.Add({Kit.Name, P, FMath::RadiansToDegrees(FMath::Atan2(Normal.X, Normal.Z)) + Dice.Range(-7.f, 7.f)});
                     Out.ToolSpace.push_back({Space.X0, Space.Z0, Space.X1, Space.Z1, 0.f, Kit.Height + .02f});
                     First = &Kit;
@@ -1311,7 +1369,13 @@ namespace FrontRoomsRenovation
                     // The bare slab beside a crossing lies lower than the carpet.
                     if (Face.KeepOut.ContainsByPredicate([&](const FSpan& O) { return FMath::Abs(O.To - O.From) < 1.e-4f && FMath::Abs(U - O.From) < .75f; })) continue;
                     const FVec P = Plane + E.Along * U + Normal * Dice.Range(.04f, .45f);
-                    if (!NearDoor(P, .12f)) Scrap(Into.Loose, P, Dice);
+                    if (NearDoor(P, .12f)) continue;
+                    FScrap Scrap = Torn(P, Dice);
+                    Scrap.Room = Face.Room;
+                    Scrap.Foot = Plane;
+                    Scrap.Along = E.Along;
+                    Scrap.KeepOff(Plane, Normal);
+                    Scraps.Add(Scrap);
                 }
             }
 
@@ -1330,7 +1394,7 @@ namespace FrontRoomsRenovation
                     const float Length = Dice.Range(.12f, .38f);
                     const float Lean = FMath::DegreesToRadians(Dice.Range(-2.f, 2.f));
                     constexpr float Width = .048f;
-                    const FVec Centre = Plane + E.Along * (U - FreshSide * .012f) + Up * (Y + Length * .5f) + Normal * TapeOff;
+                    const FVec Centre = Plane + E.Along * (U - FreshSide * .012f) + Up * (Y + Length * .5f) + Normal * (TapeOff + .0003f * I);
                     const FVec Run = (Up * FMath::Cos(Lean) + E.Along * FMath::Sin(Lean)) * (Length * .5f), Across = E.Along * (Width * .5f);
                     Into.Trim.Quad(EFinish::Tape, Centre - Run - Across, Centre - Run + Across, Centre + Run + Across, Centre + Run - Across,
                         Normal, {0.f, 0.f}, {Width, 0.f}, {Width, Length}, {0.f, Length});
@@ -1338,36 +1402,70 @@ namespace FrontRoomsRenovation
             }
         }
 
-        /** A torn piece of paper on the floor, one half curling up, either side out. */
-        static void Scrap(FMesh& Mesh, const FVec& P, FDice& Dice)
+        static FScrap Torn(const FVec& P, FDice& Dice)
         {
-            const float Width = Dice.Range(.06f, .20f);
-            const float Length = Dice.Range(.05f, .16f);
+            FScrap Scrap;
+            Scrap.At = P;
+            Scrap.Width = Dice.Range(.06f, .20f);
+            Scrap.Length = Dice.Range(.05f, .16f);
             const float Yaw = Dice.Range(0.f, UE_TWO_PI);
-            const FVec Ax(FMath::Cos(Yaw), 0.f, FMath::Sin(Yaw)), Az(-Ax.Z, 0.f, Ax.X);
-            const float Radius = Dice.Range(.025f, .08f);
-            const bool bFlip = Dice.Next() < .5f;
+            Scrap.Ax = FVec(FMath::Cos(Yaw), 0.f, FMath::Sin(Yaw));
+            Scrap.Az = FVec(-Scrap.Ax.Z, 0.f, Scrap.Ax.X);
+            Scrap.Radius = Dice.Range(.025f, .08f);
+            Scrap.bFlip = Dice.Next() < .5f;
             const float PrintU = Dice.Range(0.f, 3.f);
-            const FVector2f Print(PrintU, Dice.Range(.2f, 2.2f));
-            constexpr int32 Columns = 8, Rows = 3;
-            const auto Point = [&](int32 I, int32 J)
+            Scrap.Print = FVector2f(PrintU, Dice.Range(.2f, 2.2f));
+            return Scrap;
+        }
+
+        /** Once everything else stands there: a scrap lies beside it and beside the other scraps, not through them. */
+        void LayScraps()
+        {
+            for (FScrap& Scrap : Scraps)
             {
-                const float S = Width * I / Columns, Bend = Width * .55f, Angle = FMath::Max(0.f, S - Bend) / Radius;
-                const float X = S <= Bend ? S : Bend + Radius * FMath::Sin(Angle), Y = S <= Bend ? 0.f : Radius * (1.f - FMath::Cos(Angle));
-                return P + Ax * (X - Width * .4f) + Az * (Length * J / Rows - Length * .5f) + Up * (.0012f + Y + .002f * FMath::Sin(I * 1.7f + J));
-            };
-            const auto Uv = [&](int32 I, int32 J) { return Print + FVector2f(Width * I / Columns, Length * J / Rows); };
-            for (int32 I = 0; I < Columns; ++I)
-                for (int32 J = 0; J < Rows; ++J)
+                const FVec Found = Scrap.At;
+                for (const float Slide : {0.f, .1f, -.1f, .2f, -.2f, .3f, -.3f})
                 {
-                    const FVec A = Point(I, J), B = Point(I + 1, J), C = Point(I + 1, J + 1), D = Point(I, J + 1);
-                    FVec Normal = ((D - A) ^ (B - A)).GetSafeNormal(1.e-12f);
-                    if (Normal.Y < 0.f) Normal = -Normal;
-                    const FVec Under = Normal * .0003f;
-                    Mesh.Quad(bFlip ? EFinish::Backing : EFinish::Scrap, A, B, C, D, Normal, Uv(I, J), Uv(I + 1, J), Uv(I + 1, J + 1), Uv(I, J + 1));
-                    Mesh.Quad(bFlip ? EFinish::Scrap : EFinish::Backing, A - Under, B - Under, C - Under, D - Under, -Normal,
-                        Uv(I, J), Uv(I + 1, J), Uv(I + 1, J + 1), Uv(I, J + 1));
+                    Scrap.At = Found + Scrap.Along * Slide;
+                    Scrap.KeepInCell();
+                    const FArea Space = Scrap.Space();
+                    const FBox2D Below(FVector2D(Space.Z0, Space.X0) * 100., FVector2D(Space.Z1, Space.X1) * 100.);
+                    if (Taken.ContainsByPredicate([&](const FArea& Other) { return Other.Touches(Space); }) ||
+                        Uncarpeted.ContainsByPredicate([&](const FBox2D& Bare) { return Bare.Intersect(Below); }) || InDoorSweep(Space)) continue;
+                    Taken.Add(Space);
+                    Lay(At(Scrap.Room).Loose, Scrap);
+                    break;
                 }
+            }
+            Scraps.Reset();
+        }
+
+        static void Lay(FMesh& Mesh, const FScrap& Scrap)
+        {
+            constexpr int32 Columns = FScrap::Columns, Rows = FScrap::Rows;
+            // Each corner has one normal for all the cells round it; flat cells showed as a chequered sheet. It turns over with the curl, or
+            // the two sides of the paper would change places at the crest.
+            for (const bool bUnder : {false, true})
+            {
+                const int32 First = Mesh.Vertices.Num();
+                for (int32 I = 0; I <= Columns; ++I)
+                    for (int32 J = 0; J <= Rows; ++J)
+                    {
+                        const FVec Side = Scrap.Point(FMath::Min(I + 1, Columns), J) - Scrap.Point(FMath::Max(I - 1, 0), J);
+                        const FVec Rise = Scrap.Point(I, FMath::Min(J + 1, Rows)) - Scrap.Point(I, FMath::Max(J - 1, 0));
+                        const FVec Normal = (Rise ^ Side).GetSafeNormal(1.e-12f);
+                        Mesh.Vertices.Add({Scrap.Point(I, J) - Normal * (bUnder ? .0003f : 0.f), bUnder ? -Normal : Normal,
+                            Scrap.Print + FVector2f(Scrap.Width * I / Columns, Scrap.Length * J / Rows), Side.GetSafeNormal(1.e-12f), -Scrap.Az});
+                    }
+                const EFinish Finish = Scrap.bFlip != bUnder ? EFinish::Backing : EFinish::Scrap;
+                const auto Corner = [First](int32 I, int32 J) { return First + I * (Rows + 1) + J; };
+                for (int32 I = 0; I < Columns; ++I)
+                    for (int32 J = 0; J < Rows; ++J)
+                    {
+                        Mesh.Triangle(Finish, Corner(I, J), Corner(I + 1, J), Corner(I + 1, J + 1));
+                        Mesh.Triangle(Finish, Corner(I, J), Corner(I + 1, J + 1), Corner(I, J + 1));
+                    }
+            }
         }
 
         // ---------- floor and ceiling of a crossing cell ----------
@@ -1500,7 +1598,16 @@ namespace FrontRoomsRenovation
                     const FVec Centre = Line + Run * Along + In * Dice.Range(.56f, .64f);
                     const float Size = Dice.Range(2.f, 12.f);
                     const float Yaw = Size * (Dice.Next() < .5f ? -1.f : 1.f);
-                    if (!NearDoor(Centre, .43f)) CarpetTile(Into.Loose, Centre - Up * .0012f, Yaw + Turn, Up ^ In, -1.1f);
+                    constexpr float Around = .36f;
+                    const FArea InChunk{Centre.X - Around, Centre.Z - Around, Centre.X + Around, Centre.Z + Around};
+                    const FArea InCell{InChunk.X0 - Local.X, InChunk.Z0 - Local.Z, InChunk.X1 - Local.X, InChunk.Z1 - Local.Z};
+                    if (!NearDoor(Centre, .43f) && !Stacks.ContainsByPredicate([&](const FArea& Other) { return Other.Touches(InCell); }) &&
+                        !Taken.ContainsByPredicate([&](const FArea& Other) { return Other.Touches(InChunk); }))
+                    {
+                        CarpetTile(Into.Loose, Centre - Up * .0012f, Yaw + Turn, Up ^ In, -1.1f);
+                        Stacks.Add(InCell);
+                        Taken.Add(InChunk);
+                    }
                 }
                 if (Stack <= 0 || Furnished(P)) continue;
                 TArray<FVector2f, TInlineAllocator<2>> Spots;  // along the line, into the cell
@@ -1670,13 +1777,17 @@ namespace FrontRoomsRenovation
             TArray<FArea, TInlineAllocator<6>> Layers;
             for (const FArea& N : New) Layers.Add({N.X0, N.Z0, N.X1, N.Z1, 1});
             Layers.Append(Rings);
+            for (const FArea& N : New)
+                for (const FArea& Ring : Rings)
+                    if (N.Touches(Ring, Slack))
+                        Layers.Add({FMath::Max(N.X0, Ring.X0), FMath::Max(N.Z0, Ring.Z0), FMath::Min(N.X1, Ring.X1), FMath::Min(N.Z1, Ring.Z1), 4});
             Layers.Append(Holes);
             constexpr float Board = .016f;
             for (const FArea& A : Paint({0.f, 0.f, Cell, Cell, 0}, Layers))
             {
                 if (A.Kind == 3) continue;
-                const float Thick = A.Kind == 2 ? Board : CeilingSlab;
-                AddSlab(A.Kind == 1 ? ESlab::NewCeiling : ESlab::Ceiling, Local + A.Middle(Height + Thick * .5f), A.Size(Thick));
+                const float Thick = A.Kind == 2 || A.Kind == 4 ? Board : CeilingSlab;
+                AddSlab(A.Kind == 1 || A.Kind == 4 ? ESlab::NewCeiling : ESlab::Ceiling, Local + A.Middle(Height + Thick * .5f), A.Size(Thick));
             }
 
             // A dark space above the thin tiles round each hole.
@@ -1694,7 +1805,7 @@ namespace FrontRoomsRenovation
             for (const FArea& H : Holes)
             {
                 constexpr float Edge = WallHalf + .03f, Web = .004f, Rise = .038f;
-                const float Y = Height + Rise * .5f, Width = H.X1 - H.X0 + .024f, Depth = H.Z1 - H.Z0 + .024f;
+                const float Y = Height + .001f + Rise * .5f, Width = H.X1 - H.X0 + .024f, Depth = H.Z1 - H.Z0 + .024f;
                 if (H.X0 > Edge) Into.Loose.Box(EFinish::TBar, Local + FVec(H.X0 - .012f, Y, H.MidZ()), FVec(Web, Rise, Depth));
                 if (H.X1 < Cell - Edge) Into.Loose.Box(EFinish::TBar, Local + FVec(H.X1 + .012f, Y, H.MidZ()), FVec(Web, Rise, Depth));
                 if (H.Z0 > Edge) Into.Loose.Box(EFinish::TBar, Local + FVec(H.MidX(), Y, H.Z0 - .012f), FVec(Width, Rise, Web));
@@ -1704,15 +1815,20 @@ namespace FrontRoomsRenovation
             const FArea &Gap = Holes[0], &Space = Rings[0];
             constexpr float DuctHeight = .18f;
             const float DuctY = Height + Board + .03f + DuctHeight * .5f;
-            if (!(Gap.X1 - Gap.X0 > Gap.Z1 - Gap.Z0))
+            const bool bDuctAlongX = !(Gap.X1 - Gap.X0 > Gap.Z1 - Gap.Z0);
+            if (bDuctAlongX)
                 Into.Loose.Box(EFinish::Metal, Local + FVec(Space.MidX(), DuctY, FMath::Lerp(Gap.Z0, Gap.Z1, Dice.Range(.15f, .35f))),
                     FVec(Space.X1 - Space.X0 - .01f, DuctHeight, .30f));
             else
                 Into.Loose.Box(EFinish::Metal, Local + FVec(FMath::Lerp(Gap.X0, Gap.X1, Dice.Range(.65f, .85f)), DuctY, Space.MidZ()),
                     FVec(.2f, DuctHeight, Space.Z1 - Space.Z0 - .01f));
-            const FVec CableA = Local + FVec(Gap.X0 + .05f, Height + .14f, FMath::Lerp(Gap.Z0, Gap.Z1, .3f));
-            const FVec CableB = Local + FVec(Gap.X1 - .05f, Height + .16f, FMath::Lerp(Gap.Z0, Gap.Z1, .7f));
-            Cable(Into.Loose, CableA, CableB, .15f + Dice.Range(.10f, .22f), .0045f, bReduced ? 10 : 28, bReduced ? 4 : 8);
+            // Beside the duct. Both ends run on above the thin tiles, high enough to clear the webs.
+            constexpr float Past = .10f, Above = .245f;
+            const FVec CableA = Local + (bDuctAlongX ? FVec(Gap.X0 - Past, Height + Above, FMath::Lerp(Gap.Z0, Gap.Z1, .92f)) :
+                FVec(Gap.X0 + .05f, Height + Above, Gap.Z0 - Past));
+            const FVec CableB = Local + (bDuctAlongX ? FVec(Gap.X1 + Past, Height + Above, FMath::Lerp(Gap.Z0, Gap.Z1, .72f)) :
+                FVec(Gap.X0 + .20f, Height + Above, Gap.Z1 + Past));
+            Cable(Into.Loose, CableA, CableB, .17f + .9f * Dice.Range(.10f, .22f), .0045f, bReduced ? 10 : 28, bReduced ? 4 : 8);
             if (!Askew) return;
             const float Lift = Dice.Range(.03f, .07f);
             const bool bHingeLow = Dice.Next() < .5f;
@@ -1821,12 +1937,13 @@ namespace FrontRoomsRenovation
         TRACE_CPUPROFILER_EVENT_SCOPE(FrontRoomsRenovation_LoadArt);
         for (const TCHAR* Name : FinishNames) if (Name) LoadFinish(Name);
         for (const ESlab Kind : {ESlab::Bare, ESlab::NewCeiling}) SlabSurface(Kind);
-        for (const FKit* Kit : Kits) LoadKit(Kit->Name);
+        for (const FKit* Kit : Kits) FrontRoomsPropForms::Warm(LoadKit(Kit->Name));
     }
 
     int32 FBuilder::BuildParts(UMaterialInterface* Paper, UMaterialInterface* Carpet)
     {
         TRACE_CPUPROFILER_EVENT_SCOPE(FrontRoomsRenovation_BuildParts);
+        Work->LayScraps();
         TArray<FWork::FJob>& Jobs = Work->Jobs;
         // A wall's new finish has to light the room like a wall.
         for (const FMesh& Skin : Work->Skins) Jobs.Add({&Skin, TEXT("FrontRooms.Renovation.Wall"), false, true, false});
@@ -1882,8 +1999,9 @@ namespace FrontRoomsRenovation
         if (!Mesh) return nullptr;
         auto* Part = NewObject<UStaticMeshComponent>(&Owner, NAME_None, RF_Transient);
         Place(Part, TEXT("FrontRooms.Renovation.Tool"));
-        Part->SetStaticMesh(Mesh);
-        Part->SetRelativeLocationAndRotation(RelativeOffset + FVector(Axes(Tool.At)) * 100., FRotator(0., Tool.Yaw, 0.));
+        const FVector At = RelativeOffset + FVector(Axes(Tool.At)) * 100.;
+        Part->SetStaticMesh(FrontRoomsPropForms::At(Mesh, FrontRoomsPropForms::InMap(ChunkRoot, At)));
+        Part->SetRelativeLocationAndRotation(At, FRotator(0., Tool.Yaw, 0.));
         Part->RegisterComponent();
         return Part;
     }
