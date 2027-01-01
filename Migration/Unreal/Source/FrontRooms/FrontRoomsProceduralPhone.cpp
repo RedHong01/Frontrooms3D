@@ -211,7 +211,7 @@ void AFrontRoomsProceduralWorld::FileReadStationPlan()
     Route.Add(Point(Layout->e1In));
     Route.Add(Point(Layout->e1Out));
     Phone->StoreStationPlan(Opening->Floor, ExitInteraction->HasFloorKeyRule() && !ExitInteraction->IsUnlocked(),
-        MakeArrayView(Map), MakeArrayView(Route), Reader, false);
+        MakeArrayView(Map), MakeArrayView(Route), Reader, false, Opening->Floor == 1);
     Phone->AddMapMark(Opening->Floor, EFrontRoomsPhoneMapMark::Station, Room);
 }
 

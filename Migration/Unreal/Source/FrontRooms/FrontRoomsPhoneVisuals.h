@@ -45,6 +45,12 @@ struct FFrontRoomsPhoneLcdFrame
     FString Language;
     bool bTouchPalette = false;
     int32 MapBearing = INDEX_NONE;
+    /** The arrow keeps its place among the marks of its room and is not drawn. */
+    bool bMapArrowOff = false;
+    /** The map's legend: none of it, the one row whose turn it is, or all LegendRows. */
+    int32 MapLegend = INDEX_NONE;
+    /** PHONE MAP ARROW is on: the legend shows the arrow in its lit room. */
+    bool bLegendArrow = true;
     int32 ArmedStamp = INDEX_NONE;
     TOptional<FVector2D> MapPan;
     TOptional<FIntPoint> PointerDot;
@@ -121,6 +127,8 @@ public:
     bool CanUsePhysicalRecords() const;
 #if WITH_DEV_AUTOMATION_TESTS
     EFrontRoomsPhonePage PageForInputTest() const { return CurrentPage; }
+    /** What of the map's legend the last raised picture held, as the frame has it. */
+    int32 LegendForTest() const { return LastRaisedLcd ? LastRaisedLcd->MapLegend : INDEX_NONE; }
 #endif
     bool HandleRecordStep(int32 Direction, frontrooms::migration::phone_hints::Device Device = frontrooms::migration::phone_hints::Device::None);
     bool HandleRecordPageStep(int32 Direction, frontrooms::migration::phone_hints::Device Device = frontrooms::migration::phone_hints::Device::None);
@@ -146,6 +154,7 @@ public:
     void CancelPhoneScreenTouch();
     bool IsPhonePointerActive() const { return bPointerActive; }
     void SetSteadyLowBatteryWarning(bool bSteady) { bSteadyWarning = bSteady; }
+    void SetPlayerLost(bool bLost) { bPlayerLost = bLost; }
     bool IsReaderOpen() const { return !ReaderId.IsEmpty(); }
     bool HasAuthoredAssets() const;
     bool IsShowingHeld() const;
@@ -157,6 +166,7 @@ protected:
 
 private:
     friend class FFrontRoomsPhonePadNavigationTest;
+    friend class FFrontRoomsPhoneMapFingerTest;
     bool TickRecordPad(bool bUp, bool bDown, double Now);
 
     UPROPERTY()
@@ -260,11 +270,14 @@ private:
     int32 WarningFrames = 0;
     bool bSteadyWarning = false;
     bool bWasRaised = false;
+    uint64 LegendFrame = 0;
+    bool bLegendDrawn = false;
+    bool bPlayerLost = false;
 
     UStaticMeshComponent* MakeMesh(UStaticMesh* Mesh, USceneComponent* Parent, bool bFirstPerson) const;
     UWidgetComponent* MakeScreen(UStaticMeshComponent* Body, APlayerController* Player, bool bFirstPerson) const;
     void UpdateHeld(UFrontRoomsPlayerPhoneComponent& Phone, UCameraComponent& Camera, APlayerController& Player,
-        bool bVisible, bool bDark, int32 Floor, const FrontRoomsPhoneLcdOptics::FScreenEffects& Effects,
+        bool bVisible, bool bDark, int32 Floor, int32 Legend, const FrontRoomsPhoneLcdOptics::FScreenEffects& Effects,
         const frontrooms::migration::phoneEvents::Frame& Events);
     void UpdateDock(const UFrontRoomsPlayerPhoneComponent& Phone, APlayerController* Player, bool bDark,
         const FrontRoomsPhoneLcdOptics::FScreenEffects& Effects);
@@ -278,7 +291,10 @@ private:
     bool CanUseRecords() const;
     int32 MapFloor() const { return ViewedFloor > 0 ? ViewedFloor : LiveFloor; }
     bool HasPhoneWarning() const;
-    TOptional<FFrontRoomsPhoneMapLayout> MapLayout() const;
+    /** The map as the glass shows it now, for the finger and the pointer: the frame that asks for it, and where it stands. */
+    FFrontRoomsPhoneLcdFrame MapFrame() const;
+    std::optional<frontrooms::migration::phone_map::View> MapOnGlass() const;
+    int32 StepMapLegend(APlayerController* Player, bool bShowHeld);
     FFrontRoomsPhoneScreenLayout ScreenLayout;
     FString ScreenLanguage;
     FPointerHit HitPhonePointer() const { return HitPhonePointer(Pointer); }

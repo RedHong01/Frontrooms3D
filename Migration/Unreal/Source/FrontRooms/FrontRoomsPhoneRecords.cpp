@@ -3,6 +3,26 @@
 
 #include "Algo/Reverse.h"
 
+void FFrontRoomsPhoneFloorRecord::PutCell(const FFrontRoomsPhoneMapCell& Cell)
+{
+    const auto* Old = Cells.Find(Cell.Cell);
+    if (!Old || Old->Room != Cell.Room)
+    {
+        RemoveCell(Cell.Cell);
+        RoomCells.FindOrAdd(Cell.Room).Add(Cell.Cell);
+    }
+    Cells.Add(Cell.Cell, Cell);
+}
+
+void FFrontRoomsPhoneFloorRecord::RemoveCell(FIntPoint Cell)
+{
+    FFrontRoomsPhoneMapCell Old;
+    if (!Cells.RemoveAndCopyValue(Cell, Old)) return;
+    auto& Room = RoomCells.FindChecked(Old.Room);
+    Room.RemoveSingle(Cell);
+    if (Room.IsEmpty()) RoomCells.Remove(Old.Room);
+}
+
 void FFrontRoomsPhoneRecords::Clear()
 {
     Floors.Reset();
@@ -22,7 +42,7 @@ FName FFrontRoomsPhoneRecords::StairDoorCondition(int32 Floor)
 }
 
 void FFrontRoomsPhoneRecords::StoreStationPlan(int32 Floor, bool bExitLocked, TConstArrayView<FFrontRoomsPhoneMapCell> Cells,
-    TConstArrayView<FIntPoint> Route, TOptional<FIntPoint> YouAreHere, bool bFileDocument)
+    TConstArrayView<FIntPoint> Route, TOptional<FIntPoint> YouAreHere, bool bFileDocument, bool bStored)
 {
     if (Floor < 1) return;
     FFrontRoomsPhoneMapPlan Plan;
@@ -31,6 +51,7 @@ void FFrontRoomsPhoneRecords::StoreStationPlan(int32 Floor, bool bExitLocked, TC
     Plan.Route.Append(Route.GetData(), Route.Num());
     Plan.YouAreHere = YouAreHere;
     Plan.bRouteContinues = true;
+    Plan.bStored = bStored;
     if (!Cells.IsEmpty()) Plan.StationRoom = Cells[0].Room;
     StoreMapPlan(MoveTemp(Plan));
     if (bFileDocument) FileStationPlan(Floor, bExitLocked);
@@ -72,14 +93,18 @@ void FFrontRoomsPhoneRecords::StoreMapPlan(FFrontRoomsPhoneMapPlan Plan)
     for (const FFrontRoomsPhoneMapCell& Cell : Plan.Cells)
     {
         Record.PlanCells.Add(Cell.Cell, Cell);
-        if (!Record.WalkedCells.Contains(Cell.Cell)) Record.Cells.Add(Cell.Cell, Cell);
+        if (!Record.WalkedCells.Contains(Cell.Cell)) Record.PutCell(Cell);
     }
     if (!Plan.Route.IsEmpty())
     {
         Record.Route = MoveTemp(Plan.Route);
         Record.bRouteContinues = Plan.bRouteContinues;
     }
-    if (Plan.YouAreHere.IsSet()) Record.YouAreHere = Plan.YouAreHere;
+    if (Plan.YouAreHere.IsSet())
+    {
+        Record.YouAreHere = Plan.YouAreHere;
+        Record.bStoredByTerminal = Plan.bStored;
+    }
     for (FIntPoint Cell : Plan.Exits) Record.Exits.AddUnique(Cell);
     for (FIntPoint Cell : Plan.Stairs) Record.Stairs.AddUnique(Cell);
     if (Plan.StationRoom.IsSet()) Record.Marks.AddUnique({ EFrontRoomsPhoneMapMark::Station, *Plan.StationRoom });
@@ -135,7 +160,7 @@ void FFrontRoomsPhoneRecords::WalkMapCell(int32 Number, const FFrontRoomsPhoneMa
     bool bChanged = RememberRoom(Record, Cell.Room, Cell.Cell, RoomName);
     if (!Old || *Old != Cell || !Record.WalkedCells.Contains(Cell.Cell))
     {
-        Record.Cells.Add(Cell.Cell, Cell);
+        Record.PutCell(Cell);
         Record.WalkedCells.Add(Cell.Cell);
         bChanged = true;
     }
@@ -147,6 +172,7 @@ bool FFrontRoomsPhoneRecords::RememberRoom(FFrontRoomsPhoneFloorRecord& Record, 
     bool bChanged = !Record.Current.IsSet() || *Record.Current != At || !Record.CurrentRoom.IsSet() || *Record.CurrentRoom != Room;
     Record.Current = At;
     Record.CurrentRoom = Room;
+    Record.WalkedRooms.Add(Room);
     if (const FString* Previous = Record.RoomNames.Find(Room); !Name.IsEmpty() && (!Previous || *Previous != Name))
     {
         Record.RoomNames.Add(Room, Name);
@@ -170,29 +196,23 @@ void FFrontRoomsPhoneRecords::EnterMapRoom(int32 Floor, FIntPoint Room, FIntPoin
     bool bChanged = RememberRoom(Record, Room, At, Name);
     if (!Cells.IsEmpty())
     {
+        // A changed room reveals only its new geometry. Restore paper evidence for cells it relinquished.
         TSet<FIntPoint> Here;
+        for (const FFrontRoomsPhoneMapCell& Cell : Cells) Here.Add(Cell.Cell);
+        for (const FIntPoint Cell : TArray<FIntPoint>(Record.RoomCells.FindRef(Room)))
+        {
+            if (Here.Contains(Cell) || Record.WalkedCells.Remove(Cell) == 0) continue;
+            if (const auto* Plan = Record.PlanCells.Find(Cell)) Record.PutCell(*Plan);
+            else Record.RemoveCell(Cell);
+            bChanged = true;
+        }
         for (FFrontRoomsPhoneMapCell Cell : Cells)
         {
             Cell.Room = Room;
-            Here.Add(Cell.Cell);
             const FFrontRoomsPhoneMapCell* Previous = Record.Cells.Find(Cell.Cell);
-            if (!Previous || *Previous != Cell || !Record.WalkedCells.Contains(Cell.Cell))
-            {
-                Record.WalkedCells.Add(Cell.Cell);
-                Record.Cells.Add(Cell.Cell, Cell);
-                bChanged = true;
-            }
-        }
-
-        // A changed room reveals only its new geometry. Restore paper evidence for cells it relinquished.
-        for (auto It = Record.WalkedCells.CreateIterator(); It; ++It)
-        {
-            const FIntPoint Cell = *It;
-            const auto* Visible = Record.Cells.Find(Cell);
-            if (!Visible || Visible->Room != Room || Here.Contains(Cell)) continue;
-            It.RemoveCurrent();
-            if (const auto* Plan = Record.PlanCells.Find(Cell)) Record.Cells.Add(Cell, *Plan);
-            else Record.Cells.Remove(Cell);
+            if (Previous && *Previous == Cell && Record.WalkedCells.Contains(Cell.Cell)) continue;
+            Record.WalkedCells.Add(Cell.Cell);
+            Record.PutCell(Cell);
             bChanged = true;
         }
     }
@@ -204,16 +224,7 @@ bool FFrontRoomsPhoneRecords::ToggleMapStamp(int32 Floor, FIntPoint Room, EFront
     FFrontRoomsPhoneFloorRecord* Record = Floors.Find(Floor);
     const uint8 Index = static_cast<uint8>(Stamp);
     if (!Record || Index > static_cast<uint8>(EFrontRoomsPhoneMapStamp::Question)) return false;
-    bool bKnown = false;
-    for (const auto& Pair : Record->Cells)
-    {
-        if (Pair.Value.Room == Room)
-        {
-            bKnown = true;
-            break;
-        }
-    }
-    if (!bKnown) return false;
+    if (!Record->RoomCells.Contains(Room)) return false;
     uint8& Mask = Record->Stamps.FindOrAdd(Room);
     Mask ^= static_cast<uint8>(1 << Index);
     if (Mask == 0) Record->Stamps.Remove(Room);

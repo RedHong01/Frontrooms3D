@@ -2317,6 +2317,7 @@ void AFrontRoomsProceduralPreviewCharacter::Tick(float DeltaSeconds)
         (GetController() && GetController()->IsMoveInputIgnored());
     const float MovementDt = bSetAside && Dt <= 0.f ? FMath::Min(RealDt, .25f) : Dt;
     AdvanceAuthoredMovement(MovementDt, Phone->ShouldSlowWorldInput(), bWorldInputHeld, bHeld);
+    PhoneVisuals->SetPlayerLost(Runtime->GetLostHelp() && Runtime->GetLostHelp()->LostStage() >= 1);
     PhoneVisuals->RefreshPhone(Phone, FrontRoomsCamera, Player, !bReadingPlan && !bReadingCharger, false, Runtime->GetOpeningFloor(),
         FrontRoomsProceduralLighting::GetReduceFlashing());
     const bool bEffectiveSprint = bSprinting && !Phone->ShouldSlowWorldInput();

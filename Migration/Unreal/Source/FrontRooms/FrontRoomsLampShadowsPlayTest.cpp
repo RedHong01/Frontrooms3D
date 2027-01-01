@@ -35,9 +35,16 @@ namespace FrontRoomsLampShadowsTest
     private:
         bool Run(const FGame& Game) override
         {
+            if (!bAmongLamps)
+            {
+                bAmongLamps = StandAmongLamps(Game);
+                Wait(90);
+                return false;
+            }
             switch (Stage)
             {
                 case 0:
+                    if (!Settled()) return false;
                     PickLevel(TEXT("3 1"));
                     return false;
                 case 1:
@@ -193,6 +200,7 @@ namespace FrontRoomsLampShadowsTest
         int32 Bright = 0;
         TWeakObjectPtr<AStaticMeshActor> Box, EarlyBox;
         TWeakObjectPtr<ASpotLight> Hanging;
+        bool bAmongLamps = false;
     };
 }
 

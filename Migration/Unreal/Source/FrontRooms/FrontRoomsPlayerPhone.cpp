@@ -535,9 +535,9 @@ void UFrontRoomsPlayerPhoneComponent::SetRecordFloor(int32 Floor)
 
 void UFrontRoomsPlayerPhoneComponent::StoreStationPlan(int32 Floor, bool bExitLocked,
     TConstArrayView<FFrontRoomsPhoneMapCell> Cells, TConstArrayView<FIntPoint> Route, TOptional<FIntPoint> YouAreHere,
-    bool bFileDocument)
+    bool bFileDocument, bool bStored)
 {
-    if (bActive && CanMutate()) Records.StoreStationPlan(Floor, bExitLocked, Cells, Route, YouAreHere, bFileDocument);
+    if (bActive && CanMutate()) Records.StoreStationPlan(Floor, bExitLocked, Cells, Route, YouAreHere, bFileDocument, bStored);
 }
 
 void UFrontRoomsPlayerPhoneComponent::FileStationPlan(int32 Floor, bool bExitLocked)

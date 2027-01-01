@@ -49,6 +49,7 @@ public static partial class FrontRoomsUnrealRuleGoldens
                 case "records": ExportRecords(); break;
                 case "room": ExportRoom(); break;
                 case "pages": ExportPages(); break;
+                case "phonemap": ExportPhoneMap(); break;
 #endif
                 // The full chunks, -frontRoomsExportSeeds and the exporter's other arguments: what to read when a digest differs.
                 case "chunks": FrontRoomsUnrealChunkExporter.ExportGoldenChunksCommandLine(); break;

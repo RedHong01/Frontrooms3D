@@ -6,6 +6,7 @@
 #include "FrontRoomsDesktopSettingsRows.h"
 #include "FrontRoomsProceduralWorld.h"
 
+#include "Components/LocalLightComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
@@ -140,7 +141,7 @@ namespace FrontRoomsSettingsTest
 
         /** Waits a few frames after the last stage, so that the game has seen what it did. */
         bool Settled(int32 Count = 5) { return ++Frames > Count; }
-        void Wait() { Frames = 0; }
+        void Wait(int32 More = 0) { Frames = -More; }
         void Next()
         {
             ++Stage;
@@ -181,6 +182,17 @@ namespace FrontRoomsSettingsTest
         APawn* const Pawn = Game.Player->GetPawn();
         Pawn->SetActorLocation(FVector(Lamp.X + 60., Lamp.Y, Pawn->GetActorLocation().Z), false, nullptr, ETeleportType::TeleportPhysics);
         Game.Player->SetControlRotation((Lamp - Pawn->GetPawnViewLocation()).Rotation());
+    }
+
+    /**
+     * Puts the player among lamps of the maze that burn. A run begins behind the entrance, and the lamps round it wait for its doors,
+     * so there is none near. False until one burns. Those on this side of the doors then take a second to come up.
+     */
+    inline bool StandAmongLamps(const FGame& Game)
+    {
+        const auto Lamps = BurningLamps<ULocalLightComponent>(Game);
+        if (!Lamps.IsEmpty()) StandUnder(Game, Lamps[0]->GetComponentLocation());
+        return !Lamps.IsEmpty();
     }
 
     inline void PressInSheet(FKey Key)

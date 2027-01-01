@@ -94,4 +94,3 @@ NEEDS STAIR KEY	TREPPENSCHLÜSSEL NÖTIG
 3.2 MPX	3.2 MPX
 SOFTEST	AM WEICHSTEN
 SHARPEST	AM SCHÄRFSTEN
-Adds an arrow to your room on the phone's map, showing which way you face. An assist; off by default.	Zeichnet auf der Karte des Telefons einen Pfeil in deinen Raum, der deine Blickrichtung zeigt. Eine Hilfe; standardmäßig aus.

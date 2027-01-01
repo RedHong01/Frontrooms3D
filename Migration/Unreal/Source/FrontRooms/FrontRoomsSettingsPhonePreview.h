@@ -18,7 +18,7 @@ namespace FrontRoomsSettingsPhonePreview
         ESubject Subject = ESubject::Screen;
         int32 TextPercent = 100;
         bool bDark = false;
-        bool bMapArrow = false;
+        bool bMapArrow = true;
         bool bUseRaisedBody = false;
     };
 

@@ -88,7 +88,7 @@ namespace
 
         static constexpr const TCHAR* Taught = TEXT("FrontRooms.Touch.Taught");
         static constexpr const TCHAR* Flags[] = {TEXT("PhoneKeys"), TEXT("PhonePad"), TEXT("PhoneEdge"), TEXT("PhoneAside"),
-            TEXT("PhoneBackKeys"), TEXT("PhoneBackPad")};
+            TEXT("PhoneBackKeys"), TEXT("PhoneBackPad"), TEXT("PhoneLegend")};
 
         FAutomationTestBase& Test;
         FrontRoomsViewportAudit::FFrame Audit;
@@ -227,6 +227,31 @@ namespace
             });
         }
 
+        // The names of the map's signs, on a map that is up.
+        void Legend(const TCHAR* Name, bool bStands)
+        {
+            Add(Name, [this, Name, bStands](float Seconds)
+            {
+                if (Seconds < .3f) return false;
+                const auto* Handset = Player->GetPawn()->FindComponentByClass<UFrontRoomsPhoneVisualsComponent>();
+                return Test.TestTrue(Name, Handset && Phone->IsRaised() && (Handset->LegendForTest() != INDEX_NONE) == bStands);
+            });
+        }
+
+        // In the settings, which stop the phone's own frames while it stays up.
+        void SwitchHints(const TCHAR* Name, bool bOn)
+        {
+            Add(Name, [this, bOn](float Seconds)
+            {
+                if (!bSent) Mode->ToggleCampaignPause(*Player);
+                bSent = true;
+                if (Seconds < .5f || !Mode->IsCampaignPaused()) return false;
+                Hints->SetPhoneHintsEnabled(bOn);
+                Mode->ToggleCampaignPause(*Player);
+                return true;
+            });
+        }
+
         void Plan()
         {
             const FKey Tab = EKeys::Tab, Shoulder = EKeys::Gamepad_RightShoulder;
@@ -244,6 +269,7 @@ namespace
                 return Phone->GetPose() == EFrontRoomsPhonePose::Up;
             });
             Nothing(TEXT("The raised phone has no line at the edge"), false, .5f);
+            Legend(TEXT("A new player's first map names its signs"), true);
             Count(TEXT("The game's own raise teaches nobody the key"), false, 0);
 
             Finger(TEXT("put it away"), Tab, EFinger::Tap, false);
@@ -319,6 +345,13 @@ namespace
             });
             Comes(TEXT("PHONE HINTS on gives it back"), TEXT("phone-back-hints-on"), true, false, true);
             Count(TEXT("The raises are counted from 0 again"), false, 0);
+
+            Finger(TEXT("raise it for the map"), Tab, EFinger::Tap, true);
+            Legend(TEXT("With PHONE HINTS on the map has its legend"), true);
+            SwitchHints(TEXT("PHONE HINTS off in the settings"), false);
+            Legend(TEXT("The map that is up has lost it"), false);
+            SwitchHints(TEXT("PHONE HINTS on in the settings"), true);
+            Legend(TEXT("And has it again"), true);
         }
     };
 }

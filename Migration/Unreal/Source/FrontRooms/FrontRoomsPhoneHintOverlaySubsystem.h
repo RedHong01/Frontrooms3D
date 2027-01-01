@@ -31,6 +31,8 @@ public:
 
     bool PhoneHintsOn() const;
     void SetPhoneHintsEnabled(bool bEnabled);
+    /** The map's legend for this frame's picture: INDEX_NONE, one row, or LegendRows for all of it. */
+    int32 StepMapLegend(bool bMapUp, bool bDrawn, float Delta, int32 TypeScale);
     frontrooms::migration::phone_touch_cues::Chrome StepTouchPhoneCues(
         frontrooms::migration::phone_touch_cues::State& State,
         const frontrooms::migration::phone_touch_cues::Frame& Frame);
@@ -63,6 +65,7 @@ private:
     void SaveTouchLearningToCache();
     void SaveStickLearningToCache();
     void SaveBackLearningToCache();
+    void SaveMapLegendToCache();
     void CountOwnRaise(const AFrontRoomsCampaignController& Player);
     bool HasUnlearnedHardwareHints(bool bTouchMode) const;
     void HintUsed(EDevice Device, EHint Hint);
@@ -88,6 +91,8 @@ private:
     FBackState BackState;
     FBackLearning BackLearning;
     frontrooms::migration::phone_hints::BackCounts CachedBackLearning;
+    frontrooms::migration::phone_hints::MapLegend MapLegend;
+    float CachedMapLegend = 0.f;
     frontrooms::migration::phone_hints::MouseTravel Mouse;
     bool bTouchLearningNeedsFlush = false;
     EDevice LastDevice = EDevice::None;

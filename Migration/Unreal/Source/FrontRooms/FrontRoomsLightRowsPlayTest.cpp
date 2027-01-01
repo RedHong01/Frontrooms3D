@@ -64,7 +64,13 @@ namespace FrontRoomsLightRowsTest
 
         bool Run(const FGame& Game) override
         {
-            if (!Settled(20)) return false;
+            if (!Settled(bAmongLamps ? 20 : 0)) return false;
+            if (!bAmongLamps)
+            {
+                bAmongLamps = StandAmongLamps(Game);
+                Wait(90);
+                return false;
+            }
             Wait();
             if (!Game.Mode->IsCampaignPaused())
             {
@@ -140,6 +146,7 @@ namespace FrontRoomsLightRowsTest
         const FKeepInt KeepChooser{TEXT("FrontRooms.Graphics"), TEXT("PresetChosenByGame")};
         const FKeepInt KeepTracing{TEXT("FrontRooms.Graphics"), TEXT("RayTracing")};
         FLamps Before;
+        bool bAmongLamps = false;
     };
 }
 

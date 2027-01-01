@@ -107,7 +107,9 @@ namespace FrontRoomsPhoneHeldLcd
         auto* ExistingDots = DotTexture.Get();
         if (!Surface || !ExistingDots || !LastMask || *LastMask != Image)
         {
-            auto Mips = MaskMips({Width * Frame.DotDensity, Height * Frame.DotDensity}, 1, RenderMask());
+            auto Dots = RenderMask();
+            for (uint8& Dot : Dots) Dot = Dot ? 255 : 0;
+            auto Mips = MaskMips({Width * Frame.DotDensity, Height * Frame.DotDensity}, 1, MoveTemp(Dots));
             if (Mips.IsEmpty()) return false;
             if (!Surface || !ExistingDots || !UpdateDots(*ExistingDots, Mips))
             {

@@ -91,9 +91,8 @@ namespace
 #endif
     }
 
-    bool ReadBool(const TCHAR* Section, const TCHAR* Key)
+    bool ReadBool(const TCHAR* Section, const TCHAR* Key, bool bValue = false)
     {
-        bool bValue = false;
         if (GConfig) GConfig->GetBool(Section, Key, bValue, GGameUserSettingsIni);
         return bValue;
     }
@@ -1745,7 +1744,7 @@ void AFrontRoomsCampaignMode::LoadPlayerPreferences()
         Handset.SetScreenTone(ReadPhoneScreenTone());
         Handset.SetPhoneByTap(ReadBool(Controls, TEXT("PhoneByTap")));
         Handset.SetTextPercent(ReadPhoneTextPercent());
-        Handset.SetScreenPreferences(ReadBool(Phone, TEXT("ReduceEffects")), ReadBool(Phone, TEXT("MapArrow")));
+        Handset.SetScreenPreferences(ReadBool(Phone, TEXT("ReduceEffects")), ReadBool(Phone, TEXT("MapArrow"), true));
     }
     UpdateRelayReadout();
 }
@@ -1766,7 +1765,7 @@ namespace
         const auto Tone = ReadPhoneScreenTone();
         State.bDark = Tone == EFrontRoomsPhoneScreenTone::Dark ||
             (Tone == EFrontRoomsPhoneScreenTone::Auto && Handset && Handset->IsScreenDark(false));
-        State.bMapArrow = ReadBool(Phone, TEXT("MapArrow"));
+        State.bMapArrow = ReadBool(Phone, TEXT("MapArrow"), true);
         State.bUseRaisedBody = bFullscreen && Handset && Handset->IsRaised() && !Handset->IsDocked() && Handset->GetLift() >= .999f;
         return State;
     }
@@ -2119,10 +2118,10 @@ void AFrontRoomsCampaignMode::ShowPauseOverlay(APlayerController& Player, int32 
                     TEXT("FrontRooms.Pause.ThreatReadout"), false, {}, W(TEXT("STATE · DISTANCE · TIER"))));
             if (bPhone)
                 Setting(TEXT("PHONE MAP ARROW"),
-                    TEXT("Adds an arrow to your room on the phone's map, showing which way you face. An assist; off by default."),
-                    Switch(Group, [] { return ReadBool(Phone, TEXT("MapArrow")); },
+                    TEXT("Adds an arrow to your room on the phone's map, showing which way you face. On by default."),
+                    Switch(Group, [] { return ReadBool(Phone, TEXT("MapArrow"), true); },
                         [this](bool bOn) { SaveBool(Phone, TEXT("MapArrow"), bOn); LoadPlayerPreferences(); },
-                        TEXT("FrontRooms.Pause.PhoneMapArrow"), false, {}, W(TEXT("YOUR FACING"))),
+                        TEXT("FrontRooms.Pause.PhoneMapArrow"), true, {}, W(TEXT("YOUR FACING"))),
                     TEXT("FrontRooms.Pause.PhoneMapArrow"));
         }
     }
@@ -2628,10 +2627,10 @@ void AFrontRoomsCampaignMode::ShowPauseOverlay(APlayerController& Player, int32 
                 [this](bool bOn) { SaveBool(Assist, TEXT("RelayReadout"), bOn); UpdateRelayReadout(); },
                 false, {}, W(TEXT("STATE · DISTANCE · TIER"))));
             AddRow(UI::SwitchRow(Focus, W(TEXT("PHONE MAP ARROW")),
-                W(TEXT("Adds an arrow to your room on the phone's map, showing which way you face. An assist; off by default.")),
-                TEXT("FrontRooms.Pause.PhoneMapArrow"), TAttribute<bool>::CreateLambda([] { return ReadBool(Phone, TEXT("MapArrow")); }),
+                W(TEXT("Adds an arrow to your room on the phone's map, showing which way you face. On by default.")),
+                TEXT("FrontRooms.Pause.PhoneMapArrow"), TAttribute<bool>::CreateLambda([] { return ReadBool(Phone, TEXT("MapArrow"), true); }),
                 [this](bool bOn) { SaveBool(Phone, TEXT("MapArrow"), bOn); LoadPlayerPreferences(); },
-                false, {}, W(TEXT("YOUR FACING"))));
+                true, {}, W(TEXT("YOUR FACING"))));
         }
         else
         {
@@ -2645,7 +2644,7 @@ void AFrontRoomsCampaignMode::ShowPauseOverlay(APlayerController& Player, int32 
             ThreatReadout->SetTag(FName(TEXT("FrontRooms.Pause.ThreatReadout")));
             AddRow(MoveTemp(ThreatReadout));
             AddRow(Toggle(NSLOCTEXT("FrontRooms", "PhoneMapArrow", "PHONE MAP ARROW"),
-                [] { return ReadBool(Phone, TEXT("MapArrow")); },
+                [] { return ReadBool(Phone, TEXT("MapArrow"), true); },
                 [this](bool bOn) { SaveBool(Phone, TEXT("MapArrow"), bOn); LoadPlayerPreferences(); }));
         }
     }

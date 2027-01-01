@@ -6,6 +6,7 @@
 #include "FrontRoomsPhoneText.h"
 #include "FrontRoomsPhoneVisitorFace.h"
 #include "../../../UnrealCore/FrontRoomsPhoneCjkWrap.hpp"
+#include "../../../UnrealCore/FrontRoomsPhoneHints.hpp"
 #include "FrontRoomsPhoneHeldLcd.h"
 #include "Engine/Texture2D.h"
 #include "Misc/App.h"
@@ -62,11 +63,6 @@ namespace
         const auto Units = FrontRoomsPhoneCjk::ToUtf16(Text);
         if (Face) return Face->WidthDots(Units, TypeScale);
         return frontrooms::migration::phoneVisitor::WidthDots(Units, TypeScale);
-    }
-
-    bool UsesOriginalEnglishKeys(int32 Type, FStringView Language)
-    {
-        return Type == 1 && (Language.IsEmpty() || Language.Equals(TEXT("en"), ESearchCase::CaseSensitive));
     }
 
     enum class EKeyArt : uint8 { Icons, Words, Both };
@@ -276,23 +272,65 @@ namespace
         return FMath::Max(0, First);
     }
 
-    EFrontRoomsPhoneMapEdge CellSide(const FFrontRoomsPhoneMapCell& Cell, int32 Side)
+    namespace Map = frontrooms::migration::phone_map;
+
+    const Map::Icons& MapIcons()
     {
-        const EFrontRoomsPhoneMapEdge Edges[] = { Cell.East, Cell.North, Cell.West, Cell.South };
-        return Edges[Side];
+        const auto Bits = [](const FPhoneIcon& Icon)
+        {
+            Map::Bits Picture{Icon.Width, Icon.Height};
+            for (std::size_t Row = 0; Row < Picture.rows.size(); ++Row) Picture.rows[Row] = Icon.Row[Row];
+            return Picture;
+        };
+        static const Map::Icons Icons{{Bits(Icon_arrow_n), Bits(Icon_arrow_ne), Bits(Icon_arrow_e), Bits(Icon_arrow_se),
+                Bits(Icon_arrow_s), Bits(Icon_arrow_sw), Bits(Icon_arrow_w), Bits(Icon_arrow_nw)},
+            {Bits(Icon_m_locked), Bits(Icon_m_exit), Bits(Icon_m_stair), Bits(Icon_m_station), Bits(Icon_m_doc)},
+            {Bits(Icon_s_door), Bits(Icon_s_key), Bits(Icon_s_note), Bits(Icon_s_q)}, Bits(Icon_k_map)};
+        return Icons;
     }
 
-    int32 EdgeRank(EFrontRoomsPhoneMapEdge Kind)
+    int32 MapDots(int32 Zoom)
     {
-        switch (Kind)
-        {
-        case EFrontRoomsPhoneMapEdge::Wall: return 4;
-        case EFrontRoomsPhoneMapEdge::Window: return 3;
-        case EFrontRoomsPhoneMapEdge::Door: return 2;
-        case EFrontRoomsPhoneMapEdge::Arch: return 1;
-        default: return 0;
-        }
+        static constexpr int32 Steps[] = {5, 8, 12};
+        return Steps[FMath::Clamp(Zoom, 0, UE_ARRAY_COUNT(Steps) - 1)];
     }
+
+    /** The map's legend under the floor switcher, in words, and the row the map begins at. */
+    struct FMapLegend
+    {
+        static constexpr int32 Rows = frontrooms::migration::phone_hints::LegendRows;
+        TArray<FString> Words[Rows];
+        int32 Top = 0;
+        bool bStands = false;
+
+        FMapLegend(const FFrontRoomsPhoneLcdFrame& Frame, const FFrontRoomsPhoneFloorRecord& Record)
+        {
+            const FFrontRoomsPhoneScreenLayout Layout{Frame.TypeScale, Frame.bTouchPalette};
+            const int32 Pitch = Layout.LinePitch();
+            Top = MatrixTop + Pitch * (Frame.bLow || Frame.bRecharge ? 2 : 1);
+            if (Frame.MapLegend < 0) return;
+            const auto Wrapped = [&Frame, &Layout](const TCHAR* Sign)
+            {
+                return ScreenWrap(FrontRoomsPhoneText::Translate(Sign, Frame.Language), LcdWidth - 2 * 4 - Layout.PaletteBox() - 4, Frame.TypeScale, Frame.Language);
+            };
+            const TCHAR* Plan[] = {TEXT("PLAN YOU READ"), TEXT("PLAN STORED")};
+            const bool bStored = Record.YouAreHere.IsSet() && Record.bStoredByTerminal;
+            Words[0] = Wrapped(TEXT("YOU ARE HERE"));
+            Words[1] = Wrapped(TEXT("LOCKED DOOR"));
+            Words[2] = Wrapped(Plan[bStored]);
+            int32 Lines = 0;
+            for (int32 Row = 0; Row < Rows; ++Row)
+            {
+                // The plan's row has room for either word, so that the map holds still when a terminal stores one.
+                const int32 Own = FMath::Max3(1, Words[Row].Num(), Row == 2 ? Wrapped(Plan[!bStored]).Num() : 0);
+                Lines = Frame.MapLegend >= Rows ? Lines + Own : FMath::Max(Lines, Own);
+            }
+            const int32 Under = Top + Lines * Pitch + 1;
+            if (Layout.MapBottom() - Under - 1 < 3 * MapDots(Frame.MapZoom)) return;
+            Top = Under;
+            bStands = true;
+        }
+    };
 
     FColor Mix(FColor From, FColor To, float Share)
     {
@@ -309,11 +347,11 @@ namespace
         FColor Ink;
         FColor DotField;
         FIntRect Clip{0, 0, LcdWidth, LcdHeight};
-        TBitArray<> Lit;
         FFrontRoomsPhoneScreenLayout Layout;
         const int32 Density;
         const frontrooms::migration::phoneCjk::Face* Face;
         const FStringView Language;
+        const bool bMask;
         struct FFaceRun
         {
             int32 X, Y;
@@ -328,7 +366,7 @@ namespace
 
         explicit FLcdRaster(const FFrontRoomsPhoneLcdFrame& Frame, bool bDrawMask = false)
             : Layout{Frame.TypeScale, Frame.bTouchPalette}, Density(Frame.DotDensity),
-              Face(Density == 2 ? &FrontRoomsPhoneCjk::Read(Frame.Language) : nullptr), Language(Frame.Language)
+              Face(Density == 2 ? &FrontRoomsPhoneCjk::Read(Frame.Language) : nullptr), Language(Frame.Language), bMask(bDrawMask)
         {
             const float Dark = Frame.DarkMix / 255.0f;
             const FColor LiveField = Mix(FColor(126, 206, 190), FColor(6, 16, 15), Dark);
@@ -340,12 +378,11 @@ namespace
             DotField = Mix(Mix(FColor::Black, Field, 0.95f), Mix(Field, Ink, 0.06f), Dark);
             if (bDrawMask)
             {
-                // Keep intentional fractional map marks, independent of the currently shown light and palette.
+                // Independent of the currently shown light and palette.
                 Field = DotField = FColor::Black;
                 Ink = FColor::White;
             }
             Pixels.Init(Field, LcdWidth * LcdHeight);
-            Lit.Init(false, LcdWidth * LcdHeight);
             if (!Frame.bDead) Fill(0, MatrixTop, LcdWidth, LcdHeight - MatrixTop, DotField);
         }
 
@@ -429,18 +466,6 @@ namespace
             for (int32 Row = 0; Row < Image.Height; ++Row)
                 for (int32 Column = 0; Column < Image.Width; ++Column)
                     if (Image.Row[Row] & (1 << Column)) Fill(X + Column * Scale, Y + Row * Scale, Scale, Scale, Color);
-        }
-
-        FColor MapInk(int32 X, int32 Y) const
-        {
-            return Clip.Contains(FIntPoint(X, Y)) && Lit[X + Y * LcdWidth] ? Field : Ink;
-        }
-
-        void MapBlock(int32 X, int32 Y)
-        {
-            for (int32 DY = 0; DY < 2; ++DY)
-                for (int32 DX = 0; DX < 2; ++DX)
-                    Dot(X + DX, Y + DY, MapInk(X + DX, Y + DY));
         }
 
         void PointerGlyph(FIntPoint Point)
@@ -685,13 +710,7 @@ namespace
                 Y += LinePitch;
             }
             ScrollBar(MemoTop(Document, Top, Language), ListBottom, First, Lines.Num(), Visible);
-            if (!UsesOriginalEnglishKeys(Layout.Type, Language)) SoftKeys(INDEX_NONE, true);
-            else
-            {
-                Fill(0, SoftKeyY, LcdWidth, 1, Ink);
-                Icon(54, SoftKeyY + 5, Icon_k_back, Ink);
-                Glyphs(65, SoftKeyY + 2, TEXT("BACK"), Ink);
-            }
+            SoftKeys(INDEX_NONE, true);
         }
 
         void List(int32 Top, const FFrontRoomsPhoneLcdFrame& Frame, const FFrontRoomsPhoneRecords* Records)
@@ -817,241 +836,54 @@ namespace
             }
         }
 
-        void PrintedRoute(const FFrontRoomsPhoneFloorRecord& Record, const TFunctionRef<FIntPoint(FIntPoint)>& At,
-            int32 CellDots)
+        // Each sign in a column as wide as a stamp's key, its words beside it, and a dotted rule over the map.
+        void MapLegend(const FFrontRoomsPhoneLcdFrame& Frame, const FMapLegend& Legend)
         {
-            if (Record.Route.Num() < 2) return;
-            TArray<FIntPoint> Route;
-            for (FIntPoint Cell : Record.Route) Route.Add(At(Cell));
-            const FIntPoint Difference = Route.Last() - Route[Route.Num() - 2];
-            const FIntPoint Heading(FMath::Sign(Difference.X), FMath::Sign(Difference.Y));
-            const int32 Extension = Record.bRouteContinues ? CellDots - CellDots / 2 : -(CellDots / 2 + 1);
-            Route.Last() += Heading * Extension;
-            int32 Phase = 0;
-            for (int32 Leg = 1; Leg < Route.Num(); ++Leg)
+            const int32 Type = Layout.Type;
+            const int32 Pitch = Layout.LinePitch();
+            const int32 Column = Layout.PaletteBox();
+            const int32 Inset = (Column - 7 * Type) / 2;
+            int32 Y = MatrixTop + Pitch * (Frame.bLow || Frame.bRecharge ? 2 : 1);
+            for (int32 Row = 0; Row < FMapLegend::Rows; ++Row)
             {
-                const FIntPoint From = Route[Leg - 1];
-                const FIntPoint Delta = Route[Leg] - From;
-                const int32 Length = FMath::Max(FMath::Abs(Delta.X), FMath::Abs(Delta.Y));
-                for (int32 I = 0; I < Length; ++I, ++Phase)
+                if (Frame.MapLegend < FMapLegend::Rows && Row != Frame.MapLegend) continue;
+                if (Row == 0)
                 {
-                    if (Phase % 5 >= 3) continue;
-                    const int32 X = From.X + FMath::RoundToInt(double(Delta.X) * I / Length);
-                    const int32 Y = From.Y + FMath::RoundToInt(double(Delta.Y) * I / Length);
-                    MapBlock(X - 1, Y - 1);
+                    const int32 Box = Y + Type + (11 * Type - Column) / 2;
+                    Fill(4, Box, Column, Column, Ink);
+                    if (Frame.bLegendArrow) Icon(4 + Inset, Box + Inset, Icon_arrow_n, Field, Type);
                 }
+                else Icon(4 + Inset, Y + 3 * Type, Row == 1 ? Icon_m_locked : Icon_k_map, Ink, Type);
+                for (int32 Line = 0; Line < Legend.Words[Row].Num(); ++Line)
+                    Glyphs(4 + Column + 4, Y + Line * Pitch + Type, Legend.Words[Row][Line], Ink);
+                Y += FMath::Max(1, Legend.Words[Row].Num()) * Pitch;
             }
-            const FIntPoint End = Route.Last();
-            const FIntPoint Cross(-Heading.Y, Heading.X);
-            for (int32 Depth = 1; Depth <= 3; ++Depth)
-            {
-                for (int32 Offset = -Depth; Offset < Depth; ++Offset)
-                {
-                    const FIntPoint Point = End - Heading * Depth + Cross * Offset;
-                    Dot(Point.X, Point.Y, MapInk(Point.X, Point.Y));
-                }
-            }
-            if (Record.bRouteContinues)
-            {
-                for (int32 I = 2; I < CellDots; I += 4)
-                {
-                    const FIntPoint Point = End + Heading * I;
-                    Fill(Point.X - 2, Point.Y - 2, 4, 4, DotField);
-                    MapBlock(Point.X - 1, Point.Y - 1);
-                }
-            }
+            for (int32 X = 4; X < LcdWidth - 4; X += 2) Dot(X, Legend.Top - 2, Ink);
         }
 
-        void GarbleMap(const FIntRect& Area, int32 CellDots)
+        void DrawMap(const FFrontRoomsPhoneLcdFrame& Frame, const FFrontRoomsPhoneRecords& Records, const FFrontRoomsPhoneFloorRecord& Record)
         {
-            constexpr int32 Shifts[] = {0, 2, 0, -1, 1, 0, -2, 1, 0, -1};
-            const int32 Width = Area.Width();
-            const int32 Height = Area.Height();
-            if (Width <= 0 || Height <= 0 || CellDots <= 0) return;
-            TArray<FColor> Source;
-            Source.SetNumUninitialized(Width * Height);
-            for (int32 Y = 0; Y < Height; ++Y)
-            {
-                const int32 Offset = Area.Min.X + (Area.Min.Y + Y) * LcdWidth;
-                FMemory::Memcpy(Source.GetData() + Y * Width, Pixels.GetData() + Offset, Width * sizeof(FColor));
-            }
+            if (const FMapLegend Legend(Frame, Record); Legend.bStands) MapLegend(Frame, Legend);
+            Map::Dots Dots;
+            const auto Drawn = FrontRoomsPhoneHeldLcd::DrawMap(Frame, Records, Dots);
+            if (!Drawn.view) return;
+            const auto& Area = Drawn.view->area;
+            constexpr uint8 Fill = FrontRoomsPhoneHeldLcd::PatternDot;
+            for (int32 Y = Area.y; Y < Area.y + Area.h; ++Y)
+                for (int32 X = Area.x; X < Area.x + Area.w; ++X)
+                    if (const uint8 Value = Dots.At(X, Y)) Dot(X, Y, bMask && Value == Map::Walked ? FColor(Fill, Fill, Fill) : Ink);
 
-            const int32 Band = CellDots + CellDots / 2;
-            for (int32 Y = 0; Y < Height; ++Y)
+            // The room the player is in, by name, where one line of type is left for it.
+            const FString* Name = Frame.bShowCurrent && Record.CurrentRoom && Layout.Type == 1 ? Record.RoomNames.Find(*Record.CurrentRoom) : nullptr;
+            if (!Name || Name->IsEmpty()) return;
+            const FString Words = Label(*Name);
+            const int32 NameY = Layout.MapBottom();
+            if (4 + 9 + TextWidth(Words) <= LcdWidth - 4)
             {
-                const int32 Index = Y / Band;
-                const int32 FromY = Index == 4 ? Y - 2 * Band : Y;
-                const int32 Shift = Shifts[Index % UE_ARRAY_COUNT(Shifts)] * CellDots;
-                for (int32 X = 0; X < Width; ++X)
-                {
-                    const int32 FromX = ((X - Shift) % Width + Width) % Width;
-                    Dot(Area.Min.X + X, Area.Min.Y + Y, Source[FromX + FromY * Width]);
-                }
+                Icon(4, NameY + 4, Icon_here, Ink);
+                Glyphs(13, NameY + 1, Words, Ink);
             }
-        }
-
-        void DrawMap(int32 Top, const FFrontRoomsPhoneLcdFrame& Frame, const FFrontRoomsPhoneFloorRecord& Record)
-        {
-            const FFrontRoomsPhoneMapLayout MapLayout = FFrontRoomsPhoneMapLayout::Make(
-                Record, Top, Frame.MapZoom, Frame.bShowCurrent, Frame.MapPan, Layout.MapBottom());
-            const int32 CellDots = MapLayout.CellDots;
-            const TOptional<FIntPoint> Current = Frame.bShowCurrent ? Record.CurrentRoom : TOptional<FIntPoint>{};
-            const auto At = [&](FIntPoint Cell) { return MapLayout.At(MapLayout.CellCentre(Cell)); };
-            const auto TopLeft = [&](FIntPoint Cell) { return MapLayout.At(FVector2D(Cell.X, Cell.Y + 1.0)); };
-            Clip = MapLayout.Area;
-            for (const auto& Pair : Record.Cells)
-            {
-                const FIntPoint Pos = TopLeft(Pair.Key);
-                const FIntRect Box(Pos + FIntPoint(1, 1), Pos + FIntPoint(CellDots, CellDots));
-                const bool bCurrentRoom = Current.IsSet() && *Current == Pair.Value.Room;
-                if (!bCurrentRoom && !Record.WalkedCells.Contains(Pair.Key)) continue;
-                for (int32 Y = FMath::Max(Clip.Min.Y, Box.Min.Y); Y < FMath::Min(Clip.Max.Y, Box.Max.Y); ++Y)
-                {
-                    for (int32 X = FMath::Max(Clip.Min.X, Box.Min.X); X < FMath::Min(Clip.Max.X, Box.Max.X); ++X)
-                    {
-                        if (bCurrentRoom)
-                        {
-                            Lit[X + Y * LcdWidth] = true;
-                            Dot(X, Y, Ink);
-                        }
-                        else if (X % 3 == 1 && Y % 3 == 1)
-                        {
-                            Dot(X, Y, Mix(Field, Ink, 0.55f));
-                        }
-                    }
-                }
-            }
-
-            const FIntPoint Neighbor[] = { {1, 0}, {0, 1}, {-1, 0}, {0, -1} };
-            const FIntPoint Out[] = { {1, 0}, {0, -1}, {-1, 0}, {0, 1} };
-            const int32 Stub = FMath::Max(2, FMath::RoundToInt(CellDots / 4.0));
-            for (int32 Pass = 0; Pass < 2; ++Pass)
-            {
-                for (const auto& Pair : Record.Cells)
-                {
-                    const FIntPoint Near = TopLeft(Pair.Key);
-                    const FIntPoint SideStart[] = { Near + FIntPoint(CellDots, 0), Near, Near, Near + FIntPoint(0, CellDots) };
-                    if (Near.X + CellDots + 2 < Clip.Min.X || Near.X - 2 >= Clip.Max.X ||
-                        Near.Y + CellDots + 2 < Clip.Min.Y || Near.Y - 2 >= Clip.Max.Y) continue;
-                    for (int32 Side = 0; Side < 4; ++Side)
-                    {
-                        EFrontRoomsPhoneMapEdge Kind = CellSide(Pair.Value, Side);
-                        const auto* Beyond = Record.Cells.Find(Pair.Key + Neighbor[Side]);
-                        if (Beyond)
-                        {
-                            const EFrontRoomsPhoneMapEdge Other = CellSide(*Beyond, (Side + 2) % 4);
-                            if (EdgeRank(Other) > EdgeRank(Kind)) Kind = Other;
-                        }
-                        const bool bWindow = Kind == EFrontRoomsPhoneMapEdge::Window;
-                        if (Kind == EFrontRoomsPhoneMapEdge::Open || (Pass == 0 && !bWindow)) continue;
-                        const bool bDoor = Kind == EFrontRoomsPhoneMapEdge::Door;
-                        const bool bArch = Kind == EFrontRoomsPhoneMapEdge::Arch;
-                        const bool bOuterWall = Record.bHasPlan && !Beyond && (bDoor || Kind == EFrontRoomsPhoneMapEdge::Wall);
-                        const FIntPoint Direction = Side % 2 == 0 ? FIntPoint(0, 1) : FIntPoint(1, 0);
-                        for (int32 I = 0; I <= CellDots; ++I)
-                        {
-                            const FIntPoint Pos = SideStart[Side] + Direction * I;
-                            if (Pass == 0)
-                            {
-                                const FIntPoint Gap = Pos + Out[Side];
-                                Dot(Gap.X, Gap.Y, DotField);
-                                continue;
-                            }
-                            if ((bDoor && I >= Stub && I <= CellDots - Stub) || (bArch && I > 0 && I < CellDots)) continue;
-                            Dot(Pos.X, Pos.Y, Ink);
-                            if (bWindow || bOuterWall)
-                            {
-                                const FIntPoint Edge = Pos + Out[Side] * (bWindow ? 2 : 1);
-                                Dot(Edge.X, Edge.Y, Ink);
-                            }
-                        }
-                    }
-                }
-            }
-            PrintedRoute(Record, At, CellDots);
-            for (const auto& Leg : FFrontRoomsPhoneMapLayout::TrailLegs(Record))
-            {
-                const FIntPoint Offset(2, 2);
-                for (int32 Index = 1; Index < Leg.Num(); ++Index)
-                {
-                    const FIntPoint From = MapLayout.At(Leg[Index - 1]) + Offset;
-                    const FIntPoint Delta = MapLayout.At(Leg[Index]) + Offset - From;
-                    const int32 Length = FMath::Max(1, FMath::Max(FMath::Abs(Delta.X), FMath::Abs(Delta.Y)));
-                    for (int32 I = 0; I <= Length; ++I)
-                    {
-                        const int32 X = From.X + FMath::RoundToInt(double(Delta.X) * I / Length);
-                        const int32 Y = From.Y + FMath::RoundToInt(double(Delta.Y) * I / Length);
-                        Dot(X, Y, MapInk(X, Y));
-                    }
-                }
-            }
-
-            const auto MapMark = [&](FIntPoint Anchor, const FPhoneIcon& Mark, TOptional<FIntPoint> InkAnchor = {})
-            {
-                const FIntPoint Pos = Anchor - FIntPoint(Mark.Width / 2, Mark.Height / 2);
-                const FIntPoint InkAt = InkAnchor.Get(Anchor);
-                const FColor MarkInk = MapInk(InkAt.X, InkAt.Y);
-                const FColor MarkField = MarkInk == Ink ? DotField : Ink;
-                Fill(Pos.X - 1, Pos.Y - 1, Mark.Width + 2, Mark.Height + 2, MarkField);
-                Icon(Pos.X, Pos.Y, Mark, MarkInk);
-            };
-            for (FIntPoint Cell : Record.Exits) MapMark(At(Cell), Icon_m_exit);
-            for (FIntPoint Cell : Record.Stairs) MapMark(At(Cell), Icon_m_stair);
-            if (Record.YouAreHere.IsSet()) MapMark(At(*Record.YouAreHere), Icon_m_yah);
-            const FPhoneIcon* Marks[] = { &Icon_m_locked, &Icon_m_exit, &Icon_m_stair, &Icon_m_station, &Icon_m_doc };
-            const FIntPoint SpotSizes[] = {
-                {Icon_m_locked.Width, Icon_m_locked.Height},
-                {Icon_m_exit.Width, Icon_m_exit.Height},
-                {Icon_m_stair.Width, Icon_m_stair.Height}
-            };
-            for (const auto& Tile : MapLayout.SpotMarkTiles(Record, SpotSizes))
-            {
-                const auto& IconType = *Marks[static_cast<int32>(Tile.Kind)];
-                // All marks in the original CellRow retain the cell's ink across its edges.
-                MapMark(Tile.Bounds.Min + FIntPoint(IconType.Width / 2, IconType.Height / 2), IconType, Tile.InkAnchor);
-            }
-
-            TMap<FIntPoint, int32> MarkOffsets;
-            for (const FFrontRoomsPhoneMapMark& Mark : Record.Marks)
-            {
-                if (!FFrontRoomsPhoneMapLayout::IsRoomMark(Mark.Kind)) continue;
-                const auto MarkCentre = FFrontRoomsPhoneMapLayout::RoomCentre(Record, Mark.Address);
-                if (!MarkCentre.IsSet()) continue;
-                FIntPoint Pos = MapLayout.At(*MarkCentre);
-                int32& Offset = MarkOffsets.FindOrAdd(Mark.Address, Current.IsSet() && *Current == Mark.Address ? -9 : 0);
-                Pos.X += Offset;
-                Offset -= 9;
-                MapMark(Pos, *Marks[static_cast<int32>(Mark.Kind)]);
-            }
-
-            if (Current.IsSet() && Frame.MapBearing != INDEX_NONE)
-            {
-                if (const auto ArrowCentre = FFrontRoomsPhoneMapLayout::RoomCentre(Record, *Current); ArrowCentre.IsSet())
-                {
-                    const FPhoneIcon* Arrows[] = { &Icon_arrow_n, &Icon_arrow_ne, &Icon_arrow_e, &Icon_arrow_se,
-                        &Icon_arrow_s, &Icon_arrow_sw, &Icon_arrow_w, &Icon_arrow_nw };
-                    MapMark(MapLayout.At(*ArrowCentre), *Arrows[FMath::Clamp(Frame.MapBearing, 0, 7)]);
-                }
-            }
-
-            const FPhoneIcon* Stamps[] = { &Icon_s_door, &Icon_s_key, &Icon_s_note, &Icon_s_q };
-            for (const auto& Tile : MapLayout.StampTiles(Record, Current))
-            {
-                Fill(Tile.Bounds.Min.X - 1, Tile.Bounds.Min.Y - 1, Tile.Bounds.Width() + 2, Tile.Bounds.Height() + 2, DotField);
-                Fill(Tile.Bounds.Min.X, Tile.Bounds.Min.Y, Tile.Bounds.Width(), Tile.Bounds.Height(), Ink);
-                Icon(Tile.Bounds.Min.X + 2, Tile.Bounds.Min.Y + 2, *Stamps[static_cast<int32>(Tile.Stamp)], Field);
-            }
-
-            if (Frame.bGarbleMap) GarbleMap(Clip, CellDots);
-            Clip = FIntRect(0, 0, LcdWidth, LcdHeight);
-            if (Current.IsSet() && Layout.Type == 1)
-            {
-                if (const FString* Name = Record.RoomNames.Find(*Current))
-                {
-                    Icon(4, FFrontRoomsPhoneMapLayout::NameY + 4, Icon_here, Ink);
-                    Glyphs(13, FFrontRoomsPhoneMapLayout::NameY + 1, Label(*Name).Left(21), Ink);
-                }
-            }
+            else if (const auto Lines = ScreenWrap(Words, LcdWidth - 2 * 4, 1, Language); !Lines.IsEmpty()) Glyphs(4, NameY + 1, Lines[0], Ink);
         }
 
         void Held(const FFrontRoomsPhoneLcdFrame& Frame, const FFrontRoomsPhoneRecords* Records)
@@ -1083,8 +915,8 @@ namespace
                 if (TextWidth(Level) > LcdWidth - 2 * (4 + 6 * Type))
                     Level = Frame.Floor <= 1 ? FString(TEXT("0")) : FString::Printf(TEXT("B%d"), Frame.Floor - 1);
                 Centre(Top + Type, Level, Ink);
-                const FFrontRoomsPhoneFloorRecord* Map = Records ? Records->Floor(Frame.Floor) : nullptr;
-                if (Map && !Map->Cells.IsEmpty()) DrawMap(Top + Pitch, Frame, *Map);
+                const FFrontRoomsPhoneFloorRecord* Known = Records ? Records->Floor(Frame.Floor) : nullptr;
+                if (Known && !Known->Cells.IsEmpty()) DrawMap(Frame, *Records, *Known);
                 else
                 {
                     const auto Lines = ScreenWrap(Label(TEXT("NO PLAN STORED")), 136, Type, Language);
@@ -1116,26 +948,7 @@ namespace
                 List(Top, Frame, Records);
             }
 
-            if (!UsesOriginalEnglishKeys(Layout.Type, Language))
-            {
-                SoftKeys(static_cast<int32>(Frame.Page), false);
-                return;
-            }
-            const int32 Keys = Layout.SoftKeyY();
-            Fill(0, Keys, LcdWidth, 1, Ink);
-            const TCHAR* Labels[] = { TEXT("MAP"), TEXT("NOTES"), TEXT("DOCS") };
-            const FPhoneIcon* Icons[] = { &Icon_k_map, &Icon_k_notes, &Icon_k_docs };
-            for (int32 Index = 0; Index < 3; ++Index)
-            {
-                const int32 Left = 48 * Index;
-                const bool bSelected = Index == static_cast<int32>(Frame.Page);
-                const FColor Mark = bSelected ? Field : Ink;
-                if (bSelected) Fill(Left, Keys + 2, Index == 2 ? 48 : 47, LcdHeight - Keys - 2, Ink);
-                const FStringView Title(Labels[Index]);
-                const int32 X = Left + (48 - (TextWidth(Title) + 11)) / 2;
-                Icon(X, Keys + 5, *Icons[Index], Mark);
-                Glyphs(X + 11, Keys + 2, Title, Mark);
-            }
+            SoftKeys(static_cast<int32>(Frame.Page), false);
         }
     };
 
@@ -1160,6 +973,47 @@ TArray<uint8> FrontRoomsPhoneHeldLcd::DrawMask(const FFrontRoomsPhoneLcdFrame& F
     Dots.Reserve(Matrix.Num());
     for (const FColor& Pixel : Matrix) Dots.Add(Pixel.R);
     return Dots;
+}
+
+namespace
+{
+    Map::Look LookAt(const FFrontRoomsPhoneLcdFrame& Frame)
+    {
+        Map::Look Look;
+        Look.cell = MapDots(Frame.MapZoom);
+        Look.here = Frame.bShowCurrent;
+        if (Frame.MapPan) Look.centre = Map::Point{Frame.MapPan->X, Frame.MapPan->Y};
+        Look.arrow = Frame.MapBearing;
+        Look.arrowOff = Frame.bMapArrowOff;
+        Look.garbled = Frame.bGarbleMap;
+        return Look;
+    }
+
+    frontrooms::migration::CellRect MapArea(const FFrontRoomsPhoneLcdFrame& Frame, const FFrontRoomsPhoneFloorRecord& Record)
+    {
+        const int32 Top = FMapLegend(Frame, Record).Top;
+        return {0, Top, LcdWidth, FFrontRoomsPhoneScreenLayout{Frame.TypeScale}.MapBottom() - 1 - Top};
+    }
+}
+
+frontrooms::migration::phone_map::Drawn FrontRoomsPhoneHeldLcd::DrawMap(const FFrontRoomsPhoneLcdFrame& Frame,
+    const FFrontRoomsPhoneRecords& Records, frontrooms::migration::phone_map::Dots& Dots)
+{
+    const auto* Record = Records.Floor(Frame.Floor);
+    return Record && !Record->Cells.IsEmpty() ? Map::Draw(Dots, FrontRoomsPhoneMap::Read(*Record), MapArea(Frame, *Record), LookAt(Frame), MapIcons()) : Map::Drawn{};
+}
+
+std::optional<frontrooms::migration::phone_map::View> FrontRoomsPhoneHeldLcd::StandMap(const FFrontRoomsPhoneLcdFrame& Frame,
+    const FFrontRoomsPhoneRecords& Records)
+{
+    const auto* Record = Records.Floor(Frame.Floor);
+    return Record && !Record->Cells.IsEmpty() ? Map::Stand(FrontRoomsPhoneMap::Read(*Record), MapArea(Frame, *Record), LookAt(Frame)) : std::nullopt;
+}
+
+bool FrontRoomsPhoneHeldLcd::HasMapLegend(const FFrontRoomsPhoneLcdFrame& Frame, const FFrontRoomsPhoneRecords& Records)
+{
+    const auto* Record = Records.Floor(Frame.Floor);
+    return Record && !Record->Cells.IsEmpty() && FMapLegend(Frame, *Record).bStands;
 }
 
 int32 UFrontRoomsPhoneLcdWidget::ReaderLastLine(const FFrontRoomsPhoneDocument& Document, bool bWarning,
@@ -1269,7 +1123,6 @@ bool UFrontRoomsPhoneLcdWidget::Present(const FFrontRoomsPhoneLcdFrame& Frame, c
 
 int32 UFrontRoomsPhoneLcdWidget::PageKeyAt(int32 X, int32 TypeScale, FStringView Language)
 {
-    if (UsesOriginalEnglishKeys(TypeScale, Language)) return X / 48;
     const auto Keys = MakeKeys(TypeScale, Language, false);
     int32 Left = 0;
     for (int32 Index = 0; Index < Keys.Keys.Num(); ++Index)

@@ -34,6 +34,7 @@ namespace
     constexpr TCHAR PadPref[] = TEXT("PhonePad");
     constexpr TCHAR BackKeyboardPref[] = TEXT("PhoneBackKeys");
     constexpr TCHAR BackPadPref[] = TEXT("PhoneBackPad");
+    constexpr TCHAR MapLegendPref[] = TEXT("PhoneLegend");
     constexpr TCHAR TouchEdgePref[] = TEXT("PhoneEdge");
     constexpr TCHAR TouchAsidePref[] = TEXT("PhoneAside");
     constexpr TCHAR StickSlowPref[] = TEXT("Slow");
@@ -197,10 +198,12 @@ void UFrontRoomsPhoneHintOverlaySubsystem::Initialize(FSubsystemCollectionBase& 
         GConfig->GetBool(Section, StickRunPref, CachedStickLearning.run, GGameUserSettingsIni);
         GConfig->GetInt(Section, BackKeyboardPref, CachedBackLearning.keyboard, GGameUserSettingsIni);
         GConfig->GetInt(Section, BackPadPref, CachedBackLearning.pad, GGameUserSettingsIni);
+        GConfig->GetFloat(Section, MapLegendPref, CachedMapLegend, GGameUserSettingsIni);
     }
     TouchLearning = TouchCues::Learning(CachedTouchLearning);
     StickLearning = frontrooms::migration::stick_hints::Learning(CachedStickLearning);
     BackLearning = FBackLearning(CachedBackLearning);
+    MapLegend = Hints::MapLegend(CachedMapLegend);
     // PostActorTick is skipped while paused. A raised phone reader still needs a real-time UI tick.
     WorldTickHandle = FWorldDelegates::OnWorldTickEnd.AddUObject(this, &ThisClass::TickWorld);
     BackgroundHandle = FCoreDelegates::ApplicationWillEnterBackgroundDelegate.AddUObject(this, &ThisClass::SaveIfPending);
@@ -325,6 +328,21 @@ void UFrontRoomsPhoneHintOverlaySubsystem::SaveBackLearningToCache()
     bTouchLearningNeedsFlush = true;
 }
 
+void UFrontRoomsPhoneHintOverlaySubsystem::SaveMapLegendToCache()
+{
+    if (!GConfig || MapLegend.Seconds() == CachedMapLegend) return;
+    CachedMapLegend = MapLegend.Seconds();
+    GConfig->SetFloat(Section, MapLegendPref, CachedMapLegend, GGameUserSettingsIni);
+    bTouchLearningNeedsFlush = true;
+}
+
+int32 UFrontRoomsPhoneHintOverlaySubsystem::StepMapLegend(bool bMapUp, bool bDrawn, float Delta, int32 TypeScale)
+{
+    MapLegend.Step(bMapUp, bDrawn, Delta);
+    if (!bMapUp) SaveMapLegendToCache();
+    return MapLegend.Row(TypeScale);
+}
+
 bool UFrontRoomsPhoneHintOverlaySubsystem::StickHintsOn() const
 {
     return StickLearning.Enabled(FrontRoomsTouchDisplay::ControlPreferences().bRunWithStick);
@@ -374,8 +392,10 @@ void UFrontRoomsPhoneHintOverlaySubsystem::SetPhoneHintsEnabled(bool bEnabled)
     Learning.SetAll(!bEnabled);
     TouchLearning.SetEnabled(bEnabled);
     BackLearning.SetAll(!bEnabled);
+    MapLegend.SetTaught(!bEnabled);
     SaveTouchLearningToCache();
     SaveBackLearningToCache();
+    SaveMapLegendToCache();
     SaveIfPending();
 }
 
@@ -493,7 +513,12 @@ void UFrontRoomsPhoneHintOverlaySubsystem::TickWorld(UWorld* World, ELevelTick, 
     CountOwnRaise(*Player);
 
     const bool bSettingsPaused = Mode && Mode->IsCampaignPaused();
-    if (bSettingsPaused && !bWasSettingsPaused) SaveIfPending();
+    if (bSettingsPaused && !bWasSettingsPaused)
+    {
+        // The phone's own frames stop here. The map's view ends with them, so that PHONE HINTS in the sheet decides about the next.
+        StepMapLegend(false, false, 0.f, 1);
+        SaveIfPending();
+    }
     bWasSettingsPaused = bSettingsPaused;
     const bool bCaught = Runtime && Runtime->IsRelayCaught();
     const bool bRun = Mode && !Mode->IsAtTitle() && Runtime && Player->GetPawn() && Player->GetViewTarget() == Player->GetPawn();

@@ -6,7 +6,17 @@ class UMaterialInstanceDynamic;
 
 namespace FrontRoomsPhoneHeldLcd
 {
+    /** 0 for a clear dot, 255 for ink and PatternDot for a walked room's fill, which the glass inks as well. */
     TArray<uint8> DrawMask(const FFrontRoomsPhoneLcdFrame& Frame, const FFrontRoomsPhoneRecords* Records);
+    constexpr uint8 PatternDot = 128;
+
+    /** The map of this frame on dots of its own: where it stands on the glass and its stamps. No view while nothing of the floor is known. */
+    frontrooms::migration::phone_map::Drawn DrawMap(const FFrontRoomsPhoneLcdFrame& Frame, const FFrontRoomsPhoneRecords& Records,
+        frontrooms::migration::phone_map::Dots& Dots);
+    /** Where it stands alone, without drawing it. */
+    std::optional<frontrooms::migration::phone_map::View> StandMap(const FFrontRoomsPhoneLcdFrame& Frame, const FFrontRoomsPhoneRecords& Records);
+    /** Whether the map's legend stands on this frame: it gives way where the map would keep less than three cells. */
+    bool HasMapLegend(const FFrontRoomsPhoneLcdFrame& Frame, const FFrontRoomsPhoneRecords& Records);
 
     class FState
     {

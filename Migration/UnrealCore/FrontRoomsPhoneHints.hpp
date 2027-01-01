@@ -454,6 +454,49 @@ namespace frontrooms::migration::phone_hints
         bool Leaving = false;
     };
 
+    // The map's legend names the map's signs in its first views, until it has stood this long in all. In double type its rows take turns.
+    inline constexpr int LegendRows = 3;
+    inline constexpr float LegendSeconds = 30.f;
+    inline constexpr float LegendTurn = 2.5f;
+
+    class MapLegend
+    {
+    public:
+        explicit constexpr MapLegend(float stood = 0.f) : Stood(std::max(0.f, stood)) {}
+
+        // Once a frame before the phone is drawn: whether the map is up on its glass, and whether the last picture had the legend on it.
+        // A view keeps what it began with, so the map never changes its size under the player's eyes.
+        constexpr void Step(bool shown, bool drawn, float delta)
+        {
+            if (shown && !Shown)
+            {
+                Stands = Stood < LegendSeconds;
+                View = 0.f;
+            }
+            Shown = shown;
+            if (!Shown || !Stands || !drawn || delta <= 0.f) return;
+            View += delta;
+            Stood += delta;
+        }
+
+        // What the map draws of it: -1 nothing, LegendRows all of it, else the row whose turn it is.
+        constexpr int Row(int typeScale) const
+        {
+            return !Shown || !Stands ? -1 : typeScale < 2 ? LegendRows : static_cast<int>(View / LegendTurn) % LegendRows;
+        }
+
+        constexpr bool InView() const { return Shown; }
+        constexpr float Seconds() const { return Stood; }
+        // A view under way keeps what it shows.
+        constexpr void SetTaught(bool taught) { Stood = taught ? LegendSeconds : 0.f; }
+
+    private:
+        float Stood = 0.f;
+        float View = 0.f;
+        bool Shown = false;
+        bool Stands = false;
+    };
+
     // The names of the keys follow the device in the hand. A stick counts from here on, and a mouse once it travels: neither a stick
     // that trembles nor a bumped desk changes them.
     inline constexpr float HeldTilt = .3f;

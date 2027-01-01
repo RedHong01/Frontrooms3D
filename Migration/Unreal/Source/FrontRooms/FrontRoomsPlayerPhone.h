@@ -137,7 +137,7 @@ public:
 
     void SetRecordFloor(int32 Floor);
     void StoreStationPlan(int32 Floor, bool bExitLocked, TConstArrayView<FFrontRoomsPhoneMapCell> Cells = {},
-        TConstArrayView<FIntPoint> Route = {}, TOptional<FIntPoint> YouAreHere = {}, bool bFileDocument = true);
+        TConstArrayView<FIntPoint> Route = {}, TOptional<FIntPoint> YouAreHere = {}, bool bFileDocument = true, bool bStored = false);
     void FileStationPlan(int32 Floor, bool bExitLocked);
     void WalkMapCell(int32 Floor, FFrontRoomsPhoneMapCell Cell, FString RoomName = {});
     void EnterMapRoom(int32 Floor, FIntPoint Room, FIntPoint At, TConstArrayView<FFrontRoomsPhoneMapCell> Cells, FString Name,
@@ -237,7 +237,7 @@ private:
     TOptional<bool> DockRoomDark;
     EFrontRoomsPhoneScreenTone ScreenTone = EFrontRoomsPhoneScreenTone::Auto;
     bool bReduceScreenEffects = false;
-    bool bShowMapArrow = false;
+    bool bShowMapArrow = true;
     bool bPhoneByTap = false;
     int32 TextPercent = 100;
     int32 RequestedMapFloor = 0;

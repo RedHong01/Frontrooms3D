@@ -94,4 +94,3 @@ NEEDS STAIR KEY	НУЖЕН КЛЮЧ ОТ ЛЕСТНИЦЫ
 3.2 MPX	3.2 MPX
 SOFTEST	МЯГЧЕ ВСЕГО
 SHARPEST	РЕЗЧЕ ВСЕГО
-Adds an arrow to your room on the phone's map, showing which way you face. An assist; off by default.	Добавляет на карте телефона стрелку в вашей комнате, показывающую, куда вы смотрите. Это помощь; по умолчанию выключена.

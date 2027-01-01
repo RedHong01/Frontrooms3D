@@ -5,6 +5,7 @@
 #include "FrontRoomsExitInteraction.h"
 #include "FrontRoomsHallScene.h"
 #include "FrontRoomsOfficeTerminal.h"
+#include "FrontRoomsPhoneVisuals.h"
 #include "FrontRoomsPlayerPhone.h"
 #include "FrontRoomsReception.h"
 #include "FrontRoomsRelayActor.h"
@@ -18,6 +19,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -372,6 +374,24 @@ namespace
             else Use(TEXT("take the phone"), TEXT("E  ·  TAKE PHONE"));
             Add(TEXT("it comes up on its map"), [this](double) { return Map->GetPhone()->IsActive() && Map->GetPhone()->GetRaiseProgress() >= 1.f; });
             Shoot(TEXT("phone-up"));
+            Add(TEXT("the phone stands round its picture"), [this](double)
+            {
+                // The picture of the screen is laid over the model's glass, in a window of any shape and with any size of type.
+                const APawn* Pawn = Player->GetPawn();
+                const auto* Camera = Pawn->FindComponentByClass<UCameraComponent>();
+                const auto Place = Pawn->FindComponentByClass<UFrontRoomsPhoneVisualsComponent>()->QueryPhoneTouchGeometry(*Player);
+                TInlineComponentArray<UStaticMeshComponent*> Parts(Pawn);
+                const FName Corner(TEXT("lcd_active_tr"));
+                auto* const* Body = Parts.FindByPredicate([Corner](const UStaticMeshComponent* Part) { return Part->IsVisible() && Part->DoesSocketExist(Corner); });
+                FVector2D At;
+                if (!Test.TestTrue(TEXT("The phone in the hand has a body"), Body && Place && Player->ProjectWorldLocationToScreen((*Body)->GetSocketLocation(Corner), At)))
+                    return true;
+                const FVector2D Drawn(Place->Glass.right, Place->Frame.y - Place->Glass.top);
+                Test.TestTrue(FString::Printf(TEXT("The top right corner of its glass is that of the picture: %s and %s"), *At.ToString(), *Drawn.ToString()), At.Equals(Drawn, 2.));
+                const FBox Shell = (*Body)->GetStaticMesh()->GetBoundingBox().TransformBy((*Body)->GetComponentTransform() * Camera->GetComponentTransform().Inverse());
+                Test.TestTrue(FString::Printf(TEXT("No part of it is too near to be drawn: %.1f cm"), Shell.Min.X), Shell.Min.X > GNearClippingPlane);
+                return true;
+            });
             Add(TEXT("the take's raise signs nobody in"), [this](double Seconds)
             {
                 Test.TestFalse(TEXT("The take's own raise signs nobody in"), Room().SignedIn());

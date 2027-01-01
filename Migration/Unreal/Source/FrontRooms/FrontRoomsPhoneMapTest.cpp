@@ -9,6 +9,30 @@
 #include "Misc/ScopeExit.h"
 #include "Misc/SecureHash.h"
 
+namespace
+{
+    namespace Map = frontrooms::migration::phone_map;
+
+    /** Where the walk so far shows on the glass: the dots it alone sets, in cells of this map. */
+    TArray<FVector2D> TrailOnGlass(const FFrontRoomsPhoneFloorRecord& Record)
+    {
+        const frontrooms::migration::CellRect Glass{0, 28, Map::Width, 120};
+        auto Floor = FrontRoomsPhoneMap::Read(Record);
+        Map::Dots With, Without;
+        Map::Look Look;
+        Look.here = false;
+        const auto Drawn = Map::Draw(With, Floor, Glass, Look, {});
+        Floor.trail.clear();
+        Map::Draw(Without, Floor, Glass, Look, {});
+        TArray<FVector2D> Trail;
+        for (int32 Y = 0; Y < Map::Height; ++Y)
+            for (int32 X = 0; X < Map::Width; ++X)
+                if (With.At(X, Y) != Without.At(X, Y))   // It runs two dots right of and below the middle of its way.
+                    Trail.Add(FVector2D(X - 2 - Drawn.view->originX, Drawn.view->originY - (Y - 2)) / Drawn.view->cell);
+        return Trail;
+    }
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrontRoomsPhoneKnownTrailTest, "FrontRooms.Phone.Map.KnownTrail",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -39,13 +63,17 @@ bool FFrontRoomsPhoneKnownTrailTest::RunTest(const FString& Parameters)
     Records.EnterMapRoom(1, RoomB, Second.Cell, SecondRoom, TEXT("HALL"));
     const FFrontRoomsPhoneFloorRecord& Floor = *Records.Floor(1);
     TestEqual(TEXT("Walking inside one room does not add a trail entry"), Floor.Trail.Num(), 2);
-    const auto Legs = FFrontRoomsPhoneMapLayout::TrailLegs(Floor);
-    if (TestEqual(TEXT("Known door joins both room visits"), Legs.Num(), 1))
-        TestTrue(TEXT("Trail stops at the real doorway"), Legs[0].Last().Equals(FVector2D(2.0, 0.5)));
+    const auto Trail = TrailOnGlass(Floor);
+    if (TestTrue(TEXT("Known door joins both room visits"), !Trail.IsEmpty()))
+    {
+        double East = 0.;
+        for (const FVector2D At : Trail) East = FMath::Max(East, At.X);
+        TestEqual(TEXT("Trail stops at the real doorway"), East, 2., 1. / 8.);
+    }
 
     Second.West = EFrontRoomsPhoneMapEdge::Wall;
     Records.EnterMapRoom(1, RoomB, Second.Cell, MakeArrayView(&Second, 1), TEXT("HALL"));
-    TestTrue(TEXT("A conflicting authoritative wall breaks the trail"), FFrontRoomsPhoneMapLayout::TrailLegs(Floor).IsEmpty());
+    TestTrue(TEXT("A conflicting authoritative wall breaks the trail"), TrailOnGlass(Floor).IsEmpty());
     TestTrue(TEXT("Stamp toggles a known room"), Records.ToggleMapStamp(1, RoomA, EFrontRoomsPhoneMapStamp::Door));
     TestTrue(TEXT("First original stamp uses the Door bit"), Floor.Stamps.FindRef(RoomA) == 1);
     Records.ToggleMapStamp(1, RoomA, EFrontRoomsPhoneMapStamp::Door);
@@ -89,9 +117,10 @@ bool FFrontRoomsPhonePlanEvidenceTest::RunTest(const FString& Parameters)
     Records.StoreMapPlan(MoveTemp(Schematic));
     TestTrue(TEXT("A schematic without a route keeps the earlier route"), Floor.Route.Num() == 2 && Floor.bRouteContinues);
 
-    const auto Layout = FFrontRoomsPhoneMapLayout::Make(Floor, 28, 1, true, {});
-    const FIntPoint Boundary = Layout.At(FVector2D(1.0, 1.0));
-    TestTrue(TEXT("A shared wall dot belongs to the cell right of and below it"), Layout.CellAt(Boundary) == Printed.Cell);
+    const auto View = Map::Stand(FrontRoomsPhoneMap::Read(Floor), {0, 28, Map::Width, 120}, {});
+    if (!TestTrue(TEXT("The known cells stand on the glass"), View.has_value())) return false;
+    const auto Beyond = View->CellAt(View->originX + View->cell, View->originY - View->cell);
+    TestTrue(TEXT("A shared wall dot belongs to the cell right of and below it"), FIntPoint(Beyond.x, Beyond.y) == Printed.Cell);
     return true;
 }
 
@@ -175,51 +204,52 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrontRoomsPhoneSpotRowsTest, "FrontRooms.Phone
 
 bool FFrontRoomsPhoneSpotRowsTest::RunTest(const FString&)
 {
+    // Three marks at one cell, in the order they were made. Each picture is a solid block of a size of its own.
     const FIntPoint Cell(-2, 1);
     FFrontRoomsPhoneFloorRecord Record;
     Record.Marks = {{EFrontRoomsPhoneMapMark::Exit, Cell},
         {EFrontRoomsPhoneMapMark::LockedDoor, Cell},
         {EFrontRoomsPhoneMapMark::Exit, Cell},
-        {EFrontRoomsPhoneMapMark::StairDoor, Cell},
-        {EFrontRoomsPhoneMapMark::DocumentSource, Cell}};
-    const FIntPoint Sizes[] = {{5, 7}, {7, 5}, {5, 5}};
-    FFrontRoomsPhoneMapLayout Layout;
-    Layout.Origin = FIntPoint(48, 45);
-    Layout.CellDots = 11;
-    const auto Rows = Layout.SpotMarkTiles(Record, Sizes);
-    if (!TestEqual(TEXT("Only one of each spot mark appears in the original order"), Rows.Num(), 3)) return false;
-    TestTrue(TEXT("Exit, lock and stair glyphs share the cell with the source dot positions"),
-        Rows[0].Kind == EFrontRoomsPhoneMapMark::Exit && Rows[0].Bounds.Min == FIntPoint(20, 26) &&
-        Rows[1].Kind == EFrontRoomsPhoneMapMark::LockedDoor && Rows[1].Bounds.Min == FIntPoint(30, 25) &&
-        Rows[2].Kind == EFrontRoomsPhoneMapMark::StairDoor && Rows[2].Bounds.Min == FIntPoint(38, 26));
-    TestTrue(TEXT("Three clear dots separate each pair of glyphs"),
-        Rows[1].Bounds.Min.X - Rows[0].Bounds.Max.X == 3 &&
-        Rows[2].Bounds.Min.X - Rows[1].Bounds.Max.X == 3);
-
-    const FIntPoint West = Cell + FIntPoint(-1, 0);
-    const FIntPoint East = Cell + FIntPoint(1, 0);
-    Record.Cells.Add(West, FFrontRoomsPhoneMapCell{West, West});
-    Record.Cells.Add(Cell, FFrontRoomsPhoneMapCell{Cell, Cell});
-    Record.Cells.Add(East, FFrontRoomsPhoneMapCell{East, East});
-    const auto OwnerAt = [&](FIntPoint Dot)
+        {EFrontRoomsPhoneMapMark::StairDoor, Cell}};
+    using enum EFrontRoomsPhoneMapEdge;
+    for (const int32 X : {-3, -2, -1}) Record.PutCell({{X, 1}, {X, 1}, Open, Open, Open, Open});
+    Map::Icons Icons;
+    Icons.marks = {{{5, 7, {31, 31, 31, 31, 31, 31, 31}}, {7, 5, {127, 127, 127, 127, 127}}, {5, 5, {31, 31, 31, 31, 31}}}};
+    Map::Look Look;
+    Look.cell = 11;
+    Map::Dots Dots;
+    FIntPoint Middle = FIntPoint::ZeroValue;
+    const auto Draw = [&]
     {
-        return Record.Cells.FindChecked(Layout.CellAt(Dot)).Room;
+        Dots = {};
+        const auto Drawn = Map::Draw(Dots, FrontRoomsPhoneMap::Read(Record), {0, 28, Map::Width, 120}, Look, Icons);
+        Middle = {FMath::FloorToInt32(Drawn.view->originX + (Cell.X + .5) * 11), FMath::FloorToInt32(Drawn.view->originY - (Cell.Y + .5) * 11)};
     };
-    const FIntPoint LeftGlyphCentre = Rows[0].Bounds.Min + Rows[0].Bounds.Size() / 2;
-    const FIntPoint RightGlyphCentre = Rows[2].Bounds.Min + Rows[2].Bounds.Size() / 2;
-    TestTrue(TEXT("Outer glyphs actually extend into separately owned neighbouring cells"),
-        Layout.CellAt(LeftGlyphCentre) == West && Layout.CellAt(RightGlyphCentre) == East &&
-        OwnerAt(LeftGlyphCentre) != OwnerAt(RightGlyphCentre));
-    for (const auto& Tile : Rows)
-        TestTrue(TEXT("Every member of the row uses its source cell ownership and ink"),
-            Tile.InkAnchor == Layout.At(Layout.CellCentre(Cell)) && OwnerAt(Tile.InkAnchor) == Cell);
+    // The inked columns of a dot row, left of or right of the cell's middle, as pairs of first and last.
+    const auto Runs = [&](int32 Row)
+    {
+        TArray<FIntPoint> Found;
+        for (int32 X = 0; X < Map::Width; ++X)
+            if (Dots.At(X, Middle.Y + Row) != Map::Clear)
+            {
+                if (Found.IsEmpty() || Found.Last().Y != X - Middle.X - 1) Found.Add({X - Middle.X, X - Middle.X});
+                else Found.Last().Y = X - Middle.X;
+            }
+        return Found;
+    };
+    Draw();
+    TestTrue(TEXT("One of each mark stands in a row round the cell's middle, in the order they were made, three dots apart"),
+        Runs(0) == TArray<FIntPoint>{{-11, -5}, {-1, 3}, {7, 11}});
+    TestTrue(TEXT("Only the tallest of them reaches three dots above the middle"), Runs(-3) == TArray<FIntPoint>{{-1, 3}});
 
+    // The plan's own pictures are left blank here: what counts is that they take the marks' places.
     Record.Exits.Add(Cell + FIntPoint(0, 1));
     Record.Stairs.Add(Cell);
-    const auto WithPlan = Layout.SpotMarkTiles(Record, Sizes);
+    Icons.marks[int32(Map::Mark::StairDoor)] = {};
+    Icons.marks[int32(Map::Mark::Exit)] = {};
+    Draw();
     TestTrue(TEXT("A nearby plan glyph covers that observation while the lock remains independently visible"),
-        WithPlan.Num() == 1 && WithPlan[0].Kind == EFrontRoomsPhoneMapMark::LockedDoor &&
-        WithPlan[0].Bounds.Min == FIntPoint(29, 25));
+        Runs(0) == TArray<FIntPoint>{{-2, 2}});
     return !HasAnyErrors();
 }
 

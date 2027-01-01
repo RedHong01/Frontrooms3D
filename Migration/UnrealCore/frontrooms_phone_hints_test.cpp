@@ -167,6 +167,52 @@ void CheckPlace() {
     Check(std::abs(hand.rows[0].x + hand.rows[0].width - 796.f) <= .5f / 3.f + .001f, "On a handheld it ends 16 points inside the safe area.");
     Check(near(hand.band, 24.f * 11.f / 13.f) && near(hand.rows[0].foot, 192.f), "A handheld's chip is smaller, on the same height of the glass.");
 }
+
+// The map's legend, a second at a time. The picture follows the step that decided it, so a view's first step counts nothing.
+void CheckLegend() {
+    MapLegend legend;
+    Check(legend.Row(1) == -1, "No legend while no map is up.");
+    bool drawn = false;
+    const auto view = [&](int seconds, int type) {
+        for (int n = 0; n < seconds; ++n) { legend.Step(true, drawn, 1.f); drawn = legend.Row(type) >= 0; }
+    };
+    const auto leave = [&] { legend.Step(false, drawn, 1.f); drawn = false; };
+    view(1, 1);
+    Check(legend.Row(1) == LegendRows && legend.Row(2) == 0 && legend.Seconds() == 0.f, "A new player's first map has it, all rows in single type and the first in double type.");
+    view(3, 2);
+    Check(legend.Row(2) == 1 && legend.Seconds() == 3.f, "In double type the rows take turns, two and a half seconds each.");
+    view(3, 2);
+    Check(legend.Row(2) == 2, "The third row after five seconds.");
+    view(2, 2);
+    Check(legend.Row(2) == 0, "And round again.");
+    legend.Step(true, false, 1.f);
+    Check(legend.Seconds() == 8.f, "A map without the legend on it (no plan, or no room for it) does not use its time up.");
+    legend.Step(true, true, -1.f);
+    Check(legend.Seconds() == 8.f, "Nor does a frame that took no time.");
+    leave();
+    Check(legend.Row(1) == -1 && legend.Seconds() == 8.f && !legend.InView(), "It goes with the map.");
+    view(2, 2);
+    Check(legend.Row(2) == 0 && legend.Seconds() == 9.f, "The next view begins with the first row and goes on with the same time.");
+    view(40, 1);
+    Check(legend.Row(1) == LegendRows && legend.Seconds() > LegendSeconds, "A view keeps its legend to the end, however long.");
+    leave();
+    view(2, 1);
+    Check(legend.Row(1) == -1, "After half a minute in all the next view has none.");
+    leave();
+    legend = MapLegend(LegendSeconds - .5f);
+    view(1, 1);
+    Check(legend.Row(1) == LegendRows, "A saved time short of it still gives one more view.");
+    legend.SetTaught(true);
+    Check(legend.Row(1) == LegendRows, "PHONE HINTS off leaves the view under way alone.");
+    leave();
+    view(1, 1);
+    Check(legend.Row(1) == -1, "And takes the legend from the next.");
+    leave();
+    legend.SetTaught(false);
+    Check(legend.Seconds() == 0.f, "On gives it back with its whole time.");
+    view(1, 1);
+    Check(legend.Row(1) == LegendRows, "From the next view on.");
+}
 }
 
 int main() {
@@ -175,6 +221,7 @@ int main() {
     CheckDevices();
     CheckMouse();
     CheckPlace();
+    CheckLegend();
     std::cout << checks << " phone hint checks, " << failures << " differences.\n";
     return failures ? 1 : 0;
 }

@@ -38,13 +38,18 @@ struct FFrontRoomsPhoneMapPlan
     TOptional<FIntPoint> YouAreHere;
     TOptional<FIntPoint> StationRoom;
     bool bRouteContinues = false;
+    /** A terminal stored it: the player read no paper. */
+    bool bStored = false;
 };
 
 struct FFrontRoomsPhoneFloorRecord
 {
+    /** PutCell and RemoveCell change these two together. A room keeps its cells in the order the phone learned them. */
     TMap<FIntPoint, FFrontRoomsPhoneMapCell> Cells;
+    TMap<FIntPoint, TArray<FIntPoint>> RoomCells;
     TMap<FIntPoint, FFrontRoomsPhoneMapCell> PlanCells;
     TSet<FIntPoint> WalkedCells;
+    TSet<FIntPoint> WalkedRooms;
     TArray<FIntPoint> Trail;
     TMap<FIntPoint, uint8> Stamps;
     TArray<FFrontRoomsPhoneMapMark> Marks;
@@ -57,6 +62,11 @@ struct FFrontRoomsPhoneFloorRecord
     TOptional<FIntPoint> CurrentRoom;
     bool bHasPlan = false;
     bool bRouteContinues = false;
+    /** Of the plan that marks YouAreHere. */
+    bool bStoredByTerminal = false;
+
+    FRONTROOMS_API void PutCell(const FFrontRoomsPhoneMapCell& Cell);
+    FRONTROOMS_API void RemoveCell(FIntPoint Cell);
 };
 
 struct FFrontRoomsPhoneDocument
@@ -82,7 +92,7 @@ class FRONTROOMS_API FFrontRoomsPhoneRecords
 public:
     void Clear();
     void StoreStationPlan(int32 Floor, bool bExitLocked, TConstArrayView<FFrontRoomsPhoneMapCell> Cells = {},
-        TConstArrayView<FIntPoint> Route = {}, TOptional<FIntPoint> YouAreHere = {}, bool bFileDocument = true);
+        TConstArrayView<FIntPoint> Route = {}, TOptional<FIntPoint> YouAreHere = {}, bool bFileDocument = true, bool bStored = false);
     void FileStationPlan(int32 Floor, bool bExitLocked);
     void StoreMapPlan(FFrontRoomsPhoneMapPlan Plan);
     void File(FFrontRoomsPhoneDocument Document);
