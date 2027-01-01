@@ -208,7 +208,7 @@ namespace FrontRoomsPhoneHintSlate
         struct FMeasuredRow
         {
             TArray<float, TInlineAllocator<4>> Widths;
-            float Bar = 0.f;
+            float Lead = 0.f, Bar = 0.f;
             FTextInk Verb, Head, Dot, Tail, HeadTrim, TailTrim;
             TArray<FTextInk, TInlineAllocator<4>> Legends;
         };
@@ -365,6 +365,8 @@ namespace FrontRoomsPhoneHintSlate
                     continue;
                 }
                 Data.Verb = TextInk(*Cache, Row.Verb, LabelFont);
+                Data.Head = TextInk(*Cache, Row.Head, LabelFont);
+                Data.Lead = Row.Head.IsEmpty() ? 0.f : float(Data.Head.Width / Slate.X) + Layout::VerbGap * CapScale;
                 Data.Widths.Reset(Row.Keys.Num());
                 Data.Legends.Reset(Row.Keys.Num());
                 Data.Bar = FMath::Max(0, Row.Keys.Num() - 1) * GlyphGap * CapScale;
@@ -377,11 +379,16 @@ namespace FrontRoomsPhoneHintSlate
                     Data.Bar += W;
                 }
                 const float Word = float(Data.Verb.Width / Slate.X);
-                Widths[std::size_t(I)] = {Data.Bar + Layout::VerbGap * CapScale + Word, FMath::Max(Data.Bar, Word)};
+                Widths[std::size_t(I)] = {Data.Lead + Data.Bar + Layout::VerbGap * CapScale + Word, FMath::Max(Data.Bar, Word)};
             }
             return Widths;
         };
-        const Layout::Layout Place = Layout::Fit(Model, std::size_t(Count), Measure);
+        const Layout::Layout Place = Frame.bWayBack
+            ? Layout::PlaceBack(Model, Measure(1.f)[0].single, FMath::Max(1.f, Layout::RoundEven(BaseFont.Size)))
+            : Layout::Fit(Model, std::size_t(Count), Measure);
+#if WITH_DEV_AUTOMATION_TESTS
+        PaintedPixels = {Place.bounds.left * Density, Place.bounds.bottom * Density, Place.bounds.right * Density, Place.bounds.top * Density};
+#endif
         const float ChipScale = Chip * Place.scale;
         const float ChipDensity = ChipScale * Density;
         const auto Snap = [Density](float X) { return Layout::Snap(X, Density); };
@@ -465,7 +472,8 @@ namespace FrontRoomsPhoneHintSlate
             }
 
             const float BandMid = Mid + (Position.wrapped ? Snap(Place.band) : 0.f);
-            float Pen = 0.f;
+            DrawText(Row.Head, LabelFont, Data.Head, Position.x, Mid, Alpha, false, false);
+            float Pen = Data.Lead;
             for (int32 K = 0; K < Row.Keys.Num(); ++K)
             {
                 const auto& Cap = Row.Keys[K];
@@ -504,7 +512,7 @@ namespace FrontRoomsPhoneHintSlate
                 Pen += Data.Widths[K] + GlyphGap * ChipScale;
             }
 
-            const float VerbX = Position.x + (Position.wrapped ? 0.f : Snap(Data.Bar + Layout::VerbGap * ChipScale));
+            const float VerbX = Position.x + (Position.wrapped ? 0.f : Snap(Data.Lead + Data.Bar + Layout::VerbGap * ChipScale));
             DrawText(Row.Verb, LabelFont, Data.Verb, VerbX, Mid, Alpha, false, false);
         }
         Elements.PopClip();

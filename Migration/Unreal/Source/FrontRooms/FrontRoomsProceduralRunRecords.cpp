@@ -57,6 +57,7 @@ struct FFrontRoomsRunRecords
 
     void KeepPage(UFrontRoomsPlayerPhoneComponent& Phone)
     {
+        if (!Phone.IsActive()) return;      // Floor 1's phone still lies on the desk.
         const auto* Page = Phone.GetRecords().FindDocument(RulesPage);
         if (Page && Page->bOpened && !bPageStale && Kept.MarkRead()) FrontRoomsRunRecords::Save(Kept.Save());
         const FString Language = FrontRoomsPhoneText::Language();
@@ -130,11 +131,11 @@ void AFrontRoomsProceduralWorld::TickRunRecords(float DeltaSeconds, bool bRelayT
     const auto Lamp = GetLampNow({FMath::FloorToInt32(Feet.Y), FMath::FloorToInt32(Feet.X)});
     if ((Lamp.meaning == lamps::LampMeaning::Relay || Lamp.meaning == lamps::LampMeaning::Out) &&
         Lamp.level < FlickerUnder * lamps::SteadyLevel(Lamp.kind)) Run.FlickerAt = Run.Clock;
-    if (RelayLayer->ReadSight().IsPerceived())
-    {
-        if (Run.Clock - Run.NoiseAt < SignSeconds) LearnRule(ERule::ComesToSound);
-        if (Run.Clock - Run.FlickerAt < SignSeconds) LearnRule(ERule::FlickerMeansNear);
-    }
+    const bool bPerceived = RelayLayer->ReadSight().IsPerceived();
+    if (bPerceived && Run.Clock - Run.NoiseAt < SignSeconds) LearnRule(ERule::ComesToSound);
+    // Floor 1's scene behind the glass teaches this one too, by its own line of sight, whichever way the player looks.
+    if (Run.Clock - Run.FlickerAt < SignSeconds && !Run.Kept.Knows(ERule::FlickerMeansNear) && (bPerceived || IsStagedRelayInSight()))
+        LearnRule(ERule::FlickerMeansNear);
 
     Run.bHidden = Phone->IsReaderOpen() || Reception->IsCloseUpOpen();
     if (Run.bHidden) return;

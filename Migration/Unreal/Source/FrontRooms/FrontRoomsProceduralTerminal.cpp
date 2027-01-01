@@ -46,48 +46,51 @@ void AFrontRoomsProceduralWorld::TickOfficeTerminals(APlayerController& Player)
 
     struct FCandidate
     {
-        FFrontRoomsProceduralChunkShell* Chunk;
+        UFrontRoomsOfficeTerminalComponent* Terminal;
         double Distance;
+        uint64 Sequence;
+        bool* bFailureLogged;
     };
+    TArray<UFrontRoomsOfficeTerminalComponent*, TInlineAllocator<8>> Standing;
     TArray<FCandidate, TInlineAllocator<8>> Candidates;
-    for (auto& Entry : Chunks)
+    const auto Consider = [&](UFrontRoomsOfficeTerminalComponent* Terminal, uint64 Sequence, bool* bFailureLogged)
     {
-        auto& Chunk = Entry.Value;
-        auto* Terminal = Chunk.OfficeTerminal.Get();
+        if (!Terminal) return;
+        Standing.Add(Terminal);
         double Distance = 0;
-        if (Terminal && Terminal->WantsActive(Projection.ViewOrigin, Frustum, Distance))
-            Candidates.Add({&Chunk, Distance});
-    }
+        if (Terminal->WantsActive(Projection.ViewOrigin, Frustum, Distance)) Candidates.Add({Terminal, Distance, Sequence, bFailureLogged});
+    };
+    Consider(GetDeskTerminal(), 0, nullptr);
+    for (auto& Entry : Chunks)
+        Consider(Entry.Value.OfficeTerminal.Get(), Entry.Value.TerminalSequence, &Entry.Value.bTerminalFailureLogged);
     Candidates.Sort([](const FCandidate& A, const FCandidate& B)
     {
-        const bool AReading = A.Chunk->OfficeTerminal->IsReading();
-        const bool BReading = B.Chunk->OfficeTerminal->IsReading();
+        const bool AReading = A.Terminal->IsReading();
+        const bool BReading = B.Terminal->IsReading();
         if (AReading != BReading) return AReading;
         if (A.Distance != B.Distance) return A.Distance < B.Distance;
-        return A.Chunk->TerminalSequence < B.Chunk->TerminalSequence;
+        return A.Sequence < B.Sequence;
     });
 
-    TArray<const FFrontRoomsProceduralChunkShell*, TInlineAllocator<2>> Live;
+    TArray<const UFrontRoomsOfficeTerminalComponent*, TInlineAllocator<2>> Live;
     for (const auto& Candidate : Candidates)
     {
         if (Live.Num() >= UFrontRoomsOfficeTerminalComponent::DesktopLiveBudget) break;
         FString Error;
-        if (Candidate.Chunk->OfficeTerminal->SetDisplayActive(true, Error))
+        if (Candidate.Terminal->SetDisplayActive(true, Error))
         {
-            Live.Add(Candidate.Chunk);
+            Live.Add(Candidate.Terminal);
         }
-        else if (!Error.IsEmpty() && !Candidate.Chunk->bTerminalFailureLogged)
+        else if (!Error.IsEmpty() && Candidate.bFailureLogged && !*Candidate.bFailureLogged)
         {
-            Candidate.Chunk->bTerminalFailureLogged = true;
+            *Candidate.bFailureLogged = true;
             UE_LOG(LogTemp, Warning, TEXT("FrontRooms Office terminal activation: %s."), *Error);
         }
     }
 
-    for (auto& Entry : Chunks)
+    for (auto* Terminal : Standing)
     {
-        auto& Chunk = Entry.Value;
-        auto* Terminal = Chunk.OfficeTerminal.Get();
-        if (!Terminal || !Terminal->IsDisplayActive() || Live.Contains(&Chunk)) continue;
+        if (!Terminal->IsDisplayActive() || Live.Contains(Terminal)) continue;
         FString Error;
         Terminal->SetDisplayActive(false, Error);
     }
@@ -100,15 +103,16 @@ UFrontRoomsOfficeTerminalComponent* AFrontRoomsProceduralWorld::AimOfficeTermina
     const auto Context = ReadContext(Player);
     UFrontRoomsOfficeTerminalComponent* Closest = nullptr;
     double Distance = TNumericLimits<double>::Max();
-    for (const auto& Entry : Chunks)
+    const auto Consider = [&](UFrontRoomsOfficeTerminalComponent* Terminal)
     {
-        auto* Terminal = Entry.Value.OfficeTerminal.Get();
-        if (!Terminal || !Terminal->IsDisplayActive()) continue;
+        if (!Terminal || !Terminal->IsDisplayActive()) return;
         const double Candidate = FVector::DistSquared(Eye, Terminal->GetScreenPose().GetLocation());
-        if (Candidate >= Distance || !Terminal->CanRead(Eye, Forward, Player.GetPawn(), &Context)) continue;
+        if (Candidate >= Distance || !Terminal->CanRead(Eye, Forward, Player.GetPawn(), &Context)) return;
         Closest = Terminal;
         Distance = Candidate;
-    }
+    };
+    Consider(GetDeskTerminal());
+    for (const auto& Entry : Chunks) Consider(Entry.Value.OfficeTerminal.Get());
     return Closest;
 }
 
@@ -116,10 +120,19 @@ bool AFrontRoomsProceduralWorld::TryReadOfficeTerminal(APlayerController& Player
 {
     auto* Terminal = AimOfficeTerminal(Player, Eye, Forward);
     if (!Terminal || !Phone) return false;
+    if (UseDeskTerminal(*Terminal)) return true;
     const auto Context = ReadContext(Player);
     if (!Terminal->TryRead(*Phone, GetOpeningFloor(), Eye, Forward, &Player, &Context)) return false;
     FrontRoomsMobileHaptics::Play(GetWorld(), FrontRoomsMobileHaptics::FMoment::Inspect);
     return true;
+}
+
+UFrontRoomsOfficeTerminalComponent* AFrontRoomsProceduralWorld::GetReadTerminal() const
+{
+    if (auto* Terminal = GetDeskTerminal(); Terminal && Terminal->IsReading()) return Terminal;
+    for (const auto& Entry : Chunks)
+        if (auto* Terminal = Entry.Value.OfficeTerminal.Get(); Terminal && Terminal->IsReading()) return Terminal;
+    return nullptr;
 }
 
 #if WITH_DEV_AUTOMATION_TESTS

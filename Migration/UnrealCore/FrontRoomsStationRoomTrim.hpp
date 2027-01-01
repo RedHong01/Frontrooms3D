@@ -45,6 +45,7 @@ namespace frontrooms::station_room_trim
         float wallHalf;
         bool doors;
         std::optional<Glass> glass{};
+        bool oneDoor = false; // The west opening is a wall: its rail and base run on. (Unity's trim still stops at the door that was there.)
     };
 
     struct Trim { Mesh rail, base, border; };
@@ -140,11 +141,12 @@ namespace frontrooms::station_room_trim
     {
         const float w = r.west + r.wallHalf, e = r.east - r.wallHalf, n = r.north - r.wallHalf;
         const float casing = r.doors ? .0488f : .05f;
+        const float westEnd = r.oneDoor ? n : r.e2z0 - casing, westStart = r.oneDoor ? n : r.e2z1 + casing;
         return {{
             {{w, 0.f, southFace}, {r.d0 - DoorStop, 0.f, southFace}, {0.f, 0.f, 1.f}},
             {{r.d1 + DoorStop, 0.f, southFace}, {e, 0.f, southFace}, {0.f, 0.f, 1.f}},
-            {{w, 0.f, southFace + proud}, {w, 0.f, r.e2z0 - casing}, {1.f, 0.f, 0.f}},
-            {{w, 0.f, r.e2z1 + casing}, {w, 0.f, n}, {1.f, 0.f, 0.f}},
+            {{w, 0.f, southFace + proud}, {w, 0.f, westEnd}, {1.f, 0.f, 0.f}},
+            {{w, 0.f, westStart}, {w, 0.f, n}, {1.f, 0.f, 0.f}},
             {{w + proud, 0.f, n}, {r.e1x0 - casing, 0.f, n}, {0.f, 0.f, -1.f}},
             {{r.e1x1 + casing, 0.f, n}, {r.riserX - proud, 0.f, n}, {0.f, 0.f, -1.f}},
             {{r.riserX, 0.f, r.riserZ - proud}, {r.riserX, 0.f, n}, {-1.f, 0.f, 0.f}},

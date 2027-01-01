@@ -84,3 +84,14 @@ PEAK BRIGHTNESS	ПИКОВАЯ ЯРКОСТЬ
 The brightest light your screen can show, in nits. AUTO asks the screen. Too high, and lamps lose their shape; too low, and they look dull.	Самый яркий свет, на который способен экран, в нитах. АВТО берёт значение самого экрана. Слишком много — лампы теряют форму, слишком мало — выглядят тускло.
 PAPER WHITE	ЯРКОСТЬ БЕЛОГО
 How bright white paper and this menu are on an HDR screen, in nits. Raise it in a bright room, lower it in a dark one.	Насколько яркими на HDR-экране будут белая бумага и это меню, в нитах. Увеличьте в светлой комнате, уменьшите в тёмной.
+# Older words of the original that this port still prints:
+1 WALK, DO NOT RUN.	1 ИДИТЕ ШАГОМ, НЕ БЕГИТЕ.
+3 IF THE LIGHTS DIM, LEAVE THE AREA.	3 ЕСЛИ СВЕТ ТУСКНЕЕТ, ПОКИНЬТЕ ЭТУ ЗОНУ.
+LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY OUT	УСЛОВНЫЕ ОБОЗНАЧЕНИЯ: ВЫ ЗДЕСЬ · ЛЕСТНИЦА (ВЫХОД), НА ЭТАЖ НИЖЕ · ПОСТ ОХРАНЫ (КЛЮЧ) · СТРЕЛКИ НА СТЕНАХ, УКАЗЫВАЮТ ВЫХОД
+LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY OUT	УСЛОВНЫЕ ОБОЗНАЧЕНИЯ: ВЫ ЗДЕСЬ · ЛЕСТНИЦА (ВЫХОД), НА ЭТАЖ НИЖЕ · СТРЕЛКИ НА СТЕНАХ, УКАЗЫВАЮТ ВЫХОД
+NEEDS STAIR KEY	НУЖЕН КЛЮЧ ОТ ЛЕСТНИЦЫ
+{0} M	{0} М
+3.2 MPX	3.2 MPX
+SOFTEST	МЯГЧЕ ВСЕГО
+SHARPEST	РЕЗЧЕ ВСЕГО
+Adds an arrow to your room on the phone's map, showing which way you face. An assist; off by default.	Добавляет на карте телефона стрелку в вашей комнате, показывающую, куда вы смотрите. Это помощь; по умолчанию выключена.

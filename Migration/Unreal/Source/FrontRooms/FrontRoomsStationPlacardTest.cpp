@@ -2,7 +2,9 @@
 
 #include "FrontRoomsPlacardPhosphor.h"
 #include "FrontRoomsStationEnvironment.h"
+#include "FrontRoomsStationPlanArt.h"
 #include "FrontRoomsSurfaceReadbackTest.h"
+#include "../../../UnrealCore/FrontRoomsReadCue.hpp"
 
 #include "Components/PrimitiveComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
@@ -12,6 +14,9 @@
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialExpressionTextureSampleParameter2D.h"
+#include "Materials/MaterialExpressionUtils.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
@@ -300,6 +305,168 @@ bool FFrontRoomsStationPlacardRender::RunTest(const FString&)
     FAutomationTestFramework::Get().EnqueueLatentCommand(
         MakeShared<FPlacardReadback>(*this, *World, *Capture, MoveTemp(Station)));
     bHandedOff = true;
+    return true;
+}
+
+
+namespace
+{
+    // The pictures show 64 mm of the sheet round Middle. In it are the word beside the stair and the padlock, which only the sheet
+    // with a locked door has. Millimetres from the sheet's upper left corner.
+    constexpr double PixelsPerMm = 8.;
+    const FVector2D Middle(177., 86.);
+    const FBox2D StairWord(FVector2D(162.5, 85.), FVector2D(206.5, 96.));
+    const FBox2D Padlock(FVector2D(147.5, 76.), FVector2D(162.5, 87.));
+
+    /** The print shows the glowing ink as a pale green ground round its letters. How far the glow lies on that ground and nowhere else, 0 to 1. */
+    double FitOfGlow(const TArray<FLinearColor>& Print, const TArray<FLinearColor>& Glow, const FBox2D& Place)
+    {
+        float Brightest = 0.f;
+        for (const FLinearColor& Pixel : Glow) Brightest = FMath::Max(Brightest, Pixel.G);
+        const FVector2D From = (Place.Min - Middle) * PixelsPerMm, To = (Place.Max - Middle) * PixelsPerMm;
+        int32 Both = 0, Either = 0;
+        for (int32 Y = FMath::RoundToInt32(From.Y); Y < FMath::RoundToInt32(To.Y); ++Y)
+            for (int32 X = FMath::RoundToInt32(From.X); X < FMath::RoundToInt32(To.X); ++X)
+            {
+                const int32 Index = (Y + Resolution / 2) * Resolution + X + Resolution / 2;
+                const bool bGround = Print[Index].G - Print[Index].B > .16f;
+                const bool bGlows = Glow[Index].G > .5f * Brightest;
+                Both += bGround && bGlows ? 1 : 0;
+                Either += bGround || bGlows ? 1 : 0;
+            }
+        return Either > 0 ? static_cast<double>(Both) / Either : 0.;
+    }
+
+    USceneCaptureComponent2D* LookAtStair(AActor& Owner, const FFrontRoomsStationEnvironment& Station, TConstArrayView<UStaticMeshComponent*> Hung)
+    {
+        using namespace frontrooms::migration::read_cue;
+        auto* Camera = NewObject<USceneCaptureComponent2D>(&Owner);
+        Camera->ProjectionType = ECameraProjectionMode::Orthographic;
+        Camera->OrthoWidth = static_cast<float>(Resolution / PixelsPerMm * .1);
+        Camera->bUpdateOrthoPlanes = true;
+        Camera->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList;
+        for (auto* Mesh : Hung) Camera->ShowOnlyComponent(Mesh);
+        Camera->ShowFlags.SetPostProcessing(false);
+        Camera->ShowFlags.SetEyeAdaptation(false);
+        Camera->ShowFlags.SetAntiAliasing(false);
+        Camera->ShowFlags.SetBloom(false);
+        Camera->bCaptureEveryFrame = false;
+        Camera->bCaptureOnMovement = false;
+        const FVector Front = Station.PlacardPose.GetUnitAxis(EAxis::X);
+        const FVector Focus = Station.PlacardPose.TransformPosition(
+            FVector(0., (SheetWidth * .5 - Middle.X) * .1, (SheetHeight * .5 - Middle.Y) * .1));
+        Camera->SetWorldLocationAndRotation(Focus + Front * 90., (-Front).Rotation());
+        auto* Target = NewObject<UTextureRenderTarget2D>(Camera);
+        Target->ClearColor = FLinearColor::Black;
+        Target->InitCustomFormat(Resolution, Resolution, PF_FloatRGBA, true);
+        Target->UpdateResourceImmediate(true);
+        Camera->TextureTarget = Target;
+        Camera->RegisterComponent();
+        return Camera;
+    }
+
+    bool TakePicture(USceneCaptureComponent2D& Camera, ESceneCaptureSource Source, TArray<FLinearColor>& Picture)
+    {
+        Camera.CaptureSource = Source;
+        for (int32 Frame = 0; Frame < 3; ++Frame) Camera.CaptureScene();
+        FReadSurfaceDataFlags Flags(RCM_MinMax);
+        Flags.SetLinearToGamma(false);
+        auto* Output = Camera.TextureTarget->GameThread_GetRenderTargetResource();
+        return Output && Output->ReadLinearColorPixels(Picture, Flags) && Picture.Num() == Resolution * Resolution;
+    }
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrontRoomsStationPlacardLanguages, "FrontRooms.Station.PlacardLanguages",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** In every language the plan on the wall has that language's print and a glow that leaves the letters of this print dark. */
+bool FFrontRoomsStationPlacardLanguages::RunTest(const FString&)
+{
+    auto* World = UWorld::CreateWorld(EWorldType::Game, false);
+    if (!TestNotNull(TEXT("A world for the station"), World)) return false;
+    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+    ON_SCOPE_EXIT
+    {
+        World->DestroyWorld(false);
+        GEngine->DestroyWorldContext(World);
+    };
+    auto* Owner = World->SpawnActor<AActor>();
+    if (!TestNotNull(TEXT("An owner for the station"), Owner)) return false;
+    auto* Root = NewObject<USceneComponent>(Owner);
+    Owner->SetRootComponent(Root);
+    Root->RegisterComponent();
+    FString Error;
+    FFrontRoomsStationEnvironmentData Data;
+    FFrontRoomsStationEnvironment Station;
+    if (!TestTrue(TEXT("The station stands"),
+        FFrontRoomsStationEnvironmentData::Load(FFrontRoomsStationEnvironmentData::DefaultPath(), Data, Error) &&
+        BuildFrontRoomsStationEnvironment(*Owner, *Root, Data, {}, Station)))
+    {
+        if (!Error.IsEmpty()) AddError(Error);
+        return false;
+    }
+
+    auto& Placard = Station.PlacardGlow;
+    auto* Sheet = Placard.GetMaterial();
+    if (!TestNotNull(TEXT("The plan has a material of its own"), Sheet)) return false;
+    TArray<UStaticMeshComponent*> Hung;
+    for (const auto& Part : Station.Components)
+        if (auto* Mesh = Cast<UStaticMeshComponent>(Part.Get()); Mesh && Mesh->GetMaterials().Contains(Sheet)) Hung.Add(Mesh);
+    if (!TestTrue(TEXT("The plan on the wall wears it"), !Hung.IsEmpty())) return false;
+    TMap<FName, EMaterialSamplerType> Samplers;
+    for (UMaterialExpression* Expression : Sheet->GetMaterial()->GetExpressions())
+        if (const auto* Sampler = Cast<UMaterialExpressionTextureSampleParameter2D>(Expression))
+            Samplers.Add(Sampler->ParameterName, Sampler->SamplerType.GetValue());
+
+    // The lamps burn, and then the one at the plan goes out.
+    for (const float Level : {.98f, 0.f})
+        for (int32 Frame = 0; Frame < 120; ++Frame)
+            Placard.Tick([&](FIntPoint Cell) -> FSample
+            {
+                return {true, ModuleLamp::Steady, Cell == Placard.GetCell() ? Level : .97f};
+            }, false, false, Step);
+    TestTrue(TEXT("The plan glows in the dark"), Placard.GetShown() > .6f);
+
+    auto* Camera = FApp::CanEverRender() ? LookAtStair(*Owner, Station, Hung) : nullptr;
+    if (!Camera) AddInfo(TEXT("The pictures of the wall need a renderer."));
+    TArray<FLinearColor> EnglishGlow[2];
+    // English comes last once more: that is the way back.
+    for (const TCHAR* Language : {TEXT("en"), TEXT("de"), TEXT("es"), TEXT("fr"), TEXT("ja"), TEXT("ko"), TEXT("pt-BR"), TEXT("ru"),
+        TEXT("zh-Hans"), TEXT("zh-Hant"), TEXT("en")})
+    {
+        const bool bEnglish = FStringView(Language) == TEXTVIEW("en");
+        Placard.ShowLanguage(Language);
+        for (const bool bLocked : {true, false})
+        {
+            namespace Art = FrontRoomsStationPlanArt;
+            const auto Carries = [&](FName Name, Art::ELayer Layer)
+            {
+                UTexture* Shown = nullptr;
+                Sheet->GetTextureParameterValue(FMaterialParameterInfo(Name), Shown);
+                const auto Wanted = bEnglish ? Art::EnglishPath(bLocked, Layer) : Art::LocalizedPath(Language, bLocked, Layer);
+                TestEqual(FString::Printf(TEXT("%s on the wall in %s"), *Name.ToString(), Language), GetPathNameSafe(Shown), Wanted.ToString());
+                const auto* Sampler = Samplers.Find(Name);
+                TestTrue(FString::Printf(TEXT("The baked material reads %s in %s as it is stored"), *Name.ToString(), Language),
+                    Shown && Sampler && *Sampler == MaterialExpressionUtils::GetSamplerTypeForTexture(Shown));
+            };
+            Carries(bLocked ? RoomPrint : PhaseZeroPrint, Art::ELayer::Albedo);
+            Carries(bLocked ? RoomGlow : PhaseZeroGlow, Art::ELayer::Emission);
+            if (!Camera) continue;
+
+            Placard.SelectStationSheet(bLocked);
+            TArray<FLinearColor> Print, Glow;
+            if (!FrontRoomsSurfaceReadbackTest::Prepare(*this, *Sheet) ||
+                !TestTrue(TEXT("The print and its glow are read from pictures of the wall"),
+                    TakePicture(*Camera, SCS_BaseColor, Print) && TakePicture(*Camera, SCS_SceneColorHDR, Glow))) return false;
+            const FString Which = FString::Printf(TEXT("%s, the door %s"), Language, bLocked ? TEXT("locked") : TEXT("open"));
+            const double Word = FitOfGlow(Print, Glow, StairWord), Lock = FitOfGlow(Print, Glow, Padlock);
+            AddInfo(FString::Printf(TEXT("%s: the glow fits the word by %.3f and the padlock by %.3f"), *Which, Word, Lock));
+            TestTrue(Which + TEXT(": the glow leaves the word beside the stair dark as it is printed"), Word > .75);
+            TestTrue(Which + TEXT(": the glow shows the stair as it is printed, with or without its padlock"), Lock > .75);
+            if (bEnglish) EnglishGlow[bLocked] = MoveTemp(Glow);
+            else TestTrue(Which + TEXT(": the English glow would not fit this print"), FitOfGlow(Print, EnglishGlow[bLocked], StairWord) < .65);
+        }
+    }
     return true;
 }
 

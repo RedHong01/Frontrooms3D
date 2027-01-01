@@ -42,12 +42,16 @@ public:
     void SetStoredPlanRead(bool bReading, bool bFullView = false, bool bCanGetCloser = false, bool bPhoneOffered = false);
 #if WITH_DEV_AUTOMATION_TESTS
     const FFrontRoomsStoredPlanPromptSample* StoredPlanPromptForTest() const;
+    /** What the line for the lowered phone says from left to right, and where it was painted, in pixels from the bottom left. Empty while none shows. */
+    FString BackLineForTest(float& OutAlpha, FBox2D& OutPixels) const;
 #endif
 
 private:
     using FHints = frontrooms::migration::phone_hints::State;
     using FLearning = frontrooms::migration::phone_hints::Learning;
     using FStoredMasks = frontrooms::migration::phone_hints::LearnedMasks;
+    using FBackState = frontrooms::migration::phone_hints::BackState;
+    using FBackLearning = frontrooms::migration::phone_hints::BackLearning;
     using EDevice = frontrooms::migration::phone_hints::Device;
     using EHint = frontrooms::migration::phone_hints::Hint;
 
@@ -58,6 +62,8 @@ private:
     void SaveIfPending();
     void SaveTouchLearningToCache();
     void SaveStickLearningToCache();
+    void SaveBackLearningToCache();
+    void CountOwnRaise(const AFrontRoomsCampaignController& Player);
     bool HasUnlearnedHardwareHints(bool bTouchMode) const;
     void HintUsed(EDevice Device, EHint Hint);
     void PhoneScreenChanged();
@@ -79,10 +85,16 @@ private:
     frontrooms::migration::phone_touch_cues::Flags CachedTouchLearning;
     frontrooms::migration::stick_hints::Learning StickLearning;
     frontrooms::migration::stick_hints::Flags CachedStickLearning;
+    FBackState BackState;
+    FBackLearning BackLearning;
+    frontrooms::migration::phone_hints::BackCounts CachedBackLearning;
+    frontrooms::migration::phone_hints::MouseTravel Mouse;
     bool bTouchLearningNeedsFlush = false;
     EDevice LastDevice = EDevice::None;
     EDevice SemanticDevice = EDevice::None;
     double InputClock = 0.;
+    uint32 SeenMapRequest = 0;
+    bool bWasRaised = false;
     bool bScreenEdge = false;
     bool bWasSettingsPaused = false;
 };

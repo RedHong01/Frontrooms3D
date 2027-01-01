@@ -16,6 +16,7 @@
 #include "Engine/OverlapResult.h"
 #include "SceneView.h"
 #include "ConvexVolume.h"
+#include "FrontRoomsHallScene.h"
 #include "FrontRoomsProceduralOpening.h"
 #include "FrontRoomsProceduralWarnLook.h"
 #include "FrontRoomsProceduralWayfinding.h"
@@ -352,6 +353,11 @@ Relay::AcousticPassage AFrontRoomsProceduralWorld::RelayPassage(FIntPoint A, FIn
         default:
             return {};
     }
+}
+
+bool AFrontRoomsProceduralWorld::HasRelayCome() const
+{
+    return RelayLayer && (RelayLayer->IsReleased() || (RelayRun && RelayRun->bFirstSendDone));
 }
 
 AFrontRoomsRelayActor* AFrontRoomsProceduralWorld::GetRelayOnFloor(bool* bOutWalks) const
@@ -921,7 +927,10 @@ void AFrontRoomsProceduralWorld::TickRelay(APawn& Pawn, float DeltaSeconds)
     Run.ArmTime += DeltaSeconds;
     Run.PlayerHeading.Sample(DeltaSeconds, ToRelay(GetActorTransform().InverseTransformPosition(Run.Player.Feet)));
     const float OnboardingTime = Reception->IsActive() ? Reception->GetOnboardingSeconds() : Run.ArmTime;
-    if (RelayLayer->ReadDirector().firstCallHeld && (Run.ExploredFloor.Num() >= 150 ||
+    // The reception with one door is a dead end: the first visit waits until the player is out of it.
+    const bool bMayCome = !bFloorOne || Run.bFirstSendDone ||
+        ((!Rules.bOneDoor || IsOutOfFirstRoom(PlayerCell)) && !(Opening->HallScene && Opening->HallScene->Scene.HoldsFirstVisit()));
+    if (RelayLayer->ReadDirector().firstCallHeld && bMayCome && (Run.ExploredFloor.Num() >= 150 ||
         OnboardingTime >= RelayLayer->ReadPace().ReadRules().FirstSendSeconds()))
     {
         const FVector Station = Run.StationTake.Get(Opening->Station.TakePoint(GetActorLocation().Z));
@@ -951,6 +960,15 @@ void AFrontRoomsProceduralWorld::TickRelay(APawn& Pawn, float DeltaSeconds)
         Audio.PlayerEye = Run.Player.Eye;
         Audio.Zone = RelayAudioZone(Run.Player.Feet);
         Audio.bSafe = Run.Player.bInSanctuary;
+        if (const auto* Staged = GetStagedRelay(); Staged && IsPlayerInFirstRoom())
+        {
+            const auto& Scene = Opening->HallScene->Scene;
+            Audio.Feet = Staged->GetActorLocation();
+            Audio.bBehindGlass = true;
+            Audio.bChaseGait = Scene.Moving() && Scene.Running();
+            Audio.SpeedCm = !Scene.Moving() ? 0.f : 100.f * (Scene.Running() ? Relay::Pursuit::ChaseMetres(Run.ReadTier()) :
+                frontrooms::migration::hall_scene::WalkSpeed);
+        }
         if (const auto* Walker = Cast<AFrontRoomsSliceCharacter>(&Pawn))
         {
             Audio.Stamina = Walker->GetPlayerStamina01();
@@ -967,6 +985,9 @@ void AFrontRoomsProceduralWorld::ReportRelayStationTake(FVector At)
     RelayRun->StationTake = At;
     RelayLayer->ReportNoise(At, Relay::NoiseKind::Device);
     RelayLayer->ReportDevice(At, TEXT("station"));
+    // The alarm panel in the ceiling answers the take at once.
+    if (const auto* Player = GetWorld()->GetFirstPlayerController(); Player && Player->GetPawn() && RelayLayer->ReadDirector().armed)
+        UFrontRoomsRelayAudioSubsystem::PanelClicks(GetWorld(), GetStandingEye(*Player).GetLocation());
 }
 
 namespace
@@ -2622,11 +2643,11 @@ void AFrontRoomsProceduralWorld::UpdateRelayWarningLights(float DeltaSeconds)
     };
     const FTransform Transform = GetActorTransform();
     const GridCoord Player = Grid(CellOf(Transform.InverseTransformPosition(Run.Player.Feet)));
-    const GridCoord RelayCell = Run.Actor.IsValid() ?
-        Grid(CellOf(Transform.InverseTransformPosition(Run.Actor->GetActorLocation()))) : Player;
+    const AFrontRoomsRelayActor* Body = Run.Actor.IsValid() ? Run.Actor.Get() : GetStagedRelay();
+    const GridCoord RelayCell = Body ? Grid(CellOf(Transform.InverseTransformPosition(Body->GetActorLocation()))) : Player;
     const auto& Perception = Run.Pursuit.Read();
     auto& Lights = *Run.WarningLights;
-    const int32 Stage = RelayLayer->IsReleased() && !Run.bCaught ? Perception.warning.Stage() : 0;
+    const int32 Stage = RelayLayer->IsReleased() && !Run.bCaught ? Perception.warning.Stage() : IsHallWarning() ? 1 : 0;
     const bool bReduced = FrontRoomsProceduralLighting::GetReduceFlashing();
     Lights.Tick(DeltaSeconds, Stage, Perception.lockedOn, bReduced, Player, RelayCell, Map);
     if (RuntimeRunRooms && Lights.Events().burst) WarnRunRoom(Player, Stage, bReduced);
@@ -2666,8 +2687,12 @@ void AFrontRoomsProceduralWorld::OnStreamedDoorCue(const AFrontRoomsStreamedDoor
         // The map marks the opening centre; the Relay still hears the handle on the trier's face.
         const bool bSealedExit = ExitInteraction->IsExitDoor(Key) && !ExitInteraction->IsDoorLocked(Key);
         if (!bSealedExit) RecordPhoneLockedDoor(At);
-        RelayLayer->ReportNoise(Cue.Position, Relay::NoiseKind::Rattle);
-        RelayLayer->ReportDisturbance(Relay::Disturbance::Rattle, Cue.Position);
+        // The reception's own locked door costs nothing to try: the Relay is never out before it opens.
+        if (!Reception->IsReceptionDoor(Key))
+        {
+            RelayLayer->ReportNoise(Cue.Position, Relay::NoiseKind::Rattle);
+            RelayLayer->ReportDisturbance(Relay::Disturbance::Rattle, Cue.Position);
+        }
         NotifyPlayerDoorLocked(Cue.Position, true);
     }
     else if (Cue.Kind == EFrontRoomsDoorCue::OpenStarted || Cue.Kind == EFrontRoomsDoorCue::ShutStarted)

@@ -9,10 +9,15 @@
 #include "Engine/Texture2D.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "FrontRoomsCampaign.h"
+#include "FrontRoomsKeyboardMovementBinding.h"
 #include "FrontRoomsPlayerPhone.h"
 #include "FrontRoomsPhoneText.h"
+#include "FrontRoomsTitleControlsLegend.h"
+#include "FrontRoomsTouchDisplay.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerInput.h"
 #include "InputCoreTypes.h"
 #include "Math/RotationMatrix.h"
 #include "Rendering/DrawElements.h"
@@ -22,32 +27,72 @@ namespace
 {
     using namespace frontrooms::migration::terminal;
     constexpr double PictureWidth = 27.6, PictureHeight = 20.7;
-    constexpr double ReadDistance = 25.1, ReadReach = 240., ReaderFill = .70;
+    // The tube's glass comes forward by half a centimetre from its socket at the middle. The flat picture lies just before that.
+    constexpr double PictureOut = .7;
+    // Standing before the glass it hides part of the tube's dark border, and only 3 mm of that are seen beside it. The covered sides of
+    // a phone begin within them: from the original's 5 mm on, a strip of the case would show between.
+    constexpr double PictureBorder = .25;
+    constexpr double ReadDistance = 25.1, ReadReach = 240., ReaderFill = .70, PhoneFill = .95;
+    // In a narrow view it leaves 8 percent of its own width free at each side, as the original does, and 1 percent on a phone.
+    constexpr double ReaderAcross = 1. / 1.16, PhoneAcross = 1. / 1.02;
     constexpr double ActiveRadius = 800., ActiveSlack = 50.;
     constexpr int32 TellWidth = 90, TellHeight = 50;
     const FName ScreenSocket(TEXT("screen"));
+
+    /** The picture's share of the view's height, or less in a view so narrow that its sides would be cut off. */
+    double PictureFill(double Aspect, bool bSmallScreen)
+    {
+        const double AtFullWidth = Aspect * PictureHeight / PictureWidth;
+        return bSmallScreen ? FMath::Min(PhoneFill, PhoneAcross * AtFullWidth) : FMath::Min(ReaderFill, ReaderAcross * AtFullWidth);
+    }
+
+    struct FReaderScreen { double Aspect = 16. / 9.; bool bSmall = false; };
+
+    /** A phone's is small: there the picture is nearly as high as the glass, so that its letters can be read and a finger can find a line. */
+    FReaderScreen ScreenOf(const APlayerController& Controller)
+    {
+        int32 W = 0, H = 0;
+        Controller.GetViewportSize(W, H);
+        if (W <= 0 || H <= 0) return {};
+        return {static_cast<double>(W) / H, FrontRoomsTouchDisplay::WantsTouchControls() && !FrontRoomsTouchDisplay::Query(FVector2D(W, H)).IsLarge()};
+    }
 
     bool Held(const APlayerController& Controller, const FKey& A, const FKey& B)
     {
         return Controller.IsInputKeyDown(A) || Controller.IsInputKeyDown(B);
     }
 
+    /** The player's own key for using things, E unless it was moved: it leaves, as it leaves every close-up. */
+    bool IsUseHeld(const APlayerController& Controller)
+    {
+        if (!Controller.PlayerInput) return false;
+        for (const auto& Bound : Controller.PlayerInput->GetKeysForAction(TEXT("Interact")))
+            if (!Bound.Key.IsGamepadKey() && Controller.IsInputKeyDown(Bound.Key)) return true;
+        return false;
+    }
+
     Input ReadKeys(const APlayerController& Controller)
     {
+        using EWay = FrontRoomsKeyboardMovementBinding::EDirection;
+        // The keys the player walks with, wherever they were moved to.
+        const auto Walks = [&Controller](EWay Way) { return Controller.IsInputKeyDown(FrontRoomsKeyboardMovementBinding::Current(Controller, Way)); };
         Input Keys;
         const float StickY = Controller.GetInputAnalogKeyState(EKeys::Gamepad_LeftY);
         const float StickX = Controller.GetInputAnalogKeyState(EKeys::Gamepad_LeftX);
-        Keys.move = int(Held(Controller, EKeys::Down, EKeys::S) || Controller.IsInputKeyDown(EKeys::Gamepad_DPad_Down) || StickY < -.5f) -
-            int(Held(Controller, EKeys::Up, EKeys::W) || Controller.IsInputKeyDown(EKeys::Gamepad_DPad_Up) || StickY > .5f);
-        Keys.side = int(Held(Controller, EKeys::Right, EKeys::D) || Controller.IsInputKeyDown(EKeys::Gamepad_DPad_Right) || StickX > .5f) -
-            int(Held(Controller, EKeys::Left, EKeys::A) || Controller.IsInputKeyDown(EKeys::Gamepad_DPad_Left) || StickX < -.5f);
+        Keys.move = int(Held(Controller, EKeys::Down, EKeys::Gamepad_DPad_Down) || Walks(EWay::Back) || StickY < -.5f) -
+            int(Held(Controller, EKeys::Up, EKeys::Gamepad_DPad_Up) || Walks(EWay::Forward) || StickY > .5f);
+        Keys.side = int(Held(Controller, EKeys::Right, EKeys::Gamepad_DPad_Right) || Walks(EWay::Right) || StickX > .5f) -
+            int(Held(Controller, EKeys::Left, EKeys::Gamepad_DPad_Left) || Walks(EWay::Left) || StickX < -.5f);
         Keys.page = int(Held(Controller, EKeys::PageDown, EKeys::Gamepad_RightShoulder)) -
             int(Held(Controller, EKeys::PageUp, EKeys::Gamepad_LeftShoulder));
         Keys.jump = int(Controller.IsInputKeyDown(EKeys::End)) - int(Controller.IsInputKeyDown(EKeys::Home));
         Keys.select = Held(Controller, EKeys::Enter, EKeys::SpaceBar) || Controller.IsInputKeyDown(EKeys::Gamepad_FaceButton_Bottom);
         Keys.cancel = Held(Controller, EKeys::Escape, EKeys::BackSpace) || Controller.IsInputKeyDown(EKeys::Gamepad_FaceButton_Right);
-        Keys.exit = Held(Controller, EKeys::F3, EKeys::E) || Controller.IsInputKeyDown(EKeys::Gamepad_Special_Right);
-        Keys.help = Held(Controller, EKeys::F1, EKeys::Gamepad_FaceButton_Left);
+        Keys.exit = Controller.IsInputKeyDown(EKeys::F3) || IsUseHeld(Controller) || Held(Controller, EKeys::Gamepad_FaceButton_Left, EKeys::Gamepad_Special_Right);
+        Keys.help = Controller.IsInputKeyDown(EKeys::F1);
+        // These two can be let go in the very frame they are pressed in, so they are never looked for as held keys.
+        Keys.back = Controller.WasInputKeyJustPressed(EKeys::Android_Back);
+        Keys.wheel = int(Controller.WasInputKeyJustPressed(EKeys::MouseScrollDown)) - int(Controller.WasInputKeyJustPressed(EKeys::MouseScrollUp));
         return Keys;
     }
 }
@@ -135,6 +180,28 @@ UFrontRoomsOfficeTerminalComponent* UFrontRoomsOfficeTerminalComponent::Attach(
     Terminal->Program = MoveTemp(Loaded);
     Terminal->SetDisplayActive(true, Error);
     return Terminal;
+}
+
+bool UFrontRoomsOfficeTerminalComponent::ShowContent(int32 ContentKey, FString& Error)
+{
+    Error.Reset();
+    if (IsReading() || RunDeck) return false;
+    auto Loaded = FFrontRoomsOfficeTerminalProgram::Load(ContentKey, Error);
+    if (!Loaded) return false;
+    Loaded->SetDisplayLanguage(FrontRoomsPhoneText::Language());
+    MuseumState = MakeUnique<frontrooms::migration::terminal::State>(Loaded->GetShape(FDateTime::Now()));
+    State = MuseumState.Get();
+    Program = MoveTemp(Loaded);
+    RefreshScreen();
+    return true;
+}
+
+void UFrontRoomsOfficeTerminalComponent::SetWord(const TCHAR* Token, const TCHAR* Key)
+{
+    if (!Program) return;
+    Program->SetWord(Token, Key);
+    State->SetDisplayShape(Program->GetShape(FDateTime::Now()));
+    RefreshScreen();
 }
 
 UFrontRoomsOfficeTerminalComponent* UFrontRoomsOfficeTerminalComponent::AttachDeferred(UStaticMeshComponent& Part,
@@ -260,12 +327,13 @@ void UFrontRoomsOfficeTerminalComponent::RebuildDisplay()
     const int32 Width = bDisplayActive ? FFrontRoomsOfficeTerminalProgram::Width : TellWidth;
     const int32 Height = bDisplayActive ? FFrontRoomsOfficeTerminalProgram::Height : TellHeight;
     Surface->SetupAttachment(Monitor.Get(), ScreenSocket);
-    Surface->SetRelativeLocation(FVector(.4, 0., 0.));
+    Surface->SetRelativeLocation(FVector(PictureOut, 0., 0.));
     Surface->SetRelativeScale3D(FVector(1., PictureWidth / Width, PictureHeight / Height));
     Surface->SetWidgetClass(UFrontRoomsTerminalFaceWidget::StaticClass());
     Surface->SetWidgetSpace(EWidgetSpace::World);
     Surface->SetDrawSize(FVector2D(Width, Height));
     Surface->SetManuallyRedraw(true);
+    Surface->SetTickableWhenPaused(true);   // The game is held while the screen is read, and its pages still have to turn.
     Surface->SetPivot(FVector2D(.5, .5));
     Surface->SetBlendMode(EWidgetBlendMode::Opaque);
     Surface->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -295,7 +363,7 @@ FTransform UFrontRoomsOfficeTerminalComponent::GetScreenPose() const
 {
     if (!Monitor.IsValid()) return FTransform::Identity;
     FTransform Pose = Monitor->GetSocketTransform(ScreenSocket);
-    Pose.AddToTranslation(Pose.TransformVector(FVector(.4, 0., 0.)));
+    Pose.AddToTranslation(Pose.TransformVector(FVector(PictureOut, 0., 0.)));
     return Pose;
 }
 
@@ -327,7 +395,7 @@ bool UFrontRoomsOfficeTerminalComponent::ReaderPathClear(FVector Eye, const FTra
     const double Aspect = Context.AspectRatio > 0. ? Context.AspectRatio : 16. / 9.;
     const double Near = Context.NearPlaneCm > 0. ? Context.NearPlaneCm : 6.;
     const double Fov = FMath::Clamp(Context.HorizontalFovDegrees, 1., 179.);
-    const double ReadTangent = PictureHeight * Aspect / (2. * ReadDistance * ReaderFill);
+    const double ReadTangent = PictureHeight * Aspect / (2. * ReadDistance * PictureFill(Aspect, false));
     const double HalfWidth = Near * FMath::Max(FMath::Tan(FMath::DegreesToRadians(Fov * .5)), ReadTangent);
     const double HalfHeight = HalfWidth / Aspect;
     const float Radius = static_cast<float>(FMath::Sqrt(Near * Near + HalfWidth * HalfWidth + HalfHeight * HalfHeight) + 1.);
@@ -352,6 +420,7 @@ bool UFrontRoomsOfficeTerminalComponent::TryRead(UFrontRoomsPlayerPhoneComponent
     APlayerController* Controller, const FFrontRoomsTerminalReadContext* ReadContext)
 {
     if (!State || State->IsOpen() || !CanRead(Eye, Forward, Controller ? Controller->GetPawn() : nullptr, ReadContext)) return false;
+    if (Controller) NameKeys(*Controller, true);
     if (Controller && !OpenReaderView(*Controller)) return false;
     ReaderPhone = &Phone;
     ReaderFloor = Floor;
@@ -370,15 +439,11 @@ bool UFrontRoomsOfficeTerminalComponent::OpenReaderView(APlayerController& Contr
     const FRotator Facing = FRotationMatrix::MakeFromXZ(-Normal, Picture.GetUnitAxis(EAxis::Z)).Rotator();
     auto* View = World->SpawnActor<ACameraActor>(Centre + Normal * ReadDistance, Facing);
     if (!View) return false;
-    int32 W = 0, H = 0;
-    Controller.GetViewportSize(W, H);
-    const double Aspect = W > 0 && H > 0 ? static_cast<double>(W) / H : 16. / 9.;
-    const double HorizontalFov = FMath::RadiansToDegrees(2. * FMath::Atan(PictureHeight * Aspect / (ReadDistance * 2. * ReaderFill)));
-    View->GetCameraComponent()->SetFieldOfView(static_cast<float>(HorizontalFov));
     View->GetCameraComponent()->SetConstraintAspectRatio(false);
     PreviousView = Controller.GetViewTarget();
     ReaderView = View;
     ReaderController = &Controller;
+    FitReaderView(Controller);
     // The campaign controller already ticks input while paused. This reader only owns its input layer.
     ReaderInput = NewObject<UInputComponent>(&Controller, NAME_None, RF_Transient);
     ReaderInput->bBlockInput = true;
@@ -388,9 +453,38 @@ bool UFrontRoomsOfficeTerminalComponent::OpenReaderView(APlayerController& Contr
     Controller.SetIgnoreLookInput(true);
     Controller.SetViewTarget(View);
     bReaderPausedWorld = Controller.SetPause(true);
-    if (bReaderPausedWorld) return true;
+    if (bReaderPausedWorld)
+    {
+        // The engine would otherwise smooth every page with the last picture before the pause, and that one would shine through.
+        bCameraMovedWhenPaused = World->bIsCameraMoveableWhenPaused;
+        World->bIsCameraMoveableWhenPaused = true;
+        return true;
+    }
     CloseReader();
     return false;
+}
+
+double UFrontRoomsOfficeTerminalComponent::ReadingFov(double Aspect, bool bSmallScreen)
+{
+    return FMath::RadiansToDegrees(2. * FMath::Atan(PictureHeight * Aspect / (ReadDistance * 2. * PictureFill(Aspect, bSmallScreen))));
+}
+
+void UFrontRoomsOfficeTerminalComponent::FitReaderView(const APlayerController& Controller)
+{
+    const FReaderScreen Shown = ScreenOf(Controller);
+    auto* Camera = ReaderView->GetCameraComponent();
+    Camera->SetFieldOfView(static_cast<float>(ReadingFov(Shown.Aspect, Shown.bSmall)));
+    Camera->SetAspectRatio(static_cast<float>(Shown.Aspect));   // The engine keeps the height, and works it out of this.
+}
+
+float UFrontRoomsOfficeTerminalComponent::GetSurround() const
+{
+    const auto* Controller = ReaderController.Get();
+    if (!Controller || !IsReading()) return 0.f;
+    const FReaderScreen Shown = ScreenOf(*Controller);
+    if (!Shown.bSmall) return 0.f;
+    const double ViewWidth = PictureHeight * Shown.Aspect / PictureFill(Shown.Aspect, true);
+    return static_cast<float>(FMath::Max(0., .5 - (PictureWidth * .5 + PictureBorder) / ViewWidth));
 }
 
 bool UFrontRoomsOfficeTerminalComponent::IsReading() const { return State && State->IsOpen(); }
@@ -399,6 +493,7 @@ void UFrontRoomsOfficeTerminalComponent::CloseReader()
 {
     const bool bWasReading = IsReading();
     if (State) State->Close();
+    if (auto* World = GetWorld(); World && bReaderPausedWorld) World->bIsCameraMoveableWhenPaused = bCameraMovedWhenPaused;
     if (auto* Controller = ReaderController.Get())
     {
         if (bReaderPausedWorld && GetWorld() && GetWorld()->IsPaused()) Controller->SetPause(false);
@@ -422,6 +517,7 @@ void UFrontRoomsOfficeTerminalComponent::CloseReader()
 void UFrontRoomsOfficeTerminalComponent::FileOpenedMemo()
 {
     const auto Opened = State->TakeOpenedMemo();
+    if (Opened) OnMemoOpened.Broadcast(*Opened);
     auto* Phone = ReaderPhone.Get();
     if (!Opened || !Phone || !Phone->IsActive()) return;
     auto Document = Program->BuildPhoneMemo(*Opened, ReaderFloor, FDateTime::Now(), FrontRoomsPhoneText::Language());
@@ -445,7 +541,58 @@ void UFrontRoomsOfficeTerminalComponent::FileOpenedMemo()
     Phone->FilePhoneDocument(MoveTemp(Document));
 }
 
+void UFrontRoomsOfficeTerminalComponent::NameKeys(const APlayerController& Controller, bool bOpening)
+{
+    using EDevice = FrontRoomsTitleControlsLegend::EInputDevice;
+    const auto* Campaign = Cast<AFrontRoomsCampaignController>(&Controller);
+    // Only a press changes whose keys are named, or a bumped desk would do it in the middle of a page.
+    if (const auto Pressed = FrontRoomsTitleControlsLegend::GetPressedDevice(Controller)) InHand = *Pressed;
+    else if (bOpening) InHand = Campaign && Campaign->UsesHandsetPad() ? FrontRoomsTitleDevice(&Controller, EFrontRoomsTitleInput::Gamepad) :
+        FrontRoomsTitleControlsLegend::GetDevice(&Controller);
+    const auto Keys = Campaign && Campaign->UsesHandsetTouchLayout() ? EFrontRoomsTerminalKeys::Touch :
+        InHand == EDevice::PlayStation ? EFrontRoomsTerminalKeys::PlayStation : InHand != EDevice::KeyboardMouse ? EFrontRoomsTerminalKeys::Pad :
+        FrontRoomsTouchDisplay::WantsTouchControls() ? EFrontRoomsTerminalKeys::Handheld :
+        PLATFORM_MAC ? EFrontRoomsTerminalKeys::Mac : EFrontRoomsTerminalKeys::Pc;
+    // An opening names them in any case: the key to leave with may have been moved since the last one.
+    if (!Program || !State || (!bOpening && Program->GetKeys() == Keys)) return;
+    Program->SetKeys(Keys, FrontRoomsTitleControlsLegend::GetUseKey(EDevice::KeyboardMouse, &Controller));
+    State->SetDisplayShape(Program->GetShape(FDateTime::Now()));
+    RefreshScreen();
+}
+
+TOptional<FIntPoint> UFrontRoomsOfficeTerminalComponent::CellAt(FVector2D Share) const
+{
+    const auto* Controller = ReaderController.Get();
+    int32 W = 0, H = 0;
+    if (Controller) Controller->GetViewportSize(W, H);
+    FVector Eye, Forward;
+    if (W <= 0 || H <= 0 || !Controller->DeprojectScreenPositionToWorld(float(Share.X * W), float(Share.Y * H), Eye, Forward)) return {};
+    const FTransform Pose = GetScreenPose();
+    const FVector Normal = Pose.GetUnitAxis(EAxis::X);
+    const double Towards = FVector::DotProduct(Forward, Normal);
+    if (Towards >= -UE_KINDA_SMALL_NUMBER) return {};
+    const FVector At = Pose.InverseTransformPosition(Eye + Forward * (FVector::DotProduct(Pose.GetLocation() - Eye, Normal) / Towards));
+    const double Across = .5 - At.Y / PictureWidth, Below = .5 - At.Z / PictureHeight;
+    // The dark glass just under the picture still belongs to the keys on its last row.
+    if (Across < 0. || Across >= 1. || Below < 0. || Below >= 1.03) return {};
+    using FProgram = FFrontRoomsOfficeTerminalProgram;
+    return FIntPoint(FMath::FloorToInt32(Across * FProgram::Columns), FMath::Min(FMath::FloorToInt32(Below * FProgram::Rows), FProgram::Rows - 1));
+}
+
+void UFrontRoomsOfficeTerminalComponent::TouchScreen(FVector2D Share, int32 Pages)
+{
+    const auto Cell = CellAt(Share);
+    if (!Cell) return;
+    if (Pages == 0) Steer([&](auto& Machine) { Machine.Tap(Program->At(Machine, Cell->X, Cell->Y)); });
+    else if (Cell->Y >= 3 && Cell->Y <= 22) Steer([&](auto& Machine) { Machine.Press(Pages > 0 ? Verb::PageDown : Verb::PageUp); });
+}
+
 void UFrontRoomsOfficeTerminalComponent::ApplyReaderInput(const Input& Keys, float RealSeconds)
+{
+    Steer([&](auto& Machine) { Machine.Apply(Keys, RealSeconds); });
+}
+
+void UFrontRoomsOfficeTerminalComponent::Steer(TFunctionRef<void(frontrooms::migration::terminal::State&)> Do)
 {
     if (!State || !State->IsOpen()) return;
     const auto Before = State->CurrentPanel();
@@ -454,7 +601,7 @@ void UFrontRoomsOfficeTerminalComponent::ApplyReaderInput(const Input& Keys, flo
     const auto OldHelp = State->HelpScroll();
     const auto OldList = State->ListSelected();
     const auto OldRefusal = State->CurrentRefusal();
-    State->Apply(Keys, RealSeconds);
+    Do(*State);
     FileOpenedMemo();
     if (State->WantsExit()) CloseReader();
     else if (Before != State->CurrentPanel() || OldPosition != Position() || OldHelp != State->HelpScroll() ||
@@ -485,7 +632,12 @@ void UFrontRoomsOfficeTerminalComponent::TickComponent(float DeltaSeconds, ELeve
     if (const auto* Controller = ReaderController.Get())
     {
         if (!ReaderView.IsValid() || Controller->GetViewTarget() != ReaderView.Get()) CloseReader();
-        else ApplyReaderInput(ReadKeys(*Controller), static_cast<float>(FApp::GetDeltaTime()));
+        else
+        {
+            FitReaderView(*Controller);    // A window can be turned or drawn narrower in the meantime.
+            NameKeys(*Controller, false);
+            ApplyReaderInput(ReadKeys(*Controller), static_cast<float>(FApp::GetDeltaTime()));
+        }
     }
     if (Screen && bDisplayActive)
     {

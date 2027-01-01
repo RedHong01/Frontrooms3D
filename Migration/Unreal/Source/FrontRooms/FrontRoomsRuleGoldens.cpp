@@ -6,6 +6,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "../../../UnrealCore/FrontRoomsFirstRoomGoldens.hpp"
 #include "../../../UnrealCore/FrontRoomsFirstVisitGoldens.hpp"
 #include "../../../UnrealCore/FrontRoomsPaceGoldens.hpp"
 #include "../../../UnrealCore/FrontRoomsRuleGoldens.hpp"
@@ -130,6 +131,38 @@ TArray<FFile> FrontRoomsRuleGoldens::CompareWays(const FString& Folder)
     return {CompareFile(Folder, TEXT("sweeps.txt"), Lines.sweeps), CompareFile(Folder, TEXT("ways.txt"), Lines.ways),
         CompareFile(Folder, TEXT("guards.txt"), rule_goldens::PlayGuards(Rooms)),
         CompareFile(Folder, TEXT("first.txt"), rule_goldens::PlayFirstVisits(Settings, Catalog.Modules, Stations, Walls))};
+}
+
+TArray<FFile> FrontRoomsRuleGoldens::CompareFirstRoom(const FString& Folder)
+{
+    FFile Failed{TEXT("first-room.txt")};
+    FFrontRoomsModuleCatalog Catalog;
+    FFrontRoomsStationEnvironmentData Station;
+    if (!FFrontRoomsModuleCatalog::Load(FFrontRoomsModuleCatalog::DefaultPath(), Catalog, Failed.Error) ||
+        !FFrontRoomsStationEnvironmentData::Load(FFrontRoomsStationEnvironmentData::FirstRoomPath(), Station, Failed.Error)) return {Failed};
+    const auto Template = MakeStartGroupTemplate(Station.Catalog.Modules.front());
+    if (!Template)
+    {
+        Failed.Error = TEXT("The first room's module makes no station.");
+        return {Failed};
+    }
+    auto Settings = Catalog.Settings(0);
+    Settings.doorRooms = true;
+    std::vector<std::string> Rooms(rule_goldens::RoomSeeds);
+    ParallelFor(rule_goldens::RoomSeeds, [&](int32 Index)
+    {
+        Rooms[Index] = rule_goldens::PlayRoom(Settings, Catalog.Modules, *Template, Index);
+    }, EParallelForFlags::Unbalanced);
+
+    std::vector<std::string> Scenes;
+    for (const auto Seed : rule_goldens::SceneSeeds(Settings, Catalog.Modules, *Template))
+        for (auto& Line : rule_goldens::PlayScenes(Settings, Catalog.Modules, *Template, Seed)) Scenes.push_back(MoveTemp(Line));
+    FString Golden;
+    FFileHelper::LoadFileToString(Golden, *(Folder / TEXT("first-room-scene.txt")));
+    std::istringstream Theirs(TCHAR_TO_UTF8(*Golden));
+    return {CompareFile(Folder, TEXT("first-room.txt"), Rooms),
+        CompareFile(Folder, TEXT("first-room-scene.txt"), rule_goldens::TakeTurns(MoveTemp(Scenes), Theirs)),
+        CompareFile(Folder, TEXT("first-room-desk.txt"), rule_goldens::PlayDesk())};
 }
 
 bool FrontRoomsRuleGoldens::SelfCheck(FString& Report)

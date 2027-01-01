@@ -84,3 +84,14 @@ PEAK BRIGHTNESS	SPITZENHELLIGKEIT
 The brightest light your screen can show, in nits. AUTO asks the screen. Too high, and lamps lose their shape; too low, and they look dull.	Das hellste Licht, das dein Display zeigen kann, in Nits. AUTO fragt das Display. Zu hoch, und Lampen verlieren ihre Form; zu niedrig, und sie wirken matt.
 PAPER WHITE	PAPIERWEISS
 How bright white paper and this menu are on an HDR screen, in nits. Raise it in a bright room, lower it in a dark one.	Wie hell weißes Papier und dieses Menü auf einem HDR-Display sind, in Nits. Höher in einem hellen Raum, niedriger in einem dunklen.
+# Older words of the original that this port still prints:
+1 WALK, DO NOT RUN.	1 GEHEN, NICHT RENNEN.
+3 IF THE LIGHTS DIM, LEAVE THE AREA.	3 WENN DAS LICHT SCHWÄCHER WIRD, DEN BEREICH VERLASSEN.
+LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY OUT	LEGENDE: SIE SIND HIER · TREPPE (AUSGANG), EIN STOCKWERK TIEFER · SICHERHEITSPOSTEN (SCHLÜSSEL) · WANDPFEILE, ZEIGEN DEN WEG HINAUS
+LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY OUT	LEGENDE: SIE SIND HIER · TREPPE (AUSGANG), EIN STOCKWERK TIEFER · WANDPFEILE, ZEIGEN DEN WEG HINAUS
+NEEDS STAIR KEY	TREPPENSCHLÜSSEL NÖTIG
+{0} M	{0} M
+3.2 MPX	3.2 MPX
+SOFTEST	AM WEICHSTEN
+SHARPEST	AM SCHÄRFSTEN
+Adds an arrow to your room on the phone's map, showing which way you face. An assist; off by default.	Zeichnet auf der Karte des Telefons einen Pfeil in deinen Raum, der deine Blickrichtung zeigt. Eine Hilfe; standardmäßig aus.

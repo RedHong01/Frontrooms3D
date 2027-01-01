@@ -22,6 +22,7 @@ namespace
             {TEXT("event:/Mechanism/Door/Break"), TEXT("[DOOR BREAKS]"), 4000.f, 2.5f, true},
             {TEXT("event:/Relay/LockOn"), TEXT("[ALARM CHIME: YOU ARE SEEN]"), 0.f, 2.f, false},
             {TEXT("event:/Relay/LockOnShort"), TEXT("[ALARM CHIME: YOU ARE SEEN]"), 0.f, 2.f, false},
+            {TEXT("event:/Relay/Clicks"), TEXT("[ALARM PANEL CLICKS]"), 0.f, 2.f, false},
             {TEXT("event:/Phone/Dock"), TEXT("[CRADLE CLICKS]"), 0.f, 2.5f, true},
             {TEXT("event:/Phone/LowBattery"), TEXT("[LOW-BATTERY TONE]"), 0.f, 2.5f, false},
             {TEXT("event:/Ambience/FarDoorSlam"), TEXT("[FAR DOOR SLAMS]"), 0.f, 2.5f, false},

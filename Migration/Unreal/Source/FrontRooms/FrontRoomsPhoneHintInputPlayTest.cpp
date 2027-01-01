@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "FrontRoomsCampaign.h"
 #include "FrontRoomsPlayerPhone.h"
+#include "FrontRoomsPlayStart.h"
 #include "FrontRoomsViewportAudit.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -34,7 +35,7 @@ namespace
             auto* World = Viewport ? Viewport->GetWorld() : nullptr;
             auto* Player = World ? World->GetFirstPlayerController() : nullptr;
             const auto* Mode = World ? World->GetAuthGameMode<AFrontRoomsCampaignMode>() : nullptr;
-            const auto* Runtime = Mode ? Mode->GetRuntimeWorld() : nullptr;
+            auto* Runtime = Mode ? Mode->GetRuntimeWorld() : nullptr;
             auto* Phone = Runtime ? Runtime->GetPhone() : nullptr;
             auto* Pawn = Player ? Player->GetPawn<AFrontRoomsProceduralPreviewCharacter>() : nullptr;
             auto* Visuals = Pawn ? Pawn->FindComponentByClass<UFrontRoomsPhoneVisualsComponent>() : nullptr;
@@ -55,7 +56,7 @@ namespace
 
             if (Step == EStep::Start)
             {
-                if (!Phone || !Visuals || !Phone->IsLiveForPhone() || !Visuals->HasAuthoredAssets())
+                if (!Phone || !Visuals || !PhoneInHand.Ready(*Runtime) || !Phone->IsLiveForPhone() || !Visuals->HasAuthoredAssets())
                 {
                     if (Mode->IsAtTitle() && FPlatformTime::Seconds() >= NextSpace)
                     {
@@ -253,6 +254,7 @@ namespace
 
         FAutomationTestBase& Test;
         FrontRoomsViewportAudit::FFrame Audit;
+        FrontRoomsPlayStart::FPhoneInHand PhoneInHand;
         double Deadline;
         double NextSpace = 0.;
         EStep Step = EStep::Start;

@@ -16,6 +16,8 @@
 namespace
 {
     constexpr float DoorFadeSeconds = .15f;
+    // Taking the stair key trips the silent alarm: its panel says so first, then what the key opens.
+    constexpr float AlarmSeconds = 4.f;
     const FLinearColor Paper(FColor(244, 241, 232));
     const FLinearColor Yellow(FColor(244, 223, 59));
     const FLinearColor Keyline(FColor(30, 29, 26));
@@ -56,6 +58,9 @@ namespace
 void UFrontRoomsReceptionComponent::UpdateKeyHud(bool bHasStairKey, int32 CurrentFloor, float RealDelta)
 {
     bShowStairKey = bHasStairKey;
+    // The first line has its seconds in full view: a raised phone or a terminal that is read uses none of them up.
+    if (!bHasStairKey) StairKeySeconds = 0.f;
+    else if (IsOverlayVisible() && !bCloseUpOpen) StairKeySeconds += FMath::Max(0.f, RealDelta);
     KeyHudFloor = FMath::Clamp(CurrentFloor, 1, 100);
     const float TargetOpacity = HasKey() && !KeyPickup.Clock.ShowsMesh() ? 1.f : 0.f;
     DoorKeyOpacity = FMath::FInterpConstantTo(DoorKeyOpacity, TargetOpacity, FMath::Max(0.f, RealDelta), 1.f / DoorFadeSeconds);
@@ -64,8 +69,9 @@ void UFrontRoomsReceptionComponent::UpdateKeyHud(bool bHasStairKey, int32 Curren
 FText UFrontRoomsReceptionComponent::GetReceptionLockHint() const
 {
     if (!bAimingLockedReception) return {};
-    return HasKey() ? LOCTEXT("LockHasDoorKey", "DOOR KEY")
-        : LOCTEXT("LockMissingDoorKey", "KEY AT SECURITY DESK");
+    const FStringView Words = bFloorCheck ? TEXTVIEW("FLOOR CHECK IN PROGRESS") : bByTerminal ? TEXTVIEW("UNLOCK AT TERMINAL") :
+        HasKey() ? TEXTVIEW("DOOR KEY") : TEXTVIEW("KEY AT SECURITY DESK");
+    return FText::FromString(FrontRoomsPhoneText::Translate(Words, FrontRoomsPhoneText::Language()));
 }
 
 void UFrontRoomsReceptionWidget::LoadKeyHudArt()
@@ -134,11 +140,15 @@ int32 UFrontRoomsReceptionWidget::PaintKeyPanels(const FGeometry& Geometry, FSla
         FText Detail = LOCTEXT("OpensLobby", "OPENS THE LOBBY DOORS");
         FSlateFontInfo PanelLabelFont = LabelFont;
         FSlateFontInfo PanelDetailFont = DetailFont;
+        float DetailOpacity = Opacity;
         if (!bReception)
         {
             const FString Language = FrontRoomsPhoneText::Language();
             Title = FText::FromString(FrontRoomsPhoneText::Translate(TEXTVIEW("STAIR KEY"), Language));
-            Detail = FText::FromString(FrontRoomsPhoneText::Translate(TEXTVIEW("OPENS THE STAIR DOOR"), Language));
+            const float Turn = (Gate->GetStairKeySeconds() - AlarmSeconds) / DoorFadeSeconds;
+            Detail = FText::FromString(FrontRoomsPhoneText::Translate(
+                Turn < 1.f ? TEXTVIEW("SILENT ALARM TRIPPED") : TEXTVIEW("OPENS EXIT \u00b7 STAIR A"), Language));
+            DetailOpacity *= FMath::Clamp(FMath::Abs(1.f - Turn), 0.f, 1.f);
 
             int32 Width = 0, Height = 0;
             if (const auto* Player = GetOwningPlayer()) Player->GetViewportSize(Width, Height);
@@ -157,7 +167,7 @@ int32 UFrontRoomsReceptionWidget::PaintKeyPanels(const FGeometry& Geometry, FSla
         FSlateDrawElement::MakeText(OutElements, LayerId + 4, Geometry.ToOffsetPaintGeometry(Offset({104., 0.})),
             Title, PanelLabelFont, ESlateDrawEffect::None, Paper.CopyWithNewOpacity(Opacity));
         FSlateDrawElement::MakeText(OutElements, LayerId + 4, Geometry.ToOffsetPaintGeometry(Offset({104., 25.})),
-            Detail, PanelDetailFont, ESlateDrawEffect::None, Paper.CopyWithNewOpacity(Opacity));
+            Detail, PanelDetailFont, ESlateDrawEffect::None, Paper.CopyWithNewOpacity(DetailOpacity));
     };
 
     if (Gate->IsStairKeyShown()) PaintPanel(false, Home, 1.f);

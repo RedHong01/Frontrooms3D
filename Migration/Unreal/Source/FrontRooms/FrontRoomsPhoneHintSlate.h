@@ -44,7 +44,7 @@ namespace FrontRoomsPhoneHintSlate
     {
         FKeys Keys;
         FString Verb;
-        FString Head, Dot, Tail;
+        FString Head, Dot, Tail; // The runs of a words line. Head stands before the keys of any other.
         float Alpha = 0.f; // Already includes the portable state's dim/fade factor.
         bool bWords = false;
         bool bPressed = false;
@@ -61,6 +61,7 @@ namespace FrontRoomsPhoneHintSlate
         FString Language;
         bool bDesktopAtRight = true;
         bool bReducedMotion = false;
+        bool bWayBack = false; // One line at the right edge for the lowered phone, in place of the column beside the raised one.
     };
 
     class FPainter
@@ -69,6 +70,9 @@ namespace FrontRoomsPhoneHintSlate
         // Pass all allocated slots in original top-to-bottom order, even when a slot's alpha is zero.
         int32 Paint(const FGeometry& Geometry, FSlateWindowElementList& Elements, int32 Layer,
             const FView& View, TConstArrayView<FRow> Rows) const;
+#if WITH_DEV_AUTOMATION_TESTS
+        Layout::Rect PaintedPixelsForTest() const { return PaintedPixels; }
+#endif
 
     private:
         struct FMask
@@ -79,5 +83,8 @@ namespace FrontRoomsPhoneHintSlate
 
         const FSlateBrush* Mask(EShape Shape, EMark Mark, FVector2D Size, float Stroke, float Margin, float Density) const;
         mutable TMap<FString, TSharedPtr<FMask>> Masks;
+#if WITH_DEV_AUTOMATION_TESTS
+        mutable Layout::Rect PaintedPixels;
+#endif
     };
 }

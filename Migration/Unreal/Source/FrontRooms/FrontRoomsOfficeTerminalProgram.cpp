@@ -1,6 +1,7 @@
 #include "FrontRoomsOfficeTerminalProgram.h"
 
 #include "FrontRoomsPhoneCjkFace.h"
+#include "FrontRoomsPhoneText.h"
 #include "../../../UnrealCore/FrontRoomsTerminalMemoTokens.hpp"
 #include "Containers/StringConv.h"
 
@@ -19,6 +20,7 @@ struct FFrontRoomsOfficeTerminalLocaleFace
 
     TArray<uint8> Pixels;
     TMap<TCHAR, int32> Slots;
+    TSet<TCHAR> Wide;       // these take two cells, their right half in the slot after the left one
     FBand Headline, Second;
 };
 
@@ -74,16 +76,44 @@ namespace
         return FString(Native.Length(), Native.Get());
     }
 
+    /** The cells a character takes: two for what East Asian type sets full width. */
+    int32 CellWidth(TCHAR C)
+    {
+        static constexpr uint16 Ranges[][2] = {{0x1100, 0x115f}, {0x2e80, 0x303e}, {0x3041, 0x33ff}, {0x3400, 0x4dbf}, {0x4e00, 0x9fff}, {0xa000, 0xa4cf},
+            {0xac00, 0xd7a3}, {0xf900, 0xfaff}, {0xfe10, 0xfe19}, {0xfe30, 0xfe6f}, {0xff00, 0xff60}, {0xffe0, 0xffe6}};
+        if (C < 0x1100) return 1;
+        for (const auto& Range : Ranges)
+            if (C >= Range[0] && C <= Range[1]) return 2;
+        return 1;
+    }
+
+    int32 CellWidth(FStringView Words)
+    {
+        int32 Sum = 0;
+        for (const TCHAR C : Words) Sum += CellWidth(C);
+        return Sum;
+    }
+
+    FString PutGameWords(FString Value, const TMap<FString, FString>& GameWords, FStringView Language)
+    {
+        for (const auto& Word : GameWords)
+            if (const FString Token = TEXT("{") + Word.Key + TEXT("}"); Value.Contains(Token, ESearchCase::CaseSensitive))
+                Value.ReplaceInline(*Token, *FrontRoomsPhoneText::Translate(Word.Value, Language), ESearchCase::CaseSensitive);
+        return Value;
+    }
+
     struct FExpand
     {
-        FExpand(FDateTime Now, FStringView Language, FString Name, int32 Unread = 0, int32 N = 0, int32 M = 0)
-            : Program(MoveTemp(Name)), Values({Now.GetMonth(), Now.GetDay(), Now.GetHour(), Now.GetMinute()},
+        FExpand(FDateTime Now, FStringView Language, FString Name, const TMap<FString, FString>& InGameWords, int32 Unread = 0, int32 N = 0, int32 M = 0)
+            : GameWords(InGameWords), Locale(Language), Program(MoveTemp(Name)), Values({Now.GetMonth(), Now.GetDay(), Now.GetHour(), Now.GetMinute()},
                 FrontRoomsPhoneCjk::ToUtf16(Language), FrontRoomsPhoneCjk::ToUtf16(Program), Unread, N, M)
         {
         }
 
-        FString operator()(FString Value) const { return ExpandTokens(Values, MoveTemp(Value)); }
+        FString operator()(FString Value) const { return PutGameWords(ExpandTokens(Values, MoveTemp(Value)), GameWords, Locale); }
 
+        const TMap<FString, FString>& GameWords;
+        FString Locale;
         FString Program;
         Tokens Values;
     };
@@ -142,13 +172,19 @@ namespace
             return Cached.Add(Code, nullptr);
         }
 
-        const FString Half = Text(Data, TEXT("half"));
+        // The half-width characters first, then the full-width ones, each on the next even pair of slots.
+        const FString Half = Text(Data, TEXT("half")), Wide = Text(Data, TEXT("wide"));
         const int32 Height = Face->Pixels.Num() / AtlasWidth;
-        bool bValid = !Half.IsEmpty() && Text(Data, TEXT("wide")).IsEmpty() &&
-            FMath::DivideAndRoundUp(Half.Len(), 16) <= Height / 16;
+        const int32 FirstWide = Half.Len() + Half.Len() % 2;
+        bool bValid = Half.Len() + Wide.Len() > 0 && FMath::DivideAndRoundUp(FirstWide + 2 * Wide.Len(), 16) <= Height / 16;
         for (int32 Index = 0; Index < Half.Len(); ++Index)
             Face->Slots.Add(Half[Index], Index + 256);
-        bValid &= Face->Slots.Num() == Half.Len();
+        for (int32 Index = 0; Index < Wide.Len(); ++Index)
+        {
+            Face->Slots.Add(Wide[Index], FirstWide + 2 * Index + 256);
+            Face->Wide.Add(Wide[Index]);
+        }
+        bValid &= Face->Slots.Num() == Half.Len() + Wide.Len();
         for (const auto& Value : Array(Data, TEXT("big")))
         {
             const auto Entry = Value->AsObject();
@@ -169,7 +205,8 @@ namespace
     FStringView DisplayLocale(FStringView Language)
     {
         static constexpr FStringView Authored[] = {
-            TEXTVIEW("de"), TEXTVIEW("es"), TEXTVIEW("fr"), TEXTVIEW("pt-BR"), TEXTVIEW("ru")
+            TEXTVIEW("de"), TEXTVIEW("es"), TEXTVIEW("fr"), TEXTVIEW("ja"), TEXTVIEW("ko"), TEXTVIEW("pt-BR"), TEXTVIEW("ru"),
+            TEXTVIEW("zh-Hans"), TEXTVIEW("zh-Hant")
         };
         for (FStringView Locale : Authored)
             if (Language.Equals(Locale, ESearchCase::CaseSensitive)) return Locale;
@@ -203,7 +240,7 @@ namespace
         return C == 0xb7 ? 0xfa : '?';
     }
 
-    struct FCell { int32 Glyph = ' '; uint8 Attr = Field; };
+    struct FCell { int32 Glyph = ' '; uint8 Attr = Field; bool bWideLeft = false; };
     struct FGrid
     {
         explicit FGrid(const FFrontRoomsOfficeTerminalLocaleFace* InLocaleFace) : LocaleFace(InLocaleFace) {}
@@ -221,13 +258,24 @@ namespace
             for (int32 Index = 0; Index < Count; ++Index) At(Col + Index, Row, C, Attr);
         }
 
+        /** Count is in cells; a full-width character that does not fit whole ends the line before it. */
         void Put(int32 Col, int32 Row, FStringView Words, uint8 Attr, int32 Count = Cols)
         {
-            for (int32 Index = 0; Index < FMath::Min(Count, Words.Len()); ++Index)
-                At(Col + Index, Row, Glyph(Words[Index], LocaleFace), Attr);
+            int32 Used = 0;
+            for (const TCHAR C : Words)
+            {
+                const int32 Width = CellWidth(C);
+                if (Used + Width > Count || Col + Used + Width > Cols) break;
+                const bool bWide = LocaleFace && LocaleFace->Wide.Contains(C);
+                const int32 Slot = Glyph(C, LocaleFace);
+                At(Col + Used, Row, Slot, Attr);
+                if (Width == 2) At(Col + Used + 1, Row, bWide ? Slot + 1 : ' ', Attr);
+                Cells[Row][Col + Used].bWideLeft = bWide;
+                Used += Width;
+            }
         }
 
-        void Right(int32 Last, int32 Row, const FString& Words, uint8 Attr) { Put(Last - Words.Len() + 1, Row, Words, Attr); }
+        void Right(int32 Last, int32 Row, const FString& Words, uint8 Attr) { Put(Last - CellWidth(Words) + 1, Row, Words, Attr); }
 
         void Box(int32 Left, int32 Right, int32 Top, int32 Bottom)
         {
@@ -276,15 +324,26 @@ namespace
             const auto Upper = frontrooms::migration::terminalMemo::detail::Upper(static_cast<char16_t>(Character));
             return Band->Origins.Find(static_cast<TCHAR>(Upper));
         };
+        // In half-block type a space advances half a letter.
+        const auto Advance = [&](TCHAR Character)
+        {
+            return !FindHalf(Character) ? 2 * Block.Width : Character == ' ' ? (Band->CellSize.X + 1) / 2 : Band->CellSize.X;
+        };
         int32 Width = 0, Fit = 0, Gap = 0;
         for (TCHAR Character : Text)
         {
             const bool bHalf = FindHalf(Character) != nullptr;
-            const int32 Next = Width + Gap + (bHalf ? Band->CellSize.X : 2 * Block.Width);
+            const int32 Next = Width + Gap + Advance(Character);
             if (Next > Cols) break;
             Width = Next;
             Gap = bHalf ? 1 : 2;
             ++Fit;
+        }
+        // Words too long for the block type stand whole in plain type.
+        if (Fit < Text.Len())
+        {
+            Grid.Put(FMath::Max(0, (Cols - CellWidth(Text)) / 2), Row + (FMath::Max(1, Block.Height) - 1) / 2, Text, Attr);
+            return;
         }
 
         int32 Left = (Cols - Width) / 2;
@@ -302,7 +361,7 @@ namespace
                         if (bUpper || bLower)
                             Grid.At(Left + X, Row + Y / 2, bUpper && bLower ? 0xdb : bUpper ? 0xdf : 0xdc, Attr);
                     }
-                Left += Band->CellSize.X + 1;
+                Left += Advance(Character) + 1;
             }
             else
             {
@@ -334,7 +393,10 @@ namespace
             if (Sentence.IsEmpty()) Result.Add({ELine::Blank, {}, {}});
             while (!Sentence.IsEmpty())
             {
-                int32 Cut = FMath::Min(RuleWidth, Sentence.Len());
+                // At its last space within the width; a line without one after the last character that fits.
+                int32 Cut = 0;
+                for (int32 Used = 0; Cut < Sentence.Len(); ++Cut)
+                    if (Used += CellWidth(Sentence[Cut]); Used > RuleWidth) break;
                 if (Cut < Sentence.Len())
                     for (int32 Space = Cut; Space > 0; --Space)
                         if (Sentence[Space] == ' ') { Cut = Space; break; }
@@ -350,20 +412,88 @@ namespace
         return Result;
     }
 
-    FString KeyName(const FString& Action)
+    FString KeyName(EFrontRoomsTerminalKeys Keys, const FString& UseKey, const FString& Action)
     {
-        if (Action == TEXT("Move")) return TEXT("\u2191 \u2193");
-        if (Action == TEXT("Side")) return TEXT("\u2190 \u2192");
-        if (Action == TEXT("Select")) return TEXT("Enter");
-        if (Action == TEXT("Page")) return TEXT("PgUp/PgDn");
-        if (Action == TEXT("Cancel")) return TEXT("Esc");
-        if (Action == TEXT("Exit")) return TEXT("F3");
-        if (Action == TEXT("Help")) return TEXT("F1");
-        return {};
+        const bool bMac = Keys == EFrontRoomsTerminalKeys::Mac, bPlayStation = Keys == EFrontRoomsTerminalKeys::PlayStation;
+        const bool bPad = bPlayStation || Keys == EFrontRoomsTerminalKeys::Pad;
+        // Neither a Mac's keyboard nor a tablet's is sure to have PgUp, PgDn and a plain row of F keys, and the tablet's may lack Esc too.
+        const bool bHandheld = Keys == EFrontRoomsTerminalKeys::Handheld, bShort = bMac || bHandheld;
+        if (Action == TEXT("Move")) return bPad ? TEXT("D-pad \u2191\u2193") : TEXT("\u2191 \u2193");
+        if (Action == TEXT("Side")) return bPad ? TEXT("D-pad \u2190\u2192") : TEXT("\u2190 \u2192");
+        if (Action == TEXT("Select")) return bPlayStation ? TEXT("CROSS") : bPad ? TEXT("A") : bMac ? TEXT("Return") : TEXT("Enter");
+        if (Action == TEXT("Page")) return bPlayStation ? TEXT("L1/R1") : bPad ? TEXT("LB/RB") : bShort ? TEXT("\u2190/\u2192") : TEXT("PgUp/PgDn");
+        if (Action == TEXT("Cancel")) return bPlayStation ? TEXT("CIRCLE") : bPad ? TEXT("B") : bHandheld ? TEXT("Bksp") : TEXT("Esc");
+        if (Action == TEXT("Exit")) return bPlayStation ? FString(TEXT("SQUARE")) : bPad ? FString(TEXT("X")) : bShort ? UseKey : FString(TEXT("F3"));
+        return Action == TEXT("Help") && !bPad && !bShort ? TEXT("F1") : TEXT("");
     }
 
-    void Footer(FGrid& Grid, Panel Current, const FObject& Words)
+    /** What an action is called here: by the period's keyboard, or on a touch screen by the gesture or the key that does it. */
+    struct FNames
     {
+        FNames(EFrontRoomsTerminalKeys InKeys, const FString& InUseKey, const FObject& InWords, FStringView Language,
+            const FFrontRoomsOfficeTerminalLocaleFace* Face) : Keys(InKeys), UseKey(InUseKey), Words(InWords)
+        {
+            if (Keys != EFrontRoomsTerminalKeys::Touch) return;
+            // The way out is the button beside the picture, in its own word where the face has the letters.
+            Back = FrontRoomsPhoneText::Translate(TEXTVIEW("BACK"), Language);
+            for (const TCHAR C : Back)
+                if (Glyph(C, Face) == '?')
+                {
+                    Back = Word(TEXT("back"), TEXT("BACK"));
+                    break;
+                }
+        }
+
+        FString operator()(const FString& Action) const
+        {
+            if (Keys != EFrontRoomsTerminalKeys::Touch) return KeyName(Keys, UseKey, Action);
+            if (Action == TEXT("Move")) return Word(TEXT("tapItem"), TEXT("Tap an item"));
+            if (Action == TEXT("Select")) return Word(TEXT("tapAgain"), TEXT("Tap it again"));
+            if (Action == TEXT("Page")) return Word(TEXT("swipe"), TEXT("Swipe"));
+            if (Action == TEXT("Cancel")) return Word(TEXT("softCancel"), TEXT("Cancel"));
+            if (Action == TEXT("Help")) return Word(TEXT("softHelp"), TEXT("Help"));
+            return Action == TEXT("Exit") ? Back : FString();
+        }
+
+    private:
+        EFrontRoomsTerminalKeys Keys;
+        FString UseKey;
+        FObject Words;
+        FString Back;
+
+        FString Word(const TCHAR* Name, const TCHAR* English) const
+        {
+            const FString Own = Text(Words, Name);
+            return Own.IsEmpty() ? FString(English) : Own;
+        }
+    };
+
+    struct FSoftKey { FString Label; int32 Col; Verb Pressed; };
+    TArray<FSoftKey, TInlineAllocator<3>> SoftKeys(Panel Current, const FObject& Words)
+    {
+        struct FEntry { const TCHAR* Word; Verb Pressed; };
+        static constexpr FEntry Select{TEXT("softSelect"), Verb::Select}, Cancel{TEXT("softCancel"), Verb::Cancel}, Help{TEXT("softHelp"), Verb::Help};
+        static const TArray<FEntry, TInlineAllocator<3>> Entries[] = {{Select, Help}, {Cancel, Help}, {Select, Cancel, Help}, {Cancel}};
+        TArray<FSoftKey, TInlineAllocator<3>> Keys;
+        int32 Col = 1;
+        for (const FEntry& Entry : Entries[static_cast<uint8>(Current)])
+        {
+            FString Label = TEXT(" ") + Text(Words, Entry.Word) + TEXT(" ");
+            const int32 Cells = CellWidth(Label);
+            if (Col + Cells > 79) break;
+            Keys.Add({MoveTemp(Label), Col, Entry.Pressed});
+            Col += Cells + 2;
+        }
+        return Keys;
+    }
+
+    void Footer(FGrid& Grid, Panel Current, const FObject& Words, const FNames& Names, bool bSoftKeys)
+    {
+        if (bSoftKeys)
+        {
+            for (const FSoftKey& Key : SoftKeys(Current, Words)) Grid.Put(Key.Col, 24, Key.Label, Bar);
+            return;
+        }
         const TCHAR* Actions[][4] = {{TEXT("Help"), TEXT("Select"), TEXT("Exit"), nullptr},
             {TEXT("Help"), TEXT("Cancel"), TEXT("Exit"), TEXT("Page")}, {TEXT("Help"), TEXT("Select"), TEXT("Cancel"), TEXT("Exit")},
             {TEXT("Cancel"), TEXT("Exit"), nullptr, nullptr}};
@@ -371,11 +501,12 @@ namespace
         for (const TCHAR* Action : Actions[static_cast<uint8>(Current)])
         {
             if (!Action) break;
-            const FString Key = KeyName(Action);
+            const FString Key = Names(Action);
+            if (Key.IsEmpty()) continue;
             const FString Label = FString(TEXT("=")) + Text(Words, *FString(Action).ToLower());
             Grid.Put(Col, 24, Key, Bright);
             Grid.Put(Col + Key.Len(), 24, Label, Field);
-            Col += Key.Len() + Label.Len() + 2;
+            Col += Key.Len() + CellWidth(Label) + 2;
         }
     }
 
@@ -385,31 +516,40 @@ namespace
         Grid.Right(78, 2, Text(Words, TEXT("more")) + (bUp && bDown ? TEXT(" - +") : bUp ? TEXT(" -") : TEXT(" +")), Bright);
     }
 
+    /** The menu's lines: two rows apart, or one where there are many, so that the big words above them keep their place. */
+    struct FMenu
+    {
+        explicit FMenu(int32 InCount) : Count(InCount), Spacing(InCount <= 4 ? 2 : 1), Top(FMath::Clamp(BodyBottom - (Count - 1) * Spacing, BodyTop, 16)) {}
+        int32 Row(int32 Item) const { return Top + Item * Spacing; }
+
+        static constexpr int32 Left = 10, Across = 60;
+        int32 Count, Spacing, Top;
+    };
+
     void DrawMain(FGrid& Grid, const TArray<uint8>& Face, const FObject& Content, const State& Machine, const FExpand& Expand, FString& Message)
     {
         const auto Main = Object(Content, TEXT("main"));
         const auto& Memos = Array(Content, TEXT("memos"));
         const auto Head = BlockFace(Face, 256), Second = BlockFace(Face, 288);
-        const int32 ItemCount = Memos.Num() + 2;
-        const int32 Top = FMath::Clamp(BodyBottom - (ItemCount - 1) * 2, BodyTop, 16);
+        const FMenu Menu(Memos.Num() + 2);
         const int32 HeadBottom = 2 + Head.Height;
-        const int32 SecondTop = FMath::Max(HeadBottom, FMath::Min(HeadBottom + 1, Top - 1 - Second.Height));
+        const int32 SecondTop = FMath::Max(HeadBottom, FMath::Min(HeadBottom + 1, Menu.Top - 1 - Second.Height));
         const auto* Local = Grid.LocaleFace;
         BlockText(Grid, Face, Head, Local, Local ? &Local->Headline : nullptr,
             Expand(Text(Main, TEXT("headline"))), 2, Bright);
         BlockText(Grid, Face, Second, Local, Local ? &Local->Second : nullptr,
             Expand(Text(Main, Machine.Unread() > 0 ? TEXT("second") : TEXT("secondNone"))), SecondTop, Field);
-        for (int32 I = 0; I < ItemCount; ++I)
+        for (int32 I = 0; I < Menu.Count; ++I)
         {
-            const int32 Row = Top + I * 2;
+            const int32 Row = Menu.Row(I);
             const uint8 Color = Machine.Selected() == I ? Bar : Field;
-            if (Color == Bar) Grid.Fill(10, Row, 60, ' ', Color);
+            if (Color == Bar) Grid.Fill(FMenu::Left, Row, FMenu::Across, ' ', Color);
             if (I < Memos.Num())
             {
                 const auto Memo = Memos[I]->AsObject();
                 const FString Date = Expand(Text(Memo, TEXT("date")));
                 if (!Machine.WasRead(I)) Grid.At(11, Row, 0xfe, Color);
-                Grid.Put(13, Row, Expand(Text(Memo, TEXT("index"))), Color, FMath::Max(0, 54 - Date.Len()));
+                Grid.Put(13, Row, Expand(Text(Memo, TEXT("index"))), Color, FMath::Max(0, 54 - CellWidth(Date)));
                 Grid.Right(67, Row, Date, Color);
                 if (Machine.Selected() == I) Message = Expand(Text(Memo, TEXT("message")));
             }
@@ -473,10 +613,19 @@ namespace
         }
     }
 
-    void DrawHelp(FGrid& Grid, const FObject& Content, const State& Machine, const FExpand& Expand)
+    /** The help's lines for what has a name here: on a touch screen nothing moves sideways. */
+    TArray<FObject> HelpLines(const FObject& Content, const FNames& Names)
+    {
+        TArray<FObject> Lines;
+        for (const auto& Value : Array(Object(Content, TEXT("help")), TEXT("rows")))
+            if (const auto Line = Value->AsObject(); !Names(Text(Line, TEXT("action"))).IsEmpty()) Lines.Add(Line);
+        return Lines;
+    }
+
+    void DrawHelp(FGrid& Grid, const FObject& Content, const State& Machine, const FExpand& Expand, const FNames& Names)
     {
         const auto Help = Object(Content, TEXT("help"));
-        const auto& HelpRows = Array(Help, TEXT("rows"));
+        const auto HelpRows = HelpLines(Content, Names);
         const int32 Start = Machine.HelpScroll();
         const int32 Count = FMath::Min(State::HelpView, HelpRows.Num() - Start);
         constexpr int32 KeyCol = 4;
@@ -485,17 +634,17 @@ namespace
         More(Grid, Object(Content, TEXT("words")), Start > 0, Start + Count < HelpRows.Num());
         for (int32 I = 0; I < Count; ++I)
         {
-            const auto Row = HelpRows[Start + I]->AsObject();
-            KeyWidth = FMath::Max(KeyWidth, KeyName(Text(Row, TEXT("action"))).Len());
-            TextWidth = FMath::Max(TextWidth, Expand(Text(Row, TEXT("text"))).Len());
+            const auto& Row = HelpRows[Start + I];
+            KeyWidth = FMath::Max(KeyWidth, CellWidth(Names(Text(Row, TEXT("action")))));
+            TextWidth = FMath::Max(TextWidth, CellWidth(Expand(Text(Row, TEXT("text")))));
         }
         const int32 DescriptionCol = FMath::Max(16, KeyCol + KeyWidth + 1);
         const int32 Last = FMath::Clamp(DescriptionCol + TextWidth + 1, 59, BoxRight);
         Grid.Box(2, Last, TableTop, TableTop + Count + 2);
         for (int32 I = 0; I < Count; ++I)
         {
-            const auto Row = HelpRows[Start + I]->AsObject();
-            Grid.Put(KeyCol, TableTop + 1 + I, KeyName(Text(Row, TEXT("action"))), Bright, DescriptionCol - KeyCol - 1);
+            const auto& Row = HelpRows[Start + I];
+            Grid.Put(KeyCol, TableTop + 1 + I, Names(Text(Row, TEXT("action"))), Bright, DescriptionCol - KeyCol - 1);
             Grid.Put(DescriptionCol, TableTop + 1 + I, Expand(Text(Row, TEXT("text"))), Field, Last - DescriptionCol);
         }
     }
@@ -506,11 +655,14 @@ TSharedPtr<FFrontRoomsOfficeTerminalProgram> FFrontRoomsOfficeTerminalProgram::L
     Error.Reset();
     const FString Directory = FPaths::ProjectContentDir() / TEXT("FrontRooms/RuntimeData/Terminal");
     auto Program = MakeShared<FFrontRoomsOfficeTerminalProgram>();
-    Program->Source = ContentKey >= 1 && ContentKey <= 3 ? FString::Printf(TEXT("terminal_%d"), ContentKey) : TEXT("interoffice");
+    // The offices' pages, and the two sets of the terminal in floor 1's reception: before the visitor signs in, and after.
+    const bool bReception = ContentKey == 20 || ContentKey == 21;
+    Program->Source = bReception || (ContentKey >= 1 && ContentKey <= 3) ? FString::Printf(TEXT("terminal_%d"), ContentKey) : TEXT("interoffice");
     const FString JsonPath = Directory / (Program->Source + TEXT(".json"));
     FString Json;
     if (!FFileHelper::LoadFileToString(Json, *JsonPath) || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), Program->Content) ||
-        Text(Program->Content, TEXT("program")).IsEmpty() || Array(Program->Content, TEXT("memos")).Num() != 2)
+        Text(Program->Content, TEXT("program")).IsEmpty() ||
+        (bReception ? Array(Program->Content, TEXT("memos")).IsEmpty() : Array(Program->Content, TEXT("memos")).Num() != 2))
     {
         Error = FString::Printf(TEXT("Authored terminal data is unavailable at %s."), *JsonPath);
         return nullptr;
@@ -560,41 +712,66 @@ frontrooms::migration::terminal::Shape FFrontRoomsOfficeTerminalProgram::GetShap
 {
     const auto& Words = LocaleContent ? LocaleContent : Content;
     Shape Result;
-    const FExpand Expand{Now, ScreenLanguage, Text(Words, TEXT("program"))};
+    const FExpand Expand{Now, ScreenLanguage, Text(Words, TEXT("program")), GameWords};
     for (const auto& Memo : Array(Words, TEXT("memos")))
         Result.memoMaxScroll.push_back(FMath::Max(0, MemoLines(Memo->AsObject(), Expand).Num() - State::BodyRows));
     Result.printJobs = FMath::Min(Array(Object(Words, TEXT("list")), TEXT("jobs")).Num(), MaxJobs);
-    Result.helpRows = Array(Object(Words, TEXT("help")), TEXT("rows")).Num();
+    Result.helpRows = HelpLines(Words, FNames(Keys, UseKey, Object(Words, TEXT("words")), ScreenLanguage, LocaleFace.Get())).Num();
     return Result;
+}
+
+Spot FFrontRoomsOfficeTerminalProgram::At(const State& Machine, int32 Column, int32 Row) const
+{
+    const auto& Words = LocaleContent ? LocaleContent : Content;
+    const auto Current = Machine.CurrentPanel();
+    if (HasSoftKeys() && (Row == 24 || Row == 23))      // The keys reach into the row above them.
+    {
+        for (const FSoftKey& Key : SoftKeys(Current, Object(Words, TEXT("words"))))
+            if (Column >= Key.Col && Column < Key.Col + CellWidth(Key.Label)) return {Key.Pressed};
+        return {};
+    }
+    if (Current == Panel::Main && Column >= FMenu::Left && Column < FMenu::Left + FMenu::Across)
+    {
+        const FMenu Menu(Machine.MemoCount() + 2);
+        for (int32 Item = 0; Item < Menu.Count; ++Item)
+            if (Row >= Menu.Row(Item) && Row < Menu.Row(Item) + Menu.Spacing) return {{}, Item};
+    }
+    if (Current == Panel::List && Column > 2 && Column < BoxRight)
+    {
+        const int32 Jobs = FMath::Min(Array(Object(Words, TEXT("list")), TEXT("jobs")).Num(), MaxJobs);
+        if (const int32 Job = Row - (TableTop + 3); Job >= 0 && Job < Jobs) return {{}, Job};
+    }
+    return {};
 }
 
 void FFrontRoomsOfficeTerminalProgram::Raster(const State& Machine, FDateTime Now, TArray<FColor>& Output) const
 {
     const auto& Words = LocaleContent ? LocaleContent : Content;
-    const FExpand Expand{Now, ScreenLanguage, Text(Words, TEXT("program")), Machine.Unread(), Machine.Memo() + 1, Machine.MemoCount()};
+    const FExpand Expand{Now, ScreenLanguage, Text(Words, TEXT("program")), GameWords, Machine.Unread(), Machine.Memo() + 1, Machine.MemoCount()};
     const auto Current = Machine.CurrentPanel();
     const TCHAR* Names[] = {TEXT("main"), TEXT("doc"), TEXT("list"), TEXT("help")};
     const FString PanelTitle = Expand(Text(Object(Words, TEXT("titles")), Names[static_cast<uint8>(Current)]));
     FGrid Grid(LocaleFace.Get());
     Grid.Fill(0, 0, Cols, ' ', Title);
     Grid.Put(1, 0, Expand(Expand.Program), Title);
-    Grid.Put((Cols - PanelTitle.Len()) / 2, 0, PanelTitle, Title);
+    Grid.Put((Cols - CellWidth(PanelTitle)) / 2, 0, PanelTitle, Title);
     Grid.Right(78, 0, Clock(Now), Title);
     FString Message;
+    const FNames KeyNames(Keys, UseKey, Object(Words, TEXT("words")), ScreenLanguage, LocaleFace.Get());
     switch (Current)
     {
     case Panel::Main: DrawMain(Grid, Face, Words, Machine, Expand, Message); break;
     case Panel::Doc: DrawDoc(Grid, Words, Machine, Expand); break;
     case Panel::List: DrawList(Grid, Words, Machine, Expand, Message); break;
-    case Panel::Help: DrawHelp(Grid, Words, Machine, Expand); break;
+    case Panel::Help: DrawHelp(Grid, Words, Machine, Expand, KeyNames); break;
     }
     if (const auto Refusal = Machine.CurrentRefusal())
     {
-        const TCHAR* Keys[] = {TEXT("notAuthorized"), TEXT("topOfData"), TEXT("bottomOfData")};
-        Message = Expand(Text(Object(Words, TEXT("refusals")), Keys[static_cast<uint8>(*Refusal)]));
+        const TCHAR* Fields[] = {TEXT("notAuthorized"), TEXT("topOfData"), TEXT("bottomOfData")};
+        Message = Expand(Text(Object(Words, TEXT("refusals")), Fields[static_cast<uint8>(*Refusal)]));
     }
-    Grid.Put(1, 23, Message, Bright, 77);
-    Footer(Grid, Current, Object(Words, TEXT("words")));
+    Grid.Put(TextCol, 23, Message, Bright, 77);
+    Footer(Grid, Current, Object(Words, TEXT("words")), KeyNames, HasSoftKeys());
 
     Output.SetNumUninitialized(Width * Height);
     for (int32 Row = 0; Row < Rows; ++Row)
@@ -608,8 +785,9 @@ void FFrontRoomsOfficeTerminalProgram::Raster(const State& Machine, FDateTime No
             for (int32 Y = 0; Y < 16; ++Y)
                 for (int32 X = 0; X < 9; ++X)
                 {
-                    const bool bInk = (X < 8 || bRepeat) &&
-                        Pixels[(FaceY + Y) * AtlasWidth + FaceX + FMath::Min(X, 7)] != 0;
+                    const int32 Dot = Cell.bWideLeft ? X - 1 : X;       // A full-width letter stands in the middle of its two cells.
+                    const bool bInk = Dot >= 0 && (Dot < 8 || bRepeat) &&
+                        Pixels[(FaceY + Y) * AtlasWidth + FaceX + FMath::Min(Dot, 7)] != 0;
                     Output[(Row * 16 + Y) * Width + Col * 9 + X] = Vga[bInk ? Cell.Attr & 15 : Cell.Attr >> 4];
                 }
         }
@@ -636,7 +814,8 @@ FFrontRoomsPhoneDocument FFrontRoomsOfficeTerminalProgram::BuildPhoneMemo(
     if (!Memo) return Result;
     const Tokens MemoTokens({Now.GetMonth(), Now.GetDay(), Now.GetHour(), Now.GetMinute()},
         EffectiveLanguage, FrontRoomsPhoneCjk::ToUtf16(Text(Words, TEXT("program"))));
-    const auto Expand = [&MemoTokens](FString Value) { return ExpandTokens(MemoTokens, MoveTemp(Value)); };
+    const FString WordLanguage = Words == Content ? FString(TEXT("en")) : FString(Language);
+    const auto Expand = [&](FString Value) { return PutGameWords(ExpandTokens(MemoTokens, MoveTemp(Value)), GameWords, WordLanguage); };
     const auto& Head = Array(Memo, TEXT("head"));
     const auto& Body = Array(Memo, TEXT("body"));
     const auto At = [&](int32 Line) { return Head.IsValidIndex(Line) ? Expand(Text(Head[Line]->AsObject(), TEXT("value"))) : FString(); };
@@ -656,7 +835,8 @@ FFrontRoomsPhoneDocument FFrontRoomsOfficeTerminalProgram::BuildPhoneMemo(
     const FString Sign = Expand(Text(Memo, TEXT("sign")));
     if (!Sign.IsEmpty()) { Lines.Emplace(); Lines.Add(Sign); }
     Result.Body = FString::Join(Lines, TEXT("\n"));
-    const int32 Notes = Source == TEXT("terminal_1") ? (Index == 0 ? 4 : 1) : (Index == 0 ? 3 : 0);
+    const bool bNoNotes = Source == TEXT("terminal_20") || Source == TEXT("terminal_21");
+    const int32 Notes = bNoNotes ? INDEX_NONE : Source == TEXT("terminal_1") ? (Index == 0 ? 4 : 1) : (Index == 0 ? 3 : 0);
     if (Body.IsValidIndex(Notes) && !Body[Notes]->AsString().IsEmpty())
         Result.Note = (Sign.IsEmpty() ? FString() : Sign + Joiner) + Expand(Body[Notes]->AsString());
     return Result;

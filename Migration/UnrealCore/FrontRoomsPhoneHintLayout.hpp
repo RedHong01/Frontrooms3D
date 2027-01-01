@@ -250,4 +250,24 @@ namespace frontrooms::migration::phone_hint_layout
         }
         return result;
     }
+
+    // The lowered phone's line ends at the edge that the phone went behind, on the middle height of the raised glass.
+    inline constexpr float BackMargin = 24.f, BackMarginHandheld = 16.f;
+    // The original runs three chevrons in behind the word, once. Their room is always kept, so the words stand where they do there.
+    inline constexpr float ChevronGap = 12.f, ChevronSpan = 28.6f / 17.f;
+
+    inline Layout PlaceBack(const View& view, float words, float wordSize)
+    {
+        Layout result;
+        const float chipScale = view.handheld ? ChipHandheld : 1.f;
+        result.band = Band * chipScale;
+        result.pitch = Pitch * chipScale;
+        result.edge = view.handheld ? view.safe.right - BackMarginHandheld : view.size.x - BackMargin;
+        auto& row = result.rows[0];
+        row.width = words + ChevronGap + ChevronSpan * wordSize;
+        row.x = Snap(result.edge - row.width, view.density);
+        row.foot = Snap(view.glass.MidY() - result.band * .5f, view.density);
+        result.bounds = {row.x, row.foot, row.x + row.width, row.foot + result.band};
+        return result;
+    }
 }

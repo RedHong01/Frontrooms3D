@@ -1,3 +1,4 @@
+#include "FrontRoomsFirstRoomGoldens.hpp"
 #include "FrontRoomsFirstVisitGoldens.hpp"
 #include "FrontRoomsGoldenInputs.hpp"
 #include "FrontRoomsLampGoldens.hpp"
@@ -108,6 +109,18 @@ int main(int argc, char** argv) {
         folder.Compare("traces.txt", Floors(TraceFloors, on(PlayTraces)));
         folder.Compare("arrows.txt", Floors(TraceFloors, on(PlayArrows)));
         folder.Compare("records.txt", PlayRecords(records));
+
+        auto rooms = inputs.settings;
+        rooms.doorRooms = true;
+        std::vector<std::string> room(RoomSeeds);
+        InParallel(RoomSeeds, [&](int index) { room[index] = PlayRoom(rooms, inputs.modules, inputs.stations.start, index); });
+        folder.Compare("first-room.txt", room);
+        const auto halls = SceneSeeds(rooms, inputs.modules, inputs.stations.start);
+        auto scenes = folder.Open("first-room-scene.txt");
+        folder.Compare("first-room-scene.txt", TakeTurns(Floors(static_cast<int>(halls.size()), [&](int hall) {
+            return PlayScenes(rooms, inputs.modules, inputs.stations.start, halls[hall]);
+        }), scenes));
+        folder.Compare("first-room-desk.txt", PlayDesk());
         if (!folder.Passed()) return 1;
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

@@ -3,6 +3,7 @@
 #include "FrontRoomsCampaign.h"
 #include "FrontRoomsCampaignFloorTestAccess.h"
 #include "FrontRoomsPlayerPhone.h"
+#include "FrontRoomsPlayStart.h"
 
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -50,7 +51,7 @@ namespace
             auto* Map=Mode->GetRuntimeWorld();
             auto* Pawn=Player->GetPawn<AFrontRoomsProceduralPreviewCharacter>();
             auto* Phone=Map ? Map->GetPhone() : nullptr;
-            if (!Phone || !Phone->IsLiveForPhone() || !Pawn || Player->GetViewTarget()!=Pawn || Mode->IsAtTitle())
+            if (!Phone || !PhoneInHand.Ready(*Map) || !Phone->IsLiveForPhone() || !Pawn || Player->GetViewTarget()!=Pawn || Mode->IsAtTitle())
             {
                 if (Mode->IsAtTitle() && FPlatformTime::Seconds()>=NextSpace)
                 {
@@ -152,6 +153,7 @@ namespace
 
         FAutomationTestBase& Test;
         const double Deadline=FPlatformTime::Seconds()+80.;
+        FrontRoomsPlayStart::FPhoneInHand PhoneInHand;
         FrontRoomsCampaignFloorTestAccess::FFirstLowerFloor Route;
         FIntPoint ArrivalCell=FIntPoint::ZeroValue;
         FString RequestedArrival;

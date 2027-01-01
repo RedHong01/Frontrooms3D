@@ -56,6 +56,9 @@ struct FFrontRoomsLowerFloorPlan
     frontrooms::migration::PlanningZoneVisits Visits;
 };
 
+struct FFrontRoomsFirstRoom;
+struct FFrontRoomsHallScene;
+
 struct FFrontRoomsOpeningState
 {
     int32 Seed = 0;
@@ -177,10 +180,12 @@ struct FFrontRoomsOpeningState
         return Floor == 1 ? &Plan.carve : FloorStation ? &FloorStation->carve : nullptr;
     }
     FFrontRoomsDoorEdgeKey Entry;
-    FFrontRoomsDoorEdgeKey ReceptionEdges[2];
+    TArray<FFrontRoomsDoorEdgeKey, TInlineAllocator<2>> ReceptionEdges;     // The first is the door to the hall, and the only one in newer rules.
     FFrontRoomsDoorEdgeKey ExitEdge;
     FFrontRoomsExitEnvironment ExitEnvironment;
     FFrontRoomsStationEnvironment Station;
+    TSharedPtr<FFrontRoomsFirstRoom> FirstRoom;
+    TSharedPtr<FFrontRoomsHallScene> HallScene;
     FFrontRoomsOpeningEntrance Entrance;
     FFrontRoomsLandingPlacard Landing;
     FrontRoomsAudioBridge::FVoice ExitAirLeak;

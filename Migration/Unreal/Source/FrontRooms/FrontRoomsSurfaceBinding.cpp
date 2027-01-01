@@ -99,6 +99,7 @@ UStaticMesh* FrontRoomsSurfaceBinding::PrepareMeshForDraw(UStaticMesh* Mesh)
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "Materials/MaterialExpressionTextureSample.h"
+#include "Materials/MaterialExpressionTextureSampleParameter2D.h"
 #include "Materials/MaterialExpressionTextureObject.h"
 #include "Materials/MaterialExpressionTextureObjectParameter.h"
 #include "Materials/MaterialExpressionTransform.h"
@@ -710,6 +711,7 @@ namespace
         if (Profile.DryDetail.IsFineOnly()) Serialized += TEXT("Prismatic diffuser relief version 1\n");
         if (Profile.DryDetail.IsHandledMetal()) Serialized += TEXT("Handled bare metal version 1\n");
         if (Profile.bPrintedPaper) Serialized += TEXT("Printed paper projection and ink decode version 1\n");
+        if (Profile.bPlacard) Serialized += TEXT("Reception prints and glow by parameter version 2\n");
         if (Profile.bPrintedPaper) Serialized += TEXT("Hung sheet seams, emboss tone and wall relief version 1\n");
         if (Profile.PrintFrames && Profile.CueFrames) Serialized += TEXT("Animated room ink version 1\n");
         if (Profile.Name == FrontRoomsSquareLensMaterial::Profile) Serialized += TEXT("Square lamp inside at two depths version 1\n");
@@ -769,9 +771,16 @@ namespace
     }
 
     UMaterialExpressionTextureSample* Sample(UMaterial& Material, const FTextureInput& Input, int32 Y,
-        UMaterialExpressionCustom* PrintedUvs = nullptr, bool bInk = false, UMaterialExpression* SurfaceUv = nullptr)
+        UMaterialExpressionCustom* PrintedUvs = nullptr, bool bInk = false, UMaterialExpression* SurfaceUv = nullptr, FName Parameter = NAME_None)
     {
-        auto* Result = Node<UMaterialExpressionTextureSample>(Material, -1050, Y);
+        UMaterialExpressionTextureSample* Result;
+        if (Parameter.IsNone()) Result = Node<UMaterialExpressionTextureSample>(Material, -1050, Y);
+        else
+        {
+            auto* Named = Node<UMaterialExpressionTextureSampleParameter2D>(Material, -1050, Y);
+            Named->ParameterName = Parameter;
+            Result = Named;
+        }
         Result->Texture = Input.Texture;
         Result->SamplerType = MaterialExpressionUtils::GetSamplerTypeForTexture(Input.Texture);
         if (PrintedUvs)
@@ -2031,11 +2040,11 @@ return lerp(SourceColor * (1.0 - 0.35 * wear.r), ChipColor, wear.a);
             LockedSheet->DefaultValue = 1.f;
         }
         const auto SelectPlacardSheet = [&](UMaterialExpression* Source, const FTextureInput& Room,
-            const FTextureInput& Phase0, int32 Y) -> UMaterialExpression*
+            const FTextureInput& Phase0, int32 Y, FName RoomName, FName Phase0Name) -> UMaterialExpression*
         {
             auto* Station = Node<UMaterialExpressionLinearInterpolate>(Material, -820, Y);
-            Station->A.Connect(0, Sample(Material, Phase0, Y - 160, nullptr, false, SurfaceUv));
-            Station->B.Connect(0, Sample(Material, Room, Y + 160, nullptr, false, SurfaceUv));
+            Station->A.Connect(0, Sample(Material, Phase0, Y - 160, nullptr, false, SurfaceUv, Phase0Name));
+            Station->B.Connect(0, Sample(Material, Room, Y + 160, nullptr, false, SurfaceUv, RoomName));
             Station->Alpha.Connect(0, LockedSheet);
             auto* Selected = Node<UMaterialExpressionLinearInterpolate>(Material, -610, Y);
             Selected->A.Connect(0, Source);
@@ -2047,7 +2056,8 @@ return lerp(SourceColor * (1.0 - 0.35 * wear.r), ChipColor, wear.a);
         if (Albedo)
         {
             auto* Color = Profile.bPlacard
-                ? SelectPlacardSheet(Albedo, Profile.PlacardRoomAlbedo, Profile.PlacardPhase0Albedo, 140) : Albedo;
+                ? SelectPlacardSheet(Albedo, Profile.PlacardRoomAlbedo, Profile.PlacardPhase0Albedo, 140,
+                    FrontRoomsPlacardPhosphor::RoomPrint, FrontRoomsPlacardPhosphor::PhaseZeroPrint) : Albedo;
             Base = Multiply(Material, Color, Base, -730, -130);
         }
         UMaterialExpressionCustom* PrintedUvs = nullptr;
@@ -2418,7 +2428,8 @@ return lerp(SourceColor * (1.0 - 0.35 * wear.r), ChipColor, wear.a);
             {
                 auto* MaskSample = Sample(Material, Profile.Emissive, 1470, nullptr, false, SurfaceUv);
                 auto* MaskColor = Profile.bPlacard
-                    ? SelectPlacardSheet(MaskSample, Profile.PlacardRoomMask, Profile.PlacardPhase0Mask, 1700)
+                    ? SelectPlacardSheet(MaskSample, Profile.PlacardRoomMask, Profile.PlacardPhase0Mask, 1700,
+                        FrontRoomsPlacardPhosphor::RoomGlow, FrontRoomsPlacardPhosphor::PhaseZeroGlow)
                     : Profile.Name == FrontRoomsSquareLensMaterial::Profile
                     ? FrontRoomsSquareLensMaterial::AddDepth(Material, *MaskSample) : MaskSample;
                 Emission = Multiply(Material, MaskColor, Emission, -650, 1360);

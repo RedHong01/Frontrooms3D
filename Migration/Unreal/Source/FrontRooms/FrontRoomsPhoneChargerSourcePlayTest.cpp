@@ -5,6 +5,7 @@
 #include "FrontRoomsPhoneChargerShot.h"
 #include "FrontRoomsPhoneText.h"
 #include "FrontRoomsPlayerPhone.h"
+#include "FrontRoomsPlayStart.h"
 #include "FrontRoomsStationEnvironment.h"
 #include "FrontRoomsStairReceptacle.h"
 #include "FrontRoomsTouchDisplay.h"
@@ -158,7 +159,7 @@ public:
         auto* Phone = Map ? Map->GetPhone() : nullptr;
         // The pickup shot holds world phone use until E closes it, but the fixture must still observe the shot and its card.
         const bool bNeedsLiveAim = Stage==EStage::Handoff || Stage==EStage::Descend || Stage==EStage::Aim;
-        if (!Pawn || !Phone || Mode->IsAtTitle() || (bNeedsLiveAim && !Phone->IsLiveForPhone()))
+        if (!Pawn || !Phone || Mode->IsAtTitle() || !PhoneInHand.Ready(*Map) || (bNeedsLiveAim && !Phone->IsLiveForPhone()))
         {
             if (Mode->IsAtTitle() && Now >= NextTitlePress)
             {
@@ -632,6 +633,7 @@ private:
     double ClosingAt = 0.;
     int32 StableReadFrames = 0;
     double UsedAt = 0.;
+    FrontRoomsPlayStart::FPhoneInHand PhoneInHand;
     FrontRoomsCampaignFloorTestAccess::FFirstLowerFloor LowerFloor;
     int32 HandoffFrames = 0;
     int32 AimFrames=0,StableAimFrames=0,CandidateIndex=0,SupportedPoses=0,InReachPoses=0,ResolvedChargerPoses=0;

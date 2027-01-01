@@ -10,6 +10,9 @@ public static class FrontRoomsUnrealStationExporter
 {
     const string ProfilePath = "Assets/Levels/FrontRoomsLevel0.asset";
 
+    // What the game itself puts into the first room and into the hall behind its glass: the terminal, the guard's phone, the far desk's phone.
+    static readonly string[] DeskKits = { "Kit_CRTMonitor", "Kit_Phone_Handset", "Kit_DeskPhone_Corded" };
+
     public static void ExportCommandLine()
     {
         var args = Environment.GetCommandLineArgs();
@@ -98,6 +101,7 @@ public static class FrontRoomsUnrealStationExporter
         var kits = new SortedSet<string>(StringComparer.Ordinal) { art.placardKit, art.placardLensKit };
         foreach (var prop in module.props) if (!string.IsNullOrEmpty(prop.kit)) kits.Add(prop.kit);
         foreach (var part in art.doorKeyParts) kits.Add(part.kit);
+        kits.UnionWith(DeskKits);
         foreach (var kit in kits) catalog.propKits.Add(BindKit<KitBinding>(root, kit));
 
         var outputArg = Array.IndexOf(args, "-frontRoomsStationOutput");

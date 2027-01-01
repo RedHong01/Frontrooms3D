@@ -95,7 +95,8 @@ namespace
 
     FStringView StationPaperLanguage(FStringView Language)
     {
-        constexpr FStringView Authored[] = {TEXTVIEW("de"), TEXTVIEW("es"), TEXTVIEW("fr"), TEXTVIEW("pt-BR"), TEXTVIEW("zh-Hans")};
+        constexpr FStringView Authored[] = {TEXTVIEW("de"), TEXTVIEW("es"), TEXTVIEW("fr"), TEXTVIEW("ja"), TEXTVIEW("ko"),
+            TEXTVIEW("pt-BR"), TEXTVIEW("ru"), TEXTVIEW("zh-Hans"), TEXTVIEW("zh-Hant")};
         for (FStringView Locale : Authored)
             if (Language.Equals(Locale, ESearchCase::CaseSensitive)) return Locale;
         return TEXTVIEW("en");

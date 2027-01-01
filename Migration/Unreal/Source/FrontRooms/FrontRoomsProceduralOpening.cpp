@@ -207,6 +207,7 @@ bool AFrontRoomsProceduralWorld::ActivateTitlePrebuild(FVector Eye, float DoorNo
 
     FR_STREAM_TIMER(ShiftTitleWorld);
     AddActorWorldOffset(Shift, false, nullptr, ETeleportType::TeleportPhysics);
+    ShiftFrontRoomsStationEnvironment(Opening->Station, Shift);
     if (auto* Detail = GetWorld()->GetSubsystem<UFrontRoomsOfficeKitLodSubsystem>()) Detail->ForgetView();
     TitleEntrance->Eye = Eye;
     TitleEntrance->DoorNorth = DoorNorth;
@@ -214,6 +215,13 @@ bool AFrontRoomsProceduralWorld::ActivateTitlePrebuild(FVector Eye, float DoorNo
     TitleEntrance->Parking = FVector::ZeroVector;
     bPreparingTitleSlot = false;
     Tags.Remove(TEXT("FrontRooms.TitleWarmLamps"));
+    // The title drew these lamps lit. From here on those by the entrance wait for its doors, as on a floor that is put up in place.
+    for (auto& Entry : Chunks)
+        for (auto& Fixture : Entry.Value.Lighting.Fixtures)
+        {
+            Fixture.StartGroup = Opening->StartLampGroup(Fixture.Cell, Fixture.Range);
+            Fixture.StartGain = Opening->StartLampGain(Fixture.StartGroup);
+        }
     bFollowPlayer = true;
     SetActorTickEnabled(true);
     return true;
@@ -228,7 +236,8 @@ bool AFrontRoomsProceduralWorld::PrepareOpening()
 
     FString Error;
     FFrontRoomsStationEnvironmentData Data;
-    if (!FFrontRoomsStationEnvironmentData::Load(FFrontRoomsStationEnvironmentData::DefaultPath(), Data, Error))
+    if (!FFrontRoomsStationEnvironmentData::Load(Rules.bDeskTerminal ? FFrontRoomsStationEnvironmentData::FirstRoomPath() :
+        FFrontRoomsStationEnvironmentData::DefaultPath(), Data, Error))
     {
         UE_LOG(LogTemp, Error, TEXT("FrontRooms station inputs: %s"), *Error);
         return false;
@@ -244,7 +253,7 @@ bool AFrontRoomsProceduralWorld::PrepareOpening()
     PlanningZoneVisits Visits;
     PlanningZoneVisits* Trace = WantsRunRooms() ? &Visits : nullptr;
     auto Plan = PlanStartGroup(Generator, *StationTemplate, TerminalDoorWorldCell, 20, Trace, Rules.bStartGallery);
-    if (!Plan || (Data.bReceptionDoors && !Plan->SetReceptionDoors(true)))
+    if (!Plan || (Data.bReceptionDoors && !Plan->SetReceptionDoors(true, Rules.bOneDoor)))
     {
         UE_LOG(LogTemp, Error, TEXT("No usable Floor 1 start group for seed %d."), Seed);
         return false;
@@ -275,18 +284,20 @@ bool AFrontRoomsProceduralWorld::PrepareOpening()
         }
     }
     State->Entry = OpeningEdge(Layout.door, {Layout.door.x, Layout.door.y - 1});
-    State->ReceptionEdges[0] = OpeningEdge(Layout.e1In, Layout.e1Out);
-    State->ReceptionEdges[1] = OpeningEdge(Layout.e2In, Layout.e2Out);
+    State->ReceptionEdges = {OpeningEdge(Layout.e1In, Layout.e1Out)};
+    TOptional<FFrontRoomsDoorEdgeKey> SideDoor;
+    if (!Rules.bOneDoor) SideDoor = State->ReceptionEdges.Add_GetRef(OpeningEdge(Layout.e2In, Layout.e2Out));
     State->ExitEdge = OpeningEdge(Layout.front, Layout.exit);
 
     Phone->StartPhoneRun();
     const GridCoord Glass = Layout.GalleryWindowIn();
     if (!BuildFrontRoomsStationEnvironment(*this, *SceneRoot, Data,
             FIntPoint(Layout.station.x, Layout.station.y), State->Station, TitleEntrance.IsSet(),
-            Layout.HasGallery() ? TOptional<FIntPoint>(FIntPoint(Glass.x, Glass.y)) : TOptional<FIntPoint>()) ||
+            Layout.HasGallery() ? TOptional<FIntPoint>(FIntPoint(Glass.x, Glass.y)) : TOptional<FIntPoint>(),
+            Rules.bOneDoor, Rules.bDeskTerminal) ||
         !State->Entrance.Build(*this, *SceneRoot, LocalDoorPoint(Layout.door)) ||
-        (Data.bReceptionDoors && !Reception->StartReception(State->ReceptionEdges[0], State->ReceptionEdges[1],
-            Data.bReceptionReadGate && !FParse::Param(FCommandLine::Get(), TEXT("readGateOff")),
+        (Data.bReceptionDoors && !Reception->StartReception(State->ReceptionEdges[0], SideDoor,
+            Data.bReceptionReadGate && !Rules.bDeskTerminal && !FParse::Param(FCommandLine::Get(), TEXT("readGateOff")),
             Data.ReceptionReadMode != 0 || FParse::Param(FCommandLine::Get(), TEXT("readGateLook")),
             Data.ReceptionReadRepeat != 0 || FParse::Param(FCommandLine::Get(), TEXT("readGateEveryRun")), bBodyDoors)))
     {
@@ -347,6 +358,8 @@ bool AFrontRoomsProceduralWorld::PrepareOpening()
     }
     OfficeTerminalDeck = MakeShared<frontrooms::migration::terminal::Deck>(Seed);
     OfficeTerminalSequence = 0;
+    if (Rules.bDeskTerminal) OpenDesk();
+    if (Rules.bHallScene) OpenHall();
     return true;
 }
 
@@ -359,6 +372,8 @@ void AFrontRoomsProceduralWorld::ResetOpening()
     RuntimeRunRooms.Reset();
     OfficeTerminalDeck.Reset();
     if (!Opening) return;
+    CloseHall();
+    CloseDesk();
     FrontRoomsAudioBridge::StopVoice(Opening->ExitAirLeak);
     Phone->EndPhoneRun();
     ExitInteraction->ResetExit();
@@ -394,7 +409,7 @@ void AFrontRoomsProceduralWorld::CrackOpeningDoor(FFrontRoomsDoorEdgeKey Edge, F
 
 FFrontRoomsDoorEdgeKey AFrontRoomsProceduralWorld::GetReceptionEdge(int32 Which) const
 {
-    return Opening && Which >= 0 && Which < 2 ? Opening->ReceptionEdges[Which] : FFrontRoomsDoorEdgeKey{};
+    return Opening && Opening->ReceptionEdges.IsValidIndex(Which) ? Opening->ReceptionEdges[Which] : FFrontRoomsDoorEdgeKey{};
 }
 
 FVector AFrontRoomsProceduralWorld::GetEntranceWorldLocation() const
@@ -788,6 +803,8 @@ void AFrontRoomsProceduralWorld::BeginNextFloor(APawn& Player, int32 FloorSeed, 
     ExitInteraction->ResetExit();
     Phone->SetChargerPickup(nullptr, FVector::ZeroVector);
     Reception->ResetReception();
+    CloseHall();
+    CloseDesk();
     DestroyFrontRoomsExitEnvironment(*this, State.ExitEnvironment);
     DestroyFrontRoomsStationEnvironment(*this, State.Station);
     State.Entrance.Destroy(*this);

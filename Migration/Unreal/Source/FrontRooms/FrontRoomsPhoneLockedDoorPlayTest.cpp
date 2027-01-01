@@ -3,6 +3,7 @@
 #include "FrontRoomsCampaign.h"
 #include "FrontRoomsExitInteraction.h"
 #include "FrontRoomsPlayerPhone.h"
+#include "FrontRoomsPlayStart.h"
 #include "FrontRoomsReception.h"
 
 #include "Camera/CameraComponent.h"
@@ -49,7 +50,7 @@ namespace
             }
             auto* Map = Mode->GetRuntimeWorld();
             auto* Pawn = Cast<AFrontRoomsProceduralPreviewCharacter>(Player->GetPawn());
-            if (!Map || !Pawn || !Map->GetPhone()->IsActive()) return false;
+            if (!Map || !Pawn || !PhoneInHand.Ready(*Map) || !Map->GetPhone()->IsActive()) return false;
             if (!Test.TestEqual(TEXT("Use the pinned full campaign seed"), Map->Seed, 20656951)) return true;
 
             const auto& Visit = Route[VisitIndex];
@@ -164,6 +165,7 @@ namespace
         }
 
         FAutomationTestBase& Test;
+        FrontRoomsPlayStart::FPhoneInHand PhoneInHand;
         const double Deadline;
         double ReadyAt = 0.;
         EStage Stage = EStage::Aim;

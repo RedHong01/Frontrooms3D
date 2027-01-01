@@ -84,3 +84,14 @@ PEAK BRIGHTNESS	最高亮度
 The brightest light your screen can show, in nits. AUTO asks the screen. Too high, and lamps lose their shape; too low, and they look dull.	螢幕能顯示的最高亮度，單位是 nit。自動：使用螢幕回報的數值。過高，燈會變成一片白；過低，燈會顯得很暗。
 PAPER WHITE	紙白亮度
 How bright white paper and this menu are on an HDR screen, in nits. Raise it in a bright room, lower it in a dark one.	在 HDR 螢幕上，白紙和這個選單有多亮，單位是 nit。周圍亮就調高，周圍暗就調低。
+# Older words of the original that this port still prints:
+1 WALK, DO NOT RUN.	1 步行，不要奔跑。
+3 IF THE LIGHTS DIM, LEAVE THE AREA.	3 燈光變暗時，離開該區域。
+LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY OUT	圖例：您在此處 · 樓梯（出口），下一層 · 警衛台（鑰匙） · 牆上箭頭，指向出路
+LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY OUT	圖例：您在此處 · 樓梯（出口），下一層 · 牆上箭頭，指向出路
+NEEDS STAIR KEY	需要樓梯鑰匙
+{0} M	{0} 公尺
+3.2 MPX	3.2 MPX
+SOFTEST	最柔和
+SHARPEST	最銳利
+Adds an arrow to your room on the phone's map, showing which way you face. An assist; off by default.	在手機地圖上你所在的房間裡加一個箭頭，顯示你面朝的方向。這是輔助選項，預設關閉。

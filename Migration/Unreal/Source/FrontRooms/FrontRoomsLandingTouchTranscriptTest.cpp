@@ -5,6 +5,7 @@
 #include "FrontRoomsLandingTranscript.h"
 #include "FrontRoomsPhoneText.h"
 #include "FrontRoomsPlayerPhone.h"
+#include "FrontRoomsPlayStart.h"
 #include "FrontRoomsViewportAudit.h"
 
 #include "Components/StaticMeshComponent.h"
@@ -54,7 +55,7 @@ namespace
                 }
                 return false;
             }
-            if (!Map || !Pawn || !Map->GetPhone()->IsActive()) return false;
+            if (!Map || !Pawn || !PhoneInHand.Ready(*Map) || !Map->GetPhone()->IsActive()) return false;
             if (Stage == 0)
             {
                 using FrontRoomsCampaignFloorTestAccess::EProgress;
@@ -161,6 +162,7 @@ namespace
         int32 Stage = 0;
         double NextStart = 0., Settle = 0., ResumeAt = -1.;
         TSharedPtr<const FFrontRoomsLandingTranscript> HeldRows;
+        FrontRoomsPlayStart::FPhoneInHand PhoneInHand;
         FrontRoomsCampaignFloorTestAccess::FFirstLowerFloor Arrival;
         FrontRoomsViewportAudit::FFrame Capture;
 

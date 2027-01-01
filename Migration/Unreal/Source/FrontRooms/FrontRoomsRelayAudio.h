@@ -32,6 +32,8 @@ struct FFrontRoomsRelayAudioFrame
     bool bWinded = false;
     bool bInspectFrozen = false;
     bool bRunLive = true;
+    /** Not out, but walking the hall behind the reception's glass: only its steps are heard, through the pane. */
+    bool bBehindGlass = false;
 };
 
 UCLASS()
@@ -45,6 +47,8 @@ public:
     static void AlmostSeen(UWorld* World, FVector Feet);
     static void StoppedAtSafeDoor(UWorld* World, FVector Feet);
     static void Acquired(UWorld* World, FVector PlayerEye, bool bReacquired);
+    /** The alarm panel in the ceiling over the player ticks: the stair key was taken. */
+    static void PanelClicks(UWorld* World, FVector PlayerEye);
     static void WindowStep(UWorld* World, FVector Crossing);
     static void DoorBlow(UWorld* World, FVector Position, float Damage, int32 Stage, bool bSteel, bool bCrackOnThisBeat);
     static void DoorBroke(UWorld* World, FVector Position);

@@ -1,7 +1,9 @@
 #include "FrontRoomsPlacardPhosphor.h"
+#include "FrontRoomsStationPlanArt.h"
 
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
@@ -42,6 +44,20 @@ namespace FrontRoomsPlacardPhosphor
         {
             Instance->SetScalarParameterValue(RoomSheet, 1.f);
             Instance->SetScalarParameterValue(LockedSheet, bExitLocked ? 1.f : 0.f);
+        }
+    }
+
+    void FState::ShowLanguage(FStringView Language)
+    {
+        auto* Instance = Material.Get();
+        if (!Instance) return;
+        using namespace FrontRoomsStationPlanArt;
+        for (const bool bExitLocked : {true, false})
+        {
+            if (auto* Print = Load(Language, bExitLocked, ELayer::Albedo))
+                Instance->SetTextureParameterValue(bExitLocked ? RoomPrint : PhaseZeroPrint, Print);
+            if (auto* Glow = Load(Language, bExitLocked, ELayer::Emission))
+                Instance->SetTextureParameterValue(bExitLocked ? RoomGlow : PhaseZeroGlow, Glow);
         }
     }
 

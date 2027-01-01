@@ -7,6 +7,7 @@
 #include <array>
 
 struct FGeometry;
+struct FKey;
 class APlayerController;
 class FSlateWindowElementList;
 
@@ -20,8 +21,15 @@ namespace FrontRoomsTitleControlsLegend
         Nintendo
     };
 
+    /** What the player has in hand, for the words of a prompt. */
+    EInputDevice GetDevice(const APlayerController* Player);
+    /** The device of a press in this frame, if there was one. GetDevice also follows a nudged mouse and a stick that trembles; this does not. */
+    TOptional<EInputDevice> GetPressedDevice(const APlayerController& Player);
+    /** Back and the volume keys of an Android device: the engine counts them among a pad's buttons, but no pad and no keyboard is in hand with them. */
+    bool IsHandsetButton(const FKey& Key);
     FString GetUseKey(EInputDevice Device, const APlayerController* Player = nullptr);
     FString GetBackKey(EInputDevice Device, const APlayerController* Player = nullptr);
+    FString GetPhoneKey(EInputDevice Device);
     std::array<FString, 5> MakePairs(FStringView Language, EInputDevice Device,
         const APlayerController* Player = nullptr); // Move, look, sprint, slow, use.
 

@@ -7,6 +7,9 @@
 #include "FrontRoomsDesktopKeyboardProfile.h"
 #include "FrontRoomsKeyboardMovementBinding.h"
 #include "FrontRoomsPhoneText.h"
+#include "FrontRoomsTitleHandheldPrompt.h"
+#include "Engine/LocalPlayer.h"
+#include "GameFramework/InputDeviceSubsystem.h"
 #include "GameFramework/InputSettings.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerInput.h"
@@ -27,12 +30,16 @@ namespace FrontRoomsTitleControlsLegend
         constexpr float PointsPerPixel = .75f;
         constexpr float KeylineTapAlpha = .7763932f;
 
-        FString PadLabel(EInputDevice Device, const APlayerController* Player, FrontRoomsDesktopPadBinding::EAction Action)
+        FrontRoomsDesktopPadBinding::EFamily PadFamily(EInputDevice Device)
         {
             using namespace FrontRoomsDesktopPadBinding;
-            const EFamily Family = Device == EInputDevice::PlayStation ? EFamily::PlayStation :
+            return Device == EInputDevice::PlayStation ? EFamily::PlayStation :
                 Device == EInputDevice::Nintendo ? EFamily::Nintendo : EFamily::Xbox;
-            return Label(Key(Player, Action), Family);
+        }
+
+        FString PadLabel(EInputDevice Device, const APlayerController* Player, FrontRoomsDesktopPadBinding::EAction Action)
+        {
+            return FrontRoomsDesktopPadBinding::Label(FrontRoomsDesktopPadBinding::Key(Player, Action), PadFamily(Device));
         }
 
         bool IsDesktopKey(const FKey& Key)
@@ -121,6 +128,51 @@ namespace FrontRoomsTitleControlsLegend
         }
     }
 
+    EInputDevice GetDevice(const APlayerController* Player)
+    {
+        const auto* Local = Player ? Player->GetLocalPlayer() : nullptr;
+        const auto* Devices = UInputDeviceSubsystem::Get();
+        const bool bPad = Local && Devices && Devices->GetMostRecentlyUsedHardwareDevice(
+            Local->GetPlatformUserId()).PrimaryDeviceType == EHardwareDevicePrimaryType::Gamepad;
+        return bPad ? FrontRoomsTitleDevice(Player, EFrontRoomsTitleInput::Gamepad) : EInputDevice::KeyboardMouse;
+    }
+
+    bool IsHandsetButton(const FKey& Key)
+    {
+        return Key == EKeys::Android_Back || Key == EKeys::Android_Volume_Up || Key == EKeys::Android_Volume_Down;
+    }
+
+    TOptional<EInputDevice> GetPressedDevice(const APlayerController& Player)
+    {
+        const UPlayerInput* Input = Player.PlayerInput.Get();
+        if (!Input) return {};
+        // A stick or a trigger counts from three tenths of its way on, as for the touch controls.
+        constexpr double Past = .3;
+        const auto Tilt = [Input](const FKey& X, const FKey& Y) { return FVector2D(Input->GetRawKeyValue(X), Input->GetRawKeyValue(Y)).Size(); };
+        bool bPad = Tilt(EKeys::Gamepad_LeftX, EKeys::Gamepad_LeftY) > Past || Tilt(EKeys::Gamepad_RightX, EKeys::Gamepad_RightY) > Past ||
+            Input->GetRawKeyValue(EKeys::Gamepad_LeftTriggerAxis) > Past || Input->GetRawKeyValue(EKeys::Gamepad_RightTriggerAxis) > Past;
+        bool bKeyboard = false;
+        if (Input->WasJustPressed(EKeys::AnyKey))
+        {
+            // Not the buttons that the engine makes of a stick's or a trigger's way, and not the mouse's.
+            static const TArray<FKey> Buttons = []
+            {
+                TArray<FKey> Keys;
+                EKeys::GetAllKeys(Keys);
+                Keys.RemoveAll([](const FKey& Key)
+                {
+                    return Key == EKeys::AnyKey || Key.IsAnalog() || Key.IsButtonAxis() || Key.IsMouseButton() || Key.IsTouch() ||
+                        Key.IsGesture() || IsHandsetButton(Key);
+                });
+                return Keys;
+            }();
+            for (const FKey& Key : Buttons)
+                if (Input->WasJustPressed(Key)) (Key.IsGamepadKey() ? bPad : bKeyboard) = true;
+        }
+        if (bPad) return FrontRoomsTitleDevice(&Player, EFrontRoomsTitleInput::Gamepad);
+        return bKeyboard ? TOptional<EInputDevice>(EInputDevice::KeyboardMouse) : TOptional<EInputDevice>();
+    }
+
     FString GetUseKey(EInputDevice Device, const APlayerController* Player)
     {
         if (Device != EInputDevice::KeyboardMouse)
@@ -134,6 +186,12 @@ namespace FrontRoomsTitleControlsLegend
     {
         return Device == EInputDevice::KeyboardMouse ? GetUseKey(Device, Player) :
             PadLabel(Device, Player, FrontRoomsDesktopPadBinding::EAction::Back);
+    }
+
+    FString GetPhoneKey(EInputDevice Device)
+    {
+        return Device == EInputDevice::KeyboardMouse ? KeyName(EKeys::Tab) :
+            FrontRoomsDesktopPadBinding::Label(EKeys::Gamepad_RightShoulder, PadFamily(Device));
     }
 
     std::array<FString, 5> MakePairs(FStringView Language, EInputDevice Device,

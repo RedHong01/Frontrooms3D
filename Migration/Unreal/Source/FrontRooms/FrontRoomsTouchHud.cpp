@@ -4,6 +4,7 @@
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
 #include "FrontRoomsCaptions.h"
+#include "FrontRoomsOfficeTerminal.h"
 #include "FrontRoomsPhoneHintOverlaySubsystem.h"
 #include "FrontRoomsPhoneText.h"
 #include "FrontRoomsTouchDisplay.h"
@@ -21,6 +22,9 @@ namespace
     namespace hud = frontrooms::migration::touchHud;
     namespace controls = frontrooms::migration::touchGameplay;
     namespace x2 = frontrooms::migration::stick_hints;
+
+    // The dark glass of a terminal's tube, as it shows beside the lit picture.
+    constexpr hud::Color TubeGlass = hud::Hex(0x070F0A);
 
     FVector2D Vec(hud::Point Point) { return {Point.x, Point.y}; }
 
@@ -137,6 +141,7 @@ void SFrontRoomsTouchHud::Present(const controls::Layout& Layout, const FFrontRo
     LandingTextCentre = Frame.LandingTextCentre;
     LandingTextLabel = Frame.LandingTextLabel;
     bLandingTextOn = Frame.bLandingTextOn;
+    ReadTerminal = Frame.ReadTerminal;
     bReduceMotion = Frame.Controls.reduced;
     PaintState = Motion.Step(Frame.Controls);
     PresentStickHint(Layout, Frame);
@@ -316,14 +321,31 @@ FVector2D SFrontRoomsTouchHud::ComputeDesiredSize(float) const
     return FramePoints;
 }
 
+float SFrontRoomsTouchHud::GetSurround() const
+{
+    const auto* Terminal = ReadTerminal.Get();
+    return Terminal ? Terminal->GetSurround() : 0.f;
+}
+
 int32 SFrontRoomsTouchHud::OnPaint(const FPaintArgs&, const FGeometry& Geometry, const FSlateRect&,
     FSlateWindowElementList& Elements, int32 LayerId, const FWidgetStyle& InStyle, bool) const
 {
-    if (HudAlpha <= 0.f || FramePoints.X <= 0. || FramePoints.Y <= 0. || !FSlateApplication::IsInitialized()) return LayerId;
-    const FVector2D Ratio = Geometry.GetLocalSize() / FramePoints;
+    if (FramePoints.X <= 0. || FramePoints.Y <= 0. || !FSlateApplication::IsInitialized()) return LayerId;
     const float StyleAlpha = InStyle.GetColorAndOpacityTint().A;
-    const float Group = HudAlpha * StyleAlpha;
     int32 Layer = LayerId;
+    // Asked for while painting, since the terminal can have been left after this frame was presented. A pad in hand fades the controls, not this.
+    if (const float Side = GetSurround(); Side > 0.f)
+    {
+        const FVector2D View = Geometry.GetLocalSize();
+        const FVector2D Band(View.X * Side, View.Y);
+        for (const double Left : {0., View.X - Band.X})
+            FSlateDrawElement::MakeBox(Elements, Layer, Geometry.ToPaintGeometry(Band, FSlateLayoutTransform(FVector2D(Left, 0.))),
+                FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")), ESlateDrawEffect::None, Linear(TubeGlass, StyleAlpha));
+        ++Layer;
+    }
+    if (HudAlpha <= 0.f) return Layer;
+    const FVector2D Ratio = Geometry.GetLocalSize() / FramePoints;
+    const float Group = HudAlpha * StyleAlpha;
     const auto ToLocal = [&](FVector2D Point)
     {
         return FVector2D(Point.X * Ratio.X, (FramePoints.Y - Point.Y) * Ratio.Y);

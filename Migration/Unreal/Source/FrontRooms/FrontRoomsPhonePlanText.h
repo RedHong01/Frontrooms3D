@@ -40,16 +40,16 @@ namespace FrontRoomsPhonePlanText
             {TEXT("STAIR A")},
             {TEXT("LEGEND"), true},
             {bExitLocked
-                ? TEXT("LEGEND: YOU ARE HERE \u00b7 STAIR (EXIT), ONE FLOOR DOWN \u00b7 SECURITY DESK (KEY) \u00b7 WALL ARROWS, POINT THE WAY OUT")
-                : TEXT("LEGEND: YOU ARE HERE \u00b7 STAIR (EXIT), ONE FLOOR DOWN \u00b7 WALL ARROWS, POINT THE WAY OUT")},
+                ? TEXT("LEGEND: YOU ARE HERE \u00b7 STAIR (EXIT), ONE FLOOR DOWN \u00b7 SECURITY DESK (KEY) \u00b7 WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM")
+                : TEXT("LEGEND: YOU ARE HERE \u00b7 STAIR (EXIT), ONE FLOOR DOWN \u00b7 WALL ARROWS, POINT THE WAY WHEN THE LIGHTS DIM")},
             {TEXT("BEYOND BREAK: NOT TO SCALE")},
             {TEXT("THIS FLOOR MAY DIFFER FROM PLAN")},
             {TEXT("IN CASE OF ALARM"), true},
             {TEXT("IN CASE OF ALARM"), false, false, true},
             {TEXT("ON ALARM, A FLOOR WARDEN CHECKS EVERY ROOM.")},
-            {TEXT("1 WALK, DO NOT RUN.")},
+            {TEXT("1 WALK SLOWLY AND QUIETLY. DO NOT RUN.")},
             {TEXT("2 CLOSE DOORS BEHIND YOU.")},
-            {TEXT("3 IF THE LIGHTS DIM, LEAVE THE AREA.")},
+            {TEXT("3 IF ALL THE LIGHTS DIM AT ONCE, LEAVE THE AREA.")},
             {ItemFour(bExitLocked)},
             {TEXT("TITLE BLOCK"), true},
             {TEXT("LEVEL 0 \u00b7 SHEET A-2 OF 4 \u00b7 PRINTED 11/89")}

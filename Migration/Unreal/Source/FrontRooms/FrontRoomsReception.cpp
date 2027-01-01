@@ -27,7 +27,6 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
-#include "GameFramework/InputDeviceSubsystem.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInterface.h"
 #include "Rendering/DrawElements.h"
@@ -49,19 +48,9 @@ namespace
         return Runtime && Runtime->RelayInterruptsWatch();
     }
 
-    FrontRoomsTitleControlsLegend::EInputDevice PromptInputDevice(const APlayerController* Player)
-    {
-        using EDevice = FrontRoomsTitleControlsLegend::EInputDevice;
-        const auto* Local = Player ? Player->GetLocalPlayer() : nullptr;
-        const auto* Devices = UInputDeviceSubsystem::Get();
-        const bool bPad = Local && Devices && Devices->GetMostRecentlyUsedHardwareDevice(
-            Local->GetPlatformUserId()).PrimaryDeviceType == EHardwareDevicePrimaryType::Gamepad;
-        return bPad ? FrontRoomsTitleDevice(Player, EFrontRoomsTitleInput::Gamepad) : EDevice::KeyboardMouse;
-    }
-
     FString CloseUpBackKey(const APlayerController* Player)
     {
-        return FrontRoomsTitleControlsLegend::GetBackKey(PromptInputDevice(Player), Player);
+        return FrontRoomsTitleControlsLegend::GetBackKey(FrontRoomsTitleControlsLegend::GetDevice(Player), Player);
     }
 
     constexpr float Reach = 240.0f;
@@ -98,13 +87,13 @@ UFrontRoomsReceptionComponent::UFrontRoomsReceptionComponent()
     PhaseZeroTexture = PhaseZeroPrint.Get();
 }
 
-bool UFrontRoomsReceptionComponent::StartReception(FFrontRoomsDoorEdgeKey E1, FFrontRoomsDoorEdgeKey E2,
+bool UFrontRoomsReceptionComponent::StartReception(FFrontRoomsDoorEdgeKey E1, TOptional<FFrontRoomsDoorEdgeKey> E2,
     bool bReadGate, bool bLookOnly, bool bEveryRun, bool bBodyDoors)
 {
-    if (!CanMutate() || E1 == E2) return false;
+    if (!CanMutate() || (E2 && E1 == *E2)) return false;
     ResetReception();
-    Doors[0] = E1;
-    Doors[1] = E2;
+    Doors = {E1};
+    if (E2) Doors.Add(*E2);
     const UFrontRoomsReceptionSession* Session = SessionOf(GetWorld());
     bReadGateActive = bReadGate && (bEveryRun || !Session || !Session->bReadThisLaunch);
     bFaceOnly = bLookOnly;
@@ -126,6 +115,7 @@ void UFrontRoomsReceptionComponent::ResetReception()
     }
     bDoorKeyAnnounced = false;
     bActive = bReadGateActive = bFaceOnly = bHasPlacardPose = bHeldKey = bKeyTaken = bUnlocked = false;
+    bByTerminal = bFloorCheck = false;
     UFrontRoomsUnlockShot::Finish(GetWorld());
     bCloseUpOpen = bTurningKey = bCrackSent = bBackLatched = false;
     GameSeconds = TurnSeconds = 0.0f;
@@ -160,10 +150,18 @@ void UFrontRoomsReceptionComponent::ResetReception()
     KeyVisual.Reset();
 }
 
+void UFrontRoomsReceptionComponent::UnlockByTerminal()
+{
+    if (!bActive || !bByTerminal || bUnlocked || !CanMutate()) return;
+    bUnlocked = true;
+    UnlockAt = GameSeconds;
+    OnUnlockCommitted.Broadcast();
+}
+
 void UFrontRoomsReceptionComponent::SetTargets(FTransform PlacardPose, UPrimitiveComponent* PlacardTarget,
     UPrimitiveComponent* KeyTarget, USceneComponent* KeyPresentation)
 {
-    Placard = PlacardAnchor = PlacardPose;
+    Placard = PlacardAnchor = PlacardPose.GetRelativeTransform(GetOwner()->GetActorTransform());
     bHasPlacardPose = true;
     PlacardAimTarget = PlacardTarget;
     KeyAimTarget = KeyTarget;
@@ -173,7 +171,7 @@ void UFrontRoomsReceptionComponent::SetTargets(FTransform PlacardPose, UPrimitiv
 
 void UFrontRoomsReceptionComponent::SetPlanArtwork(const FTransform& Anchor, UMaterialInterface* Print, bool bExitLocked)
 {
-    PlacardAnchor = Anchor;
+    PlacardAnchor = Anchor.GetRelativeTransform(GetOwner()->GetActorTransform());
     PlacardPrint = Print;
     if (bLockedSheet != bExitLocked)
     {
@@ -211,7 +209,7 @@ bool UFrontRoomsReceptionComponent::CanMutate() const
 
 bool UFrontRoomsReceptionComponent::IsReceptionDoor(FFrontRoomsDoorEdgeKey Key) const
 {
-    return bActive && (Key == Doors[0] || Key == Doors[1]);
+    return bActive && Doors.Contains(Key);
 }
 
 bool UFrontRoomsReceptionComponent::IsDoorLocked(FFrontRoomsDoorEdgeKey Key) const
@@ -238,9 +236,10 @@ bool UFrontRoomsReceptionComponent::CanOpenCloseUp() const
 bool UFrontRoomsReceptionComponent::IsFacingPlacard(FVector Eye, FVector Forward) const
 {
     if (!bHasPlacardPose) return false;
-    const FVector To = PlacardAnchor.GetLocation() - Eye;
+    const FTransform Anchor = PlacardAnchor * GetOwner()->GetActorTransform();
+    const FVector To = Anchor.GetLocation() - Eye;
     if (To.SizeSquared() > FMath::Square(Reach)) return false;
-    const FVector Front = PlacardAnchor.GetUnitAxis(EAxis::X).GetSafeNormal2D();
+    const FVector Front = Anchor.GetUnitAxis(EAxis::X).GetSafeNormal2D();
     return FVector::DotProduct(-To, Front) >= FacingFront &&
         FVector::DotProduct(Forward.GetSafeNormal(), To.GetSafeNormal()) >= FMath::Cos(FMath::DegreesToRadians(FacingConeDegrees));
 }
@@ -298,7 +297,7 @@ void UFrontRoomsReceptionComponent::UpdateReadCue()
         auto* Target = PlacardAimTarget.Get();
         auto* Print = PlacardPrint.Get();
         if (!Target || !Print) return;
-        KeyLine = FrontRoomsReadCue::CreateRule(*Target, Placard, *Print);
+        KeyLine = FrontRoomsReadCue::CreateRule(*Target, Placard * GetOwner()->GetActorTransform(), *Print);
     }
     FrontRoomsReadCue::DrawRule(*KeyLine.Get(), bLockedSheet, Drawn);
     AppliedDrawn = Drawn;
@@ -673,14 +672,17 @@ int32 UFrontRoomsReceptionWidget::NativePaint(const FPaintArgs& Args, const FGeo
         if (!Prompt.IsEmpty())
         {
             const auto Hint = Gate->GetReceptionLockHint();
-            if (!bTouchPrompt)
+            // On a touch screen the button has the verb. Only what the phone is needed for stands here, in words alone.
+            const bool bWithPhone = bTouchPrompt && Prompt.ToString().StartsWith(TEXT("PHONE  ·  "));
+            if (!bTouchPrompt || bWithPhone)
             {
                 const auto* Player = GetOwningPlayer();
-                const auto Device = PromptInputDevice(Player);
+                const auto Device = FrontRoomsTitleControlsLegend::GetDevice(Player);
                 const FString Language = FrontRoomsPhoneText::Language();
                 const FString Line = FrontRoomsWorldPrompt::Display(Prompt.ToString(),
                     FrontRoomsTitleControlsLegend::GetUseKey(Device, Player), FrontRoomsTitleControlsLegend::GetBackKey(Device, Player),
-                    Device != FrontRoomsTitleControlsLegend::EInputDevice::KeyboardMouse, Language);
+                    Device != FrontRoomsTitleControlsLegend::EInputDevice::KeyboardMouse, Language,
+                    bWithPhone ? FString() : FrontRoomsTitleControlsLegend::GetPhoneKey(Device));
                 const FSlateFontInfo DefaultFont = Font;
                 if (Language != TEXT("en"))
                 {
@@ -690,7 +692,17 @@ int32 UFrontRoomsReceptionWidget::NativePaint(const FPaintArgs& Args, const FGeo
                 DrawText(FText::FromString(Line), Size.Y * 0.60, Hint.IsEmpty());
                 Font = DefaultFont;
             }
-            if (!Hint.IsEmpty()) DrawText(Hint, Size.Y * 0.60 + 22.0, false);
+            if (!Hint.IsEmpty())
+            {
+                const FSlateFontInfo DefaultFont = Font;
+                if (const FString Language = FrontRoomsPhoneText::Language(); Language != TEXT("en"))
+                {
+                    Font = FrontRoomsLocalizedControlFont(Language, 20.f);
+                    Font.Size *= .75f;
+                }
+                DrawText(Hint, Size.Y * 0.60 + 22.0, false);
+                Font = DefaultFont;
+            }
         }
         if (const double Progress = Gate->GetWorldHoldProgress(); !bTouchPrompt && Progress > 0.0)
         {

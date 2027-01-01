@@ -3,16 +3,27 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Camera/CameraTypes.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Containers/StringConv.h"
 #include "ConvexVolume.h"
 #include "Engine/CollisionProfile.h"
+#include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "FrontRoomsPlayerPhone.h"
 #include "GameFramework/Actor.h"
+#include "GameFramework/GameModeBase.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerInput.h"
+#include "GameFramework/WorldSettings.h"
+#include "HAL/IConsoleManager.h"
+#include "InputKeyEventArgs.h"
 #include "Kismet/GameplayStatics.h"
+#include "Math/RotationMatrix.h"
+#include "Misc/App.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/FileHelper.h"
@@ -50,6 +61,43 @@ namespace
         FConvexVolume Frustum;
         GetViewFrustumBounds(Frustum, ViewProjection, true);
         return Frustum;
+    }
+
+    /** The keys that the bottom row names, made out from the picture's dots with the terminal's own letters. */
+    FString NamedKeys(const UFrontRoomsOfficeTerminalComponent& Terminal)
+    {
+        using FProgram = FFrontRoomsOfficeTerminalProgram;
+        constexpr int32 FaceWidth = 128, FirstArrow = 0x18, LastArrow = 0x1b;
+        TArray<uint8> Face;
+        TArray<FColor> Pixels;
+        FFileHelper::LoadFileToArray(Face, *(FPaths::ProjectContentDir() / TEXT("FrontRooms/RuntimeData/Terminal/TerminalFace.bin")));
+        Terminal.GetProgram()->Raster(*Terminal.GetState(), FDateTime(2026, 12, 5, 1, 23), Pixels);
+        if (Face.Num() < FaceWidth * 128 || Pixels.Num() != FProgram::Width * FProgram::Height) return {};
+
+        FString Named, Word;
+        for (int32 Column = 0; Column < FProgram::Columns; ++Column)
+        {
+            const FColor* Cell = &Pixels[(FProgram::Rows - 1) * 16 * FProgram::Width + Column * 9];
+            TCHAR Letter = TEXT('?');
+            for (int32 Slot = FirstArrow; Slot < 0x7f; ++Slot)
+            {
+                if (Slot > LastArrow && Slot < ' ') continue;
+                bool bSame = true;
+                for (int32 Dot = 0; bSame && Dot < 8 * 16; ++Dot)
+                {
+                    // No letter reaches into the ninth column, so the paper shows there.
+                    const bool bInk = Cell[Dot / 8 * FProgram::Width + Dot % 8] != Cell[8];
+                    bSame = bInk == (Face[(Slot / 16 * 16 + Dot / 8) * FaceWidth + Slot % 16 * 8 + Dot % 8] != 0);
+                }
+                if (!bSame) continue;
+                Letter = Slot <= LastArrow ? TEXT("\u2191\u2193\u2192\u2190")[Slot - FirstArrow] : static_cast<TCHAR>(Slot);
+                break;
+            }
+            if (Letter == TEXT('=')) Named += Named.IsEmpty() ? Word : TEXT(" ") + Word;
+            if (Letter == TEXT('=') || Letter == TEXT(' ')) Word.Reset();
+            else Word.AppendChar(Letter);
+        }
+        return Named;
     }
 }
 
@@ -167,7 +215,7 @@ bool FFrontRoomsOfficeTerminalLocalizedMemoTest::RunTest(const FString&)
         return BytesToHex(Hash, UE_ARRAY_COUNT(Hash));
     };
 
-    // Body hashes and exact words are from the original Unity filing reducer at FixedClock.
+    // Body hashes and exact words are from the original Unity filing reducer at FixedClock, with the pages of c6fbf18f.
     struct FExpectedMemo
     {
         int32 ContentKey, Index;
@@ -180,14 +228,14 @@ bool FFrontRoomsOfficeTerminalLocalizedMemoTest::RunTest(const FString&)
     const FExpectedMemo Expected[] = {
         {0, 0, TEXT("zh-Hans"), TEXT("memo:interoffice:0"), TEXT("R.M., 物业部 · 火警须知"),
             TEXT("R.M. · 打破窗户会触发警报。"), TEXT("54CEEA259D2B357DAA177987443CD962D14725F2")},
-        {0, 0, TEXT("ja"), TEXT("memo:interoffice:0"), TEXT("R.M., 総務部 · 火災警報時の手順"),
-            TEXT("R.M. · 窓を割ると警報が鳴ります。"), TEXT("D3C835A9ADC99E48C5427A20D5123F32271A5C38")},
+        {0, 0, TEXT("ja"), TEXT("memo:interoffice:0"), TEXT("R.M., 設備管理 · 火災警報時の手順"),
+            TEXT("R.M. · 窓を割ると警報が鳴ります。"), TEXT("93DA71B0BAB29AFE76401B4FAB9BBD90B3928923")},
         {0, 0, TEXT("ru"), TEXT("memo:interoffice:0"), TEXT("R.M., Хозчасть · При пожарной тревоге"),
-            TEXT("R.M. · Разбитое окно включает тревогу."), TEXT("910530DA966143A5300D926E5C4BF99D9DF473E3")},
-        {1, 1, TEXT("ja"), TEXT("memo:terminal_1:1"), TEXT("R.M., 総務部 · 改装工事"),
-            TEXT("R.M. · 工事完了まで、階が掲示の図と異なる場合があります。"), TEXT("5AEC2E29DB3F182A1BC001093B591E13E1DF1279")},
+            TEXT("R.M. · Разбитое окно включает тревогу."), TEXT("2140003A11BBA7FA82EF317916DA95CC0C704186")},
+        {1, 1, TEXT("ja"), TEXT("memo:terminal_1:1"), TEXT("R.M., 設備管理 · 改装工事"),
+            TEXT("R.M. · 工事完了まで、階が掲示の図と異なる場合があります。"), TEXT("0F825E0E50683A4FAA8F00445CDFD88CE6C08A7F")},
         {2, 0, TEXT("ru"), TEXT("memo:terminal_2:0"), TEXT("R.M., Хозчасть · Чистка ковролина"),
-            TEXT("R.M. · В понедельник ковролин может быть ещё влажным."), TEXT("2408CB4D78893BA0FC46E31EAA7CB67598B7BC03")},
+            TEXT("R.M. · В понедельник ковролин может быть ещё влажным."), TEXT("8F6F9FA0CB427F0000E833621C25E4808F6AB1F6")},
         {3, 1, TEXT("zh-Hans"), TEXT("memo:terminal_3:1"), TEXT("R.M., 物业部 · 禁止吸烟"),
             TEXT("R.M. · 自本月一日起，大楼内全面禁止吸烟。"), TEXT("9DBEEAF348AF34B937BA12D8B72C33D7EB8AF8D8")}
     };
@@ -531,19 +579,19 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrontRoomsOfficeTerminalWorldTextTest, "FrontR
 bool FFrontRoomsOfficeTerminalWorldTextTest::RunTest(const FString&)
 {
     using namespace frontrooms::migration::terminal;
-    // Independent PNG scanline and VGA calculations for the authored 2472238a assets (8x8 pitch for the stock block glyphs).
+    // Of Unity's own pictures of the four sets at c6fbf18f, where the offices' terminals have a face for every language.
     struct FProof { const TCHAR* Requested; const TCHAR* Screen; const TCHAR* Title; const TCHAR* Headlines; };
     constexpr FProof Cases[] = {
         {TEXT("en"), TEXT("en"), TEXT("86B20D2985A4AD21C0FBB6ABF175A6810184B0AB"), TEXT("E496EAF5382C76606D317CA197DDE16AAE649E90")},
-        {TEXT("de"), TEXT("de"), TEXT("AABD3BD7810C51B83947CFA85AC6DE6DDED7B232"), TEXT("8C28CC8D4BA9DD4D0E86A5C93DCCA49B56C4354F")},
-        {TEXT("es"), TEXT("es"), TEXT("27F00B56B9EE1E9CC19CEAF5DAFCF4D760500FAF"), TEXT("5A112D1D1FA3A1A2C2132506DAB796A110ACD2EC")},
-        {TEXT("fr"), TEXT("fr"), TEXT("C9D18612270994CD39BC5E6F7D9615477D87968B"), TEXT("ED233512B083A6CC9E1D4B7E6D78AFFD0DC7B93B")},
-        {TEXT("pt-BR"), TEXT("pt-BR"), TEXT("C9D18612270994CD39BC5E6F7D9615477D87968B"), TEXT("73BE7E41859CAD77A19C0DBC604203BBC934F5A2")},
-        {TEXT("ru"), TEXT("ru"), TEXT("626FEF199FD1B1AFD50A84580BCA32B54EAAA574"), TEXT("AA227FD8F2C4B3D52CA2E9C87BBAAB271DDBE6B4")},
-        {TEXT("ja"), TEXT("en"), TEXT("86B20D2985A4AD21C0FBB6ABF175A6810184B0AB"), TEXT("E496EAF5382C76606D317CA197DDE16AAE649E90")},
-        {TEXT("ko"), TEXT("en"), TEXT("86B20D2985A4AD21C0FBB6ABF175A6810184B0AB"), TEXT("E496EAF5382C76606D317CA197DDE16AAE649E90")},
-        {TEXT("zh-Hans"), TEXT("en"), TEXT("86B20D2985A4AD21C0FBB6ABF175A6810184B0AB"), TEXT("E496EAF5382C76606D317CA197DDE16AAE649E90")},
-        {TEXT("zh-Hant"), TEXT("en"), TEXT("86B20D2985A4AD21C0FBB6ABF175A6810184B0AB"), TEXT("E496EAF5382C76606D317CA197DDE16AAE649E90")},
+        {TEXT("de"), TEXT("de"), TEXT("AABD3BD7810C51B83947CFA85AC6DE6DDED7B232"), TEXT("2D11718A992B95D787FDFBF96734C14A6278644C")},
+        {TEXT("es"), TEXT("es"), TEXT("27F00B56B9EE1E9CC19CEAF5DAFCF4D760500FAF"), TEXT("8D14B638C8C267EDCD06BB0A27474535D8384512")},
+        {TEXT("fr"), TEXT("fr"), TEXT("C9D18612270994CD39BC5E6F7D9615477D87968B"), TEXT("4D7C220E2F6CB619BA9E795E9018334E68A50758")},
+        {TEXT("pt-BR"), TEXT("pt-BR"), TEXT("C9D18612270994CD39BC5E6F7D9615477D87968B"), TEXT("6597AADB432D4CC73C305CC73AB58F1805A4CCB2")},
+        {TEXT("ru"), TEXT("ru"), TEXT("626FEF199FD1B1AFD50A84580BCA32B54EAAA574"), TEXT("2DCCEDDF5D5C8121C2FB76174FDC599A1552D7DC")},
+        {TEXT("ja"), TEXT("ja"), TEXT("C5084D78EDBD7CEC1C0A1A85BF3CEF7E1EAAF76F"), TEXT("CE0FFC1137A9AF68520E7977F308D34C3E9B3DE7")},
+        {TEXT("ko"), TEXT("ko"), TEXT("D60F1E1CC2AC138A7C1755A8826D8B562710BE46"), TEXT("17428A734568FE23AEC4B0343B4D5D839B2AAA63")},
+        {TEXT("zh-Hans"), TEXT("zh-Hans"), TEXT("EF5287AD231F31AD0FFAC7DBE7FA3CD1B084318C"), TEXT("80516AD7A669D78B44D931E7D7EC4D1BA2B8FAF6")},
+        {TEXT("zh-Hant"), TEXT("zh-Hant"), TEXT("7827417D78A33326D9442A6D1CEA86CB3D1B9853"), TEXT("BB51CD777EFF4D3E7BEB994A3382A0BADAE7417C")},
     };
     const FDateTime Clock(2026, 12, 5, 1, 23);
     TArray<FColor> Pixels;
@@ -642,10 +690,209 @@ bool FFrontRoomsOfficeTerminalWorldTextTest::RunTest(const FString&)
     Terminal->CloseReader();
     GConfig->SetString(TEXT("FrontRooms"), TEXT("Language"), TEXT("ja"), GGameUserSettingsIni);
     Tickable->TickComponent(0.f, LEVELTICK_PauseTick, &Tickable->PrimaryComponentTick);
-    TestTrue(TEXT("The same CRT retains the read mark when Settings falls back to English"),
-        Terminal->GetProgram()->GetScreenLanguage() == TEXT("en") && Terminal->GetState() == Machine &&
+    TestTrue(TEXT("The same CRT retains the read mark when Settings goes on to a language with full-width letters"),
+        Terminal->GetProgram()->GetScreenLanguage() == TEXT("ja") && Terminal->GetState() == Machine &&
         Machine->CurrentPanel() == Panel::Main && Machine->WasRead(0));
     return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrontRoomsOfficeTerminalReaderViewTest, "FrontRooms.Terminal.ReaderView",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// The picture on a real monitor through the reader's camera, for every shape of screen: whole, and as large as it can be.
+bool FFrontRoomsOfficeTerminalReaderViewTest::RunTest(const FString&)
+{
+    UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+    if (!TestNotNull(TEXT("A world for the reader's view"), World)) return false;
+    ON_SCOPE_EXIT { World->DestroyWorld(false); };
+    auto* Monitor = AddTerminalViewFixture(*World);
+    if (!TestNotNull(TEXT("An office monitor"), Monitor)) return false;
+    FString Error;
+    auto* Terminal = UFrontRoomsOfficeTerminalComponent::Attach(*Monitor, 0, Error);
+    if (!TestNotNull(Error, Terminal)) return false;
+    const FTransform Face = Terminal->GetScreenPose();
+    const FVector Normal = Face.GetUnitAxis(EAxis::X);
+
+    struct FScreen { const TCHAR* Name; double Aspect; };
+    constexpr FScreen Screens[] = {{TEXT("9:16"), 9. / 16.}, {TEXT("4:3"), 4. / 3.}, {TEXT("16:9"), 16. / 9.}, {TEXT("19.5:9"), 19.5 / 9.}};
+    for (const bool bPhone : {false, true})
+    for (const FScreen& Shown : Screens)
+    {
+        FMinimalViewInfo View;
+        View.Location = Face.GetLocation() + Normal * 25.1;
+        View.Rotation = FRotationMatrix::MakeFromXZ(-Normal, Face.GetUnitAxis(EAxis::Z)).Rotator();
+        View.FOV = static_cast<float>(UFrontRoomsOfficeTerminalComponent::ReadingFov(Shown.Aspect, bPhone));
+        View.AspectRatio = static_cast<float>(Shown.Aspect);
+        FMatrix ViewMatrix, Projection, ViewProjection;
+        UGameplayStatics::CalculateViewProjectionMatricesFromMinimalView(View, {}, ViewMatrix, Projection, ViewProjection);
+        // The picture is 27.6 by 20.7 cm. A share of 1 reaches the edges of the view.
+        double Wide = 0., High = 0.;
+        for (const double Y : {-13.8, 13.8})
+        for (const double Z : {-10.35, 10.35})
+        {
+            const FVector4 Corner = ViewProjection.TransformFVector4(FVector4(Face.TransformPosition(FVector(0., Y, Z)), 1.));
+            Wide = FMath::Max(Wide, FMath::Abs(Corner.X / Corner.W));
+            High = FMath::Max(High, FMath::Abs(Corner.Y / Corner.W));
+        }
+        const FString Label = FString::Printf(TEXT("%s %s: %.3f of the width and %.3f of the height"), bPhone ? TEXT("Phone") : TEXT("Monitor"), Shown.Name, Wide, High);
+        TestTrue(Label + TEXT(" shows every column and every row"), Wide < 1. && High < 1.);
+        // As high as its kind of screen wants it, or as wide as the original lets it be in a view that is too narrow for that.
+        TestTrue(Label + TEXT(" is as large as it can be"),
+            FMath::IsNearlyEqual(High, bPhone ? .95 : .70, .002) || FMath::IsNearlyEqual(Wide, bPhone ? .980 : .862, .002));
+    }
+    return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrontRoomsOfficeTerminalReaderKeysTest, "FrontRooms.Terminal.ReaderKeys",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// A player's own keys, from the press to what the screen shows: whose they are, where they were moved to, and the ones that are never held.
+bool FFrontRoomsOfficeTerminalReaderKeysTest::RunTest(const FString&)
+{
+    using namespace frontrooms::migration::terminal;
+    UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+    if (!TestNotNull(TEXT("A world that a reader can hold"), World)) return false;
+    auto* Game = NewObject<UGameInstance>(GEngine);
+    auto& Context = GEngine->CreateNewWorldContext(EWorldType::Game);
+    Context.OwningGameInstance = Game;
+    Context.SetCurrentWorld(World);
+    World->SetGameInstance(Game);
+    Game->Init();
+    auto* Preview = IConsoleManager::Get().FindConsoleVariable(TEXT("FrontRooms.Touch.HudPreview"));
+    const int32 OldPreview = Preview ? Preview->GetInt() : 0;
+    const double OldDelta = FApp::GetDeltaTime();
+    ON_SCOPE_EXIT
+    {
+        if (Preview) Preview->Set(OldPreview, ECVF_SetByCode);
+        FApp::SetDeltaTime(OldDelta);
+        World->EndPlay(EEndPlayReason::Quit);
+        Game->Shutdown();
+        World->DestroyWorld(false);
+        GEngine->DestroyWorldContext(World);
+    };
+    World->GetWorldSettings()->DefaultGameMode = AGameModeBase::StaticClass();
+    const FURL URL;
+    if (!TestTrue(TEXT("Its game mode, which pauses"), World->SetGameMode(URL))) return false;
+    World->InitializeActorsForPlay(URL);
+    World->BeginPlay();
+    auto* Controller = World->SpawnActor<APlayerController>();
+    auto* Monitor = AddTerminalViewFixture(*World);
+    if (!TestTrue(TEXT("A player with a view, and a monitor"), Controller && Controller->PlayerCameraManager && Monitor && Preview)) return false;
+    auto* Hands = NewObject<UPlayerInput>(Controller);
+    Controller->PlayerInput = Hands;
+    FString Error;
+    auto* Terminal = UFrontRoomsOfficeTerminalComponent::Attach(*Monitor, 0, Error);
+    if (!TestNotNull(Error, Terminal)) return false;
+    auto* Phone = NewObject<UFrontRoomsPlayerPhoneComponent>(Monitor->GetOwner());
+    Phone->RegisterComponent();
+    const FTransform Face = Terminal->GetScreenPose();
+    const FVector Normal = Face.GetUnitAxis(EAxis::X);
+    const auto* Machine = Terminal->GetState();
+
+    constexpr float FrameSeconds = .05f;
+    FApp::SetDeltaTime(FrameSeconds);
+    auto* Tickable = static_cast<UActorComponent*>(Terminal);
+    const auto Frames = [&](int32 Count)
+    {
+        for (int32 Index = 0; Index < Count; ++Index)
+        {
+            Hands->ProcessInputStack({}, FrameSeconds, true);
+            Tickable->TickComponent(FrameSeconds, LEVELTICK_PauseTick, &Tickable->PrimaryComponentTick);
+        }
+    };
+    const auto Send = [Hands](const FKey& Key, EInputEvent Event, float Depressed)
+    {
+        Hands->InputKey(FInputKeyEventArgs::CreateSimulated(Key, Event, Depressed));
+    };
+    // Held for a frame, and then a moment in which the screen gets ready for the next key.
+    const auto Press = [&](const FKey& Key)
+    {
+        Send(Key, IE_Pressed, 1.f);
+        Frames(1);
+        Send(Key, IE_Released, 0.f);
+        Frames(8);
+    };
+    // Pressed and let go before the next frame sees it.
+    const auto Flick = [&](const FKey& Key)
+    {
+        Send(Key, IE_Pressed, 1.f);
+        Send(Key, IE_Released, 0.f);
+        Frames(1);
+    };
+    const auto Open = [&]
+    {
+        const bool bOpened = Terminal->TryRead(*Phone, 1, Face.GetLocation() + Normal * 100., -Normal, Controller);
+        Frames(8);
+        return bOpened && Terminal->IsReading() && World->IsPaused();
+    };
+    const auto IsLeft = [&] { return !Terminal->IsReading() && !World->IsPaused(); };
+
+    // A tablet with a keyboard beside it.
+    Preview->Set(1, ECVF_SetByCode);
+    if (!TestTrue(TEXT("The screen is read, and the game waits"), Open())) return false;
+    TestEqual(TEXT("A tablet's keyboard needs no F keys on the menu"), NamedKeys(*Terminal), FString(TEXT("Enter E")));
+    Press(EKeys::Enter);
+    TestTrue(TEXT("Enter opens the first page"), Machine->CurrentPanel() == Panel::Doc && Machine->Memo() == 0);
+    TestEqual(TEXT("Nor on a page"), NamedKeys(*Terminal), FString(TEXT("Bksp E \u2190/\u2192")));
+    Flick(EKeys::Android_Volume_Up);
+    Flick(EKeys::Android_Back);
+    TestTrue(TEXT("Back goes back to the menu, let go at once as it is"), Machine->CurrentPanel() == Panel::Main && Terminal->IsReading());
+    TestEqual(TEXT("The device's own buttons are no pad"), NamedKeys(*Terminal), FString(TEXT("Enter E")));
+
+    Frames(8);
+    Flick(EKeys::MouseScrollDown);
+    TestEqual(TEXT("A notch of the wheel lights the next line"), Machine->Selected(), 1);
+    Flick(EKeys::MouseScrollDown);
+    Frames(8);
+    TestEqual(TEXT("More of them in the same turn light no other"), Machine->Selected(), 1);
+    Flick(EKeys::MouseScrollUp);
+    TestEqual(TEXT("A turn back lights the one before it"), Machine->Selected(), 0);
+    Frames(8);
+
+    // Back moved from S to D, and right from D to F.
+    Hands->RemoveAxisMapping(FInputAxisKeyMapping(TEXT("MoveForward"), EKeys::S, -1.f));
+    Hands->AddAxisMapping(FInputAxisKeyMapping(TEXT("MoveForward"), EKeys::D, -1.f));
+    Hands->RemoveAxisMapping(FInputAxisKeyMapping(TEXT("MoveRight"), EKeys::D, 1.f));
+    Hands->AddAxisMapping(FInputAxisKeyMapping(TEXT("MoveRight"), EKeys::F, 1.f));
+    Press(EKeys::S);
+    TestEqual(TEXT("A key that nobody walks with any more moves nothing"), Machine->Selected(), 0);
+    Press(EKeys::D);
+    TestEqual(TEXT("The player's key for back goes down a line"), Machine->Selected(), 1);
+    Press(EKeys::W);
+    TestEqual(TEXT("And the one for forward up again"), Machine->Selected(), 0);
+    Press(EKeys::Enter);
+    Press(EKeys::D);
+    TestTrue(TEXT("On a page it goes down a line at most"), Machine->CurrentPanel() == Panel::Doc && Machine->Memo() == 0 && Machine->Scroll() <= 1);
+    Press(EKeys::F);
+    TestTrue(TEXT("The one for right turns the page"), Machine->Memo() == 1 || Machine->Scroll() > 1);
+    Press(EKeys::E);
+    TestTrue(TEXT("The key for using things leaves, and the game goes on"), IsLeft());
+
+    Hands->RemoveActionMapping(FInputActionKeyMapping(TEXT("Interact"), EKeys::E));
+    Hands->AddActionMapping(FInputActionKeyMapping(TEXT("Interact"), EKeys::G));
+    if (!TestTrue(TEXT("The screen is read again"), Open())) return false;
+    TestEqual(TEXT("It names the key that was chosen since"), NamedKeys(*Terminal), FString(TEXT("Enter G")));
+    Press(EKeys::E);
+    TestTrue(TEXT("The old one does nothing"), Terminal->IsReading());
+
+    Send(EKeys::Gamepad_LeftX, IE_Axis, .1f);
+    Frames(2);
+    TestEqual(TEXT("A stick that trembles takes no names over"), NamedKeys(*Terminal), FString(TEXT("Enter G")));
+    Press(EKeys::Gamepad_DPad_Down);
+    TestEqual(TEXT("A press on the pad does"), NamedKeys(*Terminal), FString(TEXT("A X")));
+    Send(EKeys::MouseX, IE_Axis, 3.f);
+    Frames(2);
+    TestEqual(TEXT("A nudged mouse does not take them back"), NamedKeys(*Terminal), FString(TEXT("A X")));
+    Press(EKeys::Gamepad_FaceButton_Left);
+    TestTrue(TEXT("The pad leaves with its own button"), IsLeft());
+
+    // At a desk.
+    Preview->Set(0, ECVF_SetByCode);
+    if (!TestTrue(TEXT("The screen is read at a desk"), Open())) return false;
+    TestEqual(TEXT("With the period's keys, or a Mac's"), NamedKeys(*Terminal), FString(PLATFORM_MAC ? TEXT("Return G") : TEXT("F1 Enter F3")));
+    Press(EKeys::Escape);
+    TestTrue(TEXT("Escape leaves from the menu"), IsLeft());
+    return !HasAnyErrors();
 }
 
 #endif

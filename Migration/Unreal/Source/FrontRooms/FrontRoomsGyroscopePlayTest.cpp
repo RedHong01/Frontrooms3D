@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "FrontRoomsCampaign.h"
 #include "FrontRoomsPlayerPhone.h"
+#include "FrontRoomsPlayStart.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "HAL/IConsoleManager.h"
@@ -42,10 +43,10 @@ namespace
             auto* Mode = World ? World->GetAuthGameMode<AFrontRoomsCampaignMode>() : nullptr;
             auto* Player = World ? Cast<AFrontRoomsCampaignController>(World->GetFirstPlayerController()) : nullptr;
             if (!Player || !Mode || !Viewport->Viewport) return false;
-            const auto* Runtime = Mode->GetRuntimeWorld();
+            auto* Runtime = Mode->GetRuntimeWorld();
             const auto* Phone = Runtime ? Runtime->GetPhone() : nullptr;
             auto* Pawn = Player->GetPawn<AFrontRoomsProceduralPreviewCharacter>();
-            if (!Phone || !Phone->IsLiveForPhone() || !Pawn || Player->GetViewTarget() != Pawn)
+            if (!Phone || !PhoneInHand.Ready(*Runtime) || !Phone->IsLiveForPhone() || !Pawn || Player->GetViewTarget() != Pawn)
             {
                 const double Now = FPlatformTime::Seconds();
                 if (Mode->IsAtTitle() && Now >= NextStart)
@@ -114,6 +115,7 @@ namespace
         IConsoleVariable& Preview;
         const int32 PreviousPreview;
         const double Deadline = FPlatformTime::Seconds() + 75.;
+        FrontRoomsPlayStart::FPhoneInHand PhoneInHand;
         double NextStart = 0., StartedAt = -1.;
         int32 Step = 0;
         FRotator StartRotation = FRotator::ZeroRotator;

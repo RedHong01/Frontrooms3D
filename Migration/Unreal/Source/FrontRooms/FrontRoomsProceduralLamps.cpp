@@ -4,6 +4,7 @@
 
 #include "../../../UnrealCore/FrontRoomsMapGenerator.hpp"
 #include "../../../UnrealCore/FrontRoomsSteadyLamps.hpp"
+#include "../../../UnrealCore/FrontRoomsWarnLook.hpp"
 
 namespace
 {
@@ -52,12 +53,15 @@ void AFrontRoomsProceduralWorld::TickLampsNearRelay(float DeltaSeconds)
 {
     if (!SteadyLamps || DeltaSeconds <= 0.f) return;
     auto& Near = SteadyLamps->Near;
-    // It is away, and every lamp has come back.
-    if (Near.IsEmpty() && !(RelayLayer && RelayLayer->IsReleased())) return;
+    // It is away, and every lamp has come back. Floor 1's scene behind the glass counts as the Relay itself does.
+    const bool bStaged = GetStagedRelay() != nullptr;
+    if (Near.IsEmpty() && !bStaged && !(RelayLayer && RelayLayer->IsReleased())) return;
     const float Clock = SteadyLamps->Clock += DeltaSeconds;
     const bool bReduced = FrontRoomsProceduralLighting::GetReduceFlashing();
 
     const auto* Way = ReadRelayWay();
+    // The squares round the staged one have measured its way already in this frame.
+    if (const auto* Look = bStaged && !Way ? ReadWarnLook() : nullptr) Way = &Look->Way();
     const auto MetresTo = [Way](FIntPoint Cell) { return Way ? Way->Ahead({Cell.X, Cell.Y}) : relay::Unreachable; };
     const FFrontRoomsWarnMap Map(*this);
     const auto TickLamp = [&](FIntPoint Cell, FNearLamp& Lamp, float Metres)

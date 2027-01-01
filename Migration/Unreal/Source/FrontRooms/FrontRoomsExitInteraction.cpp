@@ -83,7 +83,7 @@ void UFrontRoomsExitInteractionComponent::SetStairKeyTargets(UPrimitiveComponent
 {
     KeyTarget = Target;
     KeyVisual = Presentation;
-    TakePoint = StationTakePoint;
+    TakePoint = GetOwner()->GetActorTransform().InverseTransformPosition(StationTakePoint);
     UpdateKeyVisual();
 }
 
@@ -181,7 +181,7 @@ bool UFrontRoomsExitInteractionComponent::HandleUse(APlayerController* Player, F
         KeyTarget->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         // The station, Relay and phone use the contact event. The tally and
         // pickup cue use the distinct, once-only held-pose notification.
-        OnStairKeyTaken.Broadcast(TakePoint);
+        OnStairKeyTaken.Broadcast(GetOwner()->GetActorTransform().TransformPosition(TakePoint));
         if (auto* Reception = GetOwner()->FindComponentByClass<UFrontRoomsReceptionComponent>())
             Reception->FinishDoorKeyPickup();
         UFrontRoomsUnlockShot::Remember(GetWorld(), UFrontRoomsUnlockShot::ELock::Padlock, KeyVisual.Get());

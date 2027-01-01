@@ -3,6 +3,7 @@
 #include "FrontRoomsCampaign.h"
 #include "FrontRoomsMobileHapticsSubsystem.h"
 #include "FrontRoomsPlayerPhone.h"
+#include "FrontRoomsPlayStart.h"
 #include "FrontRoomsPhoneText.h"
 #include "FrontRoomsReception.h"
 #include "FrontRoomsStationEnvironment.h"
@@ -289,7 +290,7 @@ namespace
             auto* Phone = Runtime ? Runtime->GetPhone() : nullptr;
             auto* Gate = Runtime ? Runtime->GetReception() : nullptr;
             auto* Pawn = Cast<AFrontRoomsProceduralPreviewCharacter>(Player->GetPawn());
-            if (!Pawn || !Phone || !Gate || (Step == 0 && !Phone->IsLiveForPhone()))
+            if (!Pawn || !Phone || !Gate || (Step == 0 && (!PhoneInHand.Ready(*Runtime) || !Phone->IsLiveForPhone())))
             {
                 if (Step == 0 && Mode->IsAtTitle() && Now >= NextStart)
                 {
@@ -515,6 +516,7 @@ namespace
         double RattleAt = 0., ReadAt = 0.;
         const bool bRequireWarmSlot;
         TWeakObjectPtr<AFrontRoomsProceduralWorld> WarmSlot;
+        FrontRoomsPlayStart::FPhoneInHand PhoneInHand;
         double Deadline, NextStart = 0.;
         int32 Step = 0, HandoffFrames = 0, TabCheck = 0, OriginalTab = 0, LanguageStep = 0;
 #if PLATFORM_WINDOWS

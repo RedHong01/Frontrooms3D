@@ -314,6 +314,8 @@ AFrontRoomsProceduralWorld::AFrontRoomsProceduralWorld()
 
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
     ShellCube = Cube.Object;
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Plane(TEXT("/Engine/BasicShapes/Plane.Plane"));
+    GlowCard = Plane.Object;
 }
 
 void AFrontRoomsProceduralWorld::BeginPlay()
@@ -354,6 +356,8 @@ void AFrontRoomsProceduralWorld::Tick(float DeltaSeconds)
             UpdateOpeningEntrance(Focus, DeltaSeconds);
             UpdateWalkableStair(*Player->GetPawn(), DeltaSeconds);
             TickOfficeTerminals(*Player);
+            TickHall(*Player, DeltaSeconds);
+            TickDesk(*Player, DeltaSeconds);
             UpdateStairwellAudio(*Player);
             if (Opening)
             {
@@ -2167,6 +2171,11 @@ void AFrontRoomsProceduralPreviewCharacter::DispatchPreviewUse(bool bPhysicalPho
         ClearWindowUse();
         return;
     }
+    if (!AimingWindow.IsValid() && Runtime->AimDeskPhone(Eye, Forward, this))
+    {
+        Runtime->TakeDeskPhone();
+        return;
+    }
     if (Tv && Player && !AimingWindow.IsValid() && !Runtime->RelayInterruptsWatch() &&
         Tv->OpenWatch(*FrontRoomsCamera, *Player, Runtime->GetActorLocation().Z))
     {
@@ -2296,26 +2305,29 @@ void AFrontRoomsProceduralPreviewCharacter::Tick(float DeltaSeconds)
     const bool bPhoneReader = PhoneVisuals->IsReaderOpen();
     const bool bReadingInWorld = bReadingPlan || bReadingCharger || bReadingLostSheet;
     const bool bReading = bReadingInWorld || bPhoneReader;
-    UFrontRoomsEnvironmentAudioSubsystem::SetReadingMix(GetWorld(), bReading, bReadingInWorld);
-    Runtime->TickLostHelpForPlayer(Player, Feet, Eye, Forward, GetVelocity(), bReading ? 0.f : DeltaSeconds,
+    // A terminal holds the world too, by a pause of its own: this tick still comes, and none of the game's clocks may run in it.
+    const bool bTerminal = IsReadingTerminal(), bHeld = bReading || bTerminal;
+    UFrontRoomsEnvironmentAudioSubsystem::SetReadingMix(GetWorld(), bHeld, bReadingInWorld || bTerminal);
+    Runtime->TickLostHelpForPlayer(Player, Feet, Eye, Forward, GetVelocity(), bHeld ? 0.f : DeltaSeconds,
         RealDt, bReading || bWatchingTv, AimingWindow.IsValid() || WindowGlassShot.IsPresenting(), false);
     SyncReadingPause(Player, bReading);
     TickDoorCamera(DeltaSeconds, bReadingInWorld ? RealDt : DeltaSeconds, !bReading, !bPhoneReader, !bReading && !bWatchingTv);
-    Phone->TickPhone(Feet, bReading ? 0.f : DeltaSeconds, RealDt, bCanUsePhone, bPhoneReader);
+    Phone->TickPhone(Feet, bHeld ? 0.f : DeltaSeconds, RealDt, bCanUsePhone, bPhoneReader);
     const bool bWorldInputHeld = DoorPeek.IsOpen() || WindowGlassShot.MoveLocked() || Gate->IsUnlockInProgress() || Exit->IsUnlockInProgress() || Runtime->IsVestibuleMovementHeld() ||
         (GetController() && GetController()->IsMoveInputIgnored());
     const float MovementDt = bSetAside && Dt <= 0.f ? FMath::Min(RealDt, .25f) : Dt;
-    AdvanceAuthoredMovement(MovementDt, Phone->ShouldSlowWorldInput(), bWorldInputHeld, bReading);
+    AdvanceAuthoredMovement(MovementDt, Phone->ShouldSlowWorldInput(), bWorldInputHeld, bHeld);
     PhoneVisuals->RefreshPhone(Phone, FrontRoomsCamera, Player, !bReadingPlan && !bReadingCharger, false, Runtime->GetOpeningFloor(),
         FrontRoomsProceduralLighting::GetReduceFlashing());
     const bool bEffectiveSprint = bSprinting && !Phone->ShouldSlowWorldInput();
-    SinceSprint = bEffectiveSprint ? 0.0f : SinceSprint + DeltaSeconds;
+    SinceSprint = bEffectiveSprint ? 0.0f : SinceSprint + (bHeld ? 0.f : DeltaSeconds);
 
     FHitResult Hit;
     const bool bPhoneRaised = Phone->IsRaised();
     AFrontRoomsStreamedDoor* AimedDoor = bPhoneRaised || bWatchingTv ? nullptr : AimDoor(Eye, Forward, Hit);
-    Exit->TickPlayer(Player, bReading ? 0.0f : DeltaSeconds);
-    Gate->TickPlayer(Player, Eye, Forward, Hit, DeltaSeconds, RealDt);
+    Exit->TickPlayer(Player, bHeld ? 0.0f : DeltaSeconds);
+    Gate->SetHasPhone(Phone->IsActive());
+    Gate->TickPlayer(Player, Eye, Forward, Hit, bHeld ? 0.f : DeltaSeconds, RealDt);
     const bool bActiveInteraction = !bReading && !bWatchingTv && !bPhoneRaised &&
         !Gate->IsUnlockInProgress() && !Exit->IsUnlockInProgress();
     AimedPeek=bActiveInteraction && !DoorPeek.IsPresenting() ? AimDoorPeek(*Runtime,Eye,Forward,Hit) : nullptr;
@@ -2331,9 +2343,15 @@ void AFrontRoomsProceduralPreviewCharacter::Tick(float DeltaSeconds)
         if (Prompt.IsEmpty() && bActiveInteraction &&
             (GetWorld()->GetTimeSeconds() < LockedNoticeEnds || Runtime->FindTitleEntranceLeaf(Eye, Forward, UseReach)))
             Prompt = NSLOCTEXT("FrontRoomsStationEntrance", "LockedDoor", "LOCKED");
-        if (Prompt.IsEmpty() && bActiveInteraction && Player && !AimingWindow.IsValid() &&
-            Runtime->AimOfficeTerminal(*Player, Eye, Forward))
-            Prompt = NSLOCTEXT("FrontRoomsOfficeTerminal", "ReadScreen", "E  ·  READ SCREEN");
+        if (Prompt.IsEmpty() && bActiveInteraction && Player && !AimingWindow.IsValid())
+        {
+            if (const auto* Terminal = Runtime->AimOfficeTerminal(*Player, Eye, Forward))
+            {
+                const FStringView Use = Runtime->DescribeTerminalUse(*Terminal);
+                Prompt = FText::FromString((Use == TEXTVIEW("HOLD UP THE VISITOR PHONE") ? TEXT("PHONE  ·  ") : TEXT("E  ·  ")) + FString(Use));
+            }
+            else if (Runtime->AimDeskPhone(Eye, Forward, this)) Prompt = FText::FromString(TEXT("E  ·  TAKE PHONE"));
+        }
         if (Prompt.IsEmpty() && bActiveInteraction &&
             (Runtime->AimLandingPrint(Eye, Forward, this) || Runtime->AimLostSheet(Eye, Forward)))
             Prompt = FText::FromString(TEXT("E  ·  READ PLAN"));
@@ -2345,9 +2363,11 @@ void AFrontRoomsProceduralPreviewCharacter::Tick(float DeltaSeconds)
             Prompt = FText::FromString(TEXT("E  ·  WATCH TV"));
         if (Prompt.IsEmpty() && !bWatchingTv) Prompt = Phone->FindAim(this, Eye, Forward).GetPrompt();
         Gate->UpdateKeyHud(Exit->IsStairKeyReadyForHud(), Runtime->GetOpeningFloor(), RealDt);
-        Gate->SetWorldPrompt(Player, MoveTemp(Prompt), Exit->IsUnlockInProgress(), bPhoneRaised || bReadingCharger, VisibleWindowProgress);
+        // A terminal that is read has the whole view, and names its own keys.
+        Gate->SetWorldPrompt(Player, MoveTemp(Prompt), Exit->IsUnlockInProgress(), bPhoneRaised || bReadingCharger || IsReadingTerminal(),
+            VisibleWindowProgress);
     }
-    if (DeltaSeconds <= 0.0f || DoorPeek.IsOpen() || WindowGlassShot.MoveLocked() || bReading ||
+    if (DeltaSeconds <= 0.0f || DoorPeek.IsOpen() || WindowGlassShot.MoveLocked() || bHeld ||
         (GetController() && GetController()->IsMoveInputIgnored())) return;
 
     const FVector Input = (GetActorForwardVector() * LastMoveInput.X + GetActorRightVector() * LastMoveInput.Y).GetClampedToMaxSize(1.0);
@@ -2752,6 +2772,12 @@ bool AFrontRoomsProceduralPreviewMode::EnsureRuntimeWorld()
             RuntimeWorld->bUseReceptionOpening = bReceptionPreview;
             RuntimeWorld->bUseExitSequence = bExitPreview;
             RuntimeWorld->Rules = FFrontRoomsGameRules::Current();
+            if (!bExitPreview)
+            {
+                // Without the EXIT there is no stair key, and the newer reception lets nobody out without one.
+                auto& Rules = RuntimeWorld->Rules;
+                Rules.bOneDoor = Rules.bDeskTerminal = Rules.bRaiseSignsIn = Rules.bHallScene = false;
+            }
             ConfigureRuntimeWorld(*RuntimeWorld);
             RuntimeWorld->FinishSpawning(Transform);
         }

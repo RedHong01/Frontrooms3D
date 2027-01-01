@@ -95,6 +95,9 @@ public:
     void StartPhoneRun(bool bEnabled = true, bool bHoldToRaise = false);
     void SetHoldToRaise(bool bHold) { bHoldToRaise = bHold; }
     void EndPhoneRun();
+    /** The run's phone is not in the hand yet: it lies somewhere in the world, and until it is taken the player has none. */
+    void LeaveLying();
+    bool TakeLying();
     void TickPhone(TOptional<FVector> PlayerFeet, float WorldSeconds, float RealSeconds, bool bLive,
         bool bReaderOpen = false);
 
@@ -154,6 +157,7 @@ public:
     const FFrontRoomsPhoneRecords& GetRecords() const { return Records; }
 
     bool IsActive() const { return bActive; }
+    bool IsLying() const { return bLying; }
     bool IsRaised() const { return Pose == EFrontRoomsPhonePose::Raising || Pose == EFrontRoomsPhonePose::Up; }
     bool IsReaderOpen() const { return bReader; }
     bool IsDocked() const { return Pose == EFrontRoomsPhonePose::Docked; }
@@ -171,6 +175,8 @@ public:
     bool UsesHoldToRaise() const { return bHoldToRaise; }
     bool OffersPutAwayHint() const { return !bHoldToRaise || bRaisedByMapCall; }
     bool IsLiveForPhone() const { return bActive && bLive; }
+    /** Touch steers the game, with the phone in the hand or not taken yet. */
+    bool IsLiveForTouch() const { return (bActive || bLying) && bLive; }
     bool HasHeldPhoneTouch() const { return bTouchDrives && bTouchHeld; }
     uint32 GetPhonePoseRevision() const { return PhonePoseRevision; }
     bool DrivePhoneTouch(float Lift, bool bHeld = true);
@@ -254,6 +260,7 @@ private:
     bool bAsideLift = false;
     bool bLiftSettled = true;
     bool bActive = false;
+    bool bLying = false;
     bool bLive = false;
     bool bHoldToRaise = false;
     bool bSprintWasEligible = false;

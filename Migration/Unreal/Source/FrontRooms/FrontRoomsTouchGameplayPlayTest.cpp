@@ -2,6 +2,7 @@
 
 #include "FrontRoomsCampaign.h"
 #include "FrontRoomsPlayerPhone.h"
+#include "FrontRoomsPlayStart.h"
 #include "FrontRoomsReception.h"
 #include "FrontRoomsRelayRuntime.h"
 #include "FrontRoomsStationEnvironment.h"
@@ -71,9 +72,9 @@ namespace
             auto* Runtime = Mode->GetRuntimeWorld();
             auto* Phone = Runtime ? Runtime->GetPhone() : nullptr;
             auto* Pawn = Cast<AFrontRoomsProceduralPreviewCharacter>(Player->GetPawn());
-            if (!Phone || !Pawn || (Step == 0 && !Phone->IsLiveForPhone()))
+            if (!Phone || !Pawn || (Step == 0 && (!PhoneInHand.Ready(*Runtime) || !Phone->IsLiveForPhone())))
             {
-                if (FPlatformTime::Seconds() >= NextStart)
+                if (Mode->IsAtTitle() && FPlatformTime::Seconds() >= NextStart)
                 {
                     Key(EKeys::SpaceBar, IE_Pressed);
                     bReleaseTitle = true;
@@ -272,6 +273,7 @@ namespace
         int32 OriginalPreview = 0;
         bool bNewHold = false;
         double HoldStart = 0.;
+        FrontRoomsPlayStart::FPhoneInHand PhoneInHand;
         FrontRoomsViewportAudit::FFrame Capture;
         double Deadline = 0., NextStart = 0.;
         int32 Step = 0, HandoffFrames = 0;

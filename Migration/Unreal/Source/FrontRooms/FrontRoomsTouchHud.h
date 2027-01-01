@@ -10,6 +10,7 @@
 #include "../../../UnrealCore/FrontRoomsTouchHud.hpp"
 #include "../../../UnrealCore/FrontRoomsStickHints.hpp"
 
+class UFrontRoomsOfficeTerminalComponent;
 class UFrontRoomsPhoneHintOverlaySubsystem;
 
 FSlateFontInfo FrontRoomsTouchControlFont();
@@ -38,6 +39,7 @@ struct FFrontRoomsTouchHudFrame
     TOptional<FVector2D> PhoneGroove;
     TOptional<FVector2D> LandingTextCentre;
     FText LandingTextLabel;
+    TWeakObjectPtr<const UFrontRoomsOfficeTerminalComponent> ReadTerminal;
     bool bLandingTextOn = false;
     float PointScale = 1.f;
     float HudAlpha = 1.f;
@@ -57,6 +59,8 @@ public:
     void Construct(const FArguments& Args);
     void Present(const frontrooms::migration::touchGameplay::Layout& Layout, const FFrontRoomsTouchHudFrame& Frame);
     bool IsShowingActionPrompt() const { return HudAlpha > 0.f && PaintState.useAlpha > 0.f; }
+    /** The share of the width at each side that is dark now, beside the picture of a terminal that is read on a phone. */
+    float GetSurround() const;
 
 #if WITH_DEV_AUTOMATION_TESTS
     float GetHudAlpha() const { return HudAlpha; }
@@ -112,6 +116,7 @@ private:
     TOptional<FVector2D> PhoneGroove;
     TOptional<FVector2D> LandingTextCentre;
     FText LandingTextLabel;
+    TWeakObjectPtr<const UFrontRoomsOfficeTerminalComponent> ReadTerminal;
     bool bLandingTextOn = false;
     FText RunLabel;
     FSlateFontInfo LabelFont, UseLabelFont, PreviousUseLabelFont, RunLabelFont;

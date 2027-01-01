@@ -688,7 +688,7 @@ bool FFrontRoomsCaughtCardTest::RunTest(const FString&)
     const FString Chinese = CaughtLocation(EVenue::TallHalls, 2, TEXTVIEW("zh-Hans"));
     TestEqual(TEXT("The translated caught sentence retains the translated venue and floor"),
         FrontRoomsPhoneText::Format(TEXTVIEW("Caught in {0}."), Chinese, TEXTVIEW("zh-Hans")),
-        FString(TEXT("在 第 B1 层 / 高大厅堂 被抓住。")));
+        FString(TEXT("被抓住的地点：第 B1 层 / 高大厅堂。")));
 
     const auto Title = FindCaughtElement(Card, TEXT("FrontRooms.Caught.Title"));
     const auto Subtitle = FindCaughtElement(Card, TEXT("FrontRooms.Caught.Subtitle"));

@@ -798,8 +798,9 @@ TOptional<FFrontRoomsPhoneTouchGeometry> UFrontRoomsPhoneVisualsComponent::Query
     Player.GetViewportSize(Width, Height);
     if (!Centre || !Active || Width <= 0 || Height <= 0) return {};
     const auto* Phone = SourcePhone.Get();
+    // The language of now, not the one it was last drawn in: the line that names its key is placed by this glass while the phone is down.
     const auto Placement = ReadPhoneGlass(Width, Height, Phone ? Phone->GetTextPercent() : 100,
-        FrontRoomsPhoneCjk::Supports(ScreenLanguage)).glass;
+        FrontRoomsPhoneCjk::Supports(FrontRoomsPhoneText::Language())).glass;
     const double W = Placement.width, H = Placement.height;
     const double Left = Placement.left, Bottom = Placement.bottom;
     const double Dot = W / DotWidth;

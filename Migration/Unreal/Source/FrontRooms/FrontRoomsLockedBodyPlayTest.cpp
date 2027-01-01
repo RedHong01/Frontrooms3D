@@ -3,6 +3,7 @@
 #include "FrontRoomsCampaign.h"
 #include "FrontRoomsExitInteraction.h"
 #include "FrontRoomsPlayerPhone.h"
+#include "FrontRoomsPlayStart.h"
 #include "FrontRoomsReception.h"
 #include "../../../UnrealCore/FrontRoomsPlayerMovement.hpp"
 
@@ -51,7 +52,7 @@ public:
 
         auto* Runtime = Mode->GetRuntimeWorld();
         auto* Pawn = Cast<AFrontRoomsProceduralPreviewCharacter>(Controller->GetPawn());
-        const bool bPlayable = Pawn && Runtime && Runtime->GetPhone()->IsLiveForPhone() &&
+        const bool bPlayable = Pawn && Runtime && PhoneInHand.Ready(*Runtime) && Runtime->GetPhone()->IsLiveForPhone() &&
             !Controller->IsMoveInputIgnored() && !Mode->IsAtTitle();
         if (!bPlayable)
         {
@@ -239,6 +240,7 @@ private:
     }
 
     FAutomationTestBase& Test;
+    FrontRoomsPlayStart::FPhoneInHand PhoneInHand;
     const double Deadline;
     TWeakObjectPtr<APlayerController> Player;
     TWeakObjectPtr<AFrontRoomsStreamedDoor> DoorWatch;

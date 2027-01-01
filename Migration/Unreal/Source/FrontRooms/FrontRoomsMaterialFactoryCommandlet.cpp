@@ -3,6 +3,7 @@
 #include "FrontRoomsStationPaperDateGeometry.h"
 #include "FrontRoomsStationKeyPlateMaterialFactory.h"
 #include "FrontRoomsPhoneCardPrint.h"
+#include "FrontRoomsFirstRoomPrints.h"
 #include "FrontRoomsStationPaperDateOverlay.h"
 #include "FrontRoomsAmbientToneMaterial.h"
 #include "FrontRoomsPropForms.h"
@@ -525,6 +526,7 @@ int32 UFrontRoomsMaterialFactoryCommandlet::Main(const FString& Params)
         UE_LOG(LogTemp, Error, TEXT("%s"), *Error);
         return 3;
     }
+    if (FString Folder; FParse::Value(*Params, TEXT("FirstRoomPrints="), Folder)) return FrontRoomsFirstRoomPrints::Bake(Folder) ? 0 : 3;
     if (FParse::Param(*Params, TEXT("StationPaperDateMaterialOnly")))
     {
         FString Error;

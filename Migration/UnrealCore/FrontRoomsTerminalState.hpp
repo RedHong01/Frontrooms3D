@@ -16,6 +16,15 @@ enum class Refusal : std::uint8_t { NotAuthorized, TopOfData, BottomOfData };
 struct Input {
     int move = 0, side = 0, page = 0, jump = 0;
     bool select = false, cancel = false, exit = false, help = false;
+    // These two are not held, they happen in a frame: Android's Back, and a notch of the wheel, up (-1) or down (1).
+    bool back = false;
+    int wheel = 0;
+};
+
+// A finger on the picture: a key of its bottom row, or a line of the menu or of the list.
+struct Spot {
+    std::optional<Verb> key;
+    int line = -1;
 };
 
 struct Shape {
@@ -25,7 +34,7 @@ struct Shape {
 
 class State {
 public:
-    static constexpr float MinInterval = .34f, RepeatDelay = .50f, OpenLockout = .20f;
+    static constexpr float MinInterval = .34f, RepeatDelay = .50f, OpenLockout = .20f, WheelRest = .20f;
     static constexpr int BodyRows = 19, HelpView = 15;
 
     explicit State(Shape shape) : shape_(std::move(shape)), read_(shape_.memoMaxScroll.size(), false) {}
@@ -76,7 +85,7 @@ public:
             return;
         }
         if (input.exit && !previous_.exit) Press(Verb::Exit);
-        if (input.cancel && !previous_.cancel) Press(Verb::Cancel);
+        if (input.back || (input.cancel && !previous_.cancel)) Press(Verb::Cancel);
         if (input.select && !previous_.select) Press(Verb::Select);
         if (input.help && !previous_.help) Press(Verb::Help);
         previous_ = input;
@@ -89,6 +98,11 @@ public:
             if (jump != 0) Press(jump < 0 ? Verb::First : Verb::Last);
         }
         ApplyPending();
+        // One turn of the wheel is one line, however many notches it has. It counts again once it has stood still.
+        if (input.wheel != 0) {
+            if (clock_ - lastWheel_ >= WheelRest) Press(input.wheel < 0 ? Verb::Up : Verb::Down);
+            lastWheel_ = clock_;
+        }
     }
 
     void Tick(float seconds) {
@@ -97,14 +111,17 @@ public:
     }
 
     void Press(Verb verb) {
-        if (!open_ || clock_ < lockUntil_ || wantsExit_) return;
+        if (!Listens()) return;
         if (verb == Verb::Exit || (verb == Verb::Cancel && panel_ == Panel::Main && !pending_)) {
             wantsExit_ = true;
             return;
         }
-        if (pending_) return;
-        if (clock_ - lastChange_ >= MinInterval) ApplyVerb(verb);
-        else pending_ = verb;
+        Give({verb});
+    }
+
+    // A line is lit first, and the next touch on it opens it.
+    void Tap(Spot spot) {
+        if (Listens() && (spot.key || spot.line >= 0)) Give(spot);
     }
 
     std::optional<int> TakeOpenedMemo() { return std::exchange(openedMemo_, std::nullopt); }
@@ -129,8 +146,8 @@ private:
     Panel panel_ = Panel::Main, helpFrom_ = Panel::Main;
     int selected_ = 0, lastOpened_ = 0, listSelected_ = 0, memo_ = 0, scroll_ = 0, helpScroll_ = 0;
     bool open_ = false, wantsExit_ = false, baseline_ = false;
-    float clock_ = 0.f, lastChange_ = -100.f, lockUntil_ = 0.f;
-    std::optional<Verb> pending_;
+    float clock_ = 0.f, lastChange_ = -100.f, lastWheel_ = -100.f, lockUntil_ = 0.f;
+    std::optional<Spot> pending_;
     std::optional<Refusal> refusal_;
     std::optional<int> openedMemo_;
     Input previous_;
@@ -154,19 +171,32 @@ private:
         }
     }
 
+    bool Listens() const { return open_ && clock_ >= lockUntil_ && !wantsExit_; }
+
+    void Give(Spot command) {
+        if (pending_) return;
+        if (clock_ - lastChange_ >= MinInterval) Do(command);
+        else pending_ = command;
+    }
+
     void ApplyPending() {
         if (!pending_ || clock_ - lastChange_ < MinInterval) return;
         const auto command = *pending_;
         pending_.reset();
-        if (command == Verb::Cancel && panel_ == Panel::Main) wantsExit_ = true;
-        else ApplyVerb(command);
+        if (command.key == Verb::Cancel && panel_ == Panel::Main) wantsExit_ = true;
+        else Do(command);
     }
 
-    void ApplyVerb(Verb verb) {
+    void Do(Spot command) {
         const auto previousRefusal = refusal_;
-        const bool changed = Act(verb);
+        const bool changed = command.key ? Act(*command.key) : Touch(command.line);
         if (changed) refusal_.reset();
         if (changed || refusal_ != previousRefusal) lastChange_ = clock_;
+    }
+
+    bool Touch(int line) {
+        int& lit = panel_ == Panel::List ? listSelected_ : selected_;
+        return line == lit ? Act(Verb::Select) : Move(lit, line, line);
     }
 
     static bool Move(int& current, int requested, int last) {

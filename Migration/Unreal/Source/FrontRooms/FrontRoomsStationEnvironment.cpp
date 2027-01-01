@@ -10,13 +10,16 @@
 #include "FrontRoomsPhoneCardPrint.h"
 #include "FrontRoomsSurfaceBinding.h"
 #include "FrontRoomsStationTv.h"
+#include "FrontRoomsStationTvLightMaterial.h"
 #include "Engine/StaticMeshSocket.h"
 
+#include "../../../UnrealCore/FrontRoomsFirstRoom.hpp"
 #include "../../../UnrealCore/FrontRoomsFloorStation.hpp"
 #include "FrontRoomsPhoneOutletBinding.h"
 
 #include "Components/BoxComponent.h"
 #include "Components/SceneComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
@@ -349,7 +352,11 @@ namespace
             auto* Tv = NewObject<UFrontRoomsStationTvComponent>(&Owner, NAME_None, RF_Transient);
             Owner.AddInstanceComponent(Tv);
             Tv->RegisterComponent();
-            if (Tv->Configure(*Television)) State.Television = Tv;
+            if (Tv->Configure(*Television))
+            {
+                State.Television = Tv;
+                State.TelevisionSet = Television;
+            }
             else
             {
                 Owner.RemoveInstanceComponent(Tv);
@@ -375,6 +382,7 @@ namespace
         const FIntPoint GlowCell(FMath::FloorToInt32((SW.X + Mount->x) / CellMetres),
             FMath::FloorToInt32((SW.Z + Mount->z) / CellMetres));
         State.PlacardGlow.Bind(*Frame, GlowCell);
+        State.PlacardGlow.ShowLanguage(FrontRoomsPhoneText::Language());
         if (UStaticMeshComponent* Lens = MountMesh(Owner, Root, State,
             KitMesh(Data, Text(Data.Art, TEXT("placardLensKit"))), Pose))
         {
@@ -389,6 +397,20 @@ namespace
         Face.SetTranslation(Pose.TransformPosition(ToCentimeters(Vector(Data.Art, TEXT("placardFace")))));
         State.PlacardPose = Face * Root.GetComponentTransform();
         return State.PlacardTarget.IsValid();
+    }
+
+    /** The terminal on the guard's desk, and the last guard's phone beside its keyboard: face up, its top to the terminal. */
+    bool BuildDesk(AActor& Owner, USceneComponent& Root, const FFrontRoomsStationEnvironmentData& Data, const FVector& SW,
+        FFrontRoomsStationEnvironment& State)
+    {
+        namespace Desk = frontrooms::migration::first_room;
+        const auto At = [&SW](const Desk::Place& Spot) { return SW + FVector(Spot.x, Spot.y, Spot.z); };
+        // Its own box stops the look, so that the screen behind the bezel can still be read.
+        State.DeskMonitor = MountMesh(Owner, Root, State, KitMesh(Data, TEXT("Kit_CRTMonitor")), LocalPose(At(Desk::TerminalAt), 0.), true);
+        const FQuat FaceUp = FRotationMatrix::MakeFromXZ(FVector::UpVector, FVector::BackwardVector).ToQuat();
+        State.DeskPhone = MountMesh(Owner, Root, State, KitMesh(Data, TEXT("Kit_Phone_Handset")),
+            FTransform(FaceUp, ToCentimeters(At(Desk::PhoneAt) + FVector(0., Desk::PhoneBack, 0.))));
+        return State.DeskMonitor.IsValid() && State.DeskPhone.IsValid();
     }
 
     bool BuildStationKey(AActor& Owner, USceneComponent& Root, const FFrontRoomsStationEnvironmentData& Data,
@@ -421,6 +443,11 @@ namespace
 FString FFrontRoomsStationEnvironmentData::DefaultPath()
 {
     return FPaths::Combine(FPaths::ProjectContentDir(), TEXT("FrontRooms/RuntimeData/station-art.json"));
+}
+
+FString FFrontRoomsStationEnvironmentData::FirstRoomPath()
+{
+    return FPaths::Combine(FPaths::ProjectContentDir(), TEXT("FrontRooms/RuntimeData/first-room-art.json"));
 }
 
 FString FFrontRoomsStationEnvironmentData::LowerPath()
@@ -470,7 +497,8 @@ bool FFrontRoomsStationEnvironmentData::Load(const FString& Path, FFrontRoomsSta
 }
 
 bool BuildFrontRoomsStationEnvironment(AActor& Owner, USceneComponent& Root, const FFrontRoomsStationEnvironmentData& Data,
-    FIntPoint StationSouthWestCell, FFrontRoomsStationEnvironment& State, bool bStartWithLiner, TOptional<FIntPoint> GlassCell)
+    FIntPoint StationSouthWestCell, FFrontRoomsStationEnvironment& State, bool bStartWithLiner, TOptional<FIntPoint> GlassCell,
+    bool bOneDoor, bool bDeskTerminal)
 {
     DestroyFrontRoomsStationEnvironment(Owner, State);
     if (!Data.Art || !Data.Template || Data.Catalog.Modules.size() != 1) return false;
@@ -522,6 +550,7 @@ bool BuildFrontRoomsStationEnvironment(AActor& Owner, USceneComponent& Root, con
         E1Axis - SouthDoorHalf, E1Axis + SouthDoorHalf,
         E1Axis - E1Half, E1Axis + E1Half, E2Axis - E2Half, E2Axis + E2Half, WallHalf, Data.bReceptionDoors
     };
+    Trim.oneDoor = bOneDoor;
     if (GlassCell)
         Trim.glass = frontrooms::station_room_trim::Glass{
             GlassCell->X == StationSouthWestCell.X ? West + WallHalf : East - WallHalf, (static_cast<float>(GlassCell->Y) + .5f) * Tile};
@@ -567,7 +596,7 @@ bool BuildFrontRoomsStationEnvironment(AActor& Owner, USceneComponent& Root, con
         };
         AddBand(FVector((Number(Data.Template, TEXT("entrance")) + 0.5) * Cell, Y, Module.depth * Cell),
             FVector(Cell, BandDepth - CeilingGap, BandWidth));
-        AddBand(FVector(0.0, Y, (Number(Data.Template, TEXT("e2Row")) + 0.5) * Cell),
+        if (!bOneDoor) AddBand(FVector(0.0, Y, (Number(Data.Template, TEXT("e2Row")) + 0.5) * Cell),
             FVector(BandWidth, BandDepth - CeilingGap, Cell));
     }
 
@@ -577,7 +606,8 @@ bool BuildFrontRoomsStationEnvironment(AActor& Owner, USceneComponent& Root, con
 
     const FTransform ReceptionKeyPose = LocalPose(SW + Vector(Data.Art, TEXT("doorKeyPosition")), Number(Data.Art, TEXT("doorKeyYaw")));
     if (!BuildPlacard(Owner, Root, Data, SW, State) ||
-        (Data.bReceptionDoors && !BuildStationKey(Owner, Root, Data, ReceptionKeyPose, State, false)))
+        (Data.bReceptionDoors && !(bDeskTerminal ? BuildDesk(Owner, Root, Data, SW, State) :
+            BuildStationKey(Owner, Root, Data, ReceptionKeyPose, State, false))))
     {
         DestroyFrontRoomsStationEnvironment(Owner, State);
         return false;
@@ -603,6 +633,16 @@ bool BuildFrontRoomsLowerStationEnvironment(AActor& Owner, USceneComponent& Root
     return false;
 }
 
+void ShiftFrontRoomsStationEnvironment(FFrontRoomsStationEnvironment& State, FVector Shift)
+{
+    for (FTransform* Pose : {&State.PlacardPose, &State.PlacardAnchor, &State.FloorKeyPose}) Pose->AddToTranslation(Shift);
+    if (State.ChargerPresentation.IsValid()) State.ChargerAimPoint += Shift;
+    // The television's mask is measured from its lamp's place in the world. Measured from the old one, the set lights nothing.
+    if (const auto* Set = State.TelevisionSet.Get())
+        for (USceneComponent* Part : Set->GetAttachChildren())
+            if (auto* Lamp = Cast<USpotLightComponent>(Part)) FrontRoomsStationTvLightMaterial::Bind(*Lamp);
+}
+
 void RefreshFrontRoomsStationPrints(FFrontRoomsStationEnvironment& State)
 {
     FrontRoomsStationPaperDateOverlay::RefreshVisibility(State);
@@ -613,6 +653,7 @@ void RefreshFrontRoomsStationPrints(FFrontRoomsStationEnvironment& State)
     if (State.PrintLanguage == Language) return;
 
     Entrance.RefreshBusinessHours(Language);
+    State.PlacardGlow.ShowLanguage(Language);
 
     for (const auto& Entry : State.KeyPlates)
         if (auto* Plate = Entry.Get()) FrontRoomsStationKeyPlateArt::Apply(*Plate, Language);

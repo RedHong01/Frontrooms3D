@@ -57,7 +57,7 @@ bool AFrontRoomsProceduralPreviewCharacter::TryTouchWorld(FVector2D Viewport, FV
     auto* Phone = Runtime->GetPhone();
     auto* Gate = Runtime->GetReception();
     auto* Exit = Runtime->GetExitInteraction();
-    if (!Phone || !Phone->IsLiveForPhone() || Phone->IsRaised() ||
+    if (!Phone || !Phone->IsLiveForTouch() || Phone->IsRaised() ||
         (Gate && (Gate->IsCloseUpOpen() || Gate->IsUnlockInProgress())) ||
         (Exit && Exit->IsUnlockInProgress())) return false;
 
@@ -119,6 +119,7 @@ bool AFrontRoomsProceduralPreviewCharacter::TryTouchWorld(FVector2D Viewport, FV
         ClearWindowUse();
         return true;
     }
+    if (Runtime->AimDeskPhone(Eye, Forward, this)) return Runtime->TakeDeskPhone();
     if (auto* Tv = Station ? Station->Television.Get() : nullptr;
         Tv && !Runtime->RelayInterruptsWatch() && !AimingWindow.IsValid() &&
         Tv->OpenWatchFromRay(*FrontRoomsCamera, *Player, Runtime->GetActorLocation().Z, Eye, Forward))

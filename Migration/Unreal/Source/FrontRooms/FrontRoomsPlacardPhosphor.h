@@ -11,6 +11,12 @@ namespace FrontRoomsPlacardPhosphor
     inline const FName RoomSheet(TEXT("FrontRoomsPlacardRoomSheet"));
     inline const FName LockedSheet(TEXT("FrontRoomsPlacardLockedSheet"));
     inline const FName Emission(TEXT("FrontRoomsPlacardEmission"));
+    // The reception's own two sheets, which are printed in the player's language.
+    inline const FName RoomPrint(TEXT("FrontRoomsPlacardRoomPrint"));
+    inline const FName PhaseZeroPrint(TEXT("FrontRoomsPlacardPhaseZeroPrint"));
+    // Their glow leaves the letters dark, so it comes in the same language.
+    inline const FName RoomGlow(TEXT("FrontRoomsPlacardRoomGlow"));
+    inline const FName PhaseZeroGlow(TEXT("FrontRoomsPlacardPhaseZeroGlow"));
 
     struct FSample
     {
@@ -25,6 +31,7 @@ namespace FrontRoomsPlacardPhosphor
         bool Bind(UStaticMeshComponent& Frame, FIntPoint InCell);
         void BindMaterial(UMaterialInstanceDynamic& Instance, FIntPoint InCell);
         void SelectStationSheet(bool bExitLocked);
+        void ShowLanguage(FStringView Language);
         void Tick(TFunctionRef<FSample(FIntPoint)> Query, bool bCalm, bool bCaught, float Seconds);
         UMaterialInstanceDynamic* GetMaterial() const { return Material.Get(); }
         FIntPoint GetCell() const { return Cell; }

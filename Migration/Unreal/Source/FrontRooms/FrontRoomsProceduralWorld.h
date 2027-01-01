@@ -24,6 +24,7 @@ class UStaticMeshComponent;
 class UTexture;
 struct FFrontRoomsModuleCatalog;
 struct FFrontRoomsOpeningState;
+struct FFrontRoomsHallScene;
 struct FFrontRoomsStationEnvironment;
 struct FFrontRoomsStationBeaconPath;
 class UFrontRoomsReceptionComponent;
@@ -33,6 +34,9 @@ struct FFrontRoomsPhoneDockPose;
 class UFrontRoomsOfficeTerminalComponent;
 struct FFrontRoomsPhoneMapCell;
 namespace frontrooms::migration::terminal { class Deck; }
+namespace frontrooms::migration::first_room { class Desk; struct Place; }
+class AFrontRoomsRelayActor;
+namespace frontrooms::migration::hall_scene { struct Input; class Scene; }
 namespace frontrooms::migration { class TriggerDeviceBudget; struct MapCarveArch; }
 namespace frontrooms::migration::lamps { struct LampNow; }
 namespace frontrooms::migration::way_cue { class WarnSquares; }
@@ -196,6 +200,20 @@ public:
     UFrontRoomsOfficeTerminalComponent* AimOfficeTerminal(APlayerController& Player, FVector Eye, FVector Forward) const;
     void TickOfficeTerminals(APlayerController& Player);
     bool TryReadOfficeTerminal(APlayerController& Player, FVector Eye, FVector Forward);
+    UFrontRoomsOfficeTerminalComponent* GetReadTerminal() const;
+
+    /** The guard's desk on floor 1, while its terminal opens the door: null with a door key, and below floor 1. */
+    const frontrooms::migration::first_room::Desk* GetDesk() const;
+    UFrontRoomsOfficeTerminalComponent* GetDeskTerminal() const;
+    bool AimDeskPhone(FVector Eye, FVector Forward, const APawn* Viewer) const;
+    bool TakeDeskPhone();
+    /** The Relay's body while it plays the scene behind the reception's glass. The hunt knows nothing of it. */
+    AFrontRoomsRelayActor* GetStagedRelay() const;
+    const frontrooms::migration::hall_scene::Scene* GetHallScene() const;
+    const FFrontRoomsHallScene* GetHall() const;
+    bool IsFirstRoomCell(FIntPoint Cell) const;
+    /** What Use does at this terminal, in the words of the language tables. */
+    const TCHAR* DescribeTerminalUse(const UFrontRoomsOfficeTerminalComponent& Terminal) const;
     int32 GetOpeningFloor() const;
     int32 GetOpeningFloorSeed() const;
     void UpdateWalkableStair(APawn& Player, float DeltaSeconds);
@@ -368,6 +386,10 @@ private:
     UPROPERTY()
     TObjectPtr<UStaticMesh> ShellCube;
 
+    // The card of the far phone's red glow, held here so that a packaged game has it.
+    UPROPERTY()
+    TObjectPtr<UStaticMesh> GlowCard;
+
     UPROPERTY(VisibleAnywhere)
     TObjectPtr<UFrontRoomsReceptionComponent> Reception;
 
@@ -458,8 +480,10 @@ private:
     bool RelaySanctuary(FIntPoint Cell) const;
     float RelayCeiling(FIntPoint Cell) const;
     frontrooms::migration::relay::AcousticPassage RelayPassage(FIntPoint A, FIntPoint B) const;
+    /** Two walking cells out of floor 1's reception, or cut off from it. */
+    bool IsOutOfFirstRoom(FIntPoint Cell) const;
     // The Relay's body on this floor, null while it is away.
-    class AFrontRoomsRelayActor* GetRelayOnFloor(bool* bOutWalks = nullptr) const;
+    AFrontRoomsRelayActor* GetRelayOnFloor(bool* bOutWalks = nullptr) const;
     // With Rules.bSteadyLamps: what deals the floor's lamps (null without it), what the Relay's way does to those near it,
     // how much of a lamp's light that leaves (1 where it does nothing), whether a cell is dark because of it and whether any lamp shows it.
     frontrooms::migration::lamps::SteadyDealer* LampDealer();
@@ -612,6 +636,32 @@ private:
     bool EnsureModuleCatalog();
     bool RefreshStream(FVector WorldLocation, int32 ChunkBudget);
     void ResetOpening();
+    void OpenDesk();
+    void CloseDesk();
+    void TickDesk(APlayerController& Player, float DeltaSeconds);
+    /** Where the player stands and looks from, whatever a close-up shows. */
+    FTransform GetStandingEye(const APlayerController& Player) const;
+    void OpenDeskPage(int32 Memo);
+    void ApplyDeskNews();
+    void ShowDeskWords();
+    /** True when this use of the desk's terminal only asks for the phone to be held up to it. */
+    bool UseDeskTerminal(const UFrontRoomsOfficeTerminalComponent& Terminal);
+    frontrooms::migration::first_room::Place DeskPlace(FVector World) const;
+    void OpenHall();
+    void CloseHall();
+    void TickHall(APlayerController& Player, float DeltaSeconds);
+    void CallHall(const APlayerController& Player);
+    void PlayHall(const APlayerController& Player, float DeltaSeconds);
+    void ShowRinging(const APlayerController& Player, float DeltaSeconds);
+    frontrooms::migration::hall_scene::Input ReadHall(const APlayerController& Player, float DeltaSeconds) const;
+    /** Nothing between the two but the sealed pane, which hides nobody. */
+    bool IsClearButForGlass(FVector From, FVector To, const AActor* Viewer) const;
+    /** The body of the scene behind the glass has a clear line to the player. */
+    bool IsStagedRelayInSight() const;
+    bool IsPlayerInFirstRoom() const;
+    bool IsHallWarning() const;
+    /** The run's first visit has begun, or the Relay is out. */
+    bool HasRelayCome() const;
     void SyncReceptionDoors();
     void SyncExitDoor(bool bLocked);
     void ChangeFloorFromStair(APawn& Player);
@@ -701,6 +751,8 @@ public:
     void SendPhoneTouchButton(bool bPressed);
     bool CanPressUseWithTouch() const;
     void SendUseTouch(bool bPressed);
+    bool IsReadingTerminal() const;
+    void TouchTerminal(FVector2D Share, int32 Pages);
     void AddTouchLook(FVector2D Degrees);
     void TurnWithStick();
     bool TryTouchWorld(FVector2D Viewport, FVector2D ScreenPoints);

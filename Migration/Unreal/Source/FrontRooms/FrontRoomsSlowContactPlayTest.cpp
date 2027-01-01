@@ -3,6 +3,7 @@
 #include "FrontRoomsCampaign.h"
 #include "FrontRoomsViewportAudit.h"
 #include "FrontRoomsPlayerPhone.h"
+#include "FrontRoomsPlayStart.h"
 #include "../../../UnrealCore/FrontRoomsPlayerMovement.hpp"
 
 #include "Components/CapsuleComponent.h"
@@ -106,9 +107,9 @@ namespace
             auto* Pawn = Cast<AFrontRoomsProceduralPreviewCharacter>(Controller->GetPawn());
             if (Stage == EStage::Handoff)
             {
-                if (!Pawn || !Phone || !Phone->IsLiveForPhone())
+                if (!Pawn || !Phone || !PhoneInHand.Ready(*Runtime) || !Phone->IsLiveForPhone())
                 {
-                    if (FPlatformTime::Seconds() >= NextStart)
+                    if (Mode->IsAtTitle() && FPlatformTime::Seconds() >= NextStart)
                     {
                         Key(EKeys::SpaceBar, IE_Pressed);
                         bTitlePressed = true;
@@ -224,6 +225,7 @@ namespace
         TWeakObjectPtr<APlayerController> Player;
         FDoorApproach Approach;
         EStage Stage = EStage::Handoff;
+        FrontRoomsPlayStart::FPhoneInHand PhoneInHand;
         FrontRoomsViewportAudit::FFrame Audit;
         double Deadline = 0., NextStart = 0., Started = 0., LeanElapsed = 0.;
         int32 HandoffFrames = 0;

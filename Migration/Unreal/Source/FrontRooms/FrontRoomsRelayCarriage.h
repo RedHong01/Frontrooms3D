@@ -39,6 +39,8 @@ struct FFrontRoomsRelayStage
     TOptional<float> ClearAheadCm;
     /** Stopped dead, looking: the body keeps the heading and the place it has. */
     bool bFrozen = false;
+    /** How far beside the pursuer the body is drawn, whichever way it faces. Only the scene behind the reception's glass asks for it. */
+    FVector Aside = FVector::ZeroVector;
 };
 
 /** Where the drawn body stands and what the doorway asks of its pose. */

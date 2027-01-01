@@ -1,5 +1,6 @@
 #include "FrontRoomsCampaign.h"
 #include "FrontRoomsPhoneVisuals.h"
+#include "FrontRoomsPlayStart.h"
 #include "FrontRoomsTouchDisplay.h"
 #include "FrontRoomsTouchHud.h"
 
@@ -72,9 +73,9 @@ namespace
             auto* Phone = Runtime ? Runtime->GetPhone() : nullptr;
             APawn* Pawn = Player->GetPawn();
             auto* Visuals = Pawn ? Pawn->FindComponentByClass<UFrontRoomsPhoneVisualsComponent>() : nullptr;
-            if (!Phone || !Phone->IsLiveForPhone() || !Visuals)
+            if (!Phone || !PhoneInHand.Ready(*Runtime) || !Phone->IsLiveForPhone() || !Visuals)
             {
-                if (FPlatformTime::Seconds() >= NextStart)
+                if (Mode->IsAtTitle() && FPlatformTime::Seconds() >= NextStart)
                 {
                     Key(*Player, *Viewport, EKeys::SpaceBar, IE_Pressed);
                     bReleaseTitle = true;
@@ -307,6 +308,7 @@ namespace
         }
 
     private:
+        FrontRoomsPlayStart::FPhoneInHand PhoneInHand;
         int32 HandoffFrames = 0;
         int32 PreviousPreview = 0, TeachingPhase = 0, SettingsPhase = 0;
         float FingerDownSeconds = 0.f, InwardAge = 0.f;

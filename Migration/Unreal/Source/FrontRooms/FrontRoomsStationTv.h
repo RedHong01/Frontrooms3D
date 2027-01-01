@@ -32,6 +32,8 @@ public:
     bool Configure(UStaticMeshComponent& Television);
     void SetStartLampsNorth(float Factor) { StartLampsNorth = FMath::Clamp(Factor, 0.f, 1.f); }
     void TakeKey();
+    /** The set plays on without its sound, as once the visitor has used the terminal. */
+    void Mute() { bMuted = true; }
     void SetBeaconPath(TOptional<FFrontRoomsStationBeaconPath> Path, bool bInsideStation, float InDuckDb);
     void SetArchitectureQuery(TFunction<bool(const UPrimitiveComponent&)> Query);
     void Shutdown();
@@ -93,6 +95,7 @@ private:
     double LastOpenTry = -10.;
     double LastSync = -10.;
     bool bTaken = false;
+    bool bMuted = false;
     bool bLightOff = false;
     bool bInSight = false;
     bool bSightCandidate = false;

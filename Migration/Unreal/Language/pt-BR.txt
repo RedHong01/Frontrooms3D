@@ -84,3 +84,14 @@ PEAK BRIGHTNESS	BRILHO MÁXIMO
 The brightest light your screen can show, in nits. AUTO asks the screen. Too high, and lamps lose their shape; too low, and they look dull.	A luz mais forte que sua tela consegue mostrar, em nits. AUTO pergunta à tela. Alto demais, as lâmpadas perdem a forma; baixo demais, ficam apagadas.
 PAPER WHITE	BRANCO DO PAPEL
 How bright white paper and this menu are on an HDR screen, in nits. Raise it in a bright room, lower it in a dark one.	O brilho do papel branco e deste menu em uma tela HDR, em nits. Aumente em um ambiente claro, diminua em um escuro.
+# Older words of the original that this port still prints:
+1 WALK, DO NOT RUN.	1 ANDE, NÃO CORRA.
+3 IF THE LIGHTS DIM, LEAVE THE AREA.	3 SE AS LUZES BAIXAREM, SAIA DA ÁREA.
+LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY OUT	LEGENDA: VOCÊ ESTÁ AQUI · ESCADA (SAÍDA), UM ANDAR ABAIXO · POSTO DE SEGURANÇA (CHAVE) · SETAS NA PAREDE, APONTAM A SAÍDA
+LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY OUT	LEGENDA: VOCÊ ESTÁ AQUI · ESCADA (SAÍDA), UM ANDAR ABAIXO · SETAS NA PAREDE, APONTAM A SAÍDA
+NEEDS STAIR KEY	PRECISA DA CHAVE DA ESCADA
+{0} M	{0} M
+3.2 MPX	3.2 MPX
+SOFTEST	MAIS SUAVE
+SHARPEST	MAIS NÍTIDO
+Adds an arrow to your room on the phone's map, showing which way you face. An assist; off by default.	Adiciona no mapa do telefone uma seta na sua sala, mostrando para onde você olha. Uma assistência; desligada por padrão.

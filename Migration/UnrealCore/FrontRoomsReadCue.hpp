@@ -37,6 +37,7 @@ namespace frontrooms::migration::read_cue
     {
         float closeUp = 0.f, look = 0.f, plan = 0.f, visit = 0.f, age = -1.f;
         bool read = false, stored = false, reduced = false;
+        bool hasPhone = true;       // Without one there is nothing to keep a plan on, and its reading does not count.
 
         void Opened()
         {
@@ -61,7 +62,7 @@ namespace frontrooms::migration::read_cue
             inspectDelta = std::max(0.f, inspectDelta);
             if (IsFired() && !reduced) age = std::min(GrowSeconds, age + inspectDelta);
             Result result;
-            if (open)
+            if (open && hasPhone)
             {
                 visit += inspectDelta;
                 if (!stored)

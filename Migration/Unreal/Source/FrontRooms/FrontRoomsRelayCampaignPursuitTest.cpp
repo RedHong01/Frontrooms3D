@@ -392,10 +392,13 @@ namespace
             ViewDeadline(FPlatformTime::Seconds() + 65.)
         {
             if (bThreatReadout) Threat = MakeUnique<FThreatViewportProof>(Test);
+            // The chase begins with the older first room's own key and door. The newer way out is FrontRooms.FirstRoom's.
+            if (!bRealViewport) FCommandLine::Append(TEXT(" -FrontRoomsRulesOff=OneDoor+DeskTerminal+RaiseSignsIn+HallScene"));
         }
 
         ~FCampaignPursuitRun() override
         {
+            if (!bRealViewport) FCommandLine::Set(*GivenCommandLine);
             if (!World) return;
             if (Runtime && PolicyListener.IsValid()) Runtime->OnPolicyEvent.Remove(PolicyListener);
             StopWatchingBarge();
@@ -456,6 +459,7 @@ namespace
         enum class EStage { Arming, Arrival, Crossing, Pursuit, SafeExit, BraceDoor, Reload, Restart, RetryInput };
 
         FAutomationTestBase& Test;
+        const FString GivenCommandLine = FCommandLine::Get();
         const bool bVerifyRetryTravel;
         const bool bVerifySafeExit;
         const bool bRealViewport;

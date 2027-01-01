@@ -2,6 +2,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "FrontRoomsPlayerPhone.h"
+#include "FrontRoomsPlayStart.h"
 #include "FrontRoomsCampaign.h"
 #include "Camera/CameraComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -39,7 +40,7 @@ namespace
             auto* World = ViewportClient ? ViewportClient->GetWorld() : nullptr;
             auto* Player = World ? World->GetFirstPlayerController() : nullptr;
             const auto* Mode = World ? Cast<AFrontRoomsCampaignMode>(World->GetAuthGameMode()) : nullptr;
-            const auto* Runtime = Mode ? Mode->GetRuntimeWorld() : nullptr;
+            auto* Runtime = Mode ? Mode->GetRuntimeWorld() : nullptr;
             auto* Phone = Runtime ? Runtime->GetPhone() : nullptr;
             APawn* Pawn = Player ? Player->GetPawn<APawn>() : nullptr;
             auto* Camera = Pawn ? Pawn->FindComponentByClass<UCameraComponent>() : nullptr;
@@ -63,10 +64,10 @@ namespace
             if (Step == 0)
             {
                 // Do not send TAB to the title or a prebuilt run with an active but unpossessed handset.
-                if (!Phone || !Phone->IsActive() || !Camera)
+                if (!Phone || !PhoneInHand.Ready(*Runtime) || !Phone->IsActive() || !Camera)
                 {
                     ReadyAt = 0;
-                    if (FPlatformTime::Seconds() >= NextPress)
+                    if (Mode->IsAtTitle() && FPlatformTime::Seconds() >= NextPress)
                     {
                         Press(*Player, EKeys::SpaceBar);
                         NextPress = FPlatformTime::Seconds() + .75;
@@ -316,6 +317,7 @@ namespace
         }
 
         FAutomationTestBase& Test;
+        FrontRoomsPlayStart::FPhoneInHand PhoneInHand;
         double Deadline, NextPress = 0.0;
         uint64 RestAt = 0;
         uint64 ReadyAt = 0;

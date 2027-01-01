@@ -56,6 +56,14 @@ bool FFrontRoomsRuleGoldensWaysTest::RunTest(const FString&)
     return Check(*this, FrontRoomsRuleGoldens::CompareWays(FrontRoomsRuleGoldens::DefaultFolder()));
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrontRoomsRuleGoldensFirstRoomTest, "FrontRooms.Rules.Goldens.FirstRoom",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::EngineFilter)
+
+bool FFrontRoomsRuleGoldensFirstRoomTest::RunTest(const FString&)
+{
+    return Check(*this, FrontRoomsRuleGoldens::CompareFirstRoom(FrontRoomsRuleGoldens::DefaultFolder()));
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFrontRoomsRuleGoldensSelfCheckTest, "FrontRooms.Rules.Goldens.SelfCheck",
     EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::EngineFilter)
 

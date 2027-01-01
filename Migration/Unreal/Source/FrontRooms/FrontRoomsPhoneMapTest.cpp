@@ -117,7 +117,7 @@ bool FFrontRoomsPhoneLocalizedPlanTest::RunTest(const FString&)
     if (!TestEqual(TEXT("The fixture uses Simplified Chinese"), FrontRoomsPhoneText::Language(), FString(TEXT("zh-Hans"))))
         return false;
 
-    // Original Unity station transcripts after DocumentBody strips heads and glow markup.
+    // Original Unity station transcripts at c6fbf18f after DocumentBody strips heads and glow markup.
     struct FCase
     {
         bool bLocked;
@@ -127,9 +127,9 @@ bool FFrontRoomsPhoneLocalizedPlanTest::RunTest(const FString&)
         const TCHAR* Condition;
     };
     const FCase Cases[] = {
-        {true, TEXT("331E12C1452148E4C77F720B51CEB7984F88E9A0"),
+        {true, TEXT("D720964AA6A292F4BD15F9E670197777D16B404A"),
             TEXT("第 0 层 · 楼梯门已上锁。钥匙在保安台。"), TEXT("第 B10+ 层 · 楼梯门已上锁。钥匙在保安台。"), TEXT("key:stair:1")},
-        {false, TEXT("317A9E718198F7D0F80F11BFD11C95FE0CCC2844"),
+        {false, TEXT("2FA73BEB0232104D5FB8D91512BE477E8AABB002"),
             TEXT("第 0 层 · 走楼梯撤离，下一层。"), TEXT("第 B10+ 层 · 走楼梯撤离，下一层。"), TEXT("stairdoor:1")}
     };
     const FIntPoint Room(5, -3);

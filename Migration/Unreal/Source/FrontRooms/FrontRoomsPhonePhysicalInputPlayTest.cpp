@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "FrontRoomsCampaign.h"
 #include "FrontRoomsPlayerPhone.h"
+#include "FrontRoomsPlayStart.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
@@ -25,7 +26,7 @@ namespace
             auto* World = Viewport ? Viewport->GetWorld() : nullptr;
             auto* Player = World ? World->GetFirstPlayerController() : nullptr;
             const auto* Mode = World ? World->GetAuthGameMode<AFrontRoomsCampaignMode>() : nullptr;
-            const auto* Runtime = Mode ? Mode->GetRuntimeWorld() : nullptr;
+            auto* Runtime = Mode ? Mode->GetRuntimeWorld() : nullptr;
             auto* Phone = Runtime ? Runtime->GetPhone() : nullptr;
             auto* Pawn = Player ? Player->GetPawn<AFrontRoomsProceduralPreviewCharacter>() : nullptr;
             auto* Visuals = Pawn ? Pawn->FindComponentByClass<UFrontRoomsPhoneVisualsComponent>() : nullptr;
@@ -42,9 +43,9 @@ namespace
             for (const FKey& Key : PendingReleases) Input(*Player, *Viewport, Key, IE_Released);
             PendingReleases.Reset();
 
-            if (!Phone || !Phone->IsActive() || !Visuals || !Visuals->HasAuthoredAssets())
+            if (!Phone || !PhoneInHand.Ready(*Runtime) || !Phone->IsActive() || !Visuals || !Visuals->HasAuthoredAssets())
             {
-                if (Phase == EPhase::Start && FPlatformTime::Seconds() >= NextSpace)
+                if (Phase == EPhase::Start && Mode->IsAtTitle() && FPlatformTime::Seconds() >= NextSpace)
                 {
                     Press(*Player, *Viewport, EKeys::SpaceBar);
                     NextSpace = FPlatformTime::Seconds() + .75;
@@ -184,6 +185,7 @@ namespace
         }
 
         FAutomationTestBase& Test;
+        FrontRoomsPlayStart::FPhoneInHand PhoneInHand;
         double Deadline;
         double NextSpace = 0.0;
         EPhase Phase = EPhase::Start;

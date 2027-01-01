@@ -61,9 +61,14 @@ class FRONTROOMS_API UFrontRoomsReceptionComponent : public UActorComponent
 public:
     UFrontRoomsReceptionComponent();
 
-    bool StartReception(FFrontRoomsDoorEdgeKey E1, FFrontRoomsDoorEdgeKey E2, bool bReadGate = true,
+    /** Without E2 the room has one door. */
+    bool StartReception(FFrontRoomsDoorEdgeKey E1, TOptional<FFrontRoomsDoorEdgeKey> E2, bool bReadGate = true,
         bool bLookOnly = false, bool bEveryRun = false, bool bBodyDoors = true);
     void ResetReception();
+    /** The desk's terminal opens the doors, and no key fits them. */
+    void UseTerminal() { bByTerminal = true; }
+    void UnlockByTerminal();
+    void SetFloorCheck(bool bWaiting) { bFloorCheck = bWaiting; }
     void SetTargets(FTransform PlacardPose, UPrimitiveComponent* PlacardTarget, UPrimitiveComponent* KeyTarget,
         USceneComponent* KeyPresentation = nullptr);
     void SetPlanArtwork(const FTransform& Anchor, UMaterialInterface* Print, bool bExitLocked);
@@ -72,6 +77,7 @@ public:
     bool IsDoorLocked(FFrontRoomsDoorEdgeKey Key) const;
     bool IsActive() const { return bActive; }
     bool HasRead() const { return Read.read; }
+    void SetHasPhone(bool bHas) { Read.hasPhone = bHas; }
     bool IsPlanRequiredForKey() const { return bReadGateActive && !HasRead(); }
     bool HasStoredPlan() const { return Read.stored; }
     float GetReadCueDrawn() const { return Read.Drawn(); }
@@ -95,6 +101,8 @@ public:
     void UpdateKeyHud(bool bHasStairKey, int32 CurrentFloor, float RealDelta);
     float GetDoorKeyOpacity() const { return DoorKeyOpacity; }
     bool IsStairKeyShown() const { return bShowStairKey; }
+    /** Since the stair key came up on the screen. */
+    float GetStairKeySeconds() const { return StairKeySeconds; }
     int32 GetKeyHudFloor() const { return KeyHudFloor; }
     FText GetReceptionLockHint() const;
     bool IsShowingKeyTurn() const { return IsUnlockInProgress() || bFloorExitTurning; }
@@ -138,6 +146,7 @@ private:
     float DoorKeyOpacity = 0.f;
     int32 KeyHudFloor = 1;
     bool bShowStairKey = false;
+    float StairKeySeconds = 0.f;
     bool bAimingLockedReception = false;
     bool bHideWorldPrompt = true;
     bool bFloorExitTurning = false;
@@ -147,6 +156,7 @@ private:
     FFrontRoomsKeyPickupPresentation KeyPickup;
     bool bDoorKeyAnnounced = false;
     TWeakObjectPtr<APlayerController> ControlOwner;
+    // In the map's own space: the title hangs the plan with the map parked, and moves the map at the start.
     FTransform Placard = FTransform::Identity;
     FTransform PlacardAnchor = FTransform::Identity;
     TWeakObjectPtr<UMaterialInterface> PlacardPrint;
@@ -154,7 +164,7 @@ private:
     frontrooms::migration::read_cue::State Read;
     float AppliedDrawn = 0.f;
     bool bLockedSheet = true;
-    FFrontRoomsDoorEdgeKey Doors[2];
+    TArray<FFrontRoomsDoorEdgeKey, TInlineAllocator<2>> Doors;
     FFrontRoomsDoorEdgeKey TurningDoor;
     TWeakObjectPtr<AFrontRoomsStreamedDoor> UnlockAudioDoor;
     float UnlockCancelTail = -1.f;
@@ -175,6 +185,8 @@ private:
     bool bHeldKey = false;
     bool bKeyTaken = false;
     bool bUnlocked = false;
+    bool bByTerminal = false;
+    bool bFloorCheck = false;
     bool bCloseUpOpen = false;
     bool bTurningKey = false;
     bool bCrackSent = false;

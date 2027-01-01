@@ -25,6 +25,25 @@ struct FRONTROOMS_API FFrontRoomsGameRules
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FrontRooms|Rules")
     bool bStartGallery = false;
 
+    // With these four off the older reception stands and works as it did. Its words and prints do not go back: the card on its
+    // counter, the wall plan, the papers, the key panel's line and the filed plan say what the original says now.
+    /** Floor 1's reception has one way out. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FrontRooms|Rules")
+    bool bOneDoor = false;
+
+    /** No door key, and nothing in the reception that only looks like a clue: the last guard's phone lies on the desk, and the terminal
+     *  beside it opens the door for a visitor with the stair key. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FrontRooms|Rules")
+    bool bDeskTerminal = false;
+
+    /** The phone held up to the reception's terminal signs in, not its first page. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FrontRooms|Rules")
+    bool bRaiseSignsIn = false;
+
+    /** Once the stair key is taken the Relay walks the hall behind the reception's glass; the door waits until it has gone. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FrontRooms|Rules")
+    bool bHallScene = false;
+
     /** Run! corridors stand from floor 2 on, near the way to the EXIT, whatever the tier. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "FrontRooms|Rules")
     bool bRunRooms = false;

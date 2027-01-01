@@ -8,12 +8,19 @@ $ErrorActionPreference = 'Stop'
 $source = Join-Path ([IO.Path]::GetFullPath($UnityRoot)) 'Assets\Resources\Terminal'
 $target = Join-Path ([IO.Path]::GetFullPath($UnrealProject)) 'Content\FrontRooms\RuntimeData\Terminal'
 [IO.Directory]::CreateDirectory($target) | Out-Null
-foreach ($name in @('interoffice', 'terminal_1', 'terminal_2', 'terminal_3')) {
-    $filename = Join-Path (Join-Path $source 'Content') ($name + '.json')
-    $data = (Get-Content -Raw -LiteralPath $filename) | ConvertFrom-Json
-    if (!$data.program -or $data.memos.Count -ne 2) { throw "Invalid terminal content at $filename" }
-    [IO.File]::Copy($filename, (Join-Path $target ($name + '.json')), $true)
+
+# The offices' four programs, and the two of the computer behind the first room's counter: before and after the sign-in.
+$programs = [ordered]@{ interoffice = 2; terminal_1 = 2; terminal_2 = 2; terminal_3 = 2; terminal_20 = 4; terminal_21 = 6 }
+function Copy-Programs([string]$From, [string]$To) {
+    [IO.Directory]::CreateDirectory($To) | Out-Null
+    foreach ($name in $programs.Keys) {
+        $filename = Join-Path $From "$name.json"
+        $data = Get-Content -Raw -Encoding UTF8 -LiteralPath $filename | ConvertFrom-Json
+        if (!$data.program -or $data.memos.Count -ne $programs[$name]) { throw "Invalid terminal content at $filename" }
+        [IO.File]::Copy($filename, (Join-Path $To "$name.json"), $true)
+    }
 }
+Copy-Programs (Join-Path $source 'Content') $target
 
 Add-Type -AssemblyName System.Drawing
 function Write-BitmapInk([string]$InputFile, [string]$OutputFile, [int]$ExpectedHeight = 0) {
@@ -41,25 +48,17 @@ $faceSource = Join-Path $source 'Faces'
 $faceTarget = Join-Path $target 'Faces'
 [IO.Directory]::CreateDirectory($faceTarget) | Out-Null
 $localeContent = Join-Path ([IO.Path]::GetFullPath($UnityRoot)) 'Assets/Resources/WorldText'
-$locales = @('de', 'es', 'fr', 'pt-BR', 'ru')
+$locales = @('de', 'es', 'fr', 'ja', 'ko', 'pt-BR', 'ru', 'zh-Hans', 'zh-Hant')
 foreach ($locale in $locales) {
     $json = Join-Path $faceSource "$locale.json"
-    $description = Get-Content -Raw -LiteralPath $json | ConvertFrom-Json
-    if (!$description.half -or $description.wide -or !$description.big) {
-        throw "Unexpected half-width face description at $json"
+    $description = Get-Content -Raw -Encoding UTF8 -LiteralPath $json | ConvertFrom-Json
+    $fullWidth = $locale -in @('ja', 'ko', 'zh-Hans', 'zh-Hant')
+    if (!$description.big -or [bool]$description.wide -ne $fullWidth -or (!$fullWidth -and !$description.half)) {
+        throw "Unexpected face description at $json"
     }
     Write-BitmapInk (Join-Path $faceSource "$locale.png") (Join-Path $faceTarget "$locale.bin")
     [IO.File]::Copy($json, (Join-Path $faceTarget "$locale.json"), $true)
-
-    $contentSource = Join-Path $localeContent "$locale/Terminal/Content"
-    $contentTarget = Join-Path $target "WorldText/$locale"
-    [IO.Directory]::CreateDirectory($contentTarget) | Out-Null
-    foreach ($name in @('interoffice', 'terminal_1', 'terminal_2', 'terminal_3')) {
-        $filename = Join-Path $contentSource "$name.json"
-        $data = Get-Content -Raw -LiteralPath $filename | ConvertFrom-Json
-        if (!$data.program -or $data.memos.Count -ne 2) { throw "Invalid terminal content at $filename" }
-        [IO.File]::Copy($filename, (Join-Path $contentTarget "$name.json"), $true)
-    }
+    Copy-Programs (Join-Path $localeContent "$locale/Terminal/Content") (Join-Path $target "WorldText/$locale")
 }
 
-Write-Output "Staged four authored terminal programs, their five screen localizations, and six bitmap faces in $target"
+Write-Output "Staged $($programs.Count) terminal programs in English and $($locales.Count) languages, and their bitmap faces in $target"

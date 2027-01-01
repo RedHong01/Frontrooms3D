@@ -31,7 +31,7 @@ namespace
         Map.ceiling = [Read](GridCoord Cell) { return Read.CeilingOf({Cell.x, Cell.y}); };
         Map.printed = [Read](GridCoord Cell) { return Read.IsPapered({Cell.x, Cell.y}); };
         Map.lampShare = [Read](GridCoord Cell) { return Read.LampShareOf({Cell.x, Cell.y}); };
-        Map.station = [](GridCoord) { return false; };
+        Map.station = [&World](GridCoord Cell) { return World.IsFirstRoomCell({Cell.x, Cell.y}); };
         Map.way = [&World] { return World.ReadRelayWay(); };
         return Map;
     }
@@ -96,8 +96,11 @@ void AFrontRoomsProceduralWorld::TickWarnLook(const FFrontRoomsWayfindingFrame& 
     Now.revision = static_cast<int>(Frame.TopologyRevision);
     Now.playerAt = Metres(Map.InverseTransformPosition(PlayerFeet));
     bool bWalks = false;
-    if (const auto* Relay = GetRelayOnFloor(&bWalks))
+    // Floor 1's scene behind the glass is seen as the Relay itself is: the hall turns with it.
+    const auto* Staged = GetStagedRelay();
+    if (const auto* Relay = Staged ? Staged : GetRelayOnFloor(&bWalks))
     {
+        Now.staged = Staged != nullptr;
         Now.relayAt = Metres(Map.InverseTransformPosition(Relay->GetActorLocation()));
         Now.heading = Metres(Map.InverseTransformVectorNoScale(Relay->GetActorForwardVector()) * 100.);
         Now.walking = bWalks;
@@ -118,7 +121,7 @@ void AFrontRoomsProceduralWorld::ShowWarnLook(float DeltaSeconds)
     using FPicture = UFrontRoomsWarnLookSubsystem;
     using FSquare = FrontRoomsAirRenderer::FWarnSquare;
     const Look::Record& Now = WarnLook->Rules.Now();
-    const auto* Relay = GetRelayOnFloor();
+    const auto* Relay = GetStagedRelay() ? GetStagedRelay() : GetRelayOnFloor();
     WarnLook->Shine(*this, Relay, FPicture::IsEnabled() ? Now.relayLight : 0.f);
 
     auto* Picture = GetWorld()->GetSubsystem<FPicture>();

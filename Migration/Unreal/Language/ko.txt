@@ -84,3 +84,14 @@ PEAK BRIGHTNESS	최대 밝기
 The brightest light your screen can show, in nits. AUTO asks the screen. Too high, and lamps lose their shape; too low, and they look dull.	화면이 낼 수 있는 가장 밝은 빛으로, 단위는 니트입니다. ‘자동’은 화면이 알려 주는 값을 씁니다. 너무 높으면 조명의 형태가 사라지고, 너무 낮으면 어둡게 보입니다.
 PAPER WHITE	종이 밝기
 How bright white paper and this menu are on an HDR screen, in nits. Raise it in a bright room, lower it in a dark one.	HDR 화면에서 종이와 이 메뉴의 밝기로, 단위는 니트입니다. 밝은 방에서는 올리고 어두운 방에서는 낮추세요.
+# Older words of the original that this port still prints:
+1 WALK, DO NOT RUN.	1 걸으십시오. 뛰지 마십시오.
+3 IF THE LIGHTS DIM, LEAVE THE AREA.	3 조명이 어두워지면 그 구역을 떠나십시오.
+LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY OUT	범례: 현재 위치 · 계단 (출구), 한 층 아래 · 경비 데스크 (열쇠) · 벽 화살표, 나가는 길 표시
+LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY OUT	범례: 현재 위치 · 계단 (출구), 한 층 아래 · 벽 화살표, 나가는 길 표시
+NEEDS STAIR KEY	계단 열쇠 필요
+{0} M	{0} M
+3.2 MPX	3.2 MPX
+SOFTEST	가장 부드럽게
+SHARPEST	가장 선명하게
+Adds an arrow to your room on the phone's map, showing which way you face. An assist; off by default.	전화기 지도의 현재 방에 바라보는 방향 화살표를 표시합니다. 보조 기능이며 기본값은 꺼짐입니다.

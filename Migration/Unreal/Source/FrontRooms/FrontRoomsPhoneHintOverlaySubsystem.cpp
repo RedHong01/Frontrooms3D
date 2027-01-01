@@ -17,6 +17,7 @@
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "GameFramework/InputDeviceSubsystem.h"
+#include "GameFramework/PlayerInput.h"
 #include "Misc/App.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/CoreDelegates.h"
@@ -31,6 +32,8 @@ namespace
     constexpr TCHAR Section[] = TEXT("FrontRooms.Touch.Taught");
     constexpr TCHAR KeyboardPref[] = TEXT("PhoneKeys");
     constexpr TCHAR PadPref[] = TEXT("PhonePad");
+    constexpr TCHAR BackKeyboardPref[] = TEXT("PhoneBackKeys");
+    constexpr TCHAR BackPadPref[] = TEXT("PhoneBackPad");
     constexpr TCHAR TouchEdgePref[] = TEXT("PhoneEdge");
     constexpr TCHAR TouchAsidePref[] = TEXT("PhoneAside");
     constexpr TCHAR StickSlowPref[] = TEXT("Slow");
@@ -90,8 +93,9 @@ namespace
     FString HintText(Hints::Hint Hint, bool bWords, FStringView Locale)
     {
         using EHint = Hints::Hint;
+        // These stand beside the raised phone, so its own key puts it away.
         constexpr std::array<const TCHAR*, Hints::HintCount> Verbs{{
-            TEXT("PHONE"), TEXT("SCREENS"), TEXT("LEVEL"), TEXT("ZOOM"), TEXT("STAMP"), TEXT("PLACE"),
+            TEXT("PUT AWAY"), TEXT("SCREENS"), TEXT("LEVEL"), TEXT("ZOOM"), TEXT("STAMP"), TEXT("PLACE"),
             TEXT(""), TEXT("{0}  OPEN"), TEXT("{0}  CHOOSE"), TEXT("BACK"), TEXT("PAGE")
         }};
         const TCHAR* Text = Verbs[std::size_t(Hint)];
@@ -112,6 +116,14 @@ namespace
             Result.TrimStartAndEndInline();
         }
         return Result;
+    }
+
+    // Every key and button that raises the phone counts, also the pad's second one, which no hint names.
+    Hints::Device PressedPhoneKey(const APlayerController& Player)
+    {
+        if (Player.WasInputKeyJustPressed(EKeys::Tab)) return Hints::Device::Keyboard;
+        return Player.WasInputKeyJustPressed(EKeys::Gamepad_RightShoulder) || Player.WasInputKeyJustPressed(EKeys::Gamepad_Special_Left)
+            ? Hints::Device::Pad : Hints::Device::None;
     }
 
     HintPaint::Layout::Rect CopyPixels(frontrooms::migration::phoneTouch::Rect Rect)
@@ -138,6 +150,26 @@ public:
         Invalidate(EInvalidateWidgetReason::Paint);
     }
 
+    void Fade(float Alpha)
+    {
+        for (auto& Row : DisplayRows) Row.Alpha = Alpha;
+        Invalidate(EInvalidateWidgetReason::Paint);
+    }
+
+#if WITH_DEV_AUTOMATION_TESTS
+    FString BackLineForTest(float& OutAlpha, FBox2D& OutPixels) const
+    {
+        if (!Viewport.bWayBack || DisplayRows.IsEmpty()) return {};
+        const auto& Line = DisplayRows[0];
+        const auto Painted = Painter.PaintedPixelsForTest();
+        OutAlpha = Line.Alpha;
+        OutPixels = FBox2D(FVector2D(Painted.left, Painted.bottom), FVector2D(Painted.right, Painted.top));
+        FString Words = Line.Head;
+        for (const auto& Cap : Line.Keys) Words += TEXT(" ") + Cap.Legend;
+        return (Words + TEXT(" ") + Line.Verb).TrimStart();
+    }
+#endif
+
     FVector2D ComputeDesiredSize(float) const override { return FVector2D::ZeroVector; }
 
     int32 OnPaint(const FPaintArgs&, const FGeometry& Geometry, const FSlateRect&, FSlateWindowElementList& Elements,
@@ -163,9 +195,12 @@ void UFrontRoomsPhoneHintOverlaySubsystem::Initialize(FSubsystemCollectionBase& 
         GConfig->GetBool(Section, TouchAsidePref, CachedTouchLearning.aside, GGameUserSettingsIni);
         GConfig->GetBool(Section, StickSlowPref, CachedStickLearning.slow, GGameUserSettingsIni);
         GConfig->GetBool(Section, StickRunPref, CachedStickLearning.run, GGameUserSettingsIni);
+        GConfig->GetInt(Section, BackKeyboardPref, CachedBackLearning.keyboard, GGameUserSettingsIni);
+        GConfig->GetInt(Section, BackPadPref, CachedBackLearning.pad, GGameUserSettingsIni);
     }
     TouchLearning = TouchCues::Learning(CachedTouchLearning);
     StickLearning = frontrooms::migration::stick_hints::Learning(CachedStickLearning);
+    BackLearning = FBackLearning(CachedBackLearning);
     // PostActorTick is skipped while paused. A raised phone reader still needs a real-time UI tick.
     WorldTickHandle = FWorldDelegates::OnWorldTickEnd.AddUObject(this, &ThisClass::TickWorld);
     BackgroundHandle = FCoreDelegates::ApplicationWillEnterBackgroundDelegate.AddUObject(this, &ThisClass::SaveIfPending);
@@ -212,6 +247,7 @@ void UFrontRoomsPhoneHintOverlaySubsystem::BindPawn(APawn* Pawn)
     if (Overlay) Overlay->Present({}, {});
     if (StoredPlanPrompt) StoredPlanPrompt->ResetPresentation();
     HintState = {};
+    BackState = {};
     InputClock = 0.;
     PressAt.Reset();
 }
@@ -228,6 +264,8 @@ void UFrontRoomsPhoneHintOverlaySubsystem::BindPhone(UFrontRoomsPlayerPhoneCompo
     ReaderHandle.Reset();
     Phone = Source;
     bScreenEdge = true;
+    bWasRaised = Source && Source->IsRaised();
+    SeenMapRequest = Source ? Source->GetMapRequestRevision() : 0;
     if (Source)
     {
         ScreenHandle = Source->OnScreenChanged.AddUObject(this, &ThisClass::PhoneScreenChanged);
@@ -274,6 +312,16 @@ void UFrontRoomsPhoneHintOverlaySubsystem::SaveStickLearningToCache()
     GConfig->SetBool(Section, StickSlowPref, Current.slow, GGameUserSettingsIni);
     GConfig->SetBool(Section, StickRunPref, Current.run, GGameUserSettingsIni);
     CachedStickLearning = Current;
+    bTouchLearningNeedsFlush = true;
+}
+
+void UFrontRoomsPhoneHintOverlaySubsystem::SaveBackLearningToCache()
+{
+    const auto Current = BackLearning.Counts();
+    if (!GConfig || Current == CachedBackLearning) return;
+    GConfig->SetInt(Section, BackKeyboardPref, Current.keyboard, GGameUserSettingsIni);
+    GConfig->SetInt(Section, BackPadPref, Current.pad, GGameUserSettingsIni);
+    CachedBackLearning = Current;
     bTouchLearningNeedsFlush = true;
 }
 
@@ -325,7 +373,9 @@ void UFrontRoomsPhoneHintOverlaySubsystem::SetPhoneHintsEnabled(bool bEnabled)
 {
     Learning.SetAll(!bEnabled);
     TouchLearning.SetEnabled(bEnabled);
+    BackLearning.SetAll(!bEnabled);
     SaveTouchLearningToCache();
+    SaveBackLearningToCache();
     SaveIfPending();
 }
 
@@ -372,11 +422,23 @@ Hints::Device UFrontRoomsPhoneHintOverlaySubsystem::PollDevice(const AFrontRooms
     const FKey Pad[] = {EKeys::Gamepad_RightShoulder, EKeys::Gamepad_RightTrigger, EKeys::Gamepad_Special_Left,
         EKeys::Gamepad_FaceButton_Top, EKeys::Gamepad_FaceButton_Bottom,
         EKeys::Gamepad_FaceButton_Left, EKeys::Gamepad_FaceButton_Right, EKeys::Gamepad_DPad_Left,
-        EKeys::Gamepad_DPad_Right, EKeys::Gamepad_DPad_Up, EKeys::Gamepad_DPad_Down};
+        EKeys::Gamepad_DPad_Right, EKeys::Gamepad_DPad_Up, EKeys::Gamepad_DPad_Down, EKeys::Gamepad_LeftShoulder,
+        EKeys::Gamepad_LeftTrigger, EKeys::Gamepad_LeftThumbstick, EKeys::Gamepad_RightThumbstick, EKeys::Gamepad_Special_Right};
     const auto Pressed = [&Player](const FKey& Key) { return Player.WasInputKeyJustPressed(Key); };
-    const bool bNewKeyboard = Algo::AnyOf(Keyboard, Pressed);
-    const bool bNewPad = Algo::AnyOf(Pad, Pressed);
-    if (bNewKeyboard != bNewPad) return bNewPad ? EDevice::Pad : EDevice::Keyboard;
+    const auto* Input = Player.PlayerInput.Get();
+    const auto Way = [Input](const FKey& X, const FKey& Y)
+    {
+        return Input ? FVector2f(Input->GetRawKeyValue(X), Input->GetRawKeyValue(Y)).Size() : 0.f;
+    };
+    const bool bTravelled = Mouse.Step(Way(EKeys::MouseX, EKeys::MouseY), float(FApp::GetDeltaTime()));
+    if (Algo::AnyOf(Pad, Pressed) || Way(EKeys::Gamepad_LeftX, EKeys::Gamepad_LeftY) > Hints::HeldTilt ||
+        Way(EKeys::Gamepad_RightX, EKeys::Gamepad_RightY) > Hints::HeldTilt) return EDevice::Pad;
+    const auto Any = FrontRoomsTitleControlsLegend::GetPressedDevice(Player);
+    if (Algo::AnyOf(Keyboard, Pressed) || bTravelled ||
+        (Any && *Any == FrontRoomsTitleControlsLegend::EInputDevice::KeyboardMouse)) return EDevice::Keyboard;
+    // The engine's last device also follows a stick that trembles and a nudged mouse. It is only asked before the first press, and
+    // while the settings keep the input to themselves.
+    if (LastDevice != EDevice::None && !bWasSettingsPaused) return LastDevice;
     if (Hardware == EHardwareDevicePrimaryType::Gamepad) return EDevice::Pad;
     if (Hardware == EHardwareDevicePrimaryType::KeyboardAndMouse) return EDevice::Keyboard;
     if (LastDevice != EDevice::None) return LastDevice;
@@ -395,7 +457,27 @@ const FFrontRoomsStoredPlanPromptSample* UFrontRoomsPhoneHintOverlaySubsystem::S
 {
     return StoredPlanPrompt ? StoredPlanPrompt->FreshSampleForTest() : nullptr;
 }
+
+FString UFrontRoomsPhoneHintOverlaySubsystem::BackLineForTest(float& OutAlpha, FBox2D& OutPixels) const
+{
+    return Overlay ? Overlay->BackLineForTest(OutAlpha, OutPixels) : FString();
+}
 #endif
+
+void UFrontRoomsPhoneHintOverlaySubsystem::CountOwnRaise(const AFrontRoomsCampaignController& Player)
+{
+    const auto* Source = Phone.Get();
+    const bool bRaised = Source && Source->IsRaised();
+    const uint32 MapRequest = Source ? Source->GetMapRequestRevision() : 0;
+    // A raise that the game makes, after the take or from a plan's close-up, asks for a map. It teaches nobody the key.
+    if (bRaised && !bWasRaised && MapRequest == SeenMapRequest)
+    {
+        BackLearning.RaisedByOwnInput(PressedPhoneKey(Player));
+        SaveBackLearningToCache();
+    }
+    bWasRaised = bRaised;
+    SeenMapRequest = MapRequest;
+}
 
 void UFrontRoomsPhoneHintOverlaySubsystem::TickWorld(UWorld* World, ELevelTick, float)
 {
@@ -408,6 +490,7 @@ void UFrontRoomsPhoneHintOverlaySubsystem::TickWorld(UWorld* World, ELevelTick, 
     auto* Runtime = Mode ? Mode->GetRuntimeWorld() : nullptr;
     auto* Source = Runtime ? Runtime->GetPhone() : nullptr;
     BindPhone(Source);
+    CountOwnRaise(*Player);
 
     const bool bSettingsPaused = Mode && Mode->IsCampaignPaused();
     if (bSettingsPaused && !bWasSettingsPaused) SaveIfPending();
@@ -438,21 +521,30 @@ void UFrontRoomsPhoneHintOverlaySubsystem::TickWorld(UWorld* World, ELevelTick, 
 
     const auto Geometry = Held ? Held->QueryPhoneTouchGeometry(*Player) : TOptional<FFrontRoomsPhoneTouchGeometry>{};
     const bool bOwnReaderPause = bReader && Source && Source->IsLiveForPhone();
-    Frame.open = Frame.raised && bRun && !bSettingsPaused && !bCaught && (!World->IsPaused() || bOwnReaderPause) && Held && Source &&
-        Source->IsLiveForPhone() && !Source->IsDead() && Held->IsShowingHeld() &&
+    const bool bMayShow = bRun && !bSettingsPaused && !bCaught && Held && Source && Source->IsLiveForPhone() && !Source->IsDead() &&
         Geometry && Geometry->Body.right > Geometry->Body.left && Geometry->Glass.right > Geometry->Glass.left &&
         Geometry->Body.top > Geometry->Body.bottom && Geometry->Glass.top > Geometry->Glass.bottom;
+    Frame.open = Frame.raised && bMayShow && (!World->IsPaused() || bOwnReaderPause) && Held->IsShowingHeld();
     const auto ModelRows = HintState.Advance(Frame, Learning);
+
+    Hints::BackFrame Back;
+    Back.delta = Frame.delta;
+    Back.device = LastDevice;
+    Back.raised = Source && Source->IsRaised();
+    Back.open = bMayShow && !World->IsPaused() && Source->GetPose() == EFrontRoomsPhonePose::Away;
+    Back.reduceFlashing = Frame.reduceFlashing;
+    const float BackAlpha = BackState.Advance(Back, BackLearning);
 
     if (!Viewport || Viewport->GetWorld() != World)
     {
         DetachOverlay();
         return;
     }
-    if (!Frame.open || LastDevice == EDevice::None)
+    const bool bColumn = Frame.open && LastDevice != EDevice::None;
+    if (!bColumn) PressAt.Reset();
+    if (!bColumn && BackAlpha <= 0.f)
     {
         if (Overlay) Overlay->Present({}, {});
-        PressAt.Reset();
         return;
     }
     if (OverlayViewport.Get() != Viewport)
@@ -461,6 +553,12 @@ void UFrontRoomsPhoneHintOverlaySubsystem::TickWorld(UWorld* World, ELevelTick, 
         SAssignNew(Overlay, SFrontRoomsPhoneHintOverlay);
         OverlayViewport = Viewport;
         Viewport->AddViewportWidgetForPlayer(Local, Overlay.ToSharedRef(), HintsLayer);
+    }
+    // The column has no line yet while this one still goes.
+    if (BackAlpha > 0.f && !BackState.Stands())
+    {
+        Overlay->Fade(BackAlpha);
+        return;
     }
 
     HintPaint::FView View;
@@ -472,6 +570,20 @@ void UFrontRoomsPhoneHintOverlaySubsystem::TickWorld(UWorld* World, ELevelTick, 
     View.bReducedMotion = FrontRoomsTouchDisplay::PrefersReducedMotion();
 
     TArray<HintPaint::FRow, TInlineAllocator<3>> Rows;
+    if (BackState.Stands())
+    {
+        View.bWayBack = true;
+        auto& Line = Rows.AddDefaulted_GetRef();
+        if (Source->UsesHoldToRaise()) Line.Head = FrontRoomsPhoneText::Translate(TEXT("HOLD"), View.Language);
+        Line.Verb = FrontRoomsPhoneText::Translate(TEXT("PHONE"), View.Language);
+        Line.Alpha = BackAlpha;
+        const FKey Key = KeysFor(EHint::Phone, LastDevice, *Player)[0];
+        const HintPaint::FBinding Binding{Key, {}, Player->IsInputKeyDown(Key)};
+        Line.Keys = HintPaint::MakeKeyCaps(MakeArrayView(&Binding, 1), FrontRoomsTitleDevice(Player,
+            LastDevice == EDevice::Pad ? EFrontRoomsTitleInput::Gamepad : EFrontRoomsTitleInput::KeyboardMouse));
+        Overlay->Present(MoveTemp(View), MoveTemp(Rows));
+        return;
+    }
     for (std::size_t Index = 0; Index < ModelRows.size(); ++Index)
     {
         const auto& SourceRow = ModelRows[Index];

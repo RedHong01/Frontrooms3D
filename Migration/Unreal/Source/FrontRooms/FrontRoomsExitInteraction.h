@@ -68,6 +68,7 @@ private:
     TWeakObjectPtr<AFrontRoomsStreamedDoor> UnlockAudioDoor;
     TWeakObjectPtr<APlayerController> ControlOwner;
     FFrontRoomsDoorEdgeKey ExitEdge;
+    // In the map's own space: the title sets the key out with the map parked, and moves the map at the start.
     FVector TakePoint = FVector::ZeroVector;
     FVector TurningFeet = FVector::ZeroVector;
     float FloorClock = 0.0f;

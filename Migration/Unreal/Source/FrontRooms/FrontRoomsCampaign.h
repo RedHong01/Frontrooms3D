@@ -45,6 +45,8 @@ public:
     void SubmitGameplayTouchFrame(AFrontRoomsProceduralPreviewCharacter& ControlledCharacter);
     bool UsesTouchActionPrompt() const;
     bool UsesHandsetTouchLayout() const;
+    /** On a phone or tablet: a pad was used last, also when a finger has looked round since. */
+    bool UsesHandsetPad() const;
     EFrontRoomsTitleInput GetTitleInput() const;
     void RecordKeyTouchLook(FVector2D Degrees) { KeyTouchLook += Degrees; }
 #if WITH_DEV_AUTOMATION_TESTS

@@ -154,13 +154,14 @@ struct StartGroupPlan final {
     bool leadsOnE2 = false, leadsOnC1 = false;
     std::uint64_t hash = 0;
 
-    bool SetReceptionDoors(bool doors) {
+    // One door: the reception's second way out (E2) becomes a wall. The carve's repair has joined the cells behind both already.
+    bool SetReceptionDoors(bool doors, bool oneDoor = false) {
         EdgeKind oldKind;
         if (!carve.TryForced(layout.e1In, layout.e1Out, oldKind)
             || !carve.TryForced(layout.e2In, layout.e2Out, oldKind)) return false;
         const auto kind = doors ? EdgeKind::Door : EdgeKind::Arch;
         carve.SetForcedKind(layout.e1In, layout.e1Out, kind);
-        carve.SetForcedKind(layout.e2In, layout.e2Out, kind);
+        carve.SetForcedKind(layout.e2In, layout.e2Out, doors && oneDoor ? EdgeKind::Wall : kind);
         return true;
     }
 };

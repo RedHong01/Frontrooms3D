@@ -229,7 +229,7 @@ const FFrontRoomsRelayCarried& FFrontRoomsRelayCarriage::Advance(const FTransfor
         FMath::Max(WallGoal, WallBackCm - WallInSpeed * Dt);
 
     const FRotator Turn(0., Yaw, 0.);
-    const FVector Stand = At + Pull - StandBackAlong * StandBackCm - Turn.Vector() * WallBackCm;
+    const FVector Stand = At + Pull - StandBackAlong * StandBackCm - Turn.Vector() * WallBackCm + Stage.Aside;
     Carried.bStepping = Dt > 0.f && FVector::Dist2D(Stand, Carried.Root.GetLocation()) > 15. * Dt;
     Carried.Root = FTransform(Turn, Stand, Feet.GetScale3D());
 

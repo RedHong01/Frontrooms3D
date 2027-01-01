@@ -173,6 +173,13 @@ Migration/Unreal/Content/FrontRooms/RuntimeData/. The first file holds the
 reception set and the second holds the Waiting and Desk stations, their
 authored kit footprints, collision boxes, anchors, and floor-band settings.
 
+Floor 1's reception has two sets. Every campaign reads first-room-art.json: it is
+the station-art.json that an export from Unity c6fbf18f or later writes (18
+props, one door, the guard's desk), copied under that name. The file called
+station-art.json stays the one of ba1e6b10 (29 props), which the older reception
+behind the switches OneDoor, DeskTerminal, RaiseSignsIn and HallScene still needs.
+Do not let a new export overwrite it.
+
 Run FrontRoomsRuntimeParity with the authored fixture inputs plus
 -TitleSmoke, -ReceptionSmoke, -ExitSmoke and -WindowSmoke. The report checks the title handoff, actual reception
 targets and unlock timing, then crosses two walkable stairs by default.

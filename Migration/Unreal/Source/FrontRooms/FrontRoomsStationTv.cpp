@@ -358,7 +358,7 @@ void UFrontRoomsStationTvComponent::UpdateSound(FVector Eye, float Seconds, bool
         SightClock = 0.f;
     }
     const bool bWantFar = !bInSight && RoomPath.IsSet();
-    const float Level = bInSight || bWantFar ? 1.f : 0.f;
+    const float Level = !bMuted && (bInSight || bWantFar) ? 1.f : 0.f;
     constexpr bool bHandheld = PLATFORM_IOS || PLATFORM_ANDROID;
     const float TargetGain = bWantFar ? GainDb(RoomPath->Metres, RoomPath->ShutDoors, bHandheld) : 0.f;
     const float TargetCutoff = bWantFar ? CutoffHz(RoomPath->Metres, RoomPath->ShutDoors, bHandheld) : 22000.f;

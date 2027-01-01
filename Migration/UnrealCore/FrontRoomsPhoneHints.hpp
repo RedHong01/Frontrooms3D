@@ -366,4 +366,124 @@ namespace frontrooms::migration::phone_hints
         bool Waiting = false;
         bool FromHeld = false;
     };
+
+    // While the phone is down, one line names the key that brings it back, until the player has raised it this often with that device.
+    inline constexpr int BackRaises = 2;
+    inline constexpr float BackAfter = .40f;
+
+    struct BackCounts
+    {
+        int keyboard = 0;
+        int pad = 0;
+        constexpr bool operator==(const BackCounts&) const = default;
+    };
+
+    // Save the counts from the first raise on: the second one may come in a later session.
+    class BackLearning
+    {
+    public:
+        constexpr explicit BackLearning(BackCounts counts = {}) : Done(counts) {}
+
+        constexpr BackCounts Counts() const { return Done; }
+
+        constexpr bool Taught(Device device) const
+        {
+            return device != Device::None && (device == Device::Pad ? Done.pad : Done.keyboard) >= BackRaises;
+        }
+
+        // Call only for a raise by the player's own key or button: no finger's, and none that the game makes.
+        constexpr void RaisedByOwnInput(Device device)
+        {
+            if (device == Device::None || Taught(device)) return;
+            ++(device == Device::Pad ? Done.pad : Done.keyboard);
+        }
+
+        constexpr void SetAll(bool taught)
+        {
+            Done = taught ? BackCounts{BackRaises, BackRaises} : BackCounts{};
+        }
+
+    private:
+        BackCounts Done;
+    };
+
+    struct BackFrame
+    {
+        float delta = 0.f; // Unscaled.
+        Device device = Device::None;
+        bool raised = false;
+        bool open = false; // The phone is down and live, and the run UI permits painting.
+        bool reduceFlashing = false;
+    };
+
+    class BackState
+    {
+    public:
+        // The line's alpha in this frame.
+        constexpr float Advance(const BackFrame& frame, const BackLearning& learning)
+        {
+            const float delta = std::max(0.f, frame.delta);
+            if (!frame.open || frame.device == Device::None || learning.Taught(frame.device))
+            {
+                // A raise takes the line out as a press does, anything else at once.
+                if (Standing) Leaving = frame.raised;
+                Standing = false;
+                Alpha = Leaving ? std::max(0.f, Alpha - delta / (frame.reduceFlashing ? Fade : UsedOut)) : 0.f;
+                if (Alpha == 0.f) Leaving = false;
+                return Alpha;
+            }
+            if (!Standing)
+            {
+                Standing = true;
+                Leaving = false;
+                WaitLeft = BackAfter;
+                Alpha = 0.f;
+            }
+            if (WaitLeft > 0.f) WaitLeft -= delta;
+            else Alpha = std::min(1.f, Alpha + delta / (frame.reduceFlashing ? CalmFade : Fade));
+            return Alpha;
+        }
+
+        // False while it only fades: its words and keys stay as they last stood.
+        constexpr bool Stands() const { return Standing; }
+
+    private:
+        float Alpha = 0.f;
+        float WaitLeft = 0.f;
+        bool Standing = false;
+        bool Leaving = false;
+    };
+
+    // The names of the keys follow the device in the hand. A stick counts from here on, and a mouse once it travels: neither a stick
+    // that trembles nor a bumped desk changes them.
+    inline constexpr float HeldTilt = .3f;
+
+    class MouseTravel
+    {
+    public:
+        static constexpr float Pixels = 40.f;
+        static constexpr float Burst = .25f;
+
+        // True in the frame in which the mouse has come that far within one burst.
+        constexpr bool Step(float moved, float delta)
+        {
+            Seconds += std::max(0.f, delta);
+            if (moved <= 0.f) return false;
+            if (!Moving || Seconds > Burst)
+            {
+                Moving = true;
+                Seconds = 0.f;
+                Distance = 0.f;
+            }
+            Distance += moved;
+            if (Distance < Pixels) return false;
+            Moving = false;
+            return true;
+        }
+
+    private:
+        float Seconds = 0.f;
+        float Distance = 0.f;
+        bool Moving = false;
+    };
 }

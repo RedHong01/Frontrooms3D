@@ -229,15 +229,19 @@ namespace
         if (!Test.TestTrue(TEXT("The actual Level 0 opening owns its mounted station paper"), Station && Map.GetOpeningFloor() == 1))
             return false;
 
-        static const TCHAR* const Kits[] = {
+        static const TCHAR* const AllPaper[] = {
             TEXT("Kit_KeyCabinet_Putty"), TEXT("Kit_Clipboard_Wall"), TEXT("Kit_RegisterBook"), TEXT("Kit_TentCard"),
             TEXT("Kit_BinderPostOrders"), TEXT("Kit_Clipboard"), TEXT("Kit_DeskBlotter"), TEXT("Kit_NoticeBoard")
         };
+        static const TCHAR* const OneCard[] = {TEXT("Kit_TentCard")};
+        // With the terminal behind the counter the card is the only paper left in the room, and nothing on it has a date.
+        const bool bCard = Map.Rules.bDeskTerminal;
+        const auto Kits = bCard ? TConstArrayView<const TCHAR*>(OneCard) : TConstArrayView<const TCHAR*>(AllPaper);
         const FString Language = FrontRoomsPhoneText::Language();
         const FSoftObjectPath ExpectedMaterial = MaterialPath(Language);
         const FSoftObjectPath ExpectedTexture = TexturePath(Language, 0);
         const FSoftObjectPath SharedWear(TEXT("/Game/FrontRooms/UnityImported/Textures/MacroWear_M.MacroWear_M"));
-        const UStaticMeshComponent* Clipboard = nullptr;
+        const UStaticMeshComponent* Subject = nullptr;
         UTexture2D* VerifiedPaper = nullptr;
         for (const TCHAR* Kit : Kits)
         {
@@ -274,7 +278,8 @@ namespace
                     return Texture && FSoftObjectPath(Texture) == SharedWear;
                 }));
             if (Print) VerifiedPaper = Print;
-            if (FStringView(Kit).Equals(TEXTVIEW("Kit_Clipboard_Wall"), ESearchCase::CaseSensitive)) Clipboard = Mounted;
+            if (FStringView(Kit).Equals(bCard ? TEXTVIEW("Kit_TentCard") : TEXTVIEW("Kit_Clipboard_Wall"), ESearchCase::CaseSensitive))
+                Subject = Mounted;
             Test.AddInfo(FString::Printf(TEXT("Station paper %s uses %s in slot %d at %s."), Kit,
                 *ExpectedMaterial.ToString(), Slot, *Mounted->GetComponentLocation().ToCompactString()));
         }
@@ -282,23 +287,21 @@ namespace
 #if WITH_EDITOR
         if (Language == TEXT("zh-Hans") && Test.TestNotNull(TEXT("The native Simplified Chinese sheet is loaded"), VerifiedPaper))
         {
-            TArray64<uint8> Mip;
-            auto& Source = VerifiedPaper->Source;
-            Test.TestTrue(TEXT("The native Simplified Chinese sheet retains the complete sRGB Box chain and original tail"),
-                VerifiedPaper->SRGB && VerifiedPaper->MipGenSettings == TMGS_LeaveExistingMips &&
-                Source.GetSizeX() == 4096 && Source.GetSizeY() == 4096 && Source.GetNumMips() == 13 &&
-                Source.GetMipData(Mip, 6) && Mip.Num() == 64 * 64 * 4 &&
-                FSHA1::HashBuffer(Mip.GetData(), Mip.Num()).ToString().Equals(
-                    TEXT("354764EDFBF53CAA4885A5AEF811500C01527672"), ESearchCase::IgnoreCase));
+            // The card's new words came with a new sheet, whose smaller sizes are made from it, each pixel the mean of four.
+            const auto& Source = VerifiedPaper->Source;
+            Test.TestTrue(TEXT("The native Simplified Chinese sheet is whole, in sRGB, with a complete Box chain"),
+                VerifiedPaper->SRGB && VerifiedPaper->MipGenSettings == TMGS_SimpleAverage &&
+                Source.GetSizeX() == 4096 && Source.GetSizeY() == 4096 && VerifiedPaper->GetNumMips() == 13);
         }
 #endif
 
-        if (FParse::Param(FCommandLine::Get(), TEXT("FrontRoomsTestStationPaperDates")) &&
+        if (bCard) Test.TestTrue(TEXT("No paper with a date is left in the room"), Station->PaperDateOverlays.IsEmpty());
+        else if (FParse::Param(FCommandLine::Get(), TEXT("FrontRoomsTestStationPaperDates")) &&
             !CheckStationPaperDateOverlays(Map, *Station, Test)) return false;
-        if (!Clipboard || !VerifiedPaper) return false;
-        const FVector Centre = Clipboard->Bounds.Origin;
-        const FVector Front = Clipboard->GetForwardVector();
-        const FVector Side = Clipboard->GetRightVector();
+        if (!Subject || !VerifiedPaper) return false;
+        const FVector Centre = Subject->Bounds.Origin;
+        const FVector Front = Subject->GetForwardVector();
+        const FVector Side = Subject->GetRightVector();
         const FCollisionQueryParams Query(SCENE_QUERY_STAT(FrontRoomsAuditStationPaper), false, &Pawn);
         for (const double Range : {85., 115., 145.})
         for (const double Across : {0., -18., 18., -36., 36.})

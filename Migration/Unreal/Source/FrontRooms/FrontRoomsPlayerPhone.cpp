@@ -101,10 +101,27 @@ void UFrontRoomsPlayerPhoneComponent::StartPhoneRun(bool bEnabled, bool bHold)
     }
 }
 
+void UFrontRoomsPlayerPhoneComponent::LeaveLying()
+{
+    if (!CanMutate() || !bActive) return;
+    if (IsRaised()) Lower();
+    bActive = false;
+    bLying = true;
+}
+
+bool UFrontRoomsPlayerPhoneComponent::TakeLying()
+{
+    if (!CanMutate() || !bLying) return false;
+    bLying = false;
+    bActive = true;
+    return true;
+}
+
 void UFrontRoomsPlayerPhoneComponent::EndPhoneRun()
 {
     if (IsDocked()) Undock(false);
     if (IsRaised()) Lower();
+    bLying = false;
     bActive = bLive = bReader = bHasCharger = bLowBatteryShown = false;
     bRaisedByMapCall = false;
     RequestedMapFloor = 0;
@@ -205,13 +222,14 @@ bool UFrontRoomsPlayerPhoneComponent::HandlePhoneInput(bool bPressed, bool bHeld
 
 bool UFrontRoomsPlayerPhoneComponent::UpdateSprintInput(bool bSprintHeld, bool bWinded, bool bCanUse)
 {
-    if (!CanMutate() || !bActive) return false;
+    if (!CanMutate()) return false;
+    // The key is followed while the phone still lies on the desk: held since before the take, it is no press that puts the phone away.
     const bool bEligible = bSprintHeld && !bWinded;
     const bool bPressed = bEligible && !bSprintWasEligible;
     const bool bWindedPress = bWinded && bSprintHeld && !bSprintWasHeld;
     bSprintWasEligible = bEligible;
     bSprintWasHeld = bSprintHeld;
-    if (!(bPressed || bWindedPress) || !bCanUse || !IsRaised()) return false;
+    if (!bActive || !(bPressed || bWindedPress) || !bCanUse || !IsRaised()) return false;
     Lower();
     return true;
 }
@@ -314,7 +332,9 @@ void UFrontRoomsPlayerPhoneComponent::Undock(bool bWalkedAway)
 void UFrontRoomsPlayerPhoneComponent::TickPhone(TOptional<FVector> PlayerFeet, float WorldSeconds, float RealSeconds,
     bool bInLiveWorld, bool bReaderOpen)
 {
-    if (!CanMutate() || !bActive) return;
+    if (!CanMutate()) return;
+    if (bLying) bLive = bInLiveWorld;
+    if (!bActive) return;
     Outlets.RemoveAll([](const FOutlet& Outlet) { return Outlet.bTracksLifetime && !Outlet.Lifetime.IsValid(); });
     bLive = bInLiveWorld;
     bReader = bReaderOpen && IsRaised();

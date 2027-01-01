@@ -142,6 +142,9 @@ public:
         return reacquired ? .35f : straightMetres <= CloseLockOnMetres ? .7f + 1.f : .7f;
     }
 
+    // How fast it runs at its fastest.
+    static constexpr float ChaseMetres(int tier) { return ChaseTiers[static_cast<std::size_t>(std::clamp(tier, 1, 5) - 1)]; }
+
     const PursuitState& Read() const { return state_; }
 
     // A handoff begins another arrival within the same encounter, retaining its acquisition latch.

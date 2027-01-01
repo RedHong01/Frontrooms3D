@@ -1,5 +1,6 @@
 #include "FrontRoomsRelayAudio.h"
 #include "FrontRoomsCaptions.h"
+#include "../../../UnrealCore/FrontRoomsRelayAcoustics.hpp"
 
 #include "Engine/World.h"
 #include "FrontRoomsEnvironmentAudio.h"
@@ -53,6 +54,15 @@ void UFrontRoomsRelayAudioSubsystem::UpdateRelay(UWorld* World, const FFrontRoom
 
 void UFrontRoomsRelayAudioSubsystem::UpdateHearing(const FFrontRoomsRelayAudioFrame& Frame, float Seconds)
 {
+    if (Frame.bBehindGlass && !Frame.bReleased)
+    {
+        const float Away = static_cast<float>(FVector::Distance(Frame.PlayerEye, Frame.Feet) * 0.01);
+        bAudible = true;
+        Gain = Away <= NearBand ? GainFloor + (1.0f - GainFloor) * (1.0f - Away / NearBand) : GainFloor * NearBand / Away;
+        Muffle = FMath::Max(MuffleFromOpening(frontrooms::migration::relay::ShutOpening), 0.5f * FMath::Clamp((Away - 3.0f) / 21.0f, 0.0f, 1.0f));
+        FrontRoomsAudioBridge::StopVoice(Hum, true);
+        return;
+    }
     bAudible = Frame.bReleased && (Frame.WarnStage >= 2 || Frame.bSeen || Frame.bSafeDoorBeat);
     if (!bAudible)
     {
@@ -135,7 +145,7 @@ void UFrontRoomsRelayAudioSubsystem::UpdateSubjective(const FFrontRoomsRelayAudi
 void UFrontRoomsRelayAudioSubsystem::PlayFoot(FVector Position, frontrooms::migration::relay::FootCue Cue)
 {
     using namespace frontrooms::migration::relay;
-    if (bCaught || !LastFrame.bRunLive || !LastFrame.bReleased || !bAudible || Gain <= 0.001f) return;
+    if (bCaught || !LastFrame.bRunLive || !(LastFrame.bReleased || LastFrame.bBehindGlass) || !bAudible || Gain <= 0.001f) return;
     const float Gait = Cue != FootCue::Step ? 2.0f : LastFrame.bChaseGait ? 1.0f : LastFrame.SpeedCm < 120.0f ? 2.0f : 0.0f;
     const FrontRoomsAudioBridge::FParameter Parameters[] = {
         { FName(TEXT("RelayGait")), Gait },
@@ -182,6 +192,12 @@ void UFrontRoomsRelayAudioSubsystem::Acquired(UWorld* World, FVector PlayerEye, 
         const TCHAR* Event = bReacquired ? TEXT("event:/Relay/LockOnShort") : TEXT("event:/Relay/LockOn");
         FrontRoomsAudioBridge::EmitAt(World, Event, PlayerEye + FVector::UpVector * 120.0);
     }
+}
+
+void UFrontRoomsRelayAudioSubsystem::PanelClicks(UWorld* World, FVector PlayerEye)
+{
+    if (const auto* Audio = Get(World); Audio && !Audio->bCaught)
+        FrontRoomsAudioBridge::EmitAt(World, TEXT("event:/Relay/Clicks"), PlayerEye + FVector::UpVector * 120.0);
 }
 
 void UFrontRoomsRelayAudioSubsystem::WindowStep(UWorld* World, FVector Crossing)

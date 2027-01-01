@@ -17,12 +17,14 @@
 #include "Widgets/Text/STextBlock.h"
 #include "FrontRoomsExitInteraction.h"
 #include "FrontRoomsLostHelpComponent.h"
+#include "FrontRoomsOfficeTerminal.h"
 #include "FrontRoomsPhoneVisuals.h"
 #include "FrontRoomsReception.h"
 #include "FrontRoomsRelayRuntime.h"
 #include "FrontRoomsStationEnvironment.h"
 #include "FrontRoomsStationTv.h"
 #include "FrontRoomsStreamedWindow.h"
+#include "FrontRoomsTitleControlsLegend.h"
 #include "FrontRoomsTouchHud.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/GameViewportClient.h"
@@ -47,7 +49,7 @@ namespace
 
     enum class EPhoneTouchRole : uint8
     {
-        RaisedPending, Screen, BandPending, Drive, Hold, Look, Move, Use, Run, Pause, InspectBack, LandingReadTap, LandingText, LandingTextScroll, Inert
+        RaisedPending, Screen, BandPending, Drive, Hold, Look, Move, Use, Run, Pause, InspectBack, LandingReadTap, LandingText, LandingTextScroll, Terminal, Inert
     };
 
     struct FTouchView
@@ -148,11 +150,11 @@ public:
         auto* Phone = Runtime ? Runtime->GetPhone() : nullptr;
         auto* Visuals = Pawn ? Pawn->FindComponentByClass<UFrontRoomsPhoneVisualsComponent>() : nullptr;
         const bool bCloseUp = Pawn && Pawn->CanRecallPhoneFromTouchCloseUp();
-        const auto Inspect = Pawn && WantsTouchControls() && (Type == ETouchType::Began || (Phone && !Phone->IsLiveForPhone()))
+        const auto Inspect = Pawn && WantsTouchControls() && (Type == ETouchType::Began || (Phone && !Phone->IsLiveForTouch()))
             ? Pawn->QueryTouchHudUse() : FFrontRoomsTouchUsePresentation{};
         const bool bHadFinger = Fingers.Contains(Id);
-        if (!Pawn || !Mode || Mode->IsCampaignPaused() || !Phone || !Visuals || !Phone->IsActive() ||
-            (Runtime && Runtime->IsRelayCaught()) || (!bCloseUp && !Inspect.bInspect && !Phone->IsLiveForPhone()))
+        if (!Pawn || !Mode || Mode->IsCampaignPaused() || !Phone || !Visuals || !(Phone->IsActive() || Phone->IsLying()) ||
+            (Runtime && Runtime->IsRelayCaught()) || (!bCloseUp && !Inspect.bInspect && !Phone->IsLiveForTouch()))
         {
             Cancel();
             return bHadFinger;
@@ -179,6 +181,8 @@ public:
         if (Type == ETouchType::Began)
         {
             if (Fingers.Contains(Id)) return true;
+            // On a screen that is read a finger takes the controls back wherever it lands, also on the side that is otherwise only for looking.
+            if (const auto* Terminal = Runtime->GetReadTerminal(); Terminal && Terminal->IsOnPicture(ShareOf(At, Geometry.Frame))) bExternal = false;
             return Begin(Player, *Pawn, *Phone, *Visuals, Id, At, Now, View, Layout, bCloseUp, Inspect);
         }
         auto* Finger = Fingers.Find(Id);
@@ -227,7 +231,7 @@ public:
             DetachHud();
             return;
         }
-        if (!Phone->IsLiveForPhone())
+        if (!Phone->IsLiveForTouch())
         {
             EndGameplay();
             return;
@@ -258,11 +262,16 @@ public:
 
     void ObservePhysicalInput(const FInputKeyEventArgs& Params)
     {
-        if (Params.bIsTouchEvent) return;
+        if (Params.bIsTouchEvent || FrontRoomsTitleControlsLegend::IsHandsetButton(Params.Key)) return;
         const FKey& Key = Params.Key;
-        if (Params.Event == IE_Pressed && !Key.IsAnalog() &&
+        // The engine also sends a stick's way as a button, from a quarter of it on. The sticks count below, from three tenths.
+        const bool bStickAsButton = Key.IsGamepadKey() && Key.IsButtonAxis() && Key != EKeys::Gamepad_LeftTrigger && Key != EKeys::Gamepad_RightTrigger;
+        if (Params.Event == IE_Pressed && !Key.IsAnalog() && !bStickAsButton &&
             (!Key.IsMouseButton() || !(PLATFORM_IOS || PLATFORM_ANDROID)))
+        {
             bExternal = true;
+            bExternalPad = Params.IsGamepad();
+        }
         if (Params.Event != IE_Axis || !Params.IsGamepad()) return;
 
         const float Value = Params.AmountDepressed;
@@ -271,12 +280,13 @@ public:
         else if (Key == EKeys::Gamepad_RightX) RightPad.X = Value;
         else if (Key == EKeys::Gamepad_RightY) RightPad.Y = Value;
         else if ((Key == EKeys::Gamepad_LeftTriggerAxis || Key == EKeys::Gamepad_RightTriggerAxis) && Value > .3f)
-            bExternal = true;
-        bExternal |= LeftPad.SizeSquared() > .09 || RightPad.SizeSquared() > .09;
+            bExternal = bExternalPad = true;
+        if (LeftPad.SizeSquared() > .09 || RightPad.SizeSquared() > .09) bExternal = bExternalPad = true;
     }
 
     bool UsesTouchPrompt() const { return bOwnsPrompt; }
     bool HasExternalInput() const { return bExternal; }
+    bool HasExternalPad() const { return bExternal && bExternalPad; }
     const SFrontRoomsTouchHud* GetHud() const { return TouchHud.Get(); }
 
     void DetachHud()
@@ -322,13 +332,13 @@ public:
         if (PoseRevision != Phone->GetPhonePoseRevision()) InvalidateStrokes(*Phone, *Visuals);
         const bool bDrawHud = WantsTouchControls() && Player.IsLocalController();
         const auto Prompt = bDrawHud ? Pawn->QueryTouchHudUse() : FFrontRoomsTouchUsePresentation{};
-        if (!Phone->IsLiveForPhone() && !Pawn->CanRecallPhoneFromTouchCloseUp() && !Prompt.bInspect)
+        if (!Phone->IsLiveForTouch() && !Pawn->CanRecallPhoneFromTouchCloseUp() && !Prompt.bInspect)
         {
             Cancel();
             DetachHud();
             return;
         }
-        if (!bDrawHud || (!Phone->IsLiveForPhone() && !Prompt.bInspect))
+        if (!bDrawHud || (!Phone->IsLiveForTouch() && !Prompt.bInspect))
         {
             StopGyroscope();
             StepHiddenCues(Player, World->GetRealTimeSeconds());
@@ -344,7 +354,7 @@ public:
         else
             FrontRoomsTouchDisplay::ClearRightEdge();
         const bool bPlaying = !Prompt.bInspect;
-        const bool bGyroPlaying = bPlaying && Phone->IsLiveForPhone() && !World->IsPaused() &&
+        const bool bGyroPlaying = bPlaying && Phone->IsLiveForTouch() && !World->IsPaused() &&
             !Mode->IsAtTitle() && !Player.IsLookInputIgnored() && Player.GetViewTarget() == Pawn;
         ApplyGyroscope(*Pawn, bGyroPlaying, World->GetTime().GetDeltaRealTimeSeconds());
         StepPhoneCues(Player, *Phone, *Visuals, View, bPlaying);
@@ -408,7 +418,7 @@ private:
     TWeakObjectPtr<ULocalPlayer> HudPlayer;
     hud::Tween HudAlpha{0.f}, OutsideInspect{1.f};
     FVector2D LeftPad = FVector2D::ZeroVector, RightPad = FVector2D::ZeroVector;
-    bool bExternal = false, bOwnsPrompt = false;
+    bool bExternal = false, bExternalPad = false, bOwnsPrompt = false;
     bool bWasWinded = false;
     bool bGyroTracking = false;
 
@@ -591,6 +601,7 @@ private:
             Frame.PhoneGroove = FVector2D(Centre.x, Centre.y);
         }
         Frame.bInspect = Prompt.bInspect;
+        Frame.ReadTerminal = Runtime.GetReadTerminal();
         const auto Reading = Pawn.VisibleLandingTranscript();
         if (Pawn.OffersLandingTranscript())
         {
@@ -782,6 +793,11 @@ private:
         PoseRevision = Phone.GetPhonePoseRevision();
     }
 
+    static FVector2D ShareOf(Point At, Point Frame)
+    {
+        return FVector2D(At.x / FMath::Max(1.f, Frame.x), 1.f - At.y / FMath::Max(1.f, Frame.y));
+    }
+
     static void LookBy(APlayerController& Player, Point Delta)
     {
         if (Player.IsLookInputIgnored() || (Player.GetWorld() && Player.GetWorld()->IsPaused())) return;
@@ -828,7 +844,8 @@ private:
         for (const auto& Pair : Fingers) bCompany |= Pair.Value.IsPhoneCompany();
         F.Entry = Visuals.ClassifyPhoneTouch(G, At, F.Cone);
         if (!Layout.InLookZone(At) && F.Entry == Region::None) bExternal = false;
-        const bool bInBand = View.BringBackBand(Layout).Contains(At);
+        // The band brings the phone back. Before the player has one, a finger there looks round, as it does beside it.
+        const bool bInBand = Phone.IsActive() && View.BringBackBand(Layout).Contains(At);
         bool bMarkHit = false;
         if (!Prompt.bInspect && !bExternal)
         {
@@ -849,6 +866,7 @@ private:
         else if (Pawn.VisibleLandingTranscript() && FrontRoomsLandingTranscript::Layout(LastViewport, Layout).Panel.Contains(At))
             F.Role = EPhoneTouchRole::LandingTextScroll;
         else if (Pawn.HasLandingRead() && !bInBand) F.Role = EPhoneTouchRole::LandingReadTap;
+        else if (Pawn.IsReadingTerminal()) F.Role = EPhoneTouchRole::Terminal;
         else if (Prompt.bInspect && !Prompt.bPhoneBack && !bCloseUp) return false;
         else if (!bCloseUp && touch::InSquare(Layout.PauseCentre(), touch::Layout::PauseHitSize, At))
         {
@@ -1121,6 +1139,16 @@ private:
         if (F.Role == EPhoneTouchRole::LandingReadTap && !F.bButtonCancelled &&
             Now - F.At <= .22f && (At - F.Start).Magnitude() <= 8.f)
             Pawn.ToggleLandingFullView();
+        if (F.Role == EPhoneTouchRole::Terminal)
+        {
+            // A tap, or a swipe along its main axis: up or to the left is the next page. Anything between does nothing.
+            const Point Across = At - F.Start;
+            const float Held = Now - F.At;
+            const auto Frame = Layout.Frame();
+            if (Held <= .22f && Across.Magnitude() <= 8.f) Pawn.TouchTerminal(ShareOf(At, Frame), 0);
+            else if (Held <= .35f && Across.Magnitude() >= 40.f)
+                Pawn.TouchTerminal(ShareOf(F.Start, Frame), (FMath::Abs(Across.y) >= FMath::Abs(Across.x) ? Across.y > 0.f : Across.x < 0.f) ? 1 : -1);
+        }
         if (F.Role == EPhoneTouchRole::InspectBack && !F.bButtonCancelled &&
             touch::InCircle(Layout.InspectBackCentre(), Layout.UseHitRadius() + touch::Layout::ButtonCancelSlop, At))
         {
@@ -1248,7 +1276,7 @@ bool AFrontRoomsCampaignController::InputKey(const FInputKeyEventArgs& Params)
         }
         if (auto* Camera = Cast<AFrontRoomsTitleCamera>(GetViewTarget()))
         {
-            if (Params.Event == IE_Pressed && !Params.Key.IsAnalog())
+            if (Params.Event == IE_Pressed && !Params.Key.IsAnalog() && !FrontRoomsTitleControlsLegend::IsHandsetButton(Params.Key))
             {
                 TitleInput = Params.IsGamepad() ? EFrontRoomsTitleInput::Gamepad : EFrontRoomsTitleInput::KeyboardMouse;
                 if (!WantsTouchControls()) Camera->NotifyTitleControlPressed();
@@ -1269,6 +1297,11 @@ void AFrontRoomsCampaignController::SubmitGameplayTouchFrame(AFrontRoomsProcedur
 {
     if (!PhoneTouchInput && WantsTouchControls()) PhoneTouchInput = MakeShared<FFrontRoomsPhoneTouchInput>();
     if (PhoneTouchInput) PhoneTouchInput->SubmitGameplay(*this, ControlledCharacter);
+}
+
+bool AFrontRoomsCampaignController::UsesHandsetPad() const
+{
+    return WantsTouchControls() && PhoneTouchInput && PhoneTouchInput->HasExternalPad();
 }
 
 bool AFrontRoomsCampaignController::UsesHandsetTouchLayout() const
@@ -1330,12 +1363,12 @@ FFrontRoomsTouchUsePresentation AFrontRoomsProceduralPreviewCharacter::QueryTouc
     const auto* Station = Runtime->GetOpeningStation();
     const auto* Tv = Station ? Station->Television.Get() : nullptr;
     const bool bPhoneReader = PhoneVisuals && PhoneVisuals->IsReaderOpen();
-    if (Gate->IsCloseUpOpen() || DoorPeek.IsOpen() || LostRead || IsReadingCharger() || (Tv && Tv->IsWatching()) || bPhoneReader)
+    if (Gate->IsCloseUpOpen() || DoorPeek.IsOpen() || LostRead || IsReadingCharger() || (Tv && Tv->IsWatching()) || bPhoneReader || IsReadingTerminal())
     {
         const FText Back = FText::FromString(FrontRoomsPhoneText::Translate(TEXT("BACK"), FrontRoomsPhoneText::Language()));
         return {Back, 0.f, false, false, true, bPhoneReader};
     }
-    if (!Phone->IsLiveForPhone() || Phone->IsRaised() || Gate->IsShowingKeyTurn() || Exit->IsUnlockInProgress())
+    if (!Phone->IsLiveForTouch() || Phone->IsRaised() || Gate->IsShowingKeyTurn() || Exit->IsUnlockInProgress())
         return {};
 
     const FVector Eye = FrontRoomsCamera->GetComponentLocation();
@@ -1373,9 +1406,22 @@ FFrontRoomsTouchUsePresentation AFrontRoomsProceduralPreviewCharacter::QueryTouc
 
     const double UseReach = Hit.bBlockingHit ? Hit.Distance : AFrontRoomsStreamedDoor::Reach;
     if (Runtime->IsRunSideDoorHit(HitComponent) || Runtime->FindTitleEntranceLeaf(Eye, Facing, UseReach)) return Locked(false);
-    if (Runtime->AimLandingPrint(Eye, Facing, this) || Runtime->AimLostSheet(Eye, Facing) ||
-        (!AimingWindow.IsValid() && Runtime->AimOfficeTerminal(*Player, Eye, Facing)))
-        return {Read};
+    if (Runtime->AimLandingPrint(Eye, Facing, this) || Runtime->AimLostSheet(Eye, Facing)) return {Read};
+    if (!AimingWindow.IsValid())
+    {
+        const auto Say = [](FStringView Words)
+        {
+            FFrontRoomsTouchUsePresentation Use{FText::FromString(FrontRoomsPhoneText::Translate(Words, FrontRoomsPhoneText::Language()))};
+            Use.bLocalizedVerb = true;
+            return Use;
+        };
+        if (const auto* Terminal = Runtime->AimOfficeTerminal(*Player, Eye, Facing))
+        {
+            return FStringView(Runtime->DescribeTerminalUse(*Terminal)) == TEXTVIEW("READ SCREEN") ? FFrontRoomsTouchUsePresentation{Read} :
+                Say(TEXTVIEW("SIGN IN"));
+        }
+        if (Runtime->AimDeskPhone(Eye, Facing, this)) return Say(TEXTVIEW("TAKE"));
+    }
     // Phone targets use the world HUD's resolved prompt after other aim targets have been handled.
     if (Gate->IsOverlayVisible() && FrontRoomsPhoneText::IsTakeChargerPrompt(Gate->GetPrompt()))
     {
@@ -1385,6 +1431,18 @@ FFrontRoomsTouchUsePresentation AFrontRoomsProceduralPreviewCharacter::QueryTouc
         return Charger;
     }
     return {};
+}
+
+bool AFrontRoomsProceduralPreviewCharacter::IsReadingTerminal() const
+{
+    const auto* Runtime = RuntimeForPlayer();
+    return Runtime && Runtime->GetReadTerminal();
+}
+
+void AFrontRoomsProceduralPreviewCharacter::TouchTerminal(FVector2D Share, int32 Pages)
+{
+    const auto* Runtime = RuntimeForPlayer();
+    if (auto* Terminal = Runtime ? Runtime->GetReadTerminal() : nullptr) Terminal->TouchScreen(Share, Pages);
 }
 
 bool AFrontRoomsProceduralPreviewCharacter::CanPressUseWithTouch() const
@@ -1416,6 +1474,11 @@ void AFrontRoomsProceduralPreviewCharacter::SendUseTouch(bool bPressed)
         return;
     }
     const auto* Runtime = RuntimeForPlayer();
+    if (auto* Terminal = Runtime ? Runtime->GetReadTerminal() : nullptr)
+    {
+        Terminal->CloseReader();
+        return;
+    }
     const auto* Reception = Runtime ? Runtime->GetReception() : nullptr;
     if (Runtime && !Runtime->GetPhone()->IsRaised() && !(Reception && Reception->IsCloseUpOpen()) &&
         !LostRead.IsValid() && !IsReadingCharger())

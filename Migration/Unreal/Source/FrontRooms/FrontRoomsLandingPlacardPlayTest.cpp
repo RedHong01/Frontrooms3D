@@ -3,6 +3,7 @@
 #include "FrontRoomsCampaign.h"
 #include "FrontRoomsCampaignFloorTestAccess.h"
 #include "FrontRoomsPlayerPhone.h"
+#include "FrontRoomsPlayStart.h"
 #include "FrontRoomsLandingReadCamera.h"
 #include "FrontRoomsProceduralOpening.h"
 #include "FrontRoomsPhoneHintOverlaySubsystem.h"
@@ -245,7 +246,7 @@ namespace
 
             auto* Map = Mode->GetRuntimeWorld();
             auto* Pawn = Cast<AFrontRoomsProceduralPreviewCharacter>(Player->GetPawn());
-            if (Mode->IsAtTitle() || !Map || !Pawn || !Map->GetPhone()->IsActive())
+            if (Mode->IsAtTitle() || !Map || !Pawn || !PhoneInHand.Ready(*Map) || !Map->GetPhone()->IsActive())
             {
                 if (Mode->IsAtTitle() && Now >= NextStart)
                 {
@@ -513,6 +514,7 @@ namespace
         FString Frames;
         FKey Pending;
         EStage Stage = EStage::Descend;
+        FrontRoomsPlayStart::FPhoneInHand PhoneInHand;
         FrontRoomsCampaignFloorTestAccess::FFirstLowerFloor Arrival;
         double NextStart = 0.;
         double Age = 0., ReturnedAt = 0., FirstReadSeconds = 0., WorldSecondsAtClose = 0.;

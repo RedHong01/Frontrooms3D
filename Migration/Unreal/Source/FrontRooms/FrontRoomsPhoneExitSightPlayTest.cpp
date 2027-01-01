@@ -2,6 +2,7 @@
 
 #include "FrontRoomsCampaign.h"
 #include "FrontRoomsPlayerPhone.h"
+#include "FrontRoomsPlayStart.h"
 
 #include "Algo/Count.h"
 #include "Components/BoxComponent.h"
@@ -50,7 +51,7 @@ namespace
                 if (It->bFollowPlayer) { Map = *It; break; }
             auto* Body = Player->GetPawn<AFrontRoomsProceduralPreviewCharacter>();
             const auto* Phone = Map ? Map->GetPhone() : nullptr;
-            if (!Body || !Phone || !Phone->IsActive() || !Map->GetExitDoorEdge().bNorth) return false;
+            if (!Body || !Phone || !PhoneInHand.Ready(*Map) || !Phone->IsActive() || !Map->GetExitDoorEdge().bNorth) return false;
 
             const int32 Floor = Map->GetOpeningFloor();
             const auto Edge = Map->GetExitDoorEdge();
@@ -129,6 +130,7 @@ namespace
         }
 
         FAutomationTestBase& Test;
+        FrontRoomsPlayStart::FPhoneInHand PhoneInHand;
         TWeakObjectPtr<AActor> Blocker;
         const double Deadline;
         double CheckAt = 0.;

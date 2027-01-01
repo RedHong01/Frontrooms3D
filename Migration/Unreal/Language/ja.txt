@@ -84,3 +84,14 @@ PEAK BRIGHTNESS	最大の明るさ
 The brightest light your screen can show, in nits. AUTO asks the screen. Too high, and lamps lose their shape; too low, and they look dull.	画面が出せる最大の明るさで、nitで表します。「自動」は画面が報告する数字を使います。高いと照明の形が消え、低いと暗く見えます。
 PAPER WHITE	ホワイトの明るさ
 How bright white paper and this menu are on an HDR screen, in nits. Raise it in a bright room, lower it in a dark one.	HDR画面でのホワイトとこのメニューの明るさで、nitで表します。明るい部屋では上げ、暗い部屋では下げます。
+# Older words of the original that this port still prints:
+1 WALK, DO NOT RUN.	1 歩いてください。走らないでください。
+3 IF THE LIGHTS DIM, LEAVE THE AREA.	3 照明が暗くなったら、その場を離れてください。
+LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · SECURITY DESK (KEY) · WALL ARROWS, POINT THE WAY OUT	凡例：現在地 · 階段（出口）、一階下へ · 警備デスク（鍵） · 壁の矢印、出口を指す
+LEGEND: YOU ARE HERE · STAIR (EXIT), ONE FLOOR DOWN · WALL ARROWS, POINT THE WAY OUT	凡例：現在地 · 階段（出口）、一階下へ · 壁の矢印、出口を指す
+NEEDS STAIR KEY	階段の鍵が必要
+{0} M	{0} M
+3.2 MPX	3.2 MPX
+SOFTEST	最もソフト
+SHARPEST	最もシャープ
+Adds an arrow to your room on the phone's map, showing which way you face. An assist; off by default.	携帯の地図で現在の部屋に、向いている方向の矢印を表示します。アシスト機能で、初期設定はオフです。

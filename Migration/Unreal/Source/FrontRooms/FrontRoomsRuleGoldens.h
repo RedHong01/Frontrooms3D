@@ -31,6 +31,8 @@ namespace FrontRoomsRuleGoldens
     TArray<FFile> ComparePace(const FString& Folder);
     /** The Relay's ways: a sweep's waypoints, how far its way is from a cell, what it keeps off round a Run! room, and where its first visit stands. */
     TArray<FFile> CompareWays(const FString& Folder);
+    /** Floor 1's first room: its one door, the scene behind its glass, and the desk with the phone and the terminal. */
+    TArray<FFile> CompareFirstRoom(const FString& Folder);
 
     /**
      * What a packaged game can check, having no golden files beside it: two hundred chunks and three whole runs against the
