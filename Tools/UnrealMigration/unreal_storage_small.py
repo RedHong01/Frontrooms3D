@@ -371,6 +371,12 @@ def build_TentCard(kit):
         rod(kit, "fold", part.data.materials[0].name, Vector((-w / 2., 0., top + .0001)), Vector((w / 2., 0., top + .0001)), .0006, 6, lods)
         kit.parts[-1]["fr_uv"] = "keep"
         copy_uv(kit.parts[-1], part)
+    # Unity prints the leaf toward the guard too, turned over, so that it reads as mirror writing. Here that side is bare card.
+    for leaf in [p for p in kit.parts if p.name.startswith("tent leaf") and sum((p.matrix_basis @ v.co).y for v in p.data.vertices) > 0.]:
+        leaf["fr_uv"] = "keep"
+        if "fr_uv_rect" in leaf: del leaf["fr_uv_rect"]
+        copy_uv(leaf, part)
+        for loop, like in zip(leaf.data.uv_layers[0].data, part.data.uv_layers[0].data[:4], strict=True): loop.uv = like.uv
     s.fits(kit, data)
 
 

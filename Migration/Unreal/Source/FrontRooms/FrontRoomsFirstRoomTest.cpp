@@ -250,6 +250,9 @@ bool FFrontRoomsFirstRoomDeskTest::RunTest(const FString&)
 
         // The phone is aimed at from the reader's place, and not through the counter from the visitor's.
         const FVector Handset = Station->DeskPhone->Bounds.Origin;
+        const auto Skin = [&Station](const TCHAR* Slot) { return Station->DeskPhone->GetMaterial(Station->DeskPhone->GetMaterialIndex(Slot)); };
+        TestTrue(TEXT("Its glass is as dark as the case until somebody takes it"),
+            Skin(TEXT("Prop_PhoneLCD")) && Skin(TEXT("Prop_PhoneLCD")) == Skin(TEXT("Prop_PhonePlastic")));
         Room.Stand(Visitor, Handset);
         TestFalse(TEXT("The terminal and the counter hide the phone from the visitor's side"),
             Room.Map->AimDeskPhone(Room.EyeAt(), (Handset - Room.EyeAt()).GetSafeNormal(), Room.Player));

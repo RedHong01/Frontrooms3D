@@ -1,5 +1,5 @@
 {
-  "_about": "OFFICE MEMO, ja (narrative design 2026-11-03, research/narrative/95 section 5.5). AI draft. Built from terminal_1.json by build_terminal_langs.py (narrative/95 §5.5); do not edit by hand.",
+  "_about": "OFFICE MEMO, ja (narrative design 2026-11-03, research/narrative/95 section 5.5). AI draft. Built from terminal_1.json by build_terminal_langs.py (narrative/95 §5.5); do not edit by hand. 12-19 (localization, Red 继续做本地化的翻译): the plan block, the touch words and the corrected lines are UNSIGNED drafts until narrative design signs them; lists in W/localization/lang/ja/.",
   "program": "OFFICE MEMO",
   "titles": {
     "main": "メインメニュー",
@@ -18,7 +18,7 @@
   },
   "memos": [
     {
-      "index": "D.K., 警備        鍵の貸出",
+      "index": "D.K., 警備        鍵の持出し",
       "date": "{DATE_NOW}",
       "message": "警備 D.K. の回覧を読みます。",
       "head": [
@@ -36,7 +36,7 @@
         },
         {
           "label": "件名:",
-          "value": "鍵の貸出"
+          "value": "鍵の持出し"
         }
       ],
       "body": [
@@ -49,13 +49,13 @@
       "sign": "D.K."
     },
     {
-      "index": "R.M., 総務部      改装工事",
+      "index": "R.M., 設備管理    改装工事",
       "date": "{DATE_BACK4}",
-      "message": "総務部 R.M. の回覧を読みます。",
+      "message": "設備管理 R.M. の回覧を読みます。",
       "head": [
         {
           "label": "差出:",
-          "value": "R.M., 総務部"
+          "value": "R.M., 設備管理"
         },
         {
           "label": "宛先:",
@@ -74,7 +74,7 @@
         "いくつかの階で改装工事が続いています。",
         "工事完了まで、階が掲示の図と異なる場合があります。",
         "",
-        "お使いの階の掲示図が古い場合は、総務部へお知らせください。",
+        "お使いの階の掲示図が古い場合は、設備管理へお知らせください。",
         "",
         "ご理解をお願いいたします。"
       ],
@@ -101,7 +101,7 @@
       },
       {
         "job": "0413",
-        "document": "鍵貸出表",
+        "document": "鍵持出表",
         "owner": "D.K.",
         "pages": "1",
         "status": "待機中",
@@ -152,11 +152,34 @@
     "softCancel": "取消",
     "softHelp": "ヘルプ",
     "more": "続き:",
-    "memoOf": "回覧 {N}/{M}"
+    "memoOf": "回覧 {N}/{M}",
+    "tapItem": "項目をタップ",
+    "tapAgain": "もう一度タップ",
+    "swipe": "スワイプ",
+    "back": "戻る"
   },
   "refusals": {
     "notAuthorized": "権限がありません：ジョブを変更できるのは所有者だけです。",
     "topOfData": "フォルダの先頭です：これより前の回覧はありません。",
     "bottomOfData": "フォルダの末尾です：これ以上の回覧はありません。"
+  },
+  "plan": {
+    "item": "平面図",
+    "message": "この階と、このデスクから出口への道順を見ます。",
+    "title": "平面図",
+    "heading": "このデスクから見たこの階です。前方が上です。",
+    "here": "現在地",
+    "way": "{GOAL}への道順",
+    "exit": "出口",
+    "station": "警備",
+    "none": "この階の平面図は登録されていません。",
+    "noWay": "ここから出口への道順は示されていません。",
+    "wayOn": "道順：{LEGS}行くと{GOAL}です。",
+    "wayOff": "道順：{LEGS}行くと平面図の端に出ます。{GOAL}はその先です。",
+    "ahead": "まっすぐ",
+    "right": "右へ",
+    "back": "後ろへ",
+    "left": "左へ",
+    "then": "、"
   }
 }

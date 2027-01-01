@@ -1841,6 +1841,7 @@ void AFrontRoomsCampaignMode::ToggleCampaignPause(APlayerController& Player)
 
     if (UGameplayStatics::IsGamePaused(this) || !Player.SetPause(true)) return;
     bCampaignPaused = true;
+    if (auto* Runtime = GetRuntimeWorld()) Runtime->GetPhone()->EndMapCall();
     UFrontRoomsEnvironmentAudioSubsystem::SetPauseMenuMix(GetWorld(), true);
     Player.SetIgnoreMoveInput(true);
     Player.SetIgnoreLookInput(true);

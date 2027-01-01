@@ -1,6 +1,7 @@
 #include "FrontRoomsStationTv.h"
 #include "FrontRoomsCaptions.h"
 #include "FrontRoomsEnvironmentAudio.h"
+#include "FrontRoomsPhoneText.h"
 #include "FrontRoomsPhotometry.h"
 #include "FrontRoomsStationTvLightMaterial.h"
 #include "../../../UnrealCore/FrontRoomsStationBeacon.hpp"
@@ -104,7 +105,10 @@ bool UFrontRoomsStationTvComponent::Configure(UStaticMeshComponent& Television)
 void UFrontRoomsStationTvComponent::CreatePicture(UStaticMeshComponent& Television, FVector ScreenSocket)
 {
     if (!FApp::CanEverRender() || !ScreenPlane || !NativeMediaMaterial) return;
-    const FString Path = FPaths::ProjectContentDir() / TEXT("Movies/FrontRooms_Ad_01.mp4");
+    // As in the original: the film in the player's language where there is one, the same shots at the same times.
+    const FString Film = FPaths::ProjectContentDir() / TEXT("Movies/FrontRooms_Ad_01");
+    FString Path = Film + TEXT("_") + FrontRoomsPhoneText::Language() + TEXT(".mp4");
+    if (!FPaths::FileExists(Path)) Path = Film + TEXT(".mp4");
     if (!FPaths::FileExists(Path)) return;
     Source = NewObject<UFileMediaSource>(this, NAME_None, RF_Transient);
     Source->SetFilePath(Path);

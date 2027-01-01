@@ -103,6 +103,10 @@ public:
 
     /** Tab, Right Shoulder and Gamepad Select use toggle by default. HOLD callers also supply the held/release state. */
     bool HandlePhoneInput(bool bPressed, bool bHeld);
+    /** Let go under the settings, which stop the phone's frames: the next live frame follows it. */
+    void NoteInputReleased() { bInputHeld = false; }
+    /** The settings end a raise by the game: after them HOLD wants the input held. */
+    void EndMapCall() { bRaisedByMapCall = false; }
     bool UpdateSprintInput(bool bSprintHeld, bool bWinded, bool bCanUse);
     void PutAwayForCatch();
     bool RaiseOnMap(int32 Floor);
@@ -266,6 +270,7 @@ private:
     bool bSprintWasEligible = false;
     bool bSprintWasHeld = false;
     bool bRaisedByMapCall = false;
+    bool bInputHeld = false;
     bool bHasCharger = false;
     bool bReader = false;
     bool bLowBatteryShown = false;

@@ -123,7 +123,7 @@ void UFrontRoomsPlayerPhoneComponent::EndPhoneRun()
     if (IsRaised()) Lower();
     bLying = false;
     bActive = bLive = bReader = bHasCharger = bLowBatteryShown = false;
-    bRaisedByMapCall = false;
+    bRaisedByMapCall = bInputHeld = false;
     RequestedMapFloor = 0;
     PendingChargerCardFloor.Reset();
     HeldRoomDark.Reset();
@@ -201,6 +201,7 @@ EFrontRoomsPhoneChargeLamp UFrontRoomsPlayerPhoneComponent::GetChargeLamp() cons
 
 bool UFrontRoomsPlayerPhoneComponent::HandlePhoneInput(bool bPressed, bool bHeld)
 {
+    bInputHeld = bHeld;
     if (!CanMutate() || !bActive || !bLive) return false;
     if (bHoldToRaise)
     {
@@ -284,6 +285,7 @@ bool UFrontRoomsPlayerPhoneComponent::CommitPhoneTouch(bool bRaise, float SpeedT
 {
     if (!CanMutate() || !IsLiveForPhone() || bRaise == IsRaised()) return false;
     EndPhoneTouch(SpeedToward, TravelPoints);
+    bInputHeld = bRaise; // the finger that brings it in holds it, until it is lifted
     if (bRaise) Raise();
     else Lower();
     return true;
@@ -338,6 +340,8 @@ void UFrontRoomsPlayerPhoneComponent::TickPhone(TOptional<FVector> PlayerFeet, f
     Outlets.RemoveAll([](const FOutlet& Outlet) { return Outlet.bTracksLifetime && !Outlet.Lifetime.IsValid(); });
     bLive = bInLiveWorld;
     bReader = bReaderOpen && IsRaised();
+    // HOLD: up while held, whatever was open when the input was let go (a page being read, the settings, a close-up).
+    if (bLive && bHoldToRaise && !bInputHeld && !bReader && !bRaisedByMapCall && IsRaised()) Lower();
     TickLift(FMath::Max(0.0f, RealSeconds));
     if (!bLive) return;
     TickBattery(FMath::Max(0.0f, WorldSeconds));

@@ -108,8 +108,11 @@ namespace
         KeyRoot->RegisterComponent();
         auto* KeyPart = MountMesh(Owner, *KeyRoot, *KeyMesh, KeyPose, State, false);
         if (bNickel) FrontRoomsDeskFob::DressKey(*KeyPart, true);
-        MountMesh(Owner, *KeyRoot, *RingMesh, RingPose, State, false);
-        FrontRoomsDeskFob::DressTag(*MountMesh(Owner, *KeyRoot, *TagMesh, TagPose, State, false));
+        auto* RingPart = MountMesh(Owner, *KeyRoot, *RingMesh, RingPose, State, false);
+        auto* TagPart = MountMesh(Owner, *KeyRoot, *TagMesh, TagPose, State, false);
+        FrontRoomsDeskFob::DressTag(*TagPart);
+        // The station's television lights its things by the third channel. The key hangs among them.
+        for (auto* Part : {KeyPart, RingPart, TagPart}) Part->SetLightingChannels(true, false, true);
 
         // FrontRoomsKeyAssembly.AddTrigger: posed bounds plus 2 cm, with a minimum extent.
         const FVector Size = (Bounds.GetSize() + FVector(2.0)).ComponentMax(FVector(8.0, 16.0, 12.0));

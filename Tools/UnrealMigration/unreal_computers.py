@@ -176,18 +176,22 @@ def grille(kit, plane, width, height, slots, skin, dark, lods):
     Body().fill(rounded(width, height, .002, 2), [], plane, .0002).made(kit, "vent ground", dark, lods, wear=False)
     step = (width - .004) / slots
     ribs = Body()
+    # The skins look away from the plane, whichever way round it was laid out.
+    o = plane(0., 0., 0.)
+    right = (plane(1., 0., 0.) - o).cross(plane(0., 1., 0.) - o).dot(plane(0., 0., 1.) - o) > 0.
+    skinned = lambda corners: ribs.mesh.faces.new(corners if right else corners[::-1])
     for k in range(slots + 1):
         x = -width / 2. + .002 + step * k
         w, t, h = step * .42, .0015, height - .003
         pts = [(x - w / 2., 0.), (x - w / 2. + .0003, t), (x + w / 2. - .0003, t), (x + w / 2., 0.)]
         rows = [[ribs.mesh.verts.new(plane(u, v, o)) for u, o in pts] for v in (-h / 2., h / 2.)]
-        for i in range(3): ribs.mesh.faces.new((rows[0][i], rows[0][i + 1], rows[1][i + 1], rows[1][i])[::-1])
+        for i in range(3): skinned((rows[0][i], rows[0][i + 1], rows[1][i + 1], rows[1][i]))
     for v in (-height / 2. + .001, height / 2. - .001):
         for a, b in (((-width / 2., v - .0012), (width / 2., v + .0012)),):
             corners = [(a[0], a[1]), (b[0], a[1]), (b[0], b[1]), (a[0], b[1])]
             top_, low = [ribs.mesh.verts.new(plane(u, w_, .0016)) for u, w_ in corners], [ribs.mesh.verts.new(plane(u, w_, 0.)) for u, w_ in corners]
-            ribs.mesh.faces.new(top_)
-            for i in range(4): ribs.mesh.faces.new((top_[i], low[i], low[(i + 1) % 4], top_[(i + 1) % 4]))
+            skinned(top_)
+            for i in range(4): skinned((top_[i], low[i], low[(i + 1) % 4], top_[(i + 1) % 4]))
     ribs.made(kit, "vent ribs", skin, lods, VENT, wear=False)
 
 
@@ -544,7 +548,7 @@ def plug(kit, end, before, slot, lods):
     ahead = Vector((end.x - before.x, end.y - before.y, 0.)).normalized()
     side = Vector((-ahead.y, ahead.x, 0.))
     base = Vector((end.x, end.y, .0064))
-    plane = lambda u, v, w=0.: base + side * -u + Vector((0., 0., v)) + ahead * w
+    plane = lambda u, v, w=0.: base + side * u + Vector((0., 0., v)) + ahead * w
     sec = lambda w, h, r, out: [plane(u, v, out) for u, v in rounded(w, h, r, 3)]
     body = Body().rings([sec(.0290, .0108, .0016, .0236), sec(.0310, .0122, .0018, .0228), sec(.0310, .0122, .0018, .0130), sec(.0170, .0108, .0030, .0030), sec(.0130, .0090, .0030, .0)])
     body.fill(rounded(.0290, .0108, .0016, 3), [], plane, .0236)

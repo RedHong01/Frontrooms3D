@@ -75,6 +75,9 @@ bool FFrontRoomsStationTvTest::RunTest(const FString& Parameters)
     if (!TestNotNull(TEXT("The installed CRT owns the broadcast component"), Tv)) return false;
     TestTrue(TEXT("Original nonUFS media was staged by the build"),
         FPaths::FileExists(FPaths::ProjectContentDir() / TEXT("Movies/FrontRooms_Ad_01.mp4")));
+    for (const TCHAR* Language : {TEXT("zh-Hans"), TEXT("zh-Hant"), TEXT("ja"), TEXT("ko"), TEXT("de"), TEXT("fr"), TEXT("es"), TEXT("pt-BR"), TEXT("ru")})
+        TestTrue(FString::Printf(TEXT("The film in %s is staged too"), Language),
+            FPaths::FileExists(FPaths::ProjectContentDir() / FString::Printf(TEXT("Movies/FrontRooms_Ad_01_%s.mp4"), Language)));
     TestTrue(TEXT("The native controller loaded 160 authored RGB/Y samples"), Tv->HasAuthoredTrack());
 
     auto* Cabinet = static_cast<UStaticMeshComponent*>(nullptr);

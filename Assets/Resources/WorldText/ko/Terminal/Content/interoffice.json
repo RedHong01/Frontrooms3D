@@ -1,5 +1,5 @@
 {
-  "_about": "OFFICE MEMO, ko (narrative design 2026-11-03, research/narrative/95 section 5.5). AI draft. Built from interoffice.json by build_terminal_langs.py (narrative/95 §5.5); do not edit by hand.",
+  "_about": "OFFICE MEMO, ko (narrative design 2026-11-03, research/narrative/95 section 5.5). AI draft. Built from interoffice.json by build_terminal_langs.py (narrative/95 §5.5); do not edit by hand. 12-19 (localization, Red 继续做本地化的翻译): the plan block, the touch words and the corrected lines are UNSIGNED drafts until narrative design signs them; lists in W/localization/lang/ko/.",
   "program": "OFFICE MEMO",
   "titles": {
     "main": "주 메뉴",
@@ -9,7 +9,7 @@
   },
   "main": {
     "headline": "메모",
-    "second": "{UNREAD}건 안읽음",
+    "second": "{UNREAD}건 안 읽음",
     "secondNone": "모두 읽음",
     "listItem": "인쇄 대기열",
     "listMessage": "프린터에서 대기 중인 문서를 봅니다.",
@@ -40,7 +40,7 @@
         }
       ],
       "body": [
-        "화재 경보 시 걸으십시오. 뛰지 마십시오. 게시된 도면을 따라 계단 A로.",
+        "화재 경보 시 뛰지 말고 걸으십시오. 게시된 대피도를 따라 계단 A로 가십시오.",
         "경보가 울리면 층 감시원이 모든 방을 확인합니다.",
         "",
         "창문을 깨면 경보가 울립니다.",
@@ -50,7 +50,7 @@
       "sign": "R.M."
     },
     {
-      "index": "D.K., 경비부      업무시간 외",
+      "index": "D.K., 경비부      업무 시간 외",
       "date": "{DATE_BACK4}",
       "message": "경비부 D.K.의 메모를 읽습니다.",
       "head": [
@@ -68,11 +68,11 @@
         },
         {
           "label": "제목:",
-          "value": "업무시간 외"
+          "value": "업무 시간 외"
         }
       ],
       "body": [
-        "업무시간 외에는 정문을 잠급니다.",
+        "업무 시간 외에는 정문을 잠급니다.",
         "경비 데스크에서 출입을 기록해 주십시오.",
         "",
         "모든 열쇠는 반출 기록이 필요합니다.",
@@ -153,11 +153,34 @@
     "softCancel": "취소",
     "softHelp": "도움말",
     "more": "더 보기:",
-    "memoOf": "메모 {N}/{M}"
+    "memoOf": "메모 {N}/{M}",
+    "tapItem": "항목 탭",
+    "tapAgain": "다시 탭",
+    "swipe": "스와이프",
+    "back": "뒤로"
   },
   "refusals": {
     "notAuthorized": "권한 없음: 작업 소유자만 변경할 수 있습니다.",
     "topOfData": "폴더의 처음: 이전 메모가 없습니다.",
     "bottomOfData": "폴더의 끝: 메모가 더 없습니다."
+  },
+  "plan": {
+    "item": "평면도",
+    "message": "이 층의 평면도와 이 데스크에서 나가는 길을 봅니다.",
+    "title": "평면도",
+    "heading": "이 데스크에서 본 이 층의 평면도입니다. 위쪽이 앞쪽입니다.",
+    "here": "현재 위치",
+    "way": "{GOAL} 방향",
+    "exit": "출구",
+    "station": "경비",
+    "none": "이 층의 평면도가 없습니다.",
+    "noWay": "여기서 나가는 길이 표시되어 있지 않습니다.",
+    "wayOn": "{GOAL} 방향: {LEGS} 가면 도착입니다.",
+    "wayOff": "{GOAL} 방향: {LEGS} 가면 평면도 가장자리입니다. 목적지는 그 너머에 있습니다.",
+    "ahead": "앞으로",
+    "right": "오른쪽으로",
+    "back": "뒤로",
+    "left": "왼쪽으로",
+    "then": ", 그다음 "
   }
 }

@@ -1,5 +1,5 @@
 {
-  "_about": "OFFICE MEMO, fr (narrative design 2026-11-03, research/narrative/95 section 5.5). AI draft. Built from interoffice.json by build_terminal_langs.py (narrative/95 §5.5); do not edit by hand.",
+  "_about": "OFFICE MEMO, fr (narrative design 2026-11-03, research/narrative/95 section 5.5). AI draft. Built from interoffice.json by build_terminal_langs.py (narrative/95 §5.5); do not edit by hand. 12-19 (localization, Red 继续做本地化的翻译): the plan block, the touch words and the corrected lines are UNSIGNED drafts until narrative design signs them; lists in W/localization/lang/fr/.",
   "program": "OFFICE MEMO",
   "titles": {
     "main": "Menu principal",
@@ -9,7 +9,7 @@
   },
   "main": {
     "headline": "NOTES",
-    "second": "{UNREAD} NON LUES",
+    "second": "NON LUES : {UNREAD}",
     "secondNone": "TOUT EST LU",
     "listItem": "File d'impression",
     "listMessage": "Voir ce qui attend à l'imprimante.",
@@ -18,7 +18,7 @@
   },
   "memos": [
     {
-      "index": "R.M., Intendance  Alarme incendie: consignes",
+      "index": "R.M., Intendance  Consignes d'alarme incendie",
       "date": "{DATE_NOW}",
       "message": "Lire la note de R.M., Intendance.",
       "head": [
@@ -36,21 +36,21 @@
         },
         {
           "label": "Objet:",
-          "value": "Alarme incendie: consignes"
+          "value": "Consignes d'alarme incendie"
         }
       ],
       "body": [
         "En cas d'alarme incendie, marchez, ne courez pas. Suivez le plan affiché jusqu'à l'escalier A.",
-        "En cas d'alarme, un responsable d'étage vérifie chaque pièce.",
+        "Dès l'alarme, un responsable d'étage vérifie chaque pièce.",
         "",
         "Briser une fenêtre déclenche l'alarme.",
         "",
-        "Prochain exercice: {DRILL_WEEKDAY} {DRILL_DAY} {DRILL_MONTH}, à 10 h 00."
+        "Prochain exercice : {DRILL_WEEKDAY} {DRILL_DAY} {DRILL_MONTH}, à 10 h 00."
       ],
       "sign": "R.M."
     },
     {
-      "index": "D.K., Sécurité    Hors des heures",
+      "index": "D.K., Sécurité    Hors des heures d'ouverture",
       "date": "{DATE_BACK4}",
       "message": "Lire la note de D.K., Sécurité.",
       "head": [
@@ -68,14 +68,14 @@
         },
         {
           "label": "Objet:",
-          "value": "Hors des heures"
+          "value": "Hors des heures d'ouverture"
         }
       ],
       "body": [
-        "Hors des heures, l'entrée principale est fermée à clé.",
+        "Hors des heures d'ouverture, l'entrée principale est fermée à clé.",
         "Merci de signer à l'arrivée et au départ au poste de sécurité.",
         "",
-        "Toute clé sortie doit être signée.",
+        "Toute sortie de clé doit être signée.",
         "",
         "La sécurité fait une ronde par heure, de 2300 à 0700."
       ],
@@ -83,7 +83,7 @@
     }
   ],
   "list": {
-    "heading": "File: MAIN             Imprimante: LASER 2      État: Impression",
+    "heading": "File : MAIN            Imprimante : LASER 2     État : Impression",
     "columns": [
       "N°",
       "Document",
@@ -145,19 +145,42 @@
   },
   "words": {
     "help": "Aide",
-    "select": "Choisir",
+    "select": "Valider",
     "cancel": "Annuler",
     "exit": "Quitter",
     "page": "Page",
-    "softSelect": "Enter",
+    "softSelect": "Entrée",
     "softCancel": "Annuler",
     "softHelp": "Aide",
-    "more": "Suite:",
-    "memoOf": "Note {N} sur {M}"
+    "more": "Suite :",
+    "memoOf": "Note {N} sur {M}",
+    "tapItem": "Toucher un élément",
+    "tapAgain": "Toucher à nouveau",
+    "swipe": "Balayer",
+    "back": "RETOUR"
   },
   "refusals": {
-    "notAuthorized": "Non autorisé: seul le titulaire d'une tâche peut la modifier.",
-    "topOfData": "Début du dossier: aucune note plus ancienne.",
-    "bottomOfData": "Fin du dossier: aucune autre note."
+    "notAuthorized": "Non autorisé : seul le titulaire d'une tâche peut la modifier.",
+    "topOfData": "Début du dossier : aucune note plus ancienne.",
+    "bottomOfData": "Fin du dossier : aucune autre note."
+  },
+  "plan": {
+    "item": "Plan de l'étage",
+    "message": "Voir cet étage et le chemin de la sortie depuis ce poste.",
+    "title": "Plan de l'étage",
+    "heading": "Cet étage vu de ce poste. Le haut du plan est devant vous.",
+    "here": "Vous êtes ici",
+    "way": "Le chemin : {GOAL}",
+    "exit": "SORTIE",
+    "station": "POSTE",
+    "none": "Aucun plan de cet étage en mémoire.",
+    "noWay": "Aucun chemin de sortie n'est indiqué à partir d'ici.",
+    "wayOn": "Le chemin : {LEGS}. Arrivée : {GOAL}.",
+    "wayOff": "Le chemin : {LEGS}, jusqu'au bord du plan. Plus loin : {GOAL}.",
+    "ahead": "tout droit",
+    "right": "à droite",
+    "back": "en arrière",
+    "left": "à gauche",
+    "then": ", puis "
   }
 }

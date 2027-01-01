@@ -152,12 +152,14 @@ public class FrontRooms : ModuleRules
             }
         }
 
-        string video = Path.Combine(repositoryRoot, "Assets", "StreamingAssets", "FrontRooms_Ad_01.mp4");
-        string lightTrack = Path.Combine(repositoryRoot, "Assets", "Resources", "Rendering", "StationTvLightTrack.json");
-        if (File.Exists(video))
+        // The television's film: English, and one for each other language.
+        foreach (string language in new[] { "", "_zh-Hans", "_zh-Hant", "_ja", "_ko", "_de", "_fr", "_es", "_pt-BR", "_ru" })
         {
-            RuntimeDependencies.Add("$(ProjectDir)/Content/Movies/FrontRooms_Ad_01.mp4", video, StagedFileType.NonUFS);
+            string film = "FrontRooms_Ad_01" + language + ".mp4";
+            string video = Path.Combine(repositoryRoot, "Assets", "StreamingAssets", film);
+            if (File.Exists(video)) RuntimeDependencies.Add("$(ProjectDir)/Content/Movies/" + film, video, StagedFileType.NonUFS);
         }
+        string lightTrack = Path.Combine(repositoryRoot, "Assets", "Resources", "Rendering", "StationTvLightTrack.json");
         if (File.Exists(lightTrack))
         {
             RuntimeDependencies.Add("$(ProjectDir)/Content/FrontRooms/RuntimeData/StationTvLightTrack.json", lightTrack, StagedFileType.NonUFS);

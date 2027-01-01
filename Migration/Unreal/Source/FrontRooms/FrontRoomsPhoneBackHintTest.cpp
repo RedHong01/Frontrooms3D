@@ -352,6 +352,32 @@ namespace
             Legend(TEXT("The map that is up has lost it"), false);
             SwitchHints(TEXT("PHONE HINTS on in the settings"), true);
             Legend(TEXT("And has it again"), true);
+
+            // The phone ends down, so the legend's clock stands when the settings are put back.
+            Finger(TEXT("put the map away"), Tab, EFinger::Tap, false);
+            Add(TEXT("RAISE PHONE to HOLD once more"), [this](float)
+            {
+                Phone->SetHoldToRaise(true);
+                return true;
+            });
+            Finger(TEXT("hold the key"), Tab, EFinger::Press, true);
+            Add(TEXT("let it go in the settings"), [this, Tab](float Seconds)
+            {
+                if (!bSent) Mode->ToggleCampaignPause(*Player);
+                if (Seconds > .3f && !bSeen) Send(Tab, IE_Released);
+                bSent = true;
+                bSeen = Seconds > .3f;
+                if (Seconds < .6f) return false;
+                Test.TestTrue(TEXT("Under the settings the phone stays as it was"), Mode->IsCampaignPaused() && Phone->IsRaised());
+                Mode->ToggleCampaignPause(*Player);
+                return true;
+            });
+            Add(TEXT("after them it goes down, for nobody holds it"), [this](float Seconds)
+            {
+                if (Phone->IsRaised() || Phone->GetLift() > 0.f) return false;
+                Phone->SetHoldToRaise(false);
+                return true;
+            });
         }
     };
 }

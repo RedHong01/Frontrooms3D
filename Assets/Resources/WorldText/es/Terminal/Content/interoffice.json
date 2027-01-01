@@ -1,5 +1,5 @@
 {
-  "_about": "OFFICE MEMO, es (narrative design 2026-11-03, research/narrative/95 section 5.5). AI draft. Built from interoffice.json by build_terminal_langs.py (narrative/95 §5.5); do not edit by hand.",
+  "_about": "OFFICE MEMO, es (narrative design 2026-11-03, research/narrative/95 section 5.5). AI draft. Built from interoffice.json by build_terminal_langs.py (narrative/95 §5.5); do not edit by hand. 12-19 (localization, Red 继续做本地化的翻译): the plan block, the touch words and the corrected lines are UNSIGNED drafts until narrative design signs them; lists in W/localization/lang/es/.",
   "program": "OFFICE MEMO",
   "titles": {
     "main": "Menú principal",
@@ -153,11 +153,34 @@
     "softCancel": "Cancelar",
     "softHelp": "Ayuda",
     "more": "Más:",
-    "memoOf": "Memorando {N} de {M}"
+    "memoOf": "Memorando {N} de {M}",
+    "tapItem": "Tocar un elemento",
+    "tapAgain": "Tocarlo otra vez",
+    "swipe": "Deslizar",
+    "back": "ATRÁS"
   },
   "refusals": {
     "notAuthorized": "Sin autorización: solo el dueño de un trabajo puede cambiarlo.",
     "topOfData": "Inicio de la carpeta: no hay memorandos anteriores.",
     "bottomOfData": "Fin de la carpeta: no hay más memorandos."
+  },
+  "plan": {
+    "item": "Plano del piso",
+    "message": "Ver este piso y el camino de salida desde este escritorio.",
+    "title": "Plano del piso",
+    "heading": "Este piso desde este escritorio. Arriba está lo que tiene delante.",
+    "here": "Usted está aquí",
+    "way": "El camino: {GOAL}",
+    "exit": "SALIDA",
+    "station": "PUESTO",
+    "none": "No hay plano archivado de este piso.",
+    "noWay": "No hay salida marcada desde aquí.",
+    "wayOn": "El camino: {LEGS}; destino: {GOAL}.",
+    "wayOff": "El camino: {LEGS}, hasta el borde del plano. Más allá: {GOAL}.",
+    "ahead": "de frente",
+    "right": "a la derecha",
+    "back": "hacia atrás",
+    "left": "a la izquierda",
+    "then": ", luego "
   }
 }

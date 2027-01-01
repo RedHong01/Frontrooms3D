@@ -410,6 +410,12 @@ namespace
         const FQuat FaceUp = FRotationMatrix::MakeFromXZ(FVector::UpVector, FVector::BackwardVector).ToQuat();
         State.DeskPhone = MountMesh(Owner, Root, State, KitMesh(Data, TEXT("Kit_Phone_Handset")),
             FTransform(FaceUp, ToCentimeters(At(Desk::PhoneAt) + FVector(0., Desk::PhoneBack, 0.))));
+        // Nothing drives it yet: until the take its glass is as dark as the case, as in the original.
+        if (auto* Handset = State.DeskPhone.Get())
+        {
+            const int32 Glass = Handset->GetMaterialIndex(TEXT("Prop_PhoneLCD")), Case = Handset->GetMaterialIndex(TEXT("Prop_PhonePlastic"));
+            if (Glass != INDEX_NONE && Case != INDEX_NONE) Handset->SetMaterial(Glass, Handset->GetMaterial(Case));
+        }
         return State.DeskMonitor.IsValid() && State.DeskPhone.IsValid();
     }
 

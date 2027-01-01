@@ -2501,6 +2501,8 @@ void AFrontRoomsProceduralPreviewCharacter::ReleasePhoneInput(FKey Key)
 {
     if (auto* Runtime = RuntimeForPlayer())
         ApplyPhysicalPhoneButton(Key, false, *Runtime->GetPhone());
+    else if (const auto* Mode = GetWorld()->GetAuthGameMode<AFrontRoomsProceduralPreviewMode>(); Mode && Mode->GetRuntimeWorld())
+        Mode->GetRuntimeWorld()->GetPhone()->NoteInputReleased();
 }
 
 void AFrontRoomsProceduralPreviewCharacter::ApplyPhysicalPhoneButton(FKey Key, bool bPressed,

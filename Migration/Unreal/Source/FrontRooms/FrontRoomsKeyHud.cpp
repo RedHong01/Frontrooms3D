@@ -6,6 +6,8 @@
 
 #include "Engine/Texture2D.h"
 #include "Fonts/CompositeFont.h"
+#include "Fonts/FontMeasure.h"
+#include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerController.h"
 #include "Misc/Paths.h"
 #include "Rendering/DrawElements.h"
@@ -46,8 +48,11 @@ namespace
         return nullptr;
     }
 
+    constexpr float Points = .75f; // Slate takes points; the original's sizes are pixels
+
     FSlateFontInfo KeyFont(const TSharedPtr<const FCompositeFont>& Face, float Size, const TCHAR* Fallback)
     {
+        Size *= Points;
         auto Font = Face ? FSlateFontInfo(Face, Size) : FCoreStyle::GetDefaultFontStyle(Fallback, Size);
         Font.OutlineSettings.OutlineSize = 1;
         Font.OutlineSettings.OutlineColor = Keyline;
@@ -155,7 +160,7 @@ int32 UFrontRoomsReceptionWidget::PaintKeyPanels(const FGeometry& Geometry, FSla
             const auto Display = FrontRoomsTouchDisplay::Query(FVector2D(Width, Height));
             const bool bHandheld = Display.bHandheld || FrontRoomsTouchDisplay::WantsTouchControls();
             PanelLabelFont = FrontRoomsLocalizedControlFont(Language, bHandheld ? 17.f : 20.f);
-            PanelLabelFont.Size *= Scale;
+            PanelLabelFont.Size *= Scale * Points;
             PanelLabelFont.OutlineSettings = LabelFont.OutlineSettings;
 
             const auto CjkFace = StairKeyCjkDetailFace(Language);
@@ -164,10 +169,16 @@ int32 UFrontRoomsReceptionWidget::PaintKeyPanels(const FGeometry& Geometry, FSla
             PanelDetailFont = KeyFont(CjkFace ? CjkFace : DetailFace, DetailPoints * Scale, TEXT("Normal"));
         }
 
-        FSlateDrawElement::MakeText(OutElements, LayerId + 4, Geometry.ToOffsetPaintGeometry(Offset({104., 0.})),
-            Title, PanelLabelFont, ESlateDrawEffect::None, Paper.CopyWithNewOpacity(Opacity));
-        FSlateDrawElement::MakeText(OutElements, LayerId + 4, Geometry.ToOffsetPaintGeometry(Offset({104., 25.})),
-            Detail, PanelDetailFont, ESlateDrawEffect::None, Paper.CopyWithNewOpacity(DetailOpacity));
+        // The original sets both lines by their baselines, from the top of the bar.
+        const auto Line = [&](const FText& Words, const FSlateFontInfo& Font, double Baseline, float LineOpacity)
+        {
+            const auto Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+            const double Top = Measure->GetMaxCharacterHeight(Font) + Measure->GetBaseline(Font);
+            FSlateDrawElement::MakeText(OutElements, LayerId + 4, Geometry.ToOffsetPaintGeometry(Offset({104., Baseline}) - FVector2D(0., Top)),
+                Words, Font, ESlateDrawEffect::None, Paper.CopyWithNewOpacity(LineOpacity));
+        };
+        Line(Title, PanelLabelFont, 22., Opacity);
+        Line(Detail, PanelDetailFont, 41., DetailOpacity);
     };
 
     if (Gate->IsStairKeyShown()) PaintPanel(false, Home, 1.f);

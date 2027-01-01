@@ -209,6 +209,31 @@ bool FFrontRoomsPhoneSetAsideTest::RunTest(const FString& Parameters)
     Phone->HandlePhoneInput(false, false);
     TestFalse(TEXT("Holding or releasing PHONE cannot bring it back"), Phone->IsRaised());
     TestTrue(TEXT("The next fresh PHONE press can bring it back"), Phone->HandlePhoneInput(true, true) && Phone->IsRaised());
+
+    // HOLD asks in every live frame whether the input is held, as the original does, not only when it is let go.
+    Phone->TickPhone({}, 0.f, .05f, true, true);
+    Phone->HandlePhoneInput(false, false);
+    Phone->TickPhone({}, 0.f, .05f, true, true);
+    TestTrue(TEXT("Letting go never closes a page that is being read"), Phone->IsRaised());
+    Phone->TickPhone({}, 0.f, .05f, true);
+    TestFalse(TEXT("With the page closed the phone goes down"), Phone->IsRaised());
+    Phone->HandlePhoneInput(true, true);
+    Phone->NoteInputReleased();
+    TestTrue(TEXT("Let go under the settings it waits for its next frame"), Phone->IsRaised());
+    Phone->TickPhone({}, 0.f, .05f, true);
+    TestFalse(TEXT("And then goes down"), Phone->IsRaised());
+    Phone->RaiseOnMap(1);
+    Phone->TickPhone({}, 0.f, .05f, true);
+    TestTrue(TEXT("What the game raised stays up with nothing held"), Phone->IsRaised());
+    Phone->EndMapCall();
+    Phone->TickPhone({}, 0.f, .05f, true);
+    TestFalse(TEXT("But not past the settings"), Phone->IsRaised());
+    Phone->CommitPhoneTouch(true, 0.f, 0.f);
+    Phone->TickPhone({}, 0.f, .05f, true);
+    TestTrue(TEXT("A finger that brought it in holds it"), Phone->IsRaised());
+    Phone->HandlePhoneInput(false, false);
+    TestFalse(TEXT("Until it is lifted"), Phone->IsRaised());
+    Phone->HandlePhoneInput(true, true);
     Phone->PutAwayForCatch();
     TestTrue(TEXT("Catch releases the controls with the phone still owned by the run"),
         Phone->IsActive() && !Phone->IsRaised() && !Phone->ShouldSlowWorldInput());
